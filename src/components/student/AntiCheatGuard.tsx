@@ -1,0 +1,236 @@
+"use client";
+
+import { useEffect, useState, useCallback, useRef } from "react";
+import Button from "@/components/ui/button";
+import { verifyProctorPin } from "@/app/(student)/exam/[sessionId]/actions";
+
+interface AntiCheatGuardProps {
+  children: React.ReactNode;
+  onInfraction?: () => void;
+  examId?: string;
+}
+
+export default function AntiCheatGuard({ children, onInfraction, examId }: AntiCheatGuardProps) {
+  const [isLocked, setIsLocked] = useState(false);
+  const isLockedRef = useRef(false);
+  const [lockReason, setLockReason] = useState<"blur" | "fullscreen_exit" | null>(null);
+  const containerRef = useRef<HTMLDivElement>(null);
+  const [pin, setPin] = useState("");
+  const [pinError, setPinError] = useState("");
+  const [isUnlocking, setIsUnlocking] = useState(false);
+
+  // Fungsi untuk memaksa masuk ke mode Fullscreen
+  const requestFullscreen = useCallback(async () => {
+    try {
+      const elem = document.documentElement;
+      if (elem.requestFullscreen) {
+        await elem.requestFullscreen();
+      } else if ((elem as any /* eslint-disable-line @typescript-eslint/no-explicit-any */).webkitRequestFullscreen) {
+        await (elem as any /* eslint-disable-line @typescript-eslint/no-explicit-any */).webkitRequestFullscreen();
+      } else if ((elem as any /* eslint-disable-line @typescript-eslint/no-explicit-any */).msRequestFullscreen) {
+        await (elem as any /* eslint-disable-line @typescript-eslint/no-explicit-any */).msRequestFullscreen();
+      }
+      setIsLocked(false);
+      isLockedRef.current = false;
+      setLockReason(null);
+    } catch (err) {
+      console.warn("Fullscreen request failed:", err);
+    }
+  }, []);
+
+  const handleUnlock = useCallback(async () => {
+    if (!pin.trim()) {
+      setPinError("KODE PENGAWAS TIDAK BOLEH KOSONG!");
+      return;
+    }
+
+    setIsUnlocking(true);
+    setPinError("");
+
+    try {
+      const isValid = examId 
+        ? await verifyProctorPin(examId, pin)
+        : false; 
+      
+      if (isValid) {
+        setPinError("");
+        setPin("");
+        requestFullscreen();
+      } else {
+        setPinError("KODE PENGAWAS SALAH!");
+      }
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
+    } catch (err) {
+      setPinError("GAGAL MEMVERIFIKASI KODE.");
+    } finally {
+      setIsUnlocking(false);
+    }
+  }, [pin, examId, requestFullscreen]);
+
+  // Event Listener: Tab Visibility / Window Blur
+  useEffect(() => {
+    const handleVisibilityChange = () => {
+      if (document.hidden || document.visibilityState === "hidden") {
+        if (!isLockedRef.current) {
+          setIsLocked(true);
+          isLockedRef.current = true;
+          setLockReason("blur");
+          onInfraction?.();
+        }
+      }
+    };
+
+    const handleBlur = () => {
+      if (!isLockedRef.current) {
+        setIsLocked(true);
+        isLockedRef.current = true;
+        setLockReason("blur");
+        onInfraction?.();
+      }
+    };
+
+    window.addEventListener("blur", handleBlur);
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+
+    return () => {
+      window.removeEventListener("blur", handleBlur);
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Event Listener: Fullscreen Change
+  useEffect(() => {
+    const handleFullscreenChange = () => {
+      if (!document.fullscreenElement) {
+        if (!isLockedRef.current) {
+          setIsLocked(true);
+          isLockedRef.current = true;
+          setLockReason("fullscreen_exit");
+          onInfraction?.();
+        }
+      }
+    };
+
+    document.addEventListener("fullscreenchange", handleFullscreenChange);
+    document.addEventListener("webkitfullscreenchange", handleFullscreenChange); // Safari
+    document.addEventListener("mozfullscreenchange", handleFullscreenChange); // Firefox
+    document.addEventListener("MSFullscreenChange", handleFullscreenChange); // IE/Edge
+
+    return () => {
+      document.removeEventListener("fullscreenchange", handleFullscreenChange);
+      document.removeEventListener("webkitfullscreenchange", handleFullscreenChange);
+      document.removeEventListener("mozfullscreenchange", handleFullscreenChange);
+      document.removeEventListener("MSFullscreenChange", handleFullscreenChange);
+    };
+  }, []);
+
+  // Mencegah Copy, Cut, Paste, Context Menu
+  useEffect(() => {
+    const preventDefault = (e: Event) => e.preventDefault();
+    
+    document.addEventListener("contextmenu", preventDefault);
+    document.addEventListener("copy", preventDefault);
+    document.addEventListener("cut", preventDefault);
+    document.addEventListener("paste", preventDefault);
+
+    // Mencegah drag untuk select text
+    document.addEventListener("dragstart", preventDefault);
+
+    return () => {
+      document.removeEventListener("contextmenu", preventDefault);
+      document.removeEventListener("copy", preventDefault);
+      document.removeEventListener("cut", preventDefault);
+      document.removeEventListener("paste", preventDefault);
+      document.removeEventListener("dragstart", preventDefault);
+    };
+  }, []);
+
+  // Cegah pintasan keyboard tertentu (F12, Ctrl+Shift+I, Ctrl+C, dll)
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      // Cegah F12
+      if (e.key === "F12") {
+        e.preventDefault();
+      }
+      // Cegah Ctrl+Shift+I, Ctrl+Shift+J, Ctrl+U
+      if (e.ctrlKey && e.shiftKey && (e.key === "I" || e.key === "i" || e.key === "J" || e.key === "j")) {
+        e.preventDefault();
+      }
+      if (e.ctrlKey && (e.key === "U" || e.key === "u")) {
+        e.preventDefault();
+      }
+      // Cegah Print Screen (di beberapa browser bisa ditangkap dengan keyup)
+      if (e.key === "PrintScreen") {
+        navigator.clipboard.writeText(""); // Hapus clipboard
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, []);
+
+  return (
+    <div
+      ref={containerRef}
+      className="relative h-full w-full select-none" // select-none mencegah text selection via Tailwind
+      style={{ WebkitUserSelect: "none", msUserSelect: "none", userSelect: "none" }}
+    >
+      {/* Konten Utama */}
+      <div className={isLocked ? "pointer-events-none opacity-0" : "h-full w-full opacity-100"}>
+        {children}
+      </div>
+
+      {/* Layar Kunci (Opaque Blocker) */}
+      {isLocked && (
+        <div className="fixed inset-0 z-[9999] flex flex-col items-center justify-center bg-black/95 backdrop-blur-3xl px-4 text-center">
+          <div className="flex h-20 w-20 items-center justify-center rounded-full bg-red-500/20 text-red-500 shadow-[0_0_50px_rgba(239,68,68,0.3)] mb-8">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" className="w-10 h-10">
+              <path fillRule="evenodd" d="M12 1.5a5.25 5.25 0 00-5.25 5.25v3a3 3 0 00-3 3v6.75a3 3 0 003 3h10.5a3 3 0 003-3v-6.75a3 3 0 00-3-3v-3c0-2.9-2.35-5.25-5.25-5.25zm3.75 8.25v-3a3.75 3.75 0 10-7.5 0v3h7.5z" clipRule="evenodd" />
+            </svg>
+          </div>
+          
+          <h1 className="text-3xl md:text-5xl font-black tracking-tight text-white mb-4">
+            UJIAN TERKUNCI
+          </h1>
+          
+          <p className="text-lg text-red-200/80 max-w-2xl leading-relaxed mb-8">
+            {lockReason === "blur" 
+              ? "Sistem mendeteksi Anda mencoba membuka aplikasi atau tab lain. Segala bentuk perpindahan fokus dari layar ujian tidak diperbolehkan."
+              : "Sistem mendeteksi Anda keluar dari mode Layar Penuh (Fullscreen). Anda wajib mengerjakan ujian dalam mode layar penuh."}
+            <span className="text-white font-semibold block mt-6">Silakan hubungi Pengawas Ujian untuk membuka kembali ujian Anda.</span>
+          </p>
+
+          <div className="flex flex-col items-center gap-4 bg-white/5 p-6 rounded-2xl border border-white/10 w-full max-w-sm backdrop-blur-md">
+            <label className="text-sm font-bold text-white/70 uppercase tracking-widest">KODE PENGAWAS</label>
+            <input 
+              type="password" 
+              className="w-full text-center tracking-[0.5em] font-mono text-2xl bg-black/50 border border-white/20 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-red-500 focus:ring-1 focus:ring-red-500 transition-colors" 
+              placeholder="••••••" 
+              value={pin}
+              onChange={(e) => {
+                setPin(e.target.value);
+                setPinError("");
+              }}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") handleUnlock();
+              }}
+            />
+            {pinError && <p className="text-red-400 text-xs font-bold bg-red-500/10 px-3 py-1 rounded-md">{pinError}</p>}
+            <Button 
+              variant="primary" 
+              className="w-full !bg-red-600 hover:!bg-red-500 text-white font-bold py-4 rounded-xl mt-2 transition-all hover:scale-[1.02] active:scale-[0.98] disabled:opacity-50"
+              onClick={handleUnlock}
+              disabled={isUnlocking}
+            >
+              {isUnlocking ? "MEMVERIFIKASI..." : "BUKA KUNCI"}
+            </Button>
+          </div>
+
+          {/* Animasi grid background */}
+          <div className="absolute inset-0 pointer-events-none opacity-[0.03] z-[-1]" style={{ backgroundImage: 'linear-gradient(rgba(255, 255, 255, 0.1) 1px, transparent 1px), linear-gradient(90deg, rgba(255, 255, 255, 0.1) 1px, transparent 1px)', backgroundSize: '40px 40px' }}></div>
+        </div>
+      )}
+    </div>
+  );
+}

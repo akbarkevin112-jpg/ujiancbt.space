@@ -1,0 +1,439 @@
+"use server";
+
+import { createServiceClient } from "@/lib/supabase/server";
+import { calculateScore } from "@/lib/scoring";
+import { blockSeededShuffle, seededShuffle } from "@/lib/prng";
+import type { ExamPayload, ExamQuestion, SafeOption } from "@/types";
+
+// ============================================================
+// 1. AMBIL PAYLOAD UJIAN (tanpa is_correct)
+// ============================================================
+
+export async function getExamPayload(
+  sessionId: string
+): Promise<{ data?: ExamPayload; error?: string }> {
+  const supabase = createServiceClient();
+
+  // 1a. Ambil session
+  const { data: session, error: sErr } = await supabase
+    .from("student_sessions")
+    .select("*")
+    .eq("id", sessionId)
+    .single();
+
+  if (sErr || !session) {
+    return { error: "Sesi ujian tidak ditemukan" };
+  }
+
+  // Cek status akhir
+  const finalStatuses = ["submitted", "exit_verified", "time_expired"];
+  if (finalStatuses.includes(session.status)) {
+    return { error: "Ujian ini sudah diselesaikan" };
+  }
+
+  // 1b. Ambil exam (hanya field yang aman)
+  const { data: exam, error: eErr } = await supabase
+    .from("exams")
+    .select("id, mapel, waktu_mulai, waktu_selesai, durasi_minimal_tombol_selesai, tipe_ujian, link_eksternal, allowed_extensions, acak_soal, acak_opsi")
+    .eq("id", session.exam_id)
+    .single();
+
+  if (eErr || !exam) {
+    return { error: "Data ujian tidak ditemukan" };
+  }
+
+  // Cek waktu
+  const now = new Date();
+  if (now > new Date(exam.waktu_selesai)) {
+    // Auto-expire session
+    await supabase
+      .from("student_sessions")
+      .update({ status: "time_expired", waktu_selesai_pengerjaan: now.toISOString() })
+      .eq("id", sessionId);
+    return { error: "Waktu ujian telah berakhir" };
+  }
+
+  // 1c. Ambil soal & opsi (TANPA is_correct)
+  const { data: rawQuestions, error: qErr } = await supabase
+    .from("questions")
+    .select(`
+      id, exam_id, jenis_soal, teks_soal, gambar, bobot, order_num, created_at, allowed_extensions, terikat_sebelumnya,
+      options (id, question_id, teks_pilihan, created_at)
+    `)
+    .eq("exam_id", exam.id)
+    .order("order_num", { ascending: true });
+
+  if (qErr) {
+    return { error: "Gagal mengambil soal" };
+  }
+
+  let questions: ExamQuestion[] = (rawQuestions || []).map((q) => ({
+    ...q,
+    jenis_soal: q.jenis_soal || "pilihan_ganda",
+    options: (q.options || []) as SafeOption[],
+  }));
+
+  // --- LOGIKA PENGACAKAN (RANDOMIZATION) ---
+  if (exam.acak_soal) {
+    // Acak urutan soal, tapi pertahankan blok soal yang "terikat_sebelumnya"
+    questions = blockSeededShuffle(questions, (q) => q.terikat_sebelumnya, sessionId);
+  }
+
+  if (exam.acak_opsi) {
+    // Acak opsi jawaban untuk setiap soal (kecuali yang tipe urutannya penting)
+    questions = questions.map((q) => {
+      // Kita tidak mengacak opsi pada "isian_singkat" karena opsi tsb adalah alternatif kunci (hidden)
+      // "menjodohkan" mungkin opsinya bisa diacak UI-nya, tapi untuk aman kita acak PG, GK, dan Menjodohkan
+      if (["pilihan_ganda", "ganda_kompleks", "menjodohkan"].includes(q.jenis_soal)) {
+        return {
+          ...q,
+          // Gunakan sessionId + question.id sebagai seed agar konsisten per-soal per-siswa
+          options: seededShuffle(q.options, `${sessionId}_${q.id}`)
+        };
+      }
+      return q;
+    });
+  }
+  // ------------------------------------------
+
+  // 1d. Ambil jawaban yang sudah tersimpan
+  const { data: answers } = await supabase
+    .from("student_answers")
+    .select("question_id, option_id, jawaban_teks, jawaban_json")
+    .eq("session_id", sessionId);
+
+  const savedAnswers: Record<string, any /* eslint-disable-line @typescript-eslint/no-explicit-any */> = {};
+  const doubtedQuestions: string[] = [];
+  
+  (answers || []).forEach((a: any /* eslint-disable-line @typescript-eslint/no-explicit-any */) => {
+    if (a.option_id) {
+      savedAnswers[a.question_id] = a.option_id;
+    } else if (a.jawaban_teks !== null && a.jawaban_teks !== undefined) {
+      savedAnswers[a.question_id] = a.jawaban_teks;
+    } else if (a.jawaban_json !== null && a.jawaban_json !== undefined) {
+      savedAnswers[a.question_id] = a.jawaban_json;
+    }
+  });
+
+  // 1e. Update status ke in_progress jika masih login
+  if (session.status === "login") {
+    await supabase
+      .from("student_sessions")
+      .update({ status: "in_progress" })
+      .eq("id", sessionId);
+  }
+
+  return {
+    data: {
+      session: {
+        id: session.id,
+        nama: session.nama,
+        kelas: session.kelas,
+        status: session.status === "login" ? "in_progress" : session.status,
+      },
+      exam: {
+        id: exam.id,
+        mapel: exam.mapel,
+        waktu_mulai: exam.waktu_mulai,
+        waktu_selesai: exam.waktu_selesai,
+        durasi_minimal_tombol_selesai: exam.durasi_minimal_tombol_selesai,
+        tipe_ujian: exam.tipe_ujian as any /* eslint-disable-line @typescript-eslint/no-explicit-any */,
+        link_eksternal: exam.link_eksternal,
+        allowed_extensions: exam.allowed_extensions || [],
+        acak_soal: exam.acak_soal,
+        acak_opsi: exam.acak_opsi,
+      },
+      questions,
+      savedAnswers,
+      doubtedQuestions,
+      serverTime: new Date().toISOString(),
+    },
+  };
+}
+
+// ============================================================
+// 2. SIMPAN JAWABAN (Auto-save, upsert)
+// ============================================================
+
+export type AnswerPayload = 
+  | { type: "pilihan_ganda"; option_id: string | null }
+  | { type: "benar_salah"; option_id: string | null }
+  | { type: "ganda_kompleks"; jawaban_json: string[] | null }
+  | { type: "menjodohkan"; jawaban_json: Record<string, string> | null }
+  | { type: "essay"; jawaban_teks: string | null }
+  | { type: "isian_singkat"; jawaban_teks: string | null };
+
+export async function saveAnswer(
+  sessionId: string,
+  questionId: string,
+  payload: AnswerPayload
+): Promise<{ error?: string }> {
+  const supabase = createServiceClient();
+
+  // Validasi session masih aktif
+  const { data: session } = await supabase
+    .from("student_sessions")
+    .select("status, exam_id")
+    .eq("id", sessionId)
+    .single();
+
+  if (!session || !["login", "in_progress"].includes(session.status)) {
+    return { error: "Sesi sudah tidak aktif" };
+  }
+
+  // Cek waktu ujian belum habis
+  const { data: exam } = await supabase
+    .from("exams")
+    .select("waktu_selesai")
+    .eq("id", session.exam_id)
+    .single();
+
+  if (!exam || new Date() > new Date(exam.waktu_selesai)) {
+    return { error: "Waktu ujian telah berakhir" };
+  }
+
+  const updateData: any /* eslint-disable-line @typescript-eslint/no-explicit-any */ = {
+    session_id: sessionId,
+    question_id: questionId,
+    waktu_dijawab: new Date().toISOString(),
+    option_id: null,
+    jawaban_json: null,
+    jawaban_teks: null,
+  };
+
+  if (payload.type === "pilihan_ganda" || payload.type === "benar_salah") updateData.option_id = payload.option_id;
+  if (payload.type === "ganda_kompleks" || payload.type === "menjodohkan") updateData.jawaban_json = payload.jawaban_json;
+  if (payload.type === "essay" || payload.type === "isian_singkat") updateData.jawaban_teks = payload.jawaban_teks;
+
+  // -- LIVE SCORING --
+  // Ambil data soal dan opsi untuk evaluasi langsung
+  const { data: qData } = await supabase
+    .from("questions")
+    .select("id, bobot, jenis_soal")
+    .eq("id", questionId)
+    .single();
+
+  if (qData && qData.jenis_soal !== "essay") {
+    const { data: optionsData } = await supabase
+      .from("options")
+      .select("id, question_id, is_correct, teks_pilihan")
+      .eq("question_id", questionId);
+
+    const singleScoring = calculateScore(
+      [{ id: qData.id, bobot: qData.bobot, jenis_soal: qData.jenis_soal || "pilihan_ganda" }],
+      (optionsData || []).map((o) => ({ id: o.id, question_id: o.question_id, is_correct: o.is_correct, teks_pilihan: o.teks_pilihan })),
+      [{ 
+        question_id: questionId, 
+        option_id: updateData.option_id, 
+        jawaban_teks: updateData.jawaban_teks, 
+        jawaban_json: updateData.jawaban_json 
+      } as any /* eslint-disable-line @typescript-eslint/no-explicit-any */]
+    );
+
+    updateData.nilai_diperoleh = singleScoring.earnedBobot;
+  }
+  // ------------------
+
+  // Upsert jawaban (unique constraint: session_id + question_id)
+  const { error } = await supabase
+    .from("student_answers")
+    .upsert(
+      updateData,
+      { onConflict: "session_id,question_id" }
+    );
+
+  if (error) {
+    console.error("Gagal menyimpan jawaban:", error);
+    return { error: "Gagal menyimpan jawaban" };
+  }
+
+  return {};
+}
+
+// ============================================================
+// 3. TOGGLE RAGU-RAGU
+// ============================================================
+
+export async function toggleDoubt(
+  sessionId: string,
+  questionId: string,
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
+  isDoubt: boolean
+): Promise<{ error?: string }> {
+  const supabase = createServiceClient();
+
+  // Cek apakah sudah ada record jawaban
+  const { data: existing } = await supabase
+    .from("student_answers")
+    .select("id")
+    .eq("session_id", sessionId)
+    .eq("question_id", questionId)
+    .single();
+
+  if (existing) {
+    // Disable saving doubt flag if column doesn't exist
+    // Update flag is_doubt (not implemented because column missing)
+    return { error: "Fitur Ragu-ragu sedang tidak aktif (hubungi admin)" };
+  } else {
+    // Insert record tanpa option_id (hanya mark ragu) - disabled
+    return { error: "Fitur Ragu-ragu sedang tidak aktif (hubungi admin)" };
+  }
+
+  return {};
+}
+
+// ============================================================
+// 4. MENCATAT PELANGGARAN KEAMANAN (ANTI-CHEAT)
+// ============================================================
+
+export async function reportInfraction(sessionId: string): Promise<{ success?: boolean; error?: string }> {
+  const supabase = createServiceClient();
+
+  // Verifikasi sesi dulu agar aman
+  const { data: session } = await supabase
+    .from("student_sessions")
+    .select("status, infraction_count")
+    .eq("id", sessionId)
+    .single();
+
+  if (!session || session.status !== "in_progress") {
+    return { error: "Sesi tidak valid atau sudah selesai" };
+  }
+
+  const newCount = (session.infraction_count || 0) + 1;
+
+  const { error } = await supabase
+    .from("student_sessions")
+    .update({ infraction_count: newCount })
+    .eq("id", sessionId);
+
+  if (error) {
+    console.error("Gagal mencatat pelanggaran:", error.message);
+    return { error: error.message };
+  }
+
+  return { success: true };
+}
+
+// ============================================================
+// 5. SUBMIT UJIAN + SCORING OTOMATIS
+// ============================================================
+
+
+export async function submitExam(
+  sessionId: string,
+  reason: "submitted" | "time_expired" = "submitted"
+): Promise<{ error?: string; redirect?: string }> {
+  const supabase = createServiceClient();
+
+  // 4a. Validasi session
+  const { data: session } = await supabase
+    .from("student_sessions")
+    .select("status, exam_id")
+    .eq("id", sessionId)
+    .single();
+
+  if (!session) {
+    return { error: "Sesi tidak ditemukan" };
+  }
+
+  if (["submitted", "exit_verified", "time_expired"].includes(session.status)) {
+    return { redirect: `/exam/${sessionId}/exit` };
+  }
+
+  // 4b. Ambil data exam
+  const { data: exam } = await supabase
+    .from("exams")
+    .select("waktu_mulai, durasi_minimal_tombol_selesai")
+    .eq("id", session.exam_id)
+    .single();
+
+  if (!exam) {
+    return { error: "Data ujian tidak ditemukan" };
+  }
+
+  // 4c. Validasi durasi minimal (hanya untuk submit manual, bukan time_expired)
+  if (reason === "submitted" && exam.durasi_minimal_tombol_selesai > 0) {
+    const started = new Date(exam.waktu_mulai).getTime();
+    const minMs = exam.durasi_minimal_tombol_selesai * 60 * 1000;
+    if (Date.now() - started < minMs) {
+      return { error: "Anda belum bisa mengumpulkan ujian. Durasi minimal belum tercapai." };
+    }
+  }
+
+  // 4d. Hitung skor otomatis
+  // Ambil semua soal beserta bobot
+  const { data: questions } = await supabase
+    .from("questions")
+    .select("id, bobot, jenis_soal")
+    .eq("exam_id", session.exam_id);
+
+  // Ambil semua opsi beserta is_correct
+  const questionIds = (questions || []).map((q) => q.id);
+  const { data: allOptions } = await supabase
+    .from("options")
+    .select("id, question_id, is_correct")
+    .in("question_id", questionIds.length > 0 ? questionIds : ["__none__"]);
+
+  // Ambil semua jawaban siswa
+  const { data: studentAnswers } = await supabase
+    .from("student_answers")
+    .select("question_id, option_id, jawaban_teks, jawaban_json, nilai_diperoleh")
+    .eq("session_id", sessionId);
+
+  const scoringResult = calculateScore(
+    (questions || []).map((q) => ({ id: q.id, bobot: q.bobot, jenis_soal: q.jenis_soal || "pilihan_ganda" })),
+    (allOptions || []).map((o) => ({
+      id: o.id,
+      question_id: o.question_id,
+      is_correct: o.is_correct,
+    })),
+    (studentAnswers || []).map((a) => ({
+      question_id: a.question_id,
+      option_id: a.option_id,
+      jawaban_teks: a.jawaban_teks,
+      jawaban_json: a.jawaban_json,
+      nilai_diperoleh: a.nilai_diperoleh,
+    }))
+  );
+
+  // 4e. Update session: status, waktu selesai, skor
+  const { error } = await supabase
+    .from("student_sessions")
+    .update({
+      status: reason,
+      waktu_selesai_pengerjaan: new Date().toISOString(),
+      score: scoringResult.score,
+    })
+    .eq("id", sessionId);
+
+  if (error) {
+    console.error("Gagal submit ujian:", error);
+    return { error: "Gagal mengumpulkan ujian" };
+  }
+
+  return { redirect: `/exam/${sessionId}/exit` };
+}
+
+// ============================================================
+// 6. VERIFIKASI KODE PENGAWAS (ANTI-CHEAT)
+// ============================================================
+
+export async function verifyProctorPin(
+  examId: string,
+  pin: string
+): Promise<boolean> {
+  const supabase = createServiceClient();
+  const { data, error } = await supabase
+    .from("exams")
+    .select("proctor_pin")
+    .eq("id", examId)
+    .single();
+
+  if (error || !data || !data.proctor_pin) {
+    return false;
+  }
+
+  // Bandingkan input pin dengan proctor_pin dari database
+  return data.proctor_pin === pin;
+}

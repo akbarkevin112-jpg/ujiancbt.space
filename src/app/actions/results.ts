@@ -1,0 +1,185 @@
+"use server";
+
+import { createClient, createServiceClient } from "@/lib/supabase/server";
+import { getActiveUser } from "@/lib/auth";
+import { calculateScore, type ScoringQuestion, type ScoringOption, type ScoringAnswer } from "@/lib/scoring";
+
+export interface StudentResultDetail {
+  question_id: string;
+  question_order: number;
+  is_correct: boolean;
+  is_doubt: boolean;
+  student_option_id: string | null;
+  correct_option_id: string | null;
+}
+
+export interface StudentResult {
+  session_id: string;
+  nama: string;
+  kelas: string;
+  status: string;
+  waktu_login: string;
+  waktu_selesai: string | null;
+  durasi_menit: number | null;
+  score: number | null;
+  benar: number;
+  salah: number;
+  kosong: number;
+  has_pending_essay: boolean;
+  infraction_count: number;
+  details: StudentResultDetail[];
+}
+
+export interface ExamResultsPayload {
+  exam: {
+    id: string;
+    mapel: string;
+    tipe_ujian: string;
+  };
+  results: StudentResult[];
+}
+
+export async function getExamResults(examId: string): Promise<{ data?: ExamResultsPayload; error?: string }> {
+  const session = await getActiveUser();
+  if (!session) {
+    return { error: "Akses ditolak" };
+  }
+
+  const supabase = await createClient();
+  const { data: exam, error: examErr } = await supabase
+    .from("exams")
+    .select("id, mapel, tipe_ujian, created_by")
+    .eq("id", examId)
+    .single();
+
+  if (examErr || !exam) {
+    return { error: "Ujian tidak ditemukan" };
+  }
+
+  if (session.profile.role === "teacher" && exam.created_by !== session.user.id) {
+    return { error: "Anda tidak memiliki akses ke ujian ini" };
+  }
+
+  if (exam.tipe_ujian === "external") {
+    return {
+      data: {
+        exam,
+        results: [],
+      },
+    };
+  }
+
+  const serviceClient = createServiceClient();
+
+  // Ambil semua soal
+  const { data: questions } = await serviceClient
+    .from("questions")
+    .select("id, order_num, bobot, jenis_soal")
+    .eq("exam_id", examId)
+    .order("order_num", { ascending: true });
+
+  const scoringQuestions: ScoringQuestion[] = (questions || []).map((q) => ({
+    id: q.id,
+    bobot: q.bobot,
+    jenis_soal: q.jenis_soal || "pilihan_ganda",
+  }));
+
+  // Ambil semua opsi
+  const questionIds = scoringQuestions.map((q) => q.id);
+  const { data: options } = await serviceClient
+    .from("options")
+    .select("id, question_id, is_correct")
+    .in("question_id", questionIds.length > 0 ? questionIds : ["__none__"]);
+
+  const scoringOptions: ScoringOption[] = (options || []).map((o) => ({
+    id: o.id,
+    question_id: o.question_id,
+    is_correct: o.is_correct,
+  }));
+
+  const correctOptionMap = new Map<string, string>();
+  for (const opt of scoringOptions) {
+    if (opt.is_correct) {
+      correctOptionMap.set(opt.question_id, opt.id);
+    }
+  }
+
+  // Ambil semua sesi
+  const { data: sessions } = await serviceClient
+    .from("student_sessions")
+    .select("id, nama, kelas, status, waktu_login, waktu_selesai_pengerjaan, score, infraction_count")
+    .eq("exam_id", examId)
+    .order("nama", { ascending: true });
+
+  const sessionIds = (sessions || []).map((s) => s.id);
+
+  // Ambil semua jawaban
+  let allAnswers: any /* eslint-disable-line @typescript-eslint/no-explicit-any */[] = [];
+  if (sessionIds.length > 0) {
+    const { data: answers } = await serviceClient
+      .from("student_answers")
+      .select("session_id, question_id, option_id, jawaban_teks, jawaban_json, nilai_diperoleh")
+      .in("session_id", sessionIds);
+    allAnswers = answers || [];
+  }
+
+  const results: StudentResult[] = (sessions || []).map((s) => {
+    const sAnswers = allAnswers.filter((a) => a.session_id === s.id);
+    
+    const scoringAnswers: ScoringAnswer[] = sAnswers.map((a) => ({
+      question_id: a.question_id,
+      option_id: a.option_id,
+      jawaban_teks: a.jawaban_teks,
+      jawaban_json: a.jawaban_json,
+      nilai_diperoleh: a.nilai_diperoleh,
+    }));
+
+    const scoreResult = calculateScore(scoringQuestions, scoringOptions, scoringAnswers);
+
+    let durasi = null;
+    if (s.waktu_selesai_pengerjaan && s.waktu_login) {
+      const ms = new Date(s.waktu_selesai_pengerjaan).getTime() - new Date(s.waktu_login).getTime();
+      durasi = Math.floor(ms / 60000);
+    }
+
+    const kosong = scoringQuestions.length - scoreResult.answeredCount;
+    const salah = scoreResult.answeredCount - scoreResult.correctCount;
+
+    const details: StudentResultDetail[] = (questions || []).map((q) => {
+      const ans = sAnswers.find((a) => a.question_id === q.id);
+      const isCorrect = ans?.option_id ? correctOptionMap.get(q.id) === ans.option_id : false;
+      return {
+        question_id: q.id,
+        question_order: q.order_num,
+        is_correct: isCorrect,
+        is_doubt: false,
+        student_option_id: ans?.option_id || null,
+        correct_option_id: correctOptionMap.get(q.id) || null,
+      };
+    });
+
+    return {
+      session_id: s.id,
+      nama: s.nama,
+      kelas: s.kelas,
+      status: s.status,
+      waktu_login: s.waktu_login,
+      waktu_selesai: s.waktu_selesai_pengerjaan,
+      durasi_menit: durasi,
+      score: s.score ?? scoreResult.score, // Gunakan score DB jika ada, fallback ke kalkulasi
+      benar: scoreResult.correctCount,
+      salah,
+      kosong,
+      has_pending_essay: scoreResult.hasPendingManualGrade,
+      infraction_count: s.infraction_count || 0,
+      details,
+    };
+  });
+
+  return {
+    data: {
+      exam,
+      results,
+    },
+  };
+}

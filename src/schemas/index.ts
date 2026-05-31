@@ -1,0 +1,217 @@
+import { z } from "zod";
+
+// === SKEMA VALIDASI: LOGIN SISWA ===
+
+export const studentLoginSchema = z.object({
+  nama: z
+    .string()
+    .min(2, "Nama minimal 2 karakter")
+    .max(100, "Nama maksimal 100 karakter")
+    .trim(),
+  kelas: z
+    .string()
+    .min(1, "Kelas wajib diisi")
+    .max(20, "Kelas maksimal 20 karakter")
+    .trim(),
+  token: z
+    .string()
+    .min(1, "Token wajib diisi")
+    .max(50, "Token maksimal 50 karakter")
+    .trim(),
+});
+
+export type StudentLoginInput = z.infer<typeof studentLoginSchema>;
+
+// === SKEMA VALIDASI: LOGIN ADMIN/GURU ===
+
+export const adminLoginSchema = z.object({
+  email: z.string().email("Format email tidak valid"),
+  password: z.string().min(6, "Password minimal 6 karakter"),
+});
+
+export type AdminLoginInput = z.infer<typeof adminLoginSchema>;
+
+// === SKEMA VALIDASI: KONFIGURASI UJIAN ===
+
+export const examConfigSchema = z
+  .object({
+    mapel: z.string().min(1, "Nama mata pelajaran wajib diisi").trim(),
+    tipe_ujian: z.enum(["internal", "external"]),
+    link_eksternal: z.string().url("URL tidak valid").nullable(),
+    waktu_mulai: z.string().datetime("Format waktu mulai tidak valid"),
+    waktu_selesai: z.string().datetime("Format waktu selesai tidak valid"),
+    durasi_minimal_tombol_selesai: z
+      .number()
+      .int()
+      .min(0, "Durasi minimal tidak boleh negatif"),
+    exit_code: z.string().min(1, "Exit code wajib diisi").trim(),
+    proctor_pin: z.string().min(1, "Kode pengawas wajib diisi").trim(),
+    allowed_extensions: z.array(z.string()).default([]),
+    acak_soal: z.boolean().default(false),
+    acak_opsi: z.boolean().default(false),
+  })
+  .refine((data) => new Date(data.waktu_selesai) > new Date(data.waktu_mulai), {
+    message: "Waktu selesai harus lebih besar dari waktu mulai",
+    path: ["waktu_selesai"],
+  })
+  .refine(
+    (data) => {
+      if (data.tipe_ujian === "external" && !data.link_eksternal) {
+        return false;
+      }
+      return true;
+    },
+    {
+      message: "Link eksternal wajib diisi untuk ujian mode external",
+      path: ["link_eksternal"],
+    }
+  )
+  .refine(
+    (data) => {
+      const start = new Date(data.waktu_mulai).getTime();
+      const end = new Date(data.waktu_selesai).getTime();
+      const maxDurationMin = Math.floor((end - start) / (1000 * 60));
+      return data.durasi_minimal_tombol_selesai <= maxDurationMin;
+    },
+    {
+      message: "Durasi minimal tombol selesai tidak boleh melebihi durasi total ujian",
+      path: ["durasi_minimal_tombol_selesai"],
+    }
+  );
+
+export type ExamConfigInput = z.infer<typeof examConfigSchema>;
+
+// === SKEMA VALIDASI: EXIT CODE ===
+
+export const exitCodeSchema = z.object({
+  exit_code: z.string().min(1, "Kode keluar wajib diisi").trim(),
+});
+
+export type ExitCodeInput = z.infer<typeof exitCodeSchema>;
+
+// === SKEMA VALIDASI: OPSI JAWABAN ===
+
+export const optionSchema = z.object({
+  id: z.string().optional(), // Opsional untuk opsi baru
+  teks_pilihan: z.string().min(1, "Teks opsi tidak boleh kosong").trim(),
+  is_correct: z.boolean().default(false),
+});
+
+// === SKEMA VALIDASI: SOAL ===
+
+export const questionSchema = z
+  .object({
+    teks_soal: z.string().min(1, "Teks soal tidak boleh kosong").trim(),
+    gambar: z.string().url("Format URL gambar tidak valid").nullable().optional(),
+    bobot: z.number().int().min(1, "Bobot minimal 1"),
+    jenis_soal: z.enum(["pilihan_ganda", "ganda_kompleks", "essay", "benar_salah", "isian_singkat", "menjodohkan"]).default("pilihan_ganda"),
+    allowed_extensions: z.array(z.string()).nullable().optional().default(null),
+    terikat_sebelumnya: z.boolean().default(false),
+    options: z
+      .array(optionSchema)
+      .max(20, "Soal tidak boleh memiliki lebih dari 20 opsi jawaban")
+      .optional()
+      .default([]),
+  })
+  .refine(
+    (data) => {
+      if (data.jenis_soal === "pilihan_ganda") {
+        return data.options.length >= 2;
+      }
+      return true;
+    },
+    {
+      message: "Soal pilihan ganda harus memiliki minimal 2 opsi jawaban",
+      path: ["options"],
+    }
+  )
+  .refine(
+    (data) => {
+      if (data.jenis_soal === "ganda_kompleks") {
+        return data.options.length >= 2;
+      }
+      return true;
+    },
+    {
+      message: "Soal ganda kompleks harus memiliki minimal 2 opsi jawaban",
+      path: ["options"],
+    }
+  )
+  .refine(
+    (data) => {
+      if (data.jenis_soal === "pilihan_ganda") {
+        const correctOptions = data.options.filter((opt) => opt.is_correct);
+        return correctOptions.length === 1;
+      }
+      return true;
+    },
+    {
+      message: "Soal pilihan ganda harus ada tepat satu jawaban yang benar",
+      path: ["options"],
+    }
+  )
+  .refine(
+    (data) => {
+      if (data.jenis_soal === "ganda_kompleks") {
+        const correctOptions = data.options.filter((opt) => opt.is_correct);
+        return correctOptions.length >= 1;
+      }
+      return true;
+    },
+    {
+      message: "Soal ganda kompleks harus ada minimal satu jawaban yang benar",
+      path: ["options"],
+    }
+  )
+  .refine(
+    (data) => {
+      if (data.jenis_soal === "benar_salah") {
+        return data.options.length === 2;
+      }
+      return true;
+    },
+    {
+      message: "Soal benar/salah harus memiliki tepat 2 opsi",
+      path: ["options"],
+    }
+  )
+  .refine(
+    (data) => {
+      if (data.jenis_soal === "benar_salah") {
+        const correctOptions = data.options.filter((opt) => opt.is_correct);
+        return correctOptions.length === 1;
+      }
+      return true;
+    },
+    {
+      message: "Soal benar/salah harus ada tepat satu kunci jawaban yang benar",
+      path: ["options"],
+    }
+  )
+  .refine(
+    (data) => {
+      if (data.jenis_soal === "isian_singkat") {
+        return data.options.length >= 1;
+      }
+      return true;
+    },
+    {
+      message: "Isian singkat harus memiliki minimal 1 alternatif kunci jawaban",
+      path: ["options"],
+    }
+  )
+  .refine(
+    (data) => {
+      if (data.jenis_soal === "menjodohkan") {
+        return data.options.length >= 2 && data.options.length % 2 === 0;
+      }
+      return true;
+    },
+    {
+      message: "Menjodohkan harus memiliki pasangan yang seimbang (genap)",
+      path: ["options"],
+    }
+  );
+
+export type OptionInput = z.infer<typeof optionSchema>;
+export type QuestionInput = z.infer<typeof questionSchema>;

@@ -1,0 +1,294 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { createClient } from "@/lib/supabase/server";
+import { getActiveUser } from "@/lib/auth";
+import { examConfigSchema } from "@/schemas";
+
+export interface ActionResponse {
+  error?: string;
+  success?: boolean;
+}
+
+/**
+ * Mengambil daftar semua ujian.
+ * RLS memfilter otomatis (Admin -> semua, Guru -> miliknya).
+ */
+export async function getExams(includeBank = false) {
+  const supabase = await createClient();
+  let query = supabase
+    .from("exams")
+    .select("*")
+    .order("created_at", { ascending: false });
+
+  if (!includeBank) {
+    query = query.neq("tipe_ujian", "bank");
+  }
+
+  const { data, error } = await query;
+
+  if (error) {
+    console.error("Gagal mengambil data ujian:", error);
+    return [];
+  }
+
+  return data;
+}
+
+/**
+ * Mengambil hanya bank soal.
+ */
+export async function getBankExams() {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("exams")
+    .select("*")
+    .eq("tipe_ujian", "bank")
+    .order("created_at", { ascending: false });
+
+  if (error) {
+    console.error("Gagal mengambil bank soal:", error);
+    return [];
+  }
+  return data;
+}
+
+/**
+ * Meng-kloning bank soal ke ujian internal milik guru.
+ */
+export async function cloneBankSoal(bankExamId: string): Promise<ActionResponse> {
+  const session = await getActiveUser();
+  if (!session) return { error: "Akses ditolak" };
+
+  const supabase = await createClient();
+
+  // 1. Fetch bank exam
+  const { data: bank, error: bankErr } = await supabase
+    .from("exams")
+    .select("*")
+    .eq("id", bankExamId)
+    .single();
+
+  if (bankErr || !bank) return { error: "Bank Soal tidak ditemukan" };
+  if (bank.tipe_ujian !== 'bank') return { error: "Ini bukan Bank Soal" };
+
+  // 2. Fetch questions and options
+  const { data: questions, error: qErr } = await supabase
+    .from("questions")
+    .select("*, options(*)")
+    .eq("exam_id", bankExamId);
+
+  if (qErr) return { error: "Gagal mengambil soal dari bank" };
+
+  // 3. Create new exam for teacher
+  const newToken = Math.random().toString(36).substring(2, 8).toUpperCase();
+  const now = new Date();
+  const endTime = new Date(now.getTime() + 1000 * 60 * 60 * 2); // default 2 jam
+
+  const cleanMapelName = bank.mapel.replace("BANK SOAL: ", "");
+
+  const { data: newExam, error: newExamErr } = await supabase.from("exams").insert({
+    mapel: `(Kloning) ${cleanMapelName}`,
+    tipe_ujian: 'internal',
+    token: newToken,
+    waktu_mulai: now.toISOString(),
+    waktu_selesai: endTime.toISOString(),
+    durasi_minimal_tombol_selesai: 0,
+    exit_code: 'SELESAI',
+    proctor_pin: '123456',
+    created_by: session.user.id
+  }).select().single();
+
+  if (newExamErr) return { error: "Gagal membuat ujian baru" };
+
+  // 4. Copy questions and options
+  if (questions && questions.length > 0) {
+    for (const q of questions) {
+      const { data: newQ, error: newQErr } = await supabase.from("questions").insert({
+        exam_id: newExam.id,
+        teks_soal: q.teks_soal,
+        gambar: q.gambar,
+        bobot: q.bobot,
+        order_num: q.order_num
+      }).select().single();
+
+      if (newQErr) continue;
+      
+      if (q.options && q.options.length > 0) {
+        const newOptions = q.options.map((opt: any /* eslint-disable-line @typescript-eslint/no-explicit-any */) => ({
+          question_id: newQ.id,
+          teks_pilihan: opt.teks_pilihan,
+          is_correct: opt.is_correct
+        }));
+        await supabase.from("options").insert(newOptions);
+      }
+    }
+  }
+
+  revalidatePath(`/${session.profile.role}/exams`);
+  redirect(`/${session.profile.role}/exams/${newExam.id}/questions`);
+}
+
+/**
+ * Mengambil satu ujian berdasarkan ID.
+ */
+export async function getExamById(id: string) {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("exams")
+    .select("*")
+    .eq("id", id)
+    .single();
+
+  if (error) {
+    console.error("Gagal mengambil ujian:", error);
+    return null;
+  }
+
+  return data;
+}
+
+/**
+ * Membuat ujian baru.
+ */
+export async function createExam(
+  prevState: ActionResponse,
+  formData: FormData
+): Promise<ActionResponse> {
+  const session = await getActiveUser();
+  if (!session) {
+    return { error: "Akses ditolak" };
+  }
+
+  const rawData = {
+    mapel: formData.get("mapel"),
+    tipe_ujian: formData.get("tipe_ujian"),
+    link_eksternal: formData.get("link_eksternal") || null,
+    waktu_mulai: formData.get("waktu_mulai"),
+    waktu_selesai: formData.get("waktu_selesai"),
+    durasi_minimal_tombol_selesai: Number(
+      formData.get("durasi_minimal_tombol_selesai")
+    ),
+    exit_code: formData.get("exit_code"),
+    proctor_pin: formData.get("proctor_pin"),
+    token: formData.get("token"), // Note: we need to handle token separately as it's not in examConfigSchema directly, wait actually it should be.
+    allowed_extensions: formData.getAll("allowed_extensions"),
+    acak_soal: formData.get("acak_soal") === "true",
+    acak_opsi: formData.get("acak_opsi") === "true",
+  };
+
+  // Kita perlu menambahkan validasi token manual atau update schema.
+  // Tapi untuk sekarang kita validasi config schema utama, plus manual token.
+  
+  if (!rawData.token || typeof rawData.token !== "string") {
+    return { error: "Token wajib diisi" };
+  }
+
+  const parsed = examConfigSchema.safeParse(rawData);
+  if (!parsed.success) {
+    const firstError = parsed.error.issues[0]?.message ?? "Input tidak valid";
+    return { error: firstError };
+  }
+
+  const supabase = await createClient();
+  const { error } = await supabase.from("exams").insert({
+    ...parsed.data,
+    token: rawData.token,
+    created_by: session.user.id,
+  });
+
+  if (error) {
+    console.error("Error creating exam:", error);
+    if (error.code === "23505") {
+      return { error: "Token ini sudah digunakan. Silakan buat yang lain." };
+    }
+    return { error: "Gagal membuat ujian" };
+  }
+
+  revalidatePath(`/${session.profile.role}/exams`);
+  redirect(`/${session.profile.role}/exams`);
+}
+
+/**
+ * Mengubah data ujian.
+ */
+export async function updateExam(
+  id: string,
+  prevState: ActionResponse,
+  formData: FormData
+): Promise<ActionResponse> {
+  const session = await getActiveUser();
+  if (!session) {
+    return { error: "Akses ditolak" };
+  }
+
+  const rawData = {
+    mapel: formData.get("mapel"),
+    tipe_ujian: formData.get("tipe_ujian"),
+    link_eksternal: formData.get("link_eksternal") || null,
+    waktu_mulai: formData.get("waktu_mulai"),
+    waktu_selesai: formData.get("waktu_selesai"),
+    durasi_minimal_tombol_selesai: Number(
+      formData.get("durasi_minimal_tombol_selesai")
+    ),
+    exit_code: formData.get("exit_code"),
+    proctor_pin: formData.get("proctor_pin"),
+    token: formData.get("token"),
+    allowed_extensions: formData.getAll("allowed_extensions"),
+    acak_soal: formData.get("acak_soal") === "true",
+    acak_opsi: formData.get("acak_opsi") === "true",
+  };
+
+  if (!rawData.token || typeof rawData.token !== "string") {
+    return { error: "Token wajib diisi" };
+  }
+
+  const parsed = examConfigSchema.safeParse(rawData);
+  if (!parsed.success) {
+    const firstError = parsed.error.issues[0]?.message ?? "Input tidak valid";
+    return { error: firstError };
+  }
+
+  const supabase = await createClient();
+  const { error } = await supabase
+    .from("exams")
+    .update({
+      ...parsed.data,
+      token: rawData.token,
+      updated_at: new Date().toISOString(),
+    })
+    .eq("id", id);
+
+  if (error) {
+    console.error("Error updating exam:", error);
+    if (error.code === "23505") {
+      return { error: "Token ini sudah digunakan. Silakan buat yang lain." };
+    }
+    return { error: "Gagal menyimpan perubahan" };
+  }
+
+  revalidatePath(`/${session.profile.role}/exams`);
+  redirect(`/${session.profile.role}/exams`);
+}
+
+/**
+ * Menghapus ujian berdasarkan ID.
+ */
+export async function deleteExam(id: string) {
+  const session = await getActiveUser();
+  if (!session) {
+    return { error: "Akses ditolak" };
+  }
+
+  const supabase = await createClient();
+  const { error } = await supabase.from("exams").delete().eq("id", id);
+
+  if (error) {
+    console.error("Gagal menghapus ujian:", error);
+    return { error: "Gagal menghapus ujian" };
+  }
+
+  revalidatePath(`/${session.profile.role}/exams`);
+  return { success: true };
+}

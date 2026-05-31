@@ -1,0 +1,171 @@
+import { describe, it, expect } from "vitest";
+import {
+  calculateScore,
+  type ScoringQuestion,
+  type ScoringOption,
+  type ScoringAnswer,
+} from "@/lib/scoring";
+
+describe("calculateScore", () => {
+  // === Helper Factories ===
+  const makeQuestion = (id: string, bobot: number): ScoringQuestion => ({
+    id,
+    bobot,
+    jenis_soal: "pilihan_ganda",
+  });
+
+  const makeOption = (
+    id: string,
+    questionId: string,
+    isCorrect: boolean
+  ): ScoringOption => ({
+    id,
+    question_id: questionId,
+    is_correct: isCorrect,
+  });
+
+  const makeAnswer = (
+    questionId: string,
+    optionId: string | null
+  ): ScoringAnswer => ({
+    question_id: questionId,
+    option_id: optionId,
+  });
+
+  // === Test Cases ===
+
+  it("mengembalikan skor 0 jika tidak ada soal", () => {
+    const result = calculateScore([], [], []);
+    expect(result.score).toBe(0);
+    expect(result.totalQuestions).toBe(0);
+  });
+
+  it("mengembalikan skor 100 jika semua jawaban benar (bobot merata)", () => {
+    const questions = [makeQuestion("q1", 25), makeQuestion("q2", 25), makeQuestion("q3", 25), makeQuestion("q4", 25)];
+    const options = [
+      makeOption("o1a", "q1", true),
+      makeOption("o1b", "q1", false),
+      makeOption("o2a", "q2", true),
+      makeOption("o2b", "q2", false),
+      makeOption("o3a", "q3", true),
+      makeOption("o3b", "q3", false),
+      makeOption("o4a", "q4", true),
+      makeOption("o4b", "q4", false),
+    ];
+    const answers = [
+      makeAnswer("q1", "o1a"),
+      makeAnswer("q2", "o2a"),
+      makeAnswer("q3", "o3a"),
+      makeAnswer("q4", "o4a"),
+    ];
+
+    const result = calculateScore(questions, options, answers);
+    expect(result.score).toBe(100);
+    expect(result.correctCount).toBe(4);
+    expect(result.answeredCount).toBe(4);
+  });
+
+  it("mengembalikan skor 0 jika semua jawaban salah", () => {
+    const questions = [makeQuestion("q1", 50), makeQuestion("q2", 50)];
+    const options = [
+      makeOption("o1a", "q1", true),
+      makeOption("o1b", "q1", false),
+      makeOption("o2a", "q2", true),
+      makeOption("o2b", "q2", false),
+    ];
+    const answers = [
+      makeAnswer("q1", "o1b"), // salah
+      makeAnswer("q2", "o2b"), // salah
+    ];
+
+    const result = calculateScore(questions, options, answers);
+    expect(result.score).toBe(0);
+    expect(result.correctCount).toBe(0);
+  });
+
+  it("menghitung skor parsial dengan benar", () => {
+    const questions = [makeQuestion("q1", 30), makeQuestion("q2", 30), makeQuestion("q3", 40)];
+    const options = [
+      makeOption("o1a", "q1", true),
+      makeOption("o1b", "q1", false),
+      makeOption("o2a", "q2", true),
+      makeOption("o2b", "q2", false),
+      makeOption("o3a", "q3", true),
+      makeOption("o3b", "q3", false),
+    ];
+    const answers = [
+      makeAnswer("q1", "o1a"), // benar (30)
+      makeAnswer("q2", "o2b"), // salah (0)
+      makeAnswer("q3", "o3a"), // benar (40)
+    ];
+
+    const result = calculateScore(questions, options, answers);
+    // earned = 30 + 40 = 70, total = 100, skor = 70
+    expect(result.score).toBe(70);
+    expect(result.correctCount).toBe(2);
+    expect(result.earnedBobot).toBe(70);
+  });
+
+  it("menangani soal yang tidak dijawab (option_id null)", () => {
+    const questions = [makeQuestion("q1", 50), makeQuestion("q2", 50)];
+    const options = [
+      makeOption("o1a", "q1", true),
+      makeOption("o2a", "q2", true),
+    ];
+    const answers = [
+      makeAnswer("q1", "o1a"), // benar
+      makeAnswer("q2", null),  // tidak dijawab
+    ];
+
+    const result = calculateScore(questions, options, answers);
+    expect(result.score).toBe(50);
+    expect(result.answeredCount).toBe(1);
+    expect(result.correctCount).toBe(1);
+  });
+
+  it("menangani skenario tanpa jawaban sama sekali", () => {
+    const questions = [makeQuestion("q1", 50), makeQuestion("q2", 50)];
+    const options = [
+      makeOption("o1a", "q1", true),
+      makeOption("o2a", "q2", true),
+    ];
+
+    const result = calculateScore(questions, options, []);
+    expect(result.score).toBe(0);
+    expect(result.answeredCount).toBe(0);
+  });
+
+  it("menghitung dengan bobot tidak merata", () => {
+    const questions = [makeQuestion("q1", 10), makeQuestion("q2", 90)];
+    const options = [
+      makeOption("o1a", "q1", true),
+      makeOption("o1b", "q1", false),
+      makeOption("o2a", "q2", true),
+      makeOption("o2b", "q2", false),
+    ];
+
+    // Hanya soal ringan yang benar
+    const answers1 = [makeAnswer("q1", "o1a"), makeAnswer("q2", "o2b")];
+    const result1 = calculateScore(questions, options, answers1);
+    expect(result1.score).toBe(10); // 10/100 * 100
+
+    // Hanya soal berat yang benar
+    const answers2 = [makeAnswer("q1", "o1b"), makeAnswer("q2", "o2a")];
+    const result2 = calculateScore(questions, options, answers2);
+    expect(result2.score).toBe(90); // 90/100 * 100
+  });
+
+  it("membulatkan skor ke bilangan bulat terdekat", () => {
+    // 1 benar dari 3 soal bobot sama = 33.33... -> 33
+    const questions = [makeQuestion("q1", 1), makeQuestion("q2", 1), makeQuestion("q3", 1)];
+    const options = [
+      makeOption("o1a", "q1", true),
+      makeOption("o2a", "q2", true),
+      makeOption("o3a", "q3", true),
+    ];
+    const answers = [makeAnswer("q1", "o1a")];
+
+    const result = calculateScore(questions, options, answers);
+    expect(result.score).toBe(33); // Math.round(1/3 * 100) = 33
+  });
+});

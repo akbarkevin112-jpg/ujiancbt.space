@@ -1,0 +1,58 @@
+import { NextResponse } from "next/server";
+
+export async function GET() {
+  // Dalam kasus aslinya, Anda bisa memverifikasi user (opsional)
+  // Tapi untuk config ini, kita asumsikan admin/guru yang mendownload.
+  // SEB config ini akan statis per sekolah/portal.
+  
+  const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || "https://cbt.sekolahanda.sch.id";
+  const startURL = `${baseUrl}/login`;
+  const quitURL = `${baseUrl}/api/seb/quit-trigger`;
+
+  const sebXml = `<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>startURL</key>
+    <string>${startURL}</string>
+    <key>quitURL</key>
+    <string>${quitURL}</string>
+    <key>allowQuit</key>
+    <false/>
+    <key>enableEsc</key>
+    <false/>
+    <key>enableCtrlAltDel</key>
+    <false/>
+    <key>enableRightMouse</key>
+    <false/>
+    <key>hideTaskBar</key>
+    <true/>
+    <key>showTaskBar</key>
+    <false/>
+    <key>showMenuBar</key>
+    <false/>
+    <key>showReloadButton</key>
+    <false/>
+    <key>enableDeveloperTools</key>
+    <false/>
+    <key>allowDictionaryLookup</key>
+    <false/>
+    <key>allowSpellCheck</key>
+    <false/>
+    <key>allowScreenSharing</key>
+    <false/>
+    <key>allowWindowCreation</key>
+    <false/>
+    <key>browserWindowAllowReload</key>
+    <false/>
+</dict>
+</plist>`;
+
+  return new NextResponse(sebXml, {
+    status: 200,
+    headers: {
+      "Content-Type": "application/seb",
+      "Content-Disposition": `attachment; filename="CBT_Ujian_Strict.seb"`,
+    },
+  });
+}

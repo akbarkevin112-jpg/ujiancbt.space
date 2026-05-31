@@ -1,0 +1,280 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
+import { redirect } from "next/navigation";
+import { createClient } from "@/lib/supabase/server";
+import { getActiveUser } from "@/lib/auth";
+import { questionSchema } from "@/schemas";
+import type { FullExamQuestion } from "@/types";
+
+export interface ActionResponse {
+  error?: string;
+  success?: boolean;
+}
+
+/**
+ * Mengambil daftar soal beserta opsinya untuk satu ujian.
+ * Dibatasi oleh RLS (Guru hanya bisa ambil milik ujiannya).
+ */
+export async function getQuestionsByExam(examId: string): Promise<FullExamQuestion[]> {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("questions")
+    .select(`
+      *,
+      options (*)
+    `)
+    .eq("exam_id", examId)
+    .order("order_num", { ascending: true });
+
+  if (error) {
+    console.error("Gagal mengambil soal:", error);
+    return [];
+  }
+
+  return data as unknown as FullExamQuestion[];
+}
+
+/**
+ * Mengambil satu soal beserta opsi berdasarkan ID soal.
+ */
+export async function getQuestionById(questionId: string) {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("questions")
+    .select(`
+      *,
+      options (*)
+    `)
+    .eq("id", questionId)
+    .single();
+
+  if (error) {
+    console.error("Gagal mengambil soal tunggal:", error);
+    return null;
+  }
+
+  return data;
+}
+
+/**
+ * Membuat soal baru beserta opsi-opsinya.
+ */
+export async function createQuestion(
+  examId: string,
+  rawJsonString: string
+): Promise<ActionResponse> {
+  const session = await getActiveUser();
+  if (!session) return { error: "Akses ditolak" };
+
+  const rawData = JSON.parse(rawJsonString);
+  const parsed = questionSchema.safeParse(rawData);
+  
+  if (!parsed.success) {
+    const firstError = parsed.error.issues[0]?.message ?? "Input tidak valid";
+    return { error: firstError };
+  }
+
+  const supabase = await createClient();
+
+  // 1. Proteksi Exam Internal & Hak Akses (Memanfaatkan RLS + Cek Manual)
+  const { data: exam, error: examError } = await supabase
+    .from("exams")
+    .select("tipe_ujian")
+    .eq("id", examId)
+    .single();
+
+  if (examError || !exam) {
+    return { error: "Ujian tidak ditemukan atau Anda tidak memiliki akses" };
+  }
+
+  if (exam.tipe_ujian !== "internal") {
+    return { error: "Soal hanya bisa dibuat untuk ujian bertipe internal" };
+  }
+
+  // Cari order_num terbesar untuk append
+  const { data: lastQuestion } = await supabase
+    .from("questions")
+    .select("order_num")
+    .eq("exam_id", examId)
+    .order("order_num", { ascending: false })
+    .limit(1)
+    .single();
+
+  const nextOrderNum = lastQuestion ? lastQuestion.order_num + 1 : 1;
+
+  // 2. Insert Question
+  const { data: question, error: qError } = await supabase
+    .from("questions")
+    .insert({
+      exam_id: examId,
+      teks_soal: parsed.data.teks_soal,
+      gambar: parsed.data.gambar || null,
+      bobot: parsed.data.bobot,
+      jenis_soal: parsed.data.jenis_soal,
+      order_num: nextOrderNum,
+      allowed_extensions: parsed.data.allowed_extensions,
+      terikat_sebelumnya: parsed.data.terikat_sebelumnya,
+    })
+    .select()
+    .single();
+
+  if (qError || !question) {
+    console.error("Gagal insert soal:", qError);
+    return { error: "Gagal menyimpan soal ke database" };
+  }
+
+  // 3. Insert Options (kalau bukan essay)
+  if (parsed.data.jenis_soal !== "essay" && parsed.data.options) {
+    const optionsToInsert = parsed.data.options.map((opt) => ({
+      question_id: question.id,
+      teks_pilihan: opt.teks_pilihan,
+      is_correct: opt.is_correct,
+    }));
+
+    const { error: oError } = await supabase.from("options").insert(optionsToInsert);
+
+    if (oError) {
+      console.error("Gagal insert opsi:", oError);
+      // Idealnya rollback (hapus question), karena tanpa RPC kita lakukan manual:
+      await supabase.from("questions").delete().eq("id", question.id);
+      return { error: "Gagal menyimpan opsi jawaban. Dibatalkan." };
+    }
+  }
+
+  revalidatePath(`/${session.profile.role}/exams/${examId}/questions`);
+  return { success: true };
+}
+
+/**
+ * Mengubah soal dan opsi.
+ */
+export async function updateQuestion(
+  questionId: string,
+  examId: string,
+  rawJsonString: string
+): Promise<ActionResponse> {
+  const session = await getActiveUser();
+  if (!session) return { error: "Akses ditolak" };
+
+  const rawData = JSON.parse(rawJsonString);
+  const parsed = questionSchema.safeParse(rawData);
+  
+  if (!parsed.success) {
+    const firstError = parsed.error.issues[0]?.message ?? "Input tidak valid";
+    return { error: firstError };
+  }
+
+  const supabase = await createClient();
+
+  // 1. Update teks dan bobot soal
+  const { error: qError } = await supabase
+    .from("questions")
+    .update({
+      teks_soal: parsed.data.teks_soal,
+      gambar: parsed.data.gambar || null,
+      bobot: parsed.data.bobot,
+      allowed_extensions: parsed.data.allowed_extensions,
+      terikat_sebelumnya: parsed.data.terikat_sebelumnya,
+      // jenis_soal sengaja tidak diupdate karena disable di UI (perancangan), tapi bisa jika mau:
+      // jenis_soal: parsed.data.jenis_soal,
+    })
+    .eq("id", questionId);
+
+  if (qError) {
+    return { error: "Gagal memperbarui soal" };
+  }
+
+  // 2. Hapus opsi lama
+  const { error: delError } = await supabase
+    .from("options")
+    .delete()
+    .eq("question_id", questionId);
+
+  if (delError) {
+    return { error: "Gagal menghapus opsi lama" };
+  }
+
+  // 3. Masukkan opsi baru (kalau bukan essay)
+  if (parsed.data.jenis_soal !== "essay" && parsed.data.options) {
+    const optionsToInsert = parsed.data.options.map((opt) => ({
+      question_id: questionId,
+      teks_pilihan: opt.teks_pilihan,
+      is_correct: opt.is_correct,
+    }));
+
+    const { error: oError } = await supabase.from("options").insert(optionsToInsert);
+
+    if (oError) {
+      return { error: "Gagal menyimpan opsi jawaban baru" };
+    }
+  }
+
+  revalidatePath(`/${session.profile.role}/exams/${examId}/questions`);
+  return { success: true };
+}
+
+/**
+ * Menghapus soal.
+ */
+export async function deleteQuestion(
+  questionId: string,
+  examId: string
+): Promise<ActionResponse> {
+  const session = await getActiveUser();
+  if (!session) return { error: "Akses ditolak" };
+
+  const supabase = await createClient();
+  const { error } = await supabase.from("questions").delete().eq("id", questionId);
+
+  if (error) {
+    console.error("Gagal menghapus soal:", error);
+    return { error: "Gagal menghapus soal" };
+  }
+
+  revalidatePath(`/${session.profile.role}/exams/${examId}/questions`);
+  return { success: true };
+}
+
+/**
+ * Mengkalkulasi dan membagikan poin 100 secara merata ke seluruh soal.
+ */
+export async function autoDistributeScores(examId: string): Promise<ActionResponse> {
+  const session = await getActiveUser();
+  if (!session) return { error: "Akses ditolak" };
+
+  const supabase = await createClient();
+
+  // Ambil semua ID soal untuk exam ini
+  const { data: questions, error: fetchError } = await supabase
+    .from("questions")
+    .select("id")
+    .eq("exam_id", examId)
+    .order("order_num", { ascending: true });
+
+  if (fetchError || !questions) {
+    return { error: "Gagal mengambil daftar soal" };
+  }
+
+  const count = questions.length;
+  if (count === 0) {
+    return { error: "Ujian belum memiliki soal" };
+  }
+
+  const baseScore = Math.floor(100 / count);
+  const remainder = 100 % count;
+
+  // Lakukan update secara berurutan (atau bisa diganti RPC bulk update)
+  for (let i = 0; i < count; i++) {
+    // Tambahkan 1 poin ekstra untuk (remainder) soal pertama
+    const newBobot = i < remainder ? baseScore + 1 : baseScore;
+    await supabase
+      .from("questions")
+      .update({ bobot: newBobot })
+      .eq("id", questions[i].id);
+  }
+
+  revalidatePath(`/${session.profile.role}/exams/${examId}/questions`);
+  return { success: true };
+}

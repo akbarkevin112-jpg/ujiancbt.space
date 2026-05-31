@@ -1,0 +1,243 @@
+/* eslint-disable @next/next/no-img-element */
+"use client";
+
+import React, { useState } from "react";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import clsx from "clsx";
+import LogoutButton from "@/components/ui/logout-button";
+import Badge from "@/components/ui/badge";
+import ThemeToggle from "@/components/ui/theme-toggle";
+
+interface DashboardLayoutProps {
+  children: React.ReactNode;
+  role: "admin" | "teacher";
+  userName: string;
+}
+
+interface NavItem {
+  label: string;
+  href: string;
+  icon: React.ReactNode;
+}
+
+const adminNav: NavItem[] = [
+  {
+    label: "Dashboard",
+    href: "/admin",
+    icon: (
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="h-5 w-5">
+        <path fillRule="evenodd" d="M9.293 2.293a1 1 0 0 1 1.414 0l7 7A1 1 0 0 1 17 11h-1v6a1 1 0 0 1-1 1h-2a1 1 0 0 1-1-1v-3a1 1 0 0 0-1-1H9a1 1 0 0 0-1 1v3a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-6H3a1 1 0 0 1-.707-1.707l7-7Z" clipRule="evenodd" />
+      </svg>
+    ),
+  },
+  {
+    label: "Ujian",
+    href: "/admin/exams",
+    icon: (
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="h-5 w-5">
+        <path fillRule="evenodd" d="M3 3.5A1.5 1.5 0 0 1 4.5 2h6.879a1.5 1.5 0 0 1 1.06.44l4.122 4.12A1.5 1.5 0 0 1 17 7.622V16.5a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 3 16.5v-13Z" clipRule="evenodd" />
+      </svg>
+    ),
+  },
+  {
+    label: "Bank Soal",
+    href: "/admin/bank-soal",
+    icon: (
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="h-5 w-5">
+        <path d="M2 3a1 1 0 00-1 1v1a1 1 0 001 1h16a1 1 0 001-1V4a1 1 0 00-1-1H2z" />
+        <path fillRule="evenodd" d="M2 7.5h16l-.811 7.71a2 2 0 01-1.99 1.79H4.802a2 2 0 01-1.99-1.79L2 7.5zM7 11a1 1 0 011-1h4a1 1 0 110 2H8a1 1 0 01-1-1z" clipRule="evenodd" />
+      </svg>
+    ),
+  },
+  {
+    label: "Kode SEB",
+    href: "/admin/seb-codes",
+    icon: (
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="h-5 w-5">
+        <path fillRule="evenodd" d="M10 1a4.5 4.5 0 00-4.5 4.5V9H5a2 2 0 00-2 2v6a2 2 0 002 2h10a2 2 0 002-2v-6a2 2 0 00-2-2h-.5V5.5A4.5 4.5 0 0010 1zm3 8V5.5a3 3 0 10-6 0V9h6z" clipRule="evenodd" />
+      </svg>
+    ),
+  },
+];
+
+const teacherNav: NavItem[] = [
+  {
+    label: "Dashboard",
+    href: "/teacher",
+    icon: (
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="h-5 w-5">
+        <path fillRule="evenodd" d="M9.293 2.293a1 1 0 0 1 1.414 0l7 7A1 1 0 0 1 17 11h-1v6a1 1 0 0 1-1 1h-2a1 1 0 0 1-1-1v-3a1 1 0 0 0-1-1H9a1 1 0 0 0-1 1v3a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-6H3a1 1 0 0 1-.707-1.707l7-7Z" clipRule="evenodd" />
+      </svg>
+    ),
+  },
+  {
+    label: "Ujian",
+    href: "/teacher/exams",
+    icon: (
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="h-5 w-5">
+        <path fillRule="evenodd" d="M3 3.5A1.5 1.5 0 0 1 4.5 2h6.879a1.5 1.5 0 0 1 1.06.44l4.122 4.12A1.5 1.5 0 0 1 17 7.622V16.5a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 3 16.5v-13Z" clipRule="evenodd" />
+      </svg>
+    ),
+  },
+  {
+    label: "Kode SEB",
+    href: "/teacher/seb-codes",
+    icon: (
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="h-5 w-5">
+        <path fillRule="evenodd" d="M10 1a4.5 4.5 0 00-4.5 4.5V9H5a2 2 0 00-2 2v6a2 2 0 002 2h10a2 2 0 002-2v-6a2 2 0 00-2-2h-.5V5.5A4.5 4.5 0 0010 1zm3 8V5.5a3 3 0 10-6 0V9h6z" clipRule="evenodd" />
+      </svg>
+    ),
+  },
+  {
+    label: "Bank Soal",
+    href: "/teacher/bank-soal",
+    icon: (
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="h-5 w-5">
+        <path d="M2 3a1 1 0 00-1 1v1a1 1 0 001 1h16a1 1 0 001-1V4a1 1 0 00-1-1H2z" />
+        <path fillRule="evenodd" d="M2 7.5h16l-.811 7.71a2 2 0 01-1.99 1.79H4.802a2 2 0 01-1.99-1.79L2 7.5zM7 11a1 1 0 011-1h4a1 1 0 110 2H8a1 1 0 01-1-1z" clipRule="evenodd" />
+      </svg>
+    ),
+  },
+];
+
+export default function DashboardLayout({ children, role, userName }: DashboardLayoutProps) {
+  const pathname = usePathname();
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const navItems = role === "admin" ? adminNav : teacherNav;
+
+  const isActive = (href: string) => {
+    if (href === `/${role}`) return pathname === href;
+    return pathname.startsWith(href);
+  };
+
+  return (
+    <div className="flex min-h-screen">
+      {/* ── Mobile Overlay ── */}
+      {sidebarOpen && (
+        <div
+          className="fixed inset-0 z-40 bg-black/50 lg:hidden"
+          onClick={() => setSidebarOpen(false)}
+        />
+      )}
+
+      {/* ── Sidebar ── */}
+      <aside
+        className={clsx(
+          "fixed inset-y-0 left-0 z-50 flex w-64 flex-col border-r border-[var(--color-border)] bg-[var(--color-surface)] transition-transform duration-200 lg:static lg:translate-x-0",
+          sidebarOpen ? "translate-x-0" : "-translate-x-full"
+        )}
+      >
+        {/* Brand */}
+        <div className="flex h-16 items-center gap-3 border-b border-[var(--color-border)] px-4 sm:px-5">
+          <img src="/logo.png" alt="Sekolah Rakyat" className="h-10 sm:h-12 w-auto object-contain drop-shadow-sm transition-all" />
+          <div>
+            <p className="text-sm font-bold leading-tight">Portal Ujian</p>
+            <p className="text-[10px] uppercase tracking-widest text-[var(--color-text-muted)]">CBT System</p>
+          </div>
+        </div>
+
+        {/* Navigation */}
+        <nav className="flex-1 space-y-1 px-3 py-4">
+          {navItems.map((item) => (
+            <Link
+              key={item.href}
+              href={item.href}
+              onClick={() => setSidebarOpen(false)}
+              className={clsx(
+                "flex items-center gap-3 rounded-[var(--radius-lg)] px-3 py-2.5 text-sm font-medium transition-colors duration-100",
+                isActive(item.href)
+                  ? "bg-[var(--color-primary)]/15 text-[var(--color-primary-light)]"
+                  : "text-[var(--color-text-muted)] hover:bg-[var(--color-surface-light)] hover:text-[var(--color-text)]"
+              )}
+            >
+              {item.icon}
+              {item.label}
+            </Link>
+          ))}
+        </nav>
+
+        {/* User Footer */}
+        <div className="border-t border-[var(--color-border)] p-4">
+          <div className="mb-3 flex items-center gap-3">
+            <div className="flex h-9 w-9 items-center justify-center rounded-full bg-[var(--color-surface-light)] text-xs font-bold uppercase text-[var(--color-text-muted)]">
+              {userName.charAt(0)}
+            </div>
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-sm font-medium">{userName}</p>
+              <Badge variant={role === "admin" ? "danger" : "success"} className="mt-0.5">
+                {role === "admin" ? "Admin" : "Guru"}
+              </Badge>
+            </div>
+          </div>
+          <LogoutButton />
+        </div>
+      </aside>
+
+      {/* ── Main ── */}
+      <div className="flex flex-1 flex-col overflow-hidden">
+        {/* Top bar */}
+        <header className="sticky top-0 z-30 flex h-16 items-center gap-4 border-b border-[var(--color-border)] bg-[var(--color-surface)]/80 px-4 backdrop-blur-sm lg:px-8">
+          <button
+            onClick={() => setSidebarOpen(true)}
+            className="rounded-[var(--radius-md)] p-2 text-[var(--color-text-muted)] hover:bg-[var(--color-surface-light)] hover:text-[var(--color-text)] lg:hidden"
+          >
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="h-5 w-5">
+              <path fillRule="evenodd" d="M2 4.75A.75.75 0 0 1 2.75 4h14.5a.75.75 0 0 1 0 1.5H2.75A.75.75 0 0 1 2 4.75ZM2 10a.75.75 0 0 1 .75-.75h14.5a.75.75 0 0 1 0 1.5H2.75A.75.75 0 0 1 2 10Zm0 5.25a.75.75 0 0 1 .75-.75h14.5a.75.75 0 0 1 0 1.5H2.75a.75.75 0 0 1-.75-.75Z" clipRule="evenodd" />
+            </svg>
+          </button>
+          
+          {/* Breadcrumbs */}
+          <nav className="flex items-center text-sm font-medium text-[var(--color-text-muted)]">
+            <Link href={`/${role}`} className="hover:text-[var(--color-primary-light)] transition-colors">
+              Dashboard
+            </Link>
+            {pathname !== `/${role}` && pathname.split("/").filter(Boolean).map((segment, idx, arr) => {
+              if (idx === 0 && (segment === "admin" || segment === "teacher")) return null; // Skip root role in breadcrumbs
+
+              const href = `/${arr.slice(0, idx + 1).join("/")}`;
+              const isLast = idx === arr.length - 1;
+              const formattedSegment = segment.replace(/-/g, " ").replace(/\b\w/g, l => l.toUpperCase());
+
+              // Skip UUIDs in breadcrumbs to make it cleaner
+              const isUUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(segment);
+              if (isUUID) {
+                return (
+                  <React.Fragment key={href}>
+                    <span className="mx-2 text-[var(--color-border)]">/</span>
+                    <span className={isLast ? "text-[var(--color-text)] font-semibold truncate max-w-[100px]" : "truncate max-w-[100px]"}>
+                      {segment.slice(0, 8)}...
+                    </span>
+                  </React.Fragment>
+                );
+              }
+
+              return (
+                <React.Fragment key={href}>
+                  <span className="mx-2 text-[var(--color-border)]">/</span>
+                  {isLast ? (
+                    <span className="text-[var(--color-text)] font-semibold">{formattedSegment}</span>
+                  ) : (
+                    <Link href={href} className="hover:text-[var(--color-primary-light)] transition-colors">
+                      {formattedSegment}
+                    </Link>
+                  )}
+                </React.Fragment>
+              );
+            })}
+          </nav>
+
+          {/* Spacer + Theme Toggle */}
+          <div className="ml-auto">
+            <ThemeToggle />
+          </div>
+        </header>
+
+        {/* Content */}
+        <main className="flex-1 overflow-y-auto px-4 py-6 lg:px-8 lg:py-8">
+          {children}
+        </main>
+      </div>
+    </div>
+  );
+}

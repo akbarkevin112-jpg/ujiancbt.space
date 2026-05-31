@@ -1,0 +1,139 @@
+// Tipe data inti untuk Portal Ujian CBT
+// Disesuaikan dengan enum PostgreSQL di Supabase schema
+
+// === ENUMS ===
+
+export type UserRole = "admin" | "teacher";
+
+export type ExamType = "internal" | "external";
+
+export type StudentStatus =
+  | "login"
+  | "in_progress"
+  | "submitted"
+  | "time_expired"
+  | "exit_verified";
+
+export type QuestionType = "pilihan_ganda" | "ganda_kompleks" | "essay" | "benar_salah" | "isian_singkat" | "menjodohkan";
+
+// === ENTITAS DATABASE ===
+
+export interface Profile {
+  id: string;
+  role: UserRole;
+  full_name: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface Exam {
+  id: string;
+  created_by: string | null;
+  mapel: string;
+  token: string;
+  tipe_ujian: ExamType;
+  link_eksternal: string | null;
+  waktu_mulai: string;
+  waktu_selesai: string;
+  durasi_minimal_tombol_selesai: number; // menit
+  exit_code: string;
+  proctor_pin?: string;
+  allowed_extensions?: string[]; // Array of extension IDs
+  acak_soal: boolean;
+  acak_opsi: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface Question {
+  id: string;
+  exam_id: string;
+  jenis_soal: QuestionType;
+  teks_soal: string;
+  gambar: string | null;
+  bobot: number;
+  order_num: number;
+  allowed_extensions?: string[] | null; // null = inherit from exam, [] = none, [...] = specific
+  terikat_sebelumnya: boolean;
+  created_at: string;
+}
+
+export interface Option {
+  id: string;
+  question_id: string;
+  teks_pilihan: string;
+  is_correct: boolean;
+  created_at: string;
+}
+
+export interface StudentSession {
+  id: string;
+  exam_id: string;
+  nama: string;
+  kelas: string;
+  waktu_login: string;
+  waktu_selesai_pengerjaan: string | null;
+  status: StudentStatus;
+  score: number | null;
+}
+
+export interface StudentAnswer {
+  id: string;
+  session_id: string;
+  question_id: string;
+  option_id: string | null;
+  jawaban_teks: string | null;
+  jawaban_json: any /* eslint-disable-line @typescript-eslint/no-explicit-any */ | null;
+  nilai_diperoleh: number | null;
+  is_doubt: boolean;
+  waktu_dijawab: string;
+}
+
+// === TIPE TURUNAN (Safe for client) ===
+
+/** Option tanpa kunci jawaban — aman dikirim ke browser siswa */
+export type SafeOption = Omit<Option, "is_correct">;
+
+/** Exam tanpa data sensitif — aman dikirim ke browser siswa */
+export type SafeExam = Omit<Exam, "exit_code" | "token">;
+
+/** Soal lengkap dengan opsi (tanpa kunci) untuk tampilan CBT */
+export interface ExamQuestion extends Question {
+  options: SafeOption[];
+}
+
+/** Soal lengkap dengan opsi (beserta kunci) untuk tampilan Admin/Guru */
+export interface FullExamQuestion extends Question {
+  options: Option[];
+}
+
+// === TIPE PAYLOAD UJIAN (untuk halaman CBT siswa) ===
+
+/** Payload ujian lengkap yang aman dikirim ke browser siswa */
+export interface ExamPayload {
+  session: {
+    id: string;
+    nama: string;
+    kelas: string;
+    status: StudentStatus;
+  };
+  exam: {
+    id: string;
+    mapel: string;
+    waktu_mulai: string;
+    waktu_selesai: string;
+    durasi_minimal_tombol_selesai: number;
+    tipe_ujian: ExamType;
+    link_eksternal?: string | null;
+    allowed_extensions?: string[];
+    acak_soal: boolean;
+    acak_opsi: boolean;
+  };
+  questions: ExamQuestion[];
+  /** Jawaban yang sudah disimpan sebelumnya: question_id -> jawaban (bisa string, array, dll) */
+  savedAnswers: Record<string, any /* eslint-disable-line @typescript-eslint/no-explicit-any */>;
+  /** Set question_id yang ditandai ragu-ragu */
+  doubtedQuestions: string[];
+  /** Waktu server saat payload di-generate (ISO string) */
+  serverTime: string;
+}

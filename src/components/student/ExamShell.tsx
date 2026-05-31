@@ -1,0 +1,420 @@
+"use client";
+
+import { useState, useCallback } from "react";
+import { useRouter } from "next/navigation";
+import type { ExamPayload } from "@/types";
+import { saveAnswer, toggleDoubt, submitExam, reportInfraction } from "@/app/(student)/exam/[sessionId]/actions";
+import ExamTimer from "@/components/student/ExamTimer";
+import QuestionNav from "@/components/student/QuestionNav";
+import QuestionPanel from "@/components/student/QuestionPanel";
+import CbtLayout from '@/components/layout/cbt-layout';
+import Button from '@/components/ui/button';
+import ExtensionToolbar from "@/components/student/ExtensionToolbar";
+import ExtensionPanel from "@/components/student/ExtensionPanel";
+import AntiCheatGuard from "@/components/student/AntiCheatGuard";
+import WaitingRoom from "@/components/student/WaitingRoom";
+
+interface ExamShellProps {
+  payload: ExamPayload;
+}
+
+export default function ExamShell({ payload }: ExamShellProps) {
+  const router = useRouter();
+  const { session, exam, questions, savedAnswers, doubtedQuestions, serverTime } = payload;
+
+  const [isWaiting, setIsWaiting] = useState(() => {
+    const serverNow = new Date(serverTime).getTime();
+    const startTime = new Date(exam.waktu_mulai).getTime();
+    return serverNow < startTime;
+  });
+
+  const [currentIndex, setCurrentIndex] = useState(0);
+  const [answers, setAnswers] = useState<Record<string, any /* eslint-disable-line @typescript-eslint/no-explicit-any */>>(savedAnswers);
+  const [doubts, setDoubts] = useState<Set<string>>(new Set(doubtedQuestions));
+  const [canSubmit, setCanSubmit] = useState(false);
+  const [showConfirm, setShowConfirm] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isTimeUp, setIsTimeUp] = useState(false);
+  const [alertMessage, setAlertMessage] = useState<string | null>(null);
+
+  const [openExtensions, setOpenExtensions] = useState<string[]>([]);
+  const [activeZIndex, setActiveZIndex] = useState(100);
+
+  const questionIds = questions.map((q) => q.id);
+  const currentQuestion = questions[currentIndex];
+  const answeredSet = new Set(Object.keys(answers));
+
+  const currentQuestionExts = currentQuestion?.allowed_extensions === null || currentQuestion?.allowed_extensions === undefined
+    ? exam.allowed_extensions || []
+    : currentQuestion.allowed_extensions || [];
+
+  // === Handlers ===
+
+  const handleAnswerChange = useCallback(
+    async (value: any /* eslint-disable-line @typescript-eslint/no-explicit-any */) => {
+      const qId = questions[currentIndex]?.id;
+      if (!qId) return;
+      
+      const qType = questions[currentIndex]?.jenis_soal || "pilihan_ganda";
+      
+      setAnswers((prev) => {
+        const newAnswers = { ...prev };
+        
+        // Cek jika kosong
+        const isEmpty = 
+          value === null || 
+          (Array.isArray(value) && value.length === 0) || 
+          (typeof value === "string" && value.trim() === "");
+
+        if (isEmpty) {
+          delete newAnswers[qId];
+        } else {
+          newAnswers[qId] = value;
+        }
+        
+        return newAnswers;
+      });
+
+      // Buat payload
+      const payload: any /* eslint-disable-line @typescript-eslint/no-explicit-any */ = { type: qType };
+      if (qType === "pilihan_ganda" || qType === "benar_salah") payload.option_id = value;
+      else if (qType === "ganda_kompleks" || qType === "menjodohkan") payload.jawaban_json = value;
+      else if (qType === "essay" || qType === "isian_singkat") payload.jawaban_teks = value;
+
+      // Auto-save di background
+      await saveAnswer(session.id, qId, payload);
+    },
+    [currentIndex, questions, session.id]
+  );
+
+  const handleToggleDoubt = useCallback(async () => {
+    const qId = questions[currentIndex]?.id;
+    if (!qId) return;
+    const newIsDoubted = !doubts.has(qId);
+    setDoubts((prev) => {
+      const next = new Set(prev);
+      if (newIsDoubted) {
+        next.add(qId);
+      } else {
+        next.delete(qId);
+      }
+      return next;
+    });
+    await toggleDoubt(session.id, qId, newIsDoubted);
+  }, [currentIndex, questions, session.id, doubts]);
+
+  const handleTimeUp = useCallback(async () => {
+    setIsSubmitting(true);
+    setIsTimeUp(true);
+    setShowConfirm(false);
+    const res = await submitExam(session.id, "time_expired");
+    if (res.redirect) {
+      router.push(res.redirect);
+    }
+  }, [session.id, router]);
+
+  const handleSubmit = useCallback(async () => {
+    setIsSubmitting(true);
+    const res = await submitExam(session.id, "submitted");
+    if (res.error) {
+      setAlertMessage(res.error);
+      setIsSubmitting(false);
+      setShowConfirm(false);
+      return;
+    }
+    if (res.redirect) {
+      router.push(res.redirect);
+    }
+  }, [session.id, router]);
+
+  const handleCanSubmitChange = useCallback((value: boolean) => {
+    setCanSubmit(value);
+  }, []);
+
+  const toggleExtension = useCallback((id: string) => {
+    setOpenExtensions((prev) =>
+      prev.includes(id) ? prev.filter((e) => e !== id) : [...prev, id]
+    );
+    setActiveZIndex((z) => z + 1);
+  }, []);
+
+  const bringToFront = useCallback(() => {
+    setActiveZIndex((z) => z + 1);
+  }, []);
+
+  const QUOTES = [
+    "“Pendidikan adalah senjata paling mematikan di dunia, karena dengan pendidikan, Anda dapat mengubah dunia.” — Nelson Mandela",
+    "“Hiduplah seolah engkau mati besok. Belajarlah seolah engkau hidup selamanya.” — Mahatma Gandhi",
+    "“Pendidikan bukanlah proses mengisi wadah yang kosong. Pendidikan adalah proses menyalakan api pikiran.” — W.B. Yeats",
+    "“Jangan pernah berhenti belajar, karena hidup tak pernah berhenti mengajarkan.” — Kirill Korshikov",
+    "“Investasi dalam pengetahuan selalu membayar bunga terbaik.” — Benjamin Franklin",
+  ];
+  const [quote] = useState(() => QUOTES[Math.floor(Math.random() * QUOTES.length)]);
+
+  const handleInfraction = useCallback(async () => {
+    // Jalankan action di background secara asinkron tanpa menunggu
+    reportInfraction(session.id).catch((err) => console.error("Gagal lapor:", err));
+  }, [session.id]);
+
+  if (isWaiting) {
+    return (
+      <WaitingRoom 
+        mapel={exam.mapel}
+        waktuMulai={exam.waktu_mulai}
+        serverTime={serverTime}
+        studentName={session.nama}
+        onStart={() => setIsWaiting(false)}
+      />
+    );
+  }
+
+  if (exam.tipe_ujian === "external") {
+    return (
+      <AntiCheatGuard onInfraction={handleInfraction} examId={exam.id}>
+        <CbtLayout
+          subjectName={exam.mapel}
+          timer={
+            <ExamTimer
+              waktuSelesai={exam.waktu_selesai}
+              serverTime={serverTime}
+              durasiMinimal={exam.durasi_minimal_tombol_selesai}
+              waktuMulai={exam.waktu_mulai}
+              onTimeUp={handleTimeUp}
+              onCanSubmit={handleCanSubmitChange}
+            />
+          }
+          submitButton={
+            canSubmit ? (
+              <Button
+                variant="primary"
+                size="sm"
+                onClick={() => setShowConfirm(true)}
+                disabled={isSubmitting}
+                className="!bg-emerald-600 hover:!bg-emerald-500"
+              >
+                Akhiri Ujian
+              </Button>
+            ) : null
+          }
+          navigation={
+            <div className="flex h-full flex-col rounded-[var(--radius-xl)] border border-[var(--color-border)] bg-[var(--color-surface-light)] p-5 text-center">
+              <h3 className="mb-4 text-sm font-bold text-[var(--color-primary-light)]">Motivasi Hari Ini</h3>
+              <p className="text-sm italic text-[var(--color-text-muted)] leading-relaxed flex-1">
+                {quote}
+              </p>
+              
+              <div className="mt-8 pt-6 border-t border-[var(--color-border)] text-left">
+                <p className="text-xs text-[var(--color-text-muted)] mb-3">
+                  <strong>Penting:</strong><br/>
+                  Soal ujian berada di dalam Formulir/Platform Eksternal di area utama.
+                  <br/><br/>
+                  Pastikan Anda juga menekan tombol <strong className="text-emerald-400">Submit/Kirim</strong> di formulir soal tersebut terlebih dahulu, baru menekan tombol <strong>Akhiri Ujian</strong> pada bagian atas layar ini.
+                </p>
+              </div>
+            </div>
+          }
+        >
+          <div className="flex h-full min-h-[75vh] w-full flex-col overflow-hidden rounded-[var(--radius-xl)] border border-[var(--color-border)] bg-white">
+            {exam.link_eksternal ? (
+              <iframe
+                src={exam.link_eksternal}
+                className="h-full w-full flex-1 border-0"
+                allow="autoplay; fullscreen; microphone; camera"
+                title="External Exam Form"
+              />
+            ) : (
+              <div className="flex flex-1 items-center justify-center p-8 text-center text-black">
+                Link eksternal belum dikonfigurasi.
+              </div>
+            )}
+          </div>
+        </CbtLayout>
+
+        {/* Confirm Submit Modal for External */}
+        {showConfirm && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm">
+            <div className="w-full max-w-md rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface-light)] p-6 shadow-2xl">
+              <h2 className="text-lg font-bold">Akhiri Ujian Ini?</h2>
+              <p className="mt-2 text-sm text-[var(--color-text-muted)]">
+                Sekali lagi, pastikan Anda sudah menekan tombol <strong className="text-emerald-400">Kirim/Submit</strong> pada halaman soal (formulir) sebelum mengakhiri sesi portal ini.
+              </p>
+              <div className="mt-6 flex items-center justify-end gap-3">
+                <Button variant="secondary" size="sm" onClick={() => setShowConfirm(false)} disabled={isSubmitting}>Batal</Button>
+                <Button size="sm" onClick={handleSubmit} disabled={isSubmitting} loading={isSubmitting} className="!bg-emerald-600 hover:!bg-emerald-500">
+                  {isSubmitting ? "Menyelesaikan..." : "Ya, Akhiri Ujian"}
+                </Button>
+              </div>
+            </div>
+          </div>
+        )}
+      </AntiCheatGuard>
+    );
+  }
+
+  return (
+    <AntiCheatGuard onInfraction={handleInfraction} examId={exam.id}>
+      <CbtLayout
+        subjectName={exam.mapel}
+        timer={
+          <ExamTimer
+            waktuSelesai={exam.waktu_selesai}
+            serverTime={serverTime}
+            durasiMinimal={exam.durasi_minimal_tombol_selesai}
+            waktuMulai={exam.waktu_mulai}
+            onTimeUp={handleTimeUp}
+            onCanSubmit={handleCanSubmitChange}
+          />
+        }
+        submitButton={
+          canSubmit ? (
+            <Button
+              variant="primary"
+              size="sm"
+              onClick={() => {
+                if (exam.tipe_ujian === "internal" && answeredSet.size < questions.length) {
+                  setAlertMessage(`Peringatan: Anda baru menjawab ${answeredSet.size} dari ${questions.length} soal. Wajib mengisi seluruh soal sebelum mengumpulkan ujian.`);
+                  return;
+                }
+                setShowConfirm(true);
+              }}
+              disabled={isSubmitting}
+              className="!bg-emerald-600 hover:!bg-emerald-500"
+            >
+              Kumpulkan
+            </Button>
+          ) : null
+        }
+        navigation={
+          <div className="flex flex-col gap-4">
+            <div className="rounded-[var(--radius-xl)] border border-[var(--color-border)] bg-[var(--color-surface-light)] p-3 lg:p-4">
+              <h3 className="mb-3 text-sm font-bold">Navigasi Soal</h3>
+              <QuestionNav
+                totalQuestions={questions.length}
+                currentIndex={currentIndex}
+                answeredSet={answeredSet}
+                doubtSet={doubts}
+                questionIds={questionIds}
+                onNavigate={setCurrentIndex}
+              />
+            </div>
+
+            {currentQuestionExts.length > 0 && (
+              <ExtensionToolbar
+                allowedExtensionIds={currentQuestionExts}
+                openExtensionIds={openExtensions}
+                onToggleExtension={toggleExtension}
+              />
+            )}
+          </div>
+        }
+      >
+        {currentQuestion ? (
+          <QuestionPanel
+            question={currentQuestion}
+            questionIndex={currentIndex}
+            totalQuestions={questions.length}
+            currentAnswer={answers[currentQuestion.id] ?? null}
+            isDoubted={doubts.has(currentQuestion.id)}
+            onAnswerChange={handleAnswerChange}
+            onToggleDoubt={handleToggleDoubt}
+            onPrev={() => setCurrentIndex((i) => Math.max(0, i - 1))}
+            onNext={() => setCurrentIndex((i) => Math.min(questions.length - 1, i + 1))}
+          />
+        ) : (
+          <div className="flex h-full min-h-[50vh] items-center justify-center p-8 text-center text-[var(--color-text-muted)]">
+            Soal belum tersedia untuk ujian ini.
+          </div>
+        )}
+      </CbtLayout>
+
+      {/* Confirm Submit Modal */}
+      {showConfirm && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm">
+          <div className="w-full max-w-md rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface-light)] p-6 shadow-2xl">
+            <h2 className="text-lg font-bold">Kumpulkan Ujian?</h2>
+            <p className="mt-2 text-sm text-[var(--color-text-muted)]">
+              Anda telah menjawab <strong className="text-emerald-400">{answeredSet.size}</strong> dari{" "}
+              <strong>{questions.length}</strong> soal.
+              {questions.length - answeredSet.size > 0 && (
+                <span className="text-amber-400">
+                  {" "}
+                  {questions.length - answeredSet.size} soal belum dijawab.
+                </span>
+              )}
+            </p>
+            <p className="mt-1 text-sm text-red-400">
+              Setelah dikumpulkan, Anda tidak bisa mengubah jawaban.
+            </p>
+            <div className="mt-6 flex items-center justify-end gap-3">
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => setShowConfirm(false)}
+                disabled={isSubmitting}
+              >
+                Batal
+              </Button>
+              <Button
+                size="sm"
+                onClick={handleSubmit}
+                disabled={isSubmitting}
+                loading={isSubmitting}
+                className="!bg-emerald-600 hover:!bg-emerald-500"
+              >
+                {isSubmitting ? "Mengumpulkan..." : "Ya, Kumpulkan"}
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Alert Modal */}
+      {alertMessage && (
+        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm">
+          <div className="w-full max-w-md rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface-light)] p-6 shadow-2xl">
+            <h2 className="text-lg font-bold text-amber-400 flex items-center gap-2">
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" className="w-5 h-5">
+                <path fillRule="evenodd" d="M9.401 3.003c1.155-2 4.043-2 5.197 0l7.355 12.748c1.154 2-.29 4.5-2.599 4.5H4.645c-2.309 0-3.752-2.5-2.598-4.5L9.4 3.003ZM12 8.25a.75.75 0 0 1 .75.75v3.75a.75.75 0 0 1-1.5 0V9a.75.75 0 0 1 .75-.75Zm0 8.25a.75.75 0 1 0 0-1.5.75.75 0 0 0 0 1.5Z" clipRule="evenodd" />
+              </svg>
+              Perhatian
+            </h2>
+            <p className="mt-3 text-sm text-[var(--color-text)]">
+              {alertMessage}
+            </p>
+            <div className="mt-6 flex items-center justify-end">
+              <Button size="sm" onClick={() => setAlertMessage(null)}>Mengerti</Button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Auto-Submit Time Up Overlay */}
+      {isTimeUp && (
+        <div className="fixed inset-0 z-[10000] flex flex-col items-center justify-center bg-black/95 backdrop-blur-3xl px-4 text-center">
+          <div className="flex h-20 w-20 items-center justify-center rounded-full bg-emerald-500/20 text-emerald-500 mb-8 animate-pulse">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" className="w-10 h-10">
+              <path fillRule="evenodd" d="M12 2.25c-5.385 0-9.75 4.365-9.75 9.75s4.365 9.75 9.75 9.75 9.75-4.365 9.75-9.75S17.385 2.25 12 2.25zM12.75 6a.75.75 0 00-1.5 0v6c0 .414.336.75.75.75h4.5a.75.75 0 000-1.5h-3.75V6z" clipRule="evenodd" />
+            </svg>
+          </div>
+          <h1 className="text-3xl md:text-5xl font-black tracking-tight text-white mb-4">
+            WAKTU UJIAN HABIS
+          </h1>
+          <p className="text-lg text-emerald-200/80 max-w-2xl leading-relaxed">
+            Sistem sedang mengumpulkan lembar jawaban Anda secara otomatis. Harap tunggu sebentar...
+          </p>
+        </div>
+      )}
+
+      {/* Extension Panels */}
+      {openExtensions.map((extId) => (
+        <ExtensionPanel
+          key={extId}
+          extensionId={extId}
+          onClose={() => toggleExtension(extId)}
+          zIndex={activeZIndex}
+          onFocus={bringToFront}
+        />
+      ))}
+    </AntiCheatGuard>
+  );
+}

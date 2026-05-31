@@ -1,0 +1,112 @@
+"use client";
+
+import { useState } from "react";
+import Button from "@/components/ui/button";
+import { useRouter } from "next/navigation";
+
+export default function SebQuitPage() {
+  const [code, setCode] = useState("");
+  const [error, setError] = useState("");
+  const [isLoading, setIsLoading] = useState(false);
+  const router = useRouter();
+
+  const handleVerify = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!code.trim()) {
+      setError("Kode tidak boleh kosong.");
+      return;
+    }
+
+    setIsLoading(true);
+    setError("");
+
+    try {
+      const res = await fetch("/api/seb/verify-quit", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ code: code.trim() }),
+      });
+
+      const data = await res.json();
+
+      if (!res.ok) {
+        throw new Error(data.error || "Gagal memverifikasi kode");
+      }
+
+      // Berhasil! Arahkan browser ke quitURL SEB
+      // Kita gunakan window.location.href agar SEB menangkap navigasi ini
+      window.location.href = "/api/seb/quit-trigger";
+    } catch (err: any /* eslint-disable-line @typescript-eslint/no-explicit-any */) {
+      setError(err.message);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  return (
+    <div className="flex min-h-screen items-center justify-center bg-[#0a0a0a] p-4 text-white">
+      <div className="w-full max-w-md rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] p-8 shadow-2xl">
+        <div className="mb-8 text-center">
+          <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-red-500/10">
+            <svg
+              className="h-8 w-8 text-red-500"
+              fill="none"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+            >
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth={2}
+                d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"
+              />
+            </svg>
+          </div>
+          <h1 className="text-2xl font-bold">Keluar dari Ujian</h1>
+          <p className="mt-2 text-sm text-[var(--color-text-muted)]">
+            Minta kode keluar kepada pengawas ujian. Kode ini bersifat sekali pakai dan akan langsung hangus.
+          </p>
+        </div>
+
+        <form onSubmit={handleVerify} className="space-y-6">
+          <div>
+            <label className="mb-2 block text-sm font-medium">
+              Kode Keluar (One-Time Code)
+            </label>
+            <input
+              type="text"
+              value={code}
+              onChange={(e) => setCode(e.target.value)}
+              className="w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-surface-light)] px-4 py-3 text-center text-xl font-bold tracking-widest text-white outline-none transition-colors focus:border-blue-500 focus:ring-1 focus:ring-blue-500"
+              placeholder="XXXXXX"
+              maxLength={10}
+              disabled={isLoading}
+            />
+            {error && <p className="mt-2 text-sm text-red-400">{error}</p>}
+          </div>
+
+          <Button
+            type="submit"
+            className="w-full py-3"
+            disabled={isLoading || !code.trim()}
+            loading={isLoading}
+          >
+            Verifikasi & Keluar
+          </Button>
+        </form>
+
+        <div className="mt-6 text-center">
+          <button
+            type="button"
+            onClick={() => router.back()}
+            className="text-sm text-[var(--color-text-muted)] hover:text-white"
+          >
+            &larr; Kembali
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
