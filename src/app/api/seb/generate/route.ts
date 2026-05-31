@@ -7,7 +7,7 @@ export async function GET(request: Request) {
   
   // Gunakan origin dari request agar selalu akurat dengan domain saat ini
   const baseUrl = new URL(request.url).origin;
-  const startURL = `${baseUrl}/login`;
+  const startURL = `${baseUrl}/exam`;
   const quitURL = `${baseUrl}/api/seb/quit-trigger`;
 
   const sebXml = `<?xml version="1.0" encoding="UTF-8"?>
