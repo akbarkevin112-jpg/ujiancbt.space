@@ -8,10 +8,11 @@ Aplikasi ini didesain secara khusus untuk memenuhi berbagai kebutuhan evaluasi d
 
 ## ✨ Fitur Unggulan
 
-### 🛡️ Sistem Keamanan Anti-Curang (Anti-Cheat Guard)
-- **Kunci Layar Penuh (Fullscreen Lock)**: Siswa diwajibkan untuk melaksanakan ujian dalam mode layar penuh. Jika siswa keluar dari layar penuh, menekan `Alt+Tab`, atau berpindah aplikasi, ujian akan otomatis **terkunci**.
-- **Blokir Jalan Pintas (Shortcut Blocking)**: Fitur pelarangan untuk penggunaan tombol `Klik Kanan (Context Menu)`, `Copy-Paste`, `Print Screen`, `F12`, dan `Ctrl+Shift+I` untuk inspeksi elemen web.
-- **PIN Pengawas**: Jika ujian siswa terkunci karena indikasi kecurangan, hanya pengawas (Guru/Admin) yang dapat membukanya kembali menggunakan Kode Pengawas rahasia (PIN).
+### 🛡️ Sistem Keamanan Lapis Ganda (Anti-Cheat & SEB)
+- **Safe Exam Browser (SEB) Terintegrasi**: Konfigurasi ketat otomatis (*block task manager, right-click, dev tools, dll*) khusus untuk portal ini. Ujian hanya bisa ditutup menggunakan **Kode Keluar Sekali Pakai (One-Time Quit Code)** yang dikelola oleh Pengawas/Admin.
+- **Kunci Layar Penuh (Fullscreen Lock)** (Akses Web Reguler): Jika tidak menggunakan SEB, ujian tetap mewajibkan mode layar penuh. Keluar dari layar penuh, menekan `Alt+Tab`, atau berpindah aplikasi akan membuat ujian otomatis terkunci.
+- **Blokir Jalan Pintas (Shortcut Blocking)**: Fitur pelarangan untuk penggunaan tombol `Klik Kanan (Context Menu)`, `Copy-Paste`, `Print Screen`, `F12`, dan `Ctrl+Shift+I`.
+- **PIN Pengawas**: Jika ujian terkunci karena indikasi kecurangan, hanya pengawas yang dapat membukanya kembali menggunakan Kode Pengawas (PIN).
 
 ### 🏦 Manajemen Bank Soal Terpusat
 - **Bank Soal Universal**: Admin dapat mengunggah dan mengelola bank soal secara terpusat.
@@ -78,6 +79,7 @@ Sistem ini sangat bergantung pada **Supabase** untuk fungsi *Backend* (Database 
 Buat *file* bernama `.env.local` di *root* direktori proyek, lalu masukkan kunci Supabase Anda:
 
 ```env
+NEXT_PUBLIC_BASE_URL=https://ujiancbt.space
 NEXT_PUBLIC_SUPABASE_URL=https://[PROJECT_ID].supabase.co
 NEXT_PUBLIC_SUPABASE_ANON_KEY=ey...
 SUPABASE_SERVICE_ROLE_KEY=ey...
