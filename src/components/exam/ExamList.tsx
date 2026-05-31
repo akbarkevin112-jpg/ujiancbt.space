@@ -110,8 +110,8 @@ export default function ExamList({ exams, basePath }: ExamListProps) {
                       <span className="rounded-[var(--radius-sm)] border border-[var(--color-border)] bg-[var(--color-surface)] px-1.5 py-0.5 font-mono text-xs" title="Token Masuk">
                         <span className="text-[var(--color-text-muted)] mr-1">Masuk:</span>{exam.token}
                       </span>
-                      <span className="rounded-[var(--radius-sm)] border border-red-500/20 bg-red-500/10 px-1.5 py-0.5 font-mono text-xs text-red-400" title="Kode Keluar">
-                        <span className="text-red-400/70 mr-1">Keluar:</span>{exam.exit_code}
+                      <span className="rounded-[var(--radius-sm)] border border-amber-500/20 bg-amber-500/10 px-1.5 py-0.5 font-mono text-xs text-amber-500" title="Kode Pengawas">
+                        <span className="text-amber-500/70 mr-1">Pengawas:</span>{exam.proctor_pin || "-"}
                       </span>
                     </div>
                   </div>

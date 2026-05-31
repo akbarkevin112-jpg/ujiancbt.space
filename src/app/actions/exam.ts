@@ -95,7 +95,6 @@ export async function cloneBankSoal(bankExamId: string): Promise<ActionResponse>
     waktu_mulai: now.toISOString(),
     waktu_selesai: endTime.toISOString(),
     durasi_minimal_tombol_selesai: 0,
-    exit_code: 'SELESAI',
     proctor_pin: '123456',
     created_by: session.user.id
   }).select().single();
@@ -170,7 +169,6 @@ export async function createExam(
     durasi_minimal_tombol_selesai: Number(
       formData.get("durasi_minimal_tombol_selesai")
     ),
-    exit_code: formData.get("exit_code"),
     proctor_pin: formData.get("proctor_pin"),
     token: formData.get("token"), // Note: we need to handle token separately as it's not in examConfigSchema directly, wait actually it should be.
     allowed_extensions: formData.getAll("allowed_extensions"),
@@ -232,7 +230,6 @@ export async function updateExam(
     durasi_minimal_tombol_selesai: Number(
       formData.get("durasi_minimal_tombol_selesai")
     ),
-    exit_code: formData.get("exit_code"),
     proctor_pin: formData.get("proctor_pin"),
     token: formData.get("token"),
     allowed_extensions: formData.getAll("allowed_extensions"),

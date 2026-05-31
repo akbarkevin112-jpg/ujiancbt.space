@@ -44,7 +44,6 @@ export const examConfigSchema = z
       .number()
       .int()
       .min(0, "Durasi minimal tidak boleh negatif"),
-    exit_code: z.string().min(1, "Exit code wajib diisi").trim(),
     proctor_pin: z.string().min(1, "Kode pengawas wajib diisi").trim(),
     allowed_extensions: z.array(z.string()).default([]),
     acak_soal: z.boolean().default(false),
@@ -81,13 +80,6 @@ export const examConfigSchema = z
 
 export type ExamConfigInput = z.infer<typeof examConfigSchema>;
 
-// === SKEMA VALIDASI: EXIT CODE ===
-
-export const exitCodeSchema = z.object({
-  exit_code: z.string().min(1, "Kode keluar wajib diisi").trim(),
-});
-
-export type ExitCodeInput = z.infer<typeof exitCodeSchema>;
 
 // === SKEMA VALIDASI: OPSI JAWABAN ===
 

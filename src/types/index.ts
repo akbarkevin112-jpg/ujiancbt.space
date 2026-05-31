@@ -36,7 +36,6 @@ export interface Exam {
   waktu_mulai: string;
   waktu_selesai: string;
   durasi_minimal_tombol_selesai: number; // menit
-  exit_code: string;
   proctor_pin?: string;
   allowed_extensions?: string[]; // Array of extension IDs
   acak_soal: boolean;
@@ -95,7 +94,7 @@ export interface StudentAnswer {
 export type SafeOption = Omit<Option, "is_correct">;
 
 /** Exam tanpa data sensitif — aman dikirim ke browser siswa */
-export type SafeExam = Omit<Exam, "exit_code" | "token">;
+export type SafeExam = Omit<Exam, "token">;
 
 /** Soal lengkap dengan opsi (tanpa kunci) untuk tampilan CBT */
 export interface ExamQuestion extends Question {

@@ -23,7 +23,7 @@ export default function ExamForm({ initialData, basePath }: ExamFormProps) {
   // Form State
   const [tipeUjian, setTipeUjian] = useState<ExamType>(initialData?.tipe_ujian || "internal");
   const [token, setToken] = useState(initialData?.token || "");
-  const [exitCode, setExitCode] = useState(initialData?.exit_code || "");
+
   const [proctorPin, setProctorPin] = useState(initialData?.proctor_pin || "");
   
   // Randomization State
@@ -292,30 +292,6 @@ export default function ExamForm({ initialData, basePath }: ExamFormProps) {
           </div>
         </div>
 
-        {/* Exit Code */}
-        <div className="space-y-2">
-          <label htmlFor="exit_code" className="block text-sm font-medium text-[var(--color-text-muted)]">
-            Exit Code <span className="text-red-400">*</span>
-          </label>
-          <div className="flex gap-2">
-            <input
-              id="exit_code"
-              name="exit_code"
-              value={exitCode}
-              onChange={(e) => setExitCode(e.target.value)}
-              required
-              className="flex-1 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-4 py-2 font-mono text-sm uppercase text-[var(--color-text)] outline-none focus:border-[var(--color-primary-light)] focus:ring-1 focus:ring-[var(--color-primary-light)]"
-            />
-            <button
-              type="button"
-              onClick={() => setExitCode(generateRandomCode())}
-              className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3 text-xs font-semibold hover:bg-[var(--color-border)] transition-colors"
-            >
-              Generate
-            </button>
-          </div>
-          <p className="text-xs text-[var(--color-text-muted)]">Kode untuk menyelesaikan ujian.</p>
-        </div>
 
         {/* Kode Pengawas */}
         <div className="space-y-2">
