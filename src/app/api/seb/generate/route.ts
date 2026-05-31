@@ -46,6 +46,38 @@ export async function GET(request: Request) {
     <false/>
     <key>showTaskBar</key>
     <false/>
+    <key>createNewDesktop</key>
+    <true/>
+    <key>allowSwitchToApplications</key>
+    <false/>
+    <key>enableSwitchUser</key>
+    <false/>
+    <key>enableLockThisComputer</key>
+    <false/>
+    <key>enableChangeAPassword</key>
+    <false/>
+    <key>enableStartTaskManager</key>
+    <false/>
+    <key>enableLogOff</key>
+    <false/>
+    <key>enableShutDown</key>
+    <false/>
+    <key>enableEaseOfAccess</key>
+    <false/>
+    <key>insideSebEnableSwitchUser</key>
+    <false/>
+    <key>insideSebEnableLockThisComputer</key>
+    <false/>
+    <key>insideSebEnableChangeAPassword</key>
+    <false/>
+    <key>insideSebEnableStartTaskManager</key>
+    <false/>
+    <key>insideSebEnableLogOff</key>
+    <false/>
+    <key>insideSebEnableShutDown</key>
+    <false/>
+    <key>insideSebEnableEaseOfAccess</key>
+    <false/>
     <key>allowQuit</key>
     <false/>
     <key>enableEsc</key>
