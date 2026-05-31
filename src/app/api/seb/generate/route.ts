@@ -19,7 +19,7 @@ export async function GET(request: Request) {
     <key>quitURL</key>
     <string>${quitURL}</string>
     <key>browserViewMode</key>
-    <integer>0</integer>
+    <integer>1</integer>
     <key>mainBrowserWindowMode</key>
     <integer>1</integer>
     <key>browserWindowAllowMinimize</key>
@@ -27,6 +27,24 @@ export async function GET(request: Request) {
     <key>browserWindowAllowMaximize</key>
     <false/>
     <key>browserWindowAllowClose</key>
+    <false/>
+    <key>enableAltEsc</key>
+    <false/>
+    <key>enableAltTab</key>
+    <false/>
+    <key>enableAltF4</key>
+    <false/>
+    <key>enableStartMenu</key>
+    <false/>
+    <key>enableRightMouse</key>
+    <false/>
+    <key>enablePrintScreen</key>
+    <false/>
+    <key>enableCtrlEsc</key>
+    <false/>
+    <key>enableAppSwitch</key>
+    <false/>
+    <key>showTaskBar</key>
     <false/>
     <key>allowQuit</key>
     <false/>
