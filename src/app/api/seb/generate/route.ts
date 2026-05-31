@@ -1,11 +1,12 @@
 import { NextResponse } from "next/server";
 
-export async function GET() {
+export async function GET(request: Request) {
   // Dalam kasus aslinya, Anda bisa memverifikasi user (opsional)
   // Tapi untuk config ini, kita asumsikan admin/guru yang mendownload.
   // SEB config ini akan statis per sekolah/portal.
   
-  const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || "https://cbt.sekolahanda.sch.id";
+  // Gunakan origin dari request agar selalu akurat dengan domain saat ini
+  const baseUrl = new URL(request.url).origin;
   const startURL = `${baseUrl}/login`;
   const quitURL = `${baseUrl}/api/seb/quit-trigger`;
 
