@@ -83,34 +83,6 @@ export default async function ExamFinishPage({
             </div>
           )}
 
-          <div className="mt-6 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-4">
-            <p className="text-xs font-semibold uppercase text-[var(--color-text-muted)]">
-              Kode Keluar
-            </p>
-            <p className="mt-2 text-sm text-[var(--color-text-muted)]">
-              Minta kode keluar dari pengawas ujian, lalu masukkan di bawah ini untuk keluar.
-            </p>
-            {exitError && (
-              <div className="mt-3 rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-sm text-red-400">
-                {exitError}
-              </div>
-            )}
-            <form action={`/exam/${sessionId}/verify-exit`} method="POST" className="mt-4 flex gap-2">
-              <input
-                name="exit_code"
-                type="text"
-                required
-                placeholder="Masukkan kode keluar"
-                className="flex-1 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface-light)] px-4 py-2 font-mono font-bold uppercase text-[var(--color-text)] outline-none focus:border-[var(--color-primary-light)] focus:ring-1 focus:ring-[var(--color-primary-light)]"
-              />
-              <button
-                type="submit"
-                className="rounded-lg bg-[var(--color-primary)] px-4 py-2 text-sm font-bold text-white transition-colors hover:bg-[var(--color-primary-light)]"
-              >
-                Verifikasi
-              </button>
-            </form>
-          </div>
 
           <div className="mt-6 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-4">
             <p className="text-xs font-semibold uppercase text-[var(--color-text-muted)]">
