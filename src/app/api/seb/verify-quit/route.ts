@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getServiceRoleClient } from "@/lib/supabase/server";
+import { createServiceClient } from "@/lib/supabase/server";
 
 export async function POST(request: Request) {
   try {
@@ -10,7 +10,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Kode tidak valid" }, { status: 400 });
     }
 
-    const supabase = getServiceRoleClient();
+    const supabase = createServiceClient();
 
     // Cek apakah kode ada dan belum dipakai
     const { data: codeData, error: fetchError } = await supabase
