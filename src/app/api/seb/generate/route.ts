@@ -18,6 +18,16 @@ export async function GET(request: Request) {
     <string>${startURL}</string>
     <key>quitURL</key>
     <string>${quitURL}</string>
+    <key>browserViewMode</key>
+    <integer>0</integer>
+    <key>mainBrowserWindowMode</key>
+    <integer>1</integer>
+    <key>browserWindowAllowMinimize</key>
+    <false/>
+    <key>browserWindowAllowMaximize</key>
+    <false/>
+    <key>browserWindowAllowClose</key>
+    <false/>
     <key>allowQuit</key>
     <false/>
     <key>enableEsc</key>
