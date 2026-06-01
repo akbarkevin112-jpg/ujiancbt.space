@@ -79,11 +79,16 @@ export async function getExamResults(examId: string): Promise<{ data?: ExamResul
   const serviceClient = createServiceClient();
 
   // Ambil semua soal
-  const { data: questions } = await serviceClient
+  const { data: questions, error: questionsError } = await serviceClient
     .from("questions")
     .select("id, order_num, bobot, jenis_soal")
     .eq("exam_id", examId)
     .order("order_num", { ascending: true });
+
+  if (questionsError) {
+    console.error("Gagal mengambil soal hasil ujian:", questionsError);
+    return { error: "Gagal mengambil soal hasil ujian" };
+  }
 
   const scoringQuestions: ScoringQuestion[] = (questions || []).map((q) => ({
     id: q.id,
@@ -93,10 +98,15 @@ export async function getExamResults(examId: string): Promise<{ data?: ExamResul
 
   // Ambil semua opsi
   const questionIds = scoringQuestions.map((q) => q.id);
-  const { data: options } = await serviceClient
+  const { data: options, error: optionsError } = await serviceClient
     .from("options")
     .select("id, question_id, is_correct, teks_pilihan")
     .in("question_id", questionIds.length > 0 ? questionIds : ["__none__"]);
+
+  if (optionsError) {
+    console.error("Gagal mengambil opsi hasil ujian:", optionsError);
+    return { error: "Gagal mengambil opsi hasil ujian" };
+  }
 
   const scoringOptions: ScoringOption[] = (options || []).map((o) => ({
     id: o.id,
@@ -113,21 +123,32 @@ export async function getExamResults(examId: string): Promise<{ data?: ExamResul
   }
 
   // Ambil semua sesi
-  const { data: sessions } = await serviceClient
+  const { data: sessions, error: sessionsError } = await serviceClient
     .from("student_sessions")
     .select("id, nama, kelas, status, waktu_login, waktu_selesai_pengerjaan, score, infraction_count")
     .eq("exam_id", examId)
     .order("nama", { ascending: true });
+
+  if (sessionsError) {
+    console.error("Gagal mengambil sesi hasil ujian:", sessionsError);
+    return { error: "Gagal mengambil sesi hasil ujian" };
+  }
 
   const sessionIds = (sessions || []).map((s) => s.id);
 
   // Ambil semua jawaban
   let allAnswers: any /* eslint-disable-line @typescript-eslint/no-explicit-any */[] = [];
   if (sessionIds.length > 0) {
-    const { data: answers } = await serviceClient
+    const { data: answers, error: answersError } = await serviceClient
       .from("student_answers")
-      .select("session_id, question_id, option_id, jawaban_teks, jawaban_json, nilai_diperoleh, is_doubt")
+      .select("session_id, question_id, option_id, jawaban_teks, jawaban_json, nilai_diperoleh")
       .in("session_id", sessionIds);
+
+    if (answersError) {
+      console.error("Gagal mengambil jawaban hasil ujian:", answersError);
+      return { error: "Gagal mengambil jawaban hasil ujian" };
+    }
+
     allAnswers = answers || [];
   }
 
