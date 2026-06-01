@@ -625,6 +625,18 @@ Tasks:
 
 ### Teacher Registration Phase 3 - Register Server Action
 
+Status eksekusi:
+
+- Schema validasi `teacherRegistrationSchema` ditambahkan di `src/schemas/index.ts`.
+- Server action `registerTeacherAction` ditambahkan di `src/app/(auth)/actions.ts`.
+- Form `/register` sekarang memakai server action dan menampilkan error/success state dari server.
+- Server memaksa `role = teacher` dan `status = pending`; client tidak bisa mengirim role/status.
+- Rate limit registrasi ditambahkan by IP dan email memakai helper Phase 7.
+- Audit event registrasi ditambahkan memakai helper Phase 7.
+- Guard minimal ditambahkan: profile non-active tidak bisa login/akses `/admin` atau `/teacher`.
+- Dokumentasi Phase 3 dibuat di `docs/teacher_registration_phase3.md`.
+- Verifikasi pass: lint, typecheck, test, dan build production.
+
 Tasks:
 
 | ID | Priority | Task | Acceptance Criteria |

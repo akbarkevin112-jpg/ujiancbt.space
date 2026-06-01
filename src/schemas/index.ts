@@ -31,6 +31,53 @@ export const adminLoginSchema = z.object({
 
 export type AdminLoginInput = z.infer<typeof adminLoginSchema>;
 
+// === SKEMA VALIDASI: REGISTRASI GURU ===
+
+export const teacherRegistrationSchema = z
+  .object({
+    full_name: z
+      .string()
+      .min(2, "Nama lengkap minimal 2 karakter")
+      .max(100, "Nama lengkap maksimal 100 karakter")
+      .trim(),
+    email: z
+      .string()
+      .email("Format email tidak valid")
+      .max(254, "Email terlalu panjang")
+      .trim()
+      .toLowerCase(),
+    phone: z
+      .string()
+      .min(8, "Nomor kontak minimal 8 karakter")
+      .max(30, "Nomor kontak maksimal 30 karakter")
+      .trim()
+      .regex(/^[0-9+\-\s().]+$/, "Nomor kontak hanya boleh berisi angka dan simbol kontak umum"),
+    institution: z
+      .string()
+      .min(2, "Sekolah / instansi minimal 2 karakter")
+      .max(120, "Sekolah / instansi maksimal 120 karakter")
+      .trim(),
+    subject: z
+      .string()
+      .min(2, "Mapel / bidang minimal 2 karakter")
+      .max(80, "Mapel / bidang maksimal 80 karakter")
+      .trim(),
+    password: z
+      .string()
+      .min(8, "Password minimal 8 karakter")
+      .max(72, "Password maksimal 72 karakter"),
+    confirm_password: z.string(),
+    agreement: z.literal("on", {
+      error: "Persetujuan wajib dicentang",
+    }),
+  })
+  .refine((data) => data.password === data.confirm_password, {
+    message: "Konfirmasi password tidak sama",
+    path: ["confirm_password"],
+  });
+
+export type TeacherRegistrationInput = z.infer<typeof teacherRegistrationSchema>;
+
 // === SKEMA VALIDASI: KONFIGURASI UJIAN ===
 
 export const examConfigSchema = z

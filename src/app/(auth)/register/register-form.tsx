@@ -1,29 +1,28 @@
 "use client";
 
-import { useState } from "react";
+import { useActionState } from "react";
 import Link from "next/link";
+import {
+  registerTeacherAction,
+  type AuthActionResult,
+} from "@/app/(auth)/actions";
 
 export default function RegisterTeacherForm() {
-  const [isSubmitted, setIsSubmitted] = useState(false);
+  const [state, formAction, isPending] = useActionState<
+    AuthActionResult,
+    FormData
+  >(registerTeacherAction, {});
 
-  if (isSubmitted) {
+  if (state.success) {
     return (
       <div className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 p-5">
         <p className="text-sm font-semibold text-emerald-300">
-          Form registrasi sudah siap untuk alur approval.
+          Pengajuan registrasi berhasil dikirim.
         </p>
         <p className="mt-2 text-sm leading-relaxed text-[var(--color-text-muted)]">
-          Pada Phase 3, data ini akan dikirim ke server untuk membuat akun guru
-          berstatus pending dan menunggu persetujuan admin.
+          {state.success}
         </p>
         <div className="mt-5 flex flex-col gap-3 sm:flex-row">
-          <button
-            type="button"
-            onClick={() => setIsSubmitted(false)}
-            className="rounded-lg border border-[var(--color-border)] px-4 py-2.5 text-sm font-semibold text-[var(--color-text)] transition-colors hover:bg-[var(--color-surface-hover)]"
-          >
-            Isi Lagi
-          </button>
           <Link
             href="/login"
             className="rounded-lg bg-[var(--color-primary)] px-4 py-2.5 text-center text-sm font-semibold text-white transition-colors hover:bg-[var(--color-primary-light)]"
@@ -37,12 +36,15 @@ export default function RegisterTeacherForm() {
 
   return (
     <form
+      action={formAction}
       className="space-y-5"
-      onSubmit={(event) => {
-        event.preventDefault();
-        setIsSubmitted(true);
-      }}
     >
+      {state.error && (
+        <div className="rounded-lg border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-300">
+          {state.error}
+        </div>
+      )}
+
       <div className="grid gap-4 sm:grid-cols-2">
         <div className="space-y-2 sm:col-span-2">
           <label htmlFor="full_name" className="block text-sm font-medium text-[var(--color-text-muted)]">
@@ -170,9 +172,10 @@ export default function RegisterTeacherForm() {
 
       <button
         type="submit"
-        className="w-full rounded-lg bg-[var(--color-primary)] px-4 py-3 text-sm font-semibold text-white transition-colors hover:bg-[var(--color-primary-light)]"
+        disabled={isPending}
+        className="w-full rounded-lg bg-[var(--color-primary)] px-4 py-3 text-sm font-semibold text-white transition-colors hover:bg-[var(--color-primary-light)] disabled:cursor-not-allowed disabled:opacity-50"
       >
-        Ajukan Registrasi Guru
+        {isPending ? "Mengirim pengajuan..." : "Ajukan Registrasi Guru"}
       </button>
     </form>
   );
