@@ -454,7 +454,7 @@ export async function submitExam(
   const questionIds = (questions || []).map((q) => q.id);
   const { data: allOptions } = await supabase
     .from("options")
-    .select("id, question_id, is_correct")
+    .select("id, question_id, is_correct, teks_pilihan")
     .in("question_id", questionIds.length > 0 ? questionIds : ["__none__"]);
 
   // Ambil semua jawaban siswa
@@ -483,6 +483,7 @@ export async function submitExam(
       id: o.id,
       question_id: o.question_id,
       is_correct: o.is_correct,
+      teks_pilihan: o.teks_pilihan,
     })),
     (studentAnswers || []).map((a) => ({
       question_id: a.question_id,

@@ -20,6 +20,7 @@ export interface ScoringOption {
   id: string;
   question_id: string;
   is_correct: boolean;
+  teks_pilihan?: string | null;
 }
 
 export interface ScoringAnswer {
@@ -39,6 +40,151 @@ export interface ScoringResult {
   totalBobot: number;
   earnedBobot: number;
   hasPendingManualGrade: boolean;
+  details: ScoringQuestionResult[];
+}
+
+export interface ScoringQuestionResult {
+  question_id: string;
+  isAnswered: boolean;
+  isCorrect: boolean;
+  earnedBobot: number;
+  maxBobot: number;
+  hasPendingManualGrade: boolean;
+}
+
+function hasAnswerValue(answer: ScoringAnswer | undefined) {
+  if (!answer) return false;
+  if (answer.option_id) return true;
+  if (typeof answer.jawaban_teks === "string" && answer.jawaban_teks.trim().length > 0) return true;
+  if (Array.isArray(answer.jawaban_json)) return answer.jawaban_json.length > 0;
+  if (answer.jawaban_json && typeof answer.jawaban_json === "object") {
+    return Object.keys(answer.jawaban_json).length > 0;
+  }
+  return answer.nilai_diperoleh !== null && answer.nilai_diperoleh !== undefined;
+}
+
+function clampScore(value: number, max: number) {
+  if (!Number.isFinite(value)) return 0;
+  return Math.max(0, Math.min(value, max));
+}
+
+function isFullyCorrect(earnedBobot: number, maxBobot: number) {
+  return maxBobot > 0 && earnedBobot >= maxBobot - 0.000001;
+}
+
+function buildOptionMaps(options: ScoringOption[]) {
+  const correctOptionsMap = new Map<string, string[]>();
+  const allOptionsMap = new Map<string, ScoringOption[]>();
+
+  for (const option of options) {
+    if (option.is_correct) {
+      const correctOptions = correctOptionsMap.get(option.question_id) ?? [];
+      correctOptions.push(option.id);
+      correctOptionsMap.set(option.question_id, correctOptions);
+    }
+
+    const allOptions = allOptionsMap.get(option.question_id) ?? [];
+    allOptions.push(option);
+    allOptionsMap.set(option.question_id, allOptions);
+  }
+
+  return { correctOptionsMap, allOptionsMap };
+}
+
+function getSavedEarnedBobot(answer: ScoringAnswer | undefined, maxBobot: number) {
+  if (answer?.nilai_diperoleh === null || answer?.nilai_diperoleh === undefined) {
+    return null;
+  }
+
+  return clampScore(answer.nilai_diperoleh, maxBobot);
+}
+
+export function evaluateQuestionScore(
+  question: ScoringQuestion,
+  options: ScoringOption[],
+  answer: ScoringAnswer | undefined
+): ScoringQuestionResult {
+  const isAnswered = hasAnswerValue(answer);
+  if (!isAnswered || !answer) {
+    return {
+      question_id: question.id,
+      isAnswered: false,
+      isCorrect: false,
+      earnedBobot: 0,
+      maxBobot: question.bobot,
+      hasPendingManualGrade: false,
+    };
+  }
+
+  if (question.jenis_soal === "essay") {
+    const savedEarnedBobot = getSavedEarnedBobot(answer, question.bobot);
+    return {
+      question_id: question.id,
+      isAnswered: true,
+      isCorrect: savedEarnedBobot !== null && isFullyCorrect(savedEarnedBobot, question.bobot),
+      earnedBobot: savedEarnedBobot ?? 0,
+      maxBobot: question.bobot,
+      hasPendingManualGrade: savedEarnedBobot === null,
+    };
+  }
+
+  const savedEarnedBobot = getSavedEarnedBobot(answer, question.bobot);
+  let earnedBobot = 0;
+
+  if (question.jenis_soal === "pilihan_ganda" || question.jenis_soal === "benar_salah") {
+    const correctIds = options.filter((option) => option.is_correct).map((option) => option.id);
+    if (answer.option_id && correctIds.includes(answer.option_id)) {
+      earnedBobot = question.bobot;
+    }
+  } else if (question.jenis_soal === "ganda_kompleks") {
+    const correctIds = options.filter((option) => option.is_correct).map((option) => option.id);
+    const studentChoices = Array.isArray(answer.jawaban_json) ? answer.jawaban_json : [];
+    const correctSelected = studentChoices.filter((choice) => correctIds.includes(String(choice))).length;
+
+    if (correctSelected > 0 && correctIds.length > 0) {
+      earnedBobot = (correctSelected / correctIds.length) * question.bobot;
+    }
+  } else if (question.jenis_soal === "isian_singkat") {
+    const validAnswers = options
+      .map((option) => option.teks_pilihan?.trim().toLowerCase())
+      .filter(Boolean);
+    const studentText = (answer.jawaban_teks ?? "").trim().toLowerCase();
+
+    if (studentText && validAnswers.includes(studentText)) {
+      earnedBobot = question.bobot;
+    }
+  } else if (question.jenis_soal === "menjodohkan") {
+    const studentPairs =
+      answer.jawaban_json && typeof answer.jawaban_json === "object" && !Array.isArray(answer.jawaban_json)
+        ? (answer.jawaban_json as Record<string, string>)
+        : {};
+    let totalPairs = 0;
+    let correctPairs = 0;
+
+    for (const option of options) {
+      const [left, right] = (option.teks_pilihan ?? "").split("|||");
+      if (!left || right === undefined) continue;
+      totalPairs++;
+      if (studentPairs[left] === right) {
+        correctPairs++;
+      }
+    }
+
+    if (correctPairs > 0 && totalPairs > 0) {
+      earnedBobot = (correctPairs / totalPairs) * question.bobot;
+    }
+  }
+
+  const finalEarnedBobot = savedEarnedBobot !== null ? savedEarnedBobot : clampScore(earnedBobot, question.bobot);
+
+  return {
+    question_id: question.id,
+    isAnswered: true,
+    isCorrect: isFullyCorrect(finalEarnedBobot, question.bobot),
+    earnedBobot: finalEarnedBobot,
+    maxBobot: question.bobot,
+    hasPendingManualGrade: false,
+  };
 }
 
 export function calculateScore(
@@ -55,29 +201,19 @@ export function calculateScore(
       totalBobot: 0,
       earnedBobot: 0,
       hasPendingManualGrade: false,
+      details: [],
     };
   }
 
-  // Bangun lookup opsi
-  const correctOptionsMap = new Map<string, string[]>();
-  const allOptionsMap = new Map<string, ScoringOption[]>();
-  for (const opt of options) {
-    if (opt.is_correct) {
-      const arr = correctOptionsMap.get(opt.question_id) || [];
-      arr.push(opt.id);
-      correctOptionsMap.set(opt.question_id, arr);
-    }
-    
-    const arrAll = allOptionsMap.get(opt.question_id) || [];
-    arrAll.push(opt);
-    allOptionsMap.set(opt.question_id, arrAll);
+  const { allOptionsMap } = buildOptionMaps(options);
+  const answerMap = new Map<string, ScoringAnswer>();
+  for (const answer of answers) {
+    answerMap.set(answer.question_id, answer);
   }
 
-  // Bangun lookup jawaban siswa
-  const answerMap = new Map<string, ScoringAnswer>();
-  for (const ans of answers) {
-    answerMap.set(ans.question_id, ans);
-  }
+  const details = questions.map((question) =>
+    evaluateQuestionScore(question, allOptionsMap.get(question.id) ?? [], answerMap.get(question.id))
+  );
 
   let earnedBobot = 0;
   let correctCount = 0;
@@ -85,95 +221,17 @@ export function calculateScore(
   let totalBobot = 0;
   let hasPendingManualGrade = false;
 
-  for (const q of questions) {
-    totalBobot += q.bobot;
-    const ans = answerMap.get(q.id);
-
-    // Cek apakah dijawab
-    let isAnswered = false;
-    if (ans) {
-      if ((q.jenis_soal === "pilihan_ganda" || q.jenis_soal === "benar_salah") && ans.option_id) isAnswered = true;
-      if (q.jenis_soal === "ganda_kompleks" && Array.isArray(ans.jawaban_json) && ans.jawaban_json.length > 0) isAnswered = true;
-      if ((q.jenis_soal === "essay" || q.jenis_soal === "isian_singkat") && ans.jawaban_teks && ans.jawaban_teks.trim() !== "") isAnswered = true;
-      if (q.jenis_soal === "menjodohkan" && ans.jawaban_json && typeof ans.jawaban_json === "object" && Object.keys(ans.jawaban_json).length > 0) isAnswered = true;
-    }
-
-    if (isAnswered && ans) {
+  for (const detail of details) {
+    totalBobot += detail.maxBobot;
+    earnedBobot += detail.earnedBobot;
+    if (detail.isAnswered) {
       answeredCount++;
-
-      if (q.jenis_soal === "pilihan_ganda" || q.jenis_soal === "benar_salah") {
-        const correctIds = correctOptionsMap.get(q.id) || [];
-        if (correctIds.includes(ans.option_id as string)) {
-          correctCount++;
-          earnedBobot += q.bobot;
-        }
-      } else if (q.jenis_soal === "ganda_kompleks") {
-        const correctIds = correctOptionsMap.get(q.id) || [];
-        const studentChoices = ans.jawaban_json as string[];
-        
-        let correctSelected = 0;
-        for (const choice of studentChoices) {
-          if (correctIds.includes(choice)) {
-            correctSelected++;
-          }
-        }
-        
-        if (correctSelected > 0 && correctIds.length > 0) {
-          // Bobot parsial
-          const partialScore = (correctSelected / correctIds.length) * q.bobot;
-          earnedBobot += partialScore;
-          if (correctSelected === correctIds.length) {
-            correctCount++; // Hanya dihitung "benar" kalau sempurna, tapi tetap dapat bobot
-          }
-        }
-      } else if (q.jenis_soal === "isian_singkat") {
-        const opts = allOptionsMap.get(q.id) || [];
-        // Extract teks_pilihan from options
-        // We know for isian_singkat, all options in DB are valid alternatives and usually is_correct = true, but we'll just check all.
-        const validAnswers = opts.map(o => (o as any /* eslint-disable-line @typescript-eslint/no-explicit-any */).teks_pilihan?.trim().toLowerCase()).filter(Boolean);
-        const studentAnsText = (ans.jawaban_teks || "").trim().toLowerCase();
-        
-        if (validAnswers.includes(studentAnsText)) {
-          correctCount++;
-          earnedBobot += q.bobot;
-        }
-      } else if (q.jenis_soal === "menjodohkan") {
-        const opts = allOptionsMap.get(q.id) || [];
-        const studentPairs = ans.jawaban_json as Record<string, string>; // { "Kiri": "Kanan" }
-        
-        let totalPairs = 0;
-        let correctPairs = 0;
-        
-        for (const opt of opts) {
-          const parts = ((opt as any /* eslint-disable-line @typescript-eslint/no-explicit-any */).teks_pilihan || "").split("|||");
-          if (parts.length >= 2) {
-            const left = parts[0];
-            const right = parts[1];
-            if (left) {
-              totalPairs++;
-              if (studentPairs[left] === right) {
-                correctPairs++;
-              }
-            }
-          }
-        }
-        
-        if (correctPairs > 0 && totalPairs > 0) {
-          const partialScore = (correctPairs / totalPairs) * q.bobot;
-          earnedBobot += partialScore;
-          if (correctPairs === totalPairs) {
-            correctCount++;
-          }
-        }
-      } else if (q.jenis_soal === "essay") {
-        if (ans.nilai_diperoleh !== null && ans.nilai_diperoleh !== undefined) {
-          // Sudah dikoreksi manual
-          earnedBobot += ans.nilai_diperoleh;
-        } else {
-          // Belum dikoreksi
-          hasPendingManualGrade = true;
-        }
-      }
+    }
+    if (detail.isCorrect) {
+      correctCount++;
+    }
+    if (detail.hasPendingManualGrade) {
+      hasPendingManualGrade = true;
     }
   }
 
@@ -191,5 +249,6 @@ export function calculateScore(
     totalBobot,
     earnedBobot,
     hasPendingManualGrade,
+    details,
   };
 }

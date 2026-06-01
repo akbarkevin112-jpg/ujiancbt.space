@@ -95,13 +95,14 @@ export async function getExamResults(examId: string): Promise<{ data?: ExamResul
   const questionIds = scoringQuestions.map((q) => q.id);
   const { data: options } = await serviceClient
     .from("options")
-    .select("id, question_id, is_correct")
+    .select("id, question_id, is_correct, teks_pilihan")
     .in("question_id", questionIds.length > 0 ? questionIds : ["__none__"]);
 
   const scoringOptions: ScoringOption[] = (options || []).map((o) => ({
     id: o.id,
     question_id: o.question_id,
     is_correct: o.is_correct,
+    teks_pilihan: o.teks_pilihan,
   }));
 
   const correctOptionMap = new Map<string, string>();
@@ -150,6 +151,7 @@ export async function getExamResults(examId: string): Promise<{ data?: ExamResul
     }));
 
     const scoreResult = calculateScore(scoringQuestions, scoringOptions, scoringAnswers);
+    const detailByQuestion = new Map(scoreResult.details.map((detail) => [detail.question_id, detail]));
 
     let durasi = null;
     if (s.waktu_selesai_pengerjaan && s.waktu_login) {
@@ -162,11 +164,11 @@ export async function getExamResults(examId: string): Promise<{ data?: ExamResul
 
     const details: StudentResultDetail[] = (questions || []).map((q) => {
       const ans = answerByQuestion.get(q.id);
-      const isCorrect = ans?.option_id ? correctOptionMap.get(q.id) === ans.option_id : false;
+      const scoringDetail = detailByQuestion.get(q.id);
       return {
         question_id: q.id,
         question_order: q.order_num,
-        is_correct: isCorrect,
+        is_correct: Boolean(scoringDetail?.isCorrect),
         is_doubt: Boolean(ans?.is_doubt),
         student_option_id: ans?.option_id || null,
         correct_option_id: correctOptionMap.get(q.id) || null,

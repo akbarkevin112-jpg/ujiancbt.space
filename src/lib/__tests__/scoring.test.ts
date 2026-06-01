@@ -168,4 +168,74 @@ describe("calculateScore", () => {
     const result = calculateScore(questions, options, answers);
     expect(result.score).toBe(33); // Math.round(1/3 * 100) = 33
   });
+
+  it("menggunakan nilai_diperoleh tersimpan untuk breakdown hasil", () => {
+    const questions = [makeQuestion("q1", 100)];
+    const answers: ScoringAnswer[] = [
+      {
+        question_id: "q1",
+        option_id: null,
+        nilai_diperoleh: 100,
+      },
+    ];
+
+    const result = calculateScore(questions, [], answers);
+
+    expect(result.score).toBe(100);
+    expect(result.correctCount).toBe(1);
+    expect(result.answeredCount).toBe(1);
+    expect(result.details[0]).toMatchObject({
+      question_id: "q1",
+      isAnswered: true,
+      isCorrect: true,
+      earnedBobot: 100,
+    });
+  });
+
+  it("tidak menampilkan skor 100 sebagai kosong ketika jawaban punya nilai penuh", () => {
+    const questions = [makeQuestion("q1", 100)];
+    const answers: ScoringAnswer[] = [
+      {
+        question_id: "q1",
+        jawaban_teks: "",
+        jawaban_json: null,
+        nilai_diperoleh: 100,
+      },
+    ];
+
+    const result = calculateScore(questions, [], answers);
+    const kosong = result.totalQuestions - result.answeredCount;
+    const salah = result.answeredCount - result.correctCount;
+
+    expect(result.score).toBe(100);
+    expect(result.correctCount).toBe(1);
+    expect(salah).toBe(0);
+    expect(kosong).toBe(0);
+  });
+
+  it("menghitung isian singkat dari teks opsi saat rekap hasil", () => {
+    const questions: ScoringQuestion[] = [
+      { id: "q1", bobot: 100, jenis_soal: "isian_singkat" },
+    ];
+    const options: ScoringOption[] = [
+      {
+        id: "o1",
+        question_id: "q1",
+        is_correct: true,
+        teks_pilihan: "Bandung",
+      },
+    ];
+    const answers: ScoringAnswer[] = [
+      {
+        question_id: "q1",
+        jawaban_teks: "bandung",
+      },
+    ];
+
+    const result = calculateScore(questions, options, answers);
+
+    expect(result.score).toBe(100);
+    expect(result.correctCount).toBe(1);
+    expect(result.answeredCount).toBe(1);
+  });
 });
