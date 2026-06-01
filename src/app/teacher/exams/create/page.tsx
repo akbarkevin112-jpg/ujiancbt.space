@@ -1,23 +1,33 @@
 import type { Metadata } from "next";
+import { redirect } from "next/navigation";
 import ExamForm from "@/components/exam/ExamForm";
+import DashboardLayout from "@/components/layout/dashboard-layout";
+import { getActiveUser, isProfileActive } from "@/lib/auth";
 
 export const metadata: Metadata = {
   title: "Buat Ujian Baru - Guru",
 };
 
-export default function TeacherCreateExamPage() {
+export default async function TeacherCreateExamPage() {
+  const session = await getActiveUser();
+  if (!session) redirect("/login");
+  if (!isProfileActive(session.profile)) redirect("/pending-approval");
+  if (session.profile.role !== "teacher") redirect("/unauthorized");
+
   return (
-    <main className="flex flex-1 flex-col p-6">
+    <DashboardLayout role="teacher" userName={session.profile.full_name}>
       <div className="mb-6">
-        <h1 className="text-2xl font-bold">Ujian Baru</h1>
-        <p className="text-sm text-[var(--color-text-muted)]">
-          Isi form di bawah ini untuk membuat ujian.
+        <p className="text-xs font-semibold uppercase tracking-wider text-[var(--color-primary-light)]">
+          Workspace Ujian
+        </p>
+        <h1 className="mt-1 text-2xl font-bold">Buat Ujian Baru</h1>
+        <p className="mt-1 max-w-3xl text-sm leading-6 text-[var(--color-text-muted)]">
+          Siapkan mode ujian, jadwal, token masuk, kode pengawas, dan alat bantu
+          dalam satu layar kerja.
         </p>
       </div>
 
-      <div className="max-w-3xl">
-        <ExamForm basePath="/teacher/exams" />
-      </div>
-    </main>
+      <ExamForm basePath="/teacher/exams" />
+    </DashboardLayout>
   );
 }

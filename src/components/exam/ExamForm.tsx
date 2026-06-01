@@ -1,11 +1,12 @@
 "use client";
 
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
-import { useActionState, useState, useEffect } from "react";
+import { useActionState, useMemo, useState } from "react";
 import Link from "next/link";
 import { createExam, updateExam, type ActionResponse } from "@/app/actions/exam";
 import type { Exam, ExamType } from "@/types";
 import { AVAILABLE_EXTENSIONS, EXTENSION_CATEGORIES } from "@/lib/extensions";
+
+const durationPresets = [60, 90, 120, 180];
 
 const generateRandomCode = () => {
   return Math.random().toString(36).substring(2, 8).toUpperCase();
@@ -13,246 +14,273 @@ const generateRandomCode = () => {
 
 interface ExamFormProps {
   initialData?: Exam;
-  basePath: string; // e.g., "/admin/exams" atau "/teacher/exams"
+  basePath: string;
+}
+
+function formatLocalToDatetimeLocal(date: Date) {
+  if (!date || isNaN(date.getTime())) return "";
+  const tzOffset = date.getTimezoneOffset() * 60000;
+  return new Date(date.getTime() - tzOffset).toISOString().slice(0, 16);
+}
+
+function formatCompactDateTime(value: string) {
+  if (!value) return "-";
+  return new Date(value).toLocaleString("id-ID", {
+    day: "2-digit",
+    month: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+
+function getInitialDuration(initialData?: Exam) {
+  if (initialData?.waktu_mulai && initialData?.waktu_selesai) {
+    const start = new Date(initialData.waktu_mulai);
+    const end = new Date(initialData.waktu_selesai);
+    return Math.max(1, Math.round((end.getTime() - start.getTime()) / 60000));
+  }
+
+  return 120;
 }
 
 export default function ExamForm({ initialData, basePath }: ExamFormProps) {
   const isEditing = !!initialData;
   const action = isEditing ? updateExam.bind(null, initialData.id) : createExam;
   const [state, formAction, isPending] = useActionState<ActionResponse, FormData>(action, {});
-  // Form State
+
+  const [mapel, setMapel] = useState(initialData?.mapel || "");
   const [tipeUjian, setTipeUjian] = useState<ExamType>(initialData?.tipe_ujian || "internal");
   const [token, setToken] = useState(initialData?.token || "");
-
   const [proctorPin, setProctorPin] = useState(initialData?.proctor_pin || "");
-  
-  // Randomization State
   const [acakSoal, setAcakSoal] = useState(initialData?.acak_soal || false);
   const [acakOpsi, setAcakOpsi] = useState(initialData?.acak_opsi || false);
-  
-  // Extension State
+  const [extensionsOpen, setExtensionsOpen] = useState(false);
   const [selectedExtensions, setSelectedExtensions] = useState<Set<string>>(
     new Set(initialData?.allowed_extensions || [])
   );
 
-  // Helper untuk format local time ke string YYYY-MM-DDThh:mm
-  const formatLocalToDatetimeLocal = (date: Date) => {
-    if (!date || isNaN(date.getTime())) return "";
-    const tzOffset = date.getTimezoneOffset() * 60000;
-    return new Date(date.getTime() - tzOffset).toISOString().slice(0, 16);
-  };
-
-  // Date Time Logic
   const [waktuMulai, setWaktuMulai] = useState(
     initialData?.waktu_mulai ? formatLocalToDatetimeLocal(new Date(initialData.waktu_mulai)) : ""
   );
   const [waktuSelesai, setWaktuSelesai] = useState(
     initialData?.waktu_selesai ? formatLocalToDatetimeLocal(new Date(initialData.waktu_selesai)) : ""
   );
+  const [durasiUjian, setDurasiUjian] = useState(getInitialDuration(initialData));
 
-  // Hitung durasi awal
-  const getInitialDurasi = () => {
-    if (initialData?.waktu_mulai && initialData?.waktu_selesai) {
-      const s = new Date(initialData.waktu_mulai);
-      const e = new Date(initialData.waktu_selesai);
-      return Math.round((e.getTime() - s.getTime()) / 60000);
-    }
-    return 120; // Default 120 menit
-  };
-  const [durasiUjian, setDurasiUjian] = useState(getInitialDurasi());
+  const selectedExtensionCount = selectedExtensions.size;
 
-  const handleWaktuMulaiChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const val = e.target.value;
-    setWaktuMulai(val);
-    if (val && durasiUjian > 0) {
-      const start = new Date(val);
+  const missingItems = useMemo(() => {
+    const items: string[] = [];
+    if (!mapel.trim()) items.push("mapel");
+    if (!token.trim()) items.push("token");
+    if (!proctorPin.trim()) items.push("kode pengawas");
+    if (!waktuMulai) items.push("waktu mulai");
+    if (!waktuSelesai) items.push("waktu selesai");
+    return items;
+  }, [mapel, proctorPin, token, waktuMulai, waktuSelesai]);
+
+  const handleWaktuMulaiChange = (value: string) => {
+    setWaktuMulai(value);
+    if (value && durasiUjian > 0) {
+      const start = new Date(value);
       const end = new Date(start.getTime() + durasiUjian * 60000);
       setWaktuSelesai(formatLocalToDatetimeLocal(end));
     }
   };
 
-  const handleDurasiChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const dur = parseInt(e.target.value) || 0;
-    setDurasiUjian(dur);
-    if (waktuMulai && dur > 0) {
+  const setDuration = (duration: number) => {
+    setDurasiUjian(duration);
+    if (waktuMulai && duration > 0) {
       const start = new Date(waktuMulai);
-      const end = new Date(start.getTime() + dur * 60000);
+      const end = new Date(start.getTime() + duration * 60000);
       setWaktuSelesai(formatLocalToDatetimeLocal(end));
     }
   };
 
-  const handleWaktuSelesaiChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const val = e.target.value;
-    setWaktuSelesai(val);
-    if (val && waktuMulai) {
+  const handleWaktuSelesaiChange = (value: string) => {
+    setWaktuSelesai(value);
+    if (value && waktuMulai) {
       const start = new Date(waktuMulai);
-      const end = new Date(val);
+      const end = new Date(value);
       const diffMins = Math.round((end.getTime() - start.getTime()) / 60000);
       if (diffMins > 0) setDurasiUjian(diffMins);
     }
   };
 
   return (
-    <form action={formAction} className="space-y-6 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface-light)] p-8">
-      <h2 className="text-xl font-bold">{isEditing ? "Edit Ujian" : "Buat Ujian Baru"}</h2>
-
-      {state.error && (
-        <div className="rounded-lg border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-400">
-          {state.error}
-        </div>
-      )}
-
-      {/* Hidden inputs for real ISO string data and booleans */}
+    <form action={formAction} className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">
+      <input type="hidden" name="tipe_ujian" value={tipeUjian} />
       <input type="hidden" name="waktu_mulai" value={waktuMulai ? new Date(waktuMulai).toISOString() : ""} />
       <input type="hidden" name="waktu_selesai" value={waktuSelesai ? new Date(waktuSelesai).toISOString() : ""} />
       <input type="hidden" name="acak_soal" value={acakSoal ? "true" : "false"} />
       <input type="hidden" name="acak_opsi" value={acakOpsi ? "true" : "false"} />
+      {Array.from(selectedExtensions).map((extensionId) => (
+        <input key={extensionId} type="hidden" name="allowed_extensions" value={extensionId} />
+      ))}
 
-      <div className="grid gap-6 sm:grid-cols-2">
-        {/* Mapel */}
-        <div className="space-y-2">
-          <label htmlFor="mapel" className="block text-sm font-medium text-[var(--color-text-muted)]">
-            Mata Pelajaran <span className="text-red-400">*</span>
-          </label>
-          <input
-            id="mapel"
-            name="mapel"
-            defaultValue={initialData?.mapel}
-            required
-            className="w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-4 py-2 text-sm text-[var(--color-text)] outline-none focus:border-[var(--color-primary-light)] focus:ring-1 focus:ring-[var(--color-primary-light)]"
-          />
-        </div>
-
-        {/* Tipe Ujian */}
-        <div className="space-y-2">
-          <label htmlFor="tipe_ujian" className="block text-sm font-medium text-[var(--color-text-muted)]">
-            Tipe Ujian <span className="text-red-400">*</span>
-          </label>
-          <select
-            id="tipe_ujian"
-            name="tipe_ujian"
-            value={tipeUjian}
-            onChange={(e) => setTipeUjian(e.target.value as ExamType)}
-            className="w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-4 py-2 text-sm text-[var(--color-text)] outline-none focus:border-[var(--color-primary-light)] focus:ring-1 focus:ring-[var(--color-primary-light)]"
-          >
-            <option value="internal">Internal (Soal CBT Lokal)</option>
-            <option value="external">External (Link Google Form dll)</option>
-          </select>
-        </div>
-
-        {/* Link Eksternal (Hanya muncul jika external) */}
-        {tipeUjian === "external" && (
-          <div className="space-y-2 sm:col-span-2">
-            <label htmlFor="link_eksternal" className="block text-sm font-medium text-[var(--color-text-muted)]">
-              Link Eksternal <span className="text-red-400">*</span>
-            </label>
-            <input
-              id="link_eksternal"
-              name="link_eksternal"
-              type="url"
-              defaultValue={initialData?.link_eksternal || ""}
-              required={tipeUjian === "external"}
-              placeholder="https://forms.google.com/..."
-              className="w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-4 py-2 text-sm text-[var(--color-text)] outline-none focus:border-[var(--color-primary-light)] focus:ring-1 focus:ring-[var(--color-primary-light)]"
-            />
+      <div className="min-w-0 space-y-4">
+        {state.error && (
+          <div className="rounded-lg border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-400">
+            {state.error}
           </div>
         )}
 
-        {/* --- Blok Pengaturan Pengacakan --- */}
-        {tipeUjian === "internal" && (
-          <div className="sm:col-span-2 space-y-4 rounded-lg border border-amber-200 bg-amber-50/50 p-5">
+        <section className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface-light)] p-5">
+          <div className="mb-5 flex flex-col gap-2 border-b border-[var(--color-border)] pb-4 sm:flex-row sm:items-end sm:justify-between">
             <div>
-              <h3 className="text-sm font-bold text-amber-900">Pengaturan Pengacakan (Keamanan)</h3>
-              <p className="text-xs text-amber-700/80">Cegah kecurangan dengan mengacak urutan soal dan opsi per siswa.</p>
+              <p className="text-xs font-semibold uppercase tracking-wider text-[var(--color-primary-light)]">
+                Identitas Ujian
+              </p>
+              <h2 className="mt-1 text-lg font-bold">
+                {isEditing ? "Pengaturan Dasar" : "Setup Awal"}
+              </h2>
             </div>
-            
-            <div className="flex flex-col gap-3 sm:flex-row sm:gap-6">
-              <label className="flex cursor-pointer items-center gap-3 rounded-lg border border-amber-200 bg-white p-3 shadow-sm hover:border-amber-400">
-                <input
-                  type="checkbox"
-                  checked={acakSoal}
-                  onChange={(e) => setAcakSoal(e.target.checked)}
-                  className="h-4 w-4 rounded border-amber-300 text-amber-600 focus:ring-amber-500"
-                />
-                <div className="flex flex-col">
-                  <span className="text-sm font-bold text-amber-900">Acak Urutan Soal</span>
-                  <span className="text-[10px] text-amber-700">Setiap siswa mendapat urutan berbeda</span>
-                </div>
-              </label>
-
-              <label className="flex cursor-pointer items-center gap-3 rounded-lg border border-amber-200 bg-white p-3 shadow-sm hover:border-amber-400">
-                <input
-                  type="checkbox"
-                  checked={acakOpsi}
-                  onChange={(e) => setAcakOpsi(e.target.checked)}
-                  className="h-4 w-4 rounded border-amber-300 text-amber-600 focus:ring-amber-500"
-                />
-                <div className="flex flex-col">
-                  <span className="text-sm font-bold text-amber-900">Acak Pilihan Ganda</span>
-                  <span className="text-[10px] text-amber-700">Posisi opsi A,B,C,D diacak otomatis</span>
-                </div>
-              </label>
-            </div>
+            <span className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-1.5 text-xs font-semibold text-[var(--color-text-muted)]">
+              {tipeUjian === "internal" ? "CBT Lokal" : "Link Eksternal"}
+            </span>
           </div>
-        )}
 
-        {/* --- Blok Pengaturan Waktu --- */}
-        <div className="sm:col-span-2 space-y-4 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] p-5">
-          <div className="flex items-center justify-between">
-            <h3 className="text-sm font-bold text-[var(--color-text)]">Pengaturan Waktu Pelaksanaan</h3>
-            <span className="text-xs text-[var(--color-text-muted)]">Otomatis dihitung berdasarkan durasi</span>
-          </div>
-          
-          <div className="grid gap-5 sm:grid-cols-3">
+          <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_280px]">
             <div className="space-y-2">
-              <label htmlFor="waktu_mulai" className="block text-sm font-medium text-[var(--color-text-muted)]">
+              <label htmlFor="mapel" className="block text-sm font-semibold text-[var(--color-text)]">
+                Mata Pelajaran <span className="text-red-400">*</span>
+              </label>
+              <input
+                id="mapel"
+                name="mapel"
+                value={mapel}
+                onChange={(event) => setMapel(event.target.value)}
+                required
+                placeholder="Contoh: Sejarah Indonesia"
+                className="w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-4 py-2.5 text-sm text-[var(--color-text)] outline-none transition-colors placeholder:text-[var(--color-text-muted)]/60 focus:border-[var(--color-primary-light)] focus:ring-1 focus:ring-[var(--color-primary-light)]"
+              />
+            </div>
+
+            <div className="space-y-2">
+              <span className="block text-sm font-semibold text-[var(--color-text)]">
+                Tipe Ujian <span className="text-red-400">*</span>
+              </span>
+              <div className="grid grid-cols-2 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] p-1">
+                {[
+                  { value: "internal" as const, label: "Internal" },
+                  { value: "external" as const, label: "External" },
+                ].map((item) => (
+                  <button
+                    key={item.value}
+                    type="button"
+                    aria-pressed={tipeUjian === item.value}
+                    onClick={() => setTipeUjian(item.value)}
+                    className={`rounded-md px-3 py-2 text-sm font-semibold transition-colors ${
+                      tipeUjian === item.value
+                        ? "bg-[var(--color-primary)] text-white"
+                        : "text-[var(--color-text-muted)] hover:text-[var(--color-text)]"
+                    }`}
+                  >
+                    {item.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {tipeUjian === "external" && (
+              <div className="space-y-2 lg:col-span-2">
+                <label htmlFor="link_eksternal" className="block text-sm font-semibold text-[var(--color-text)]">
+                  Link Eksternal <span className="text-red-400">*</span>
+                </label>
+                <input
+                  id="link_eksternal"
+                  name="link_eksternal"
+                  type="url"
+                  defaultValue={initialData?.link_eksternal || ""}
+                  required={tipeUjian === "external"}
+                  placeholder="https://forms.google.com/..."
+                  className="w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-4 py-2.5 text-sm text-[var(--color-text)] outline-none transition-colors placeholder:text-[var(--color-text-muted)]/60 focus:border-[var(--color-primary-light)] focus:ring-1 focus:ring-[var(--color-primary-light)]"
+                />
+              </div>
+            )}
+          </div>
+        </section>
+
+        <section className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface-light)] p-5">
+          <div className="mb-5 flex flex-col gap-2 border-b border-[var(--color-border)] pb-4 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-wider text-[var(--color-primary-light)]">
+                Jadwal
+              </p>
+              <h2 className="mt-1 text-lg font-bold">Waktu Pelaksanaan</h2>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {durationPresets.map((duration) => (
+                <button
+                  key={duration}
+                  type="button"
+                  onClick={() => setDuration(duration)}
+                  className={`rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors ${
+                    durasiUjian === duration
+                      ? "border-[var(--color-primary)] bg-[var(--color-primary)] text-white"
+                      : "border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-text-muted)] hover:border-[var(--color-primary-light)] hover:text-[var(--color-text)]"
+                  }`}
+                >
+                  {duration} m
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="grid gap-4 lg:grid-cols-3">
+            <div className="space-y-2">
+              <label htmlFor="waktu_mulai" className="block text-sm font-semibold text-[var(--color-text)]">
                 Waktu Mulai <span className="text-red-400">*</span>
               </label>
               <input
                 id="waktu_mulai"
                 type="datetime-local"
                 value={waktuMulai}
-                onChange={handleWaktuMulaiChange}
+                onChange={(event) => handleWaktuMulaiChange(event.target.value)}
                 required
-                className="w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-surface-light)] px-3 py-2 text-sm text-[var(--color-text)] outline-none focus:border-[var(--color-primary-light)] focus:ring-1 focus:ring-[var(--color-primary-light)]"
+                className="w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2.5 text-sm text-[var(--color-text)] outline-none focus:border-[var(--color-primary-light)] focus:ring-1 focus:ring-[var(--color-primary-light)]"
               />
             </div>
 
             <div className="space-y-2">
-              <label htmlFor="durasi_auto" className="block text-sm font-medium text-[var(--color-text-muted)]">
-                Durasi Ujian (Menit)
+              <label htmlFor="durasi_auto" className="block text-sm font-semibold text-[var(--color-text)]">
+                Durasi Ujian
               </label>
-              <input
-                id="durasi_auto"
-                type="number"
-                min="1"
-                value={durasiUjian}
-                onChange={handleDurasiChange}
-                className="w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-surface-light)] px-3 py-2 text-sm text-[var(--color-text)] outline-none focus:border-[var(--color-primary-light)] focus:ring-1 focus:ring-[var(--color-primary-light)]"
-              />
+              <div className="flex rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] focus-within:border-[var(--color-primary-light)] focus-within:ring-1 focus-within:ring-[var(--color-primary-light)]">
+                <input
+                  id="durasi_auto"
+                  type="number"
+                  min="1"
+                  value={durasiUjian}
+                  onChange={(event) => setDuration(parseInt(event.target.value) || 0)}
+                  className="min-w-0 flex-1 bg-transparent px-3 py-2.5 text-sm text-[var(--color-text)] outline-none"
+                />
+                <span className="border-l border-[var(--color-border)] px-3 py-2.5 text-sm text-[var(--color-text-muted)]">
+                  menit
+                </span>
+              </div>
             </div>
 
             <div className="space-y-2">
-              <label htmlFor="waktu_selesai" className="block text-sm font-medium text-[var(--color-text-muted)]">
+              <label htmlFor="waktu_selesai" className="block text-sm font-semibold text-[var(--color-text)]">
                 Waktu Selesai <span className="text-red-400">*</span>
               </label>
               <input
                 id="waktu_selesai"
                 type="datetime-local"
                 value={waktuSelesai}
-                onChange={handleWaktuSelesaiChange}
+                onChange={(event) => handleWaktuSelesaiChange(event.target.value)}
                 required
-                className="w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-surface-light)] px-3 py-2 text-sm text-[var(--color-text)] outline-none focus:border-[var(--color-primary-light)] focus:ring-1 focus:ring-[var(--color-primary-light)]"
+                className="w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2.5 text-sm text-[var(--color-text)] outline-none focus:border-[var(--color-primary-light)] focus:ring-1 focus:ring-[var(--color-primary-light)]"
               />
             </div>
           </div>
 
-          {/* Durasi Minimal Tombol Selesai */}
-          <div className="border-t border-[var(--color-border)] pt-4 mt-2">
-            <div className="space-y-2 sm:w-2/3">
-              <label htmlFor="durasi_minimal_tombol_selesai" className="block text-sm font-medium text-[var(--color-text-muted)]">
-                Durasi Minimal Tombol Selesai Muncul (menit) <span className="text-red-400">*</span>
-              </label>
+          <div className="mt-4 max-w-md space-y-2">
+            <label htmlFor="durasi_minimal_tombol_selesai" className="block text-sm font-semibold text-[var(--color-text)]">
+              Tombol selesai muncul setelah <span className="text-red-400">*</span>
+            </label>
+            <div className="flex rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] focus-within:border-[var(--color-primary-light)] focus-within:ring-1 focus-within:ring-[var(--color-primary-light)]">
               <input
                 id="durasi_minimal_tombol_selesai"
                 name="durasi_minimal_tombol_selesai"
@@ -260,162 +288,308 @@ export default function ExamForm({ initialData, basePath }: ExamFormProps) {
                 min="0"
                 defaultValue={initialData?.durasi_minimal_tombol_selesai || 0}
                 required
-                className="w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-surface-light)] px-3 py-2 text-sm text-[var(--color-text)] outline-none focus:border-[var(--color-primary-light)] focus:ring-1 focus:ring-[var(--color-primary-light)]"
+                className="min-w-0 flex-1 bg-transparent px-3 py-2.5 text-sm text-[var(--color-text)] outline-none"
               />
-              <p className="text-xs text-[var(--color-text-muted)]">Waktu minimal sebelum siswa bisa mengklik tombol Selesai. Isi 0 jika tombol langsung muncul.</p>
+              <span className="border-l border-[var(--color-border)] px-3 py-2.5 text-sm text-[var(--color-text-muted)]">
+                menit
+              </span>
             </div>
+            <p className="text-xs leading-5 text-[var(--color-text-muted)]">
+              Isi 0 jika siswa boleh mengumpulkan langsung setelah mulai.
+            </p>
           </div>
-        </div>
-        {/* --- End Blok Pengaturan Waktu --- */}
+        </section>
 
-        {/* Token */}
-        <div className="space-y-2">
-          <label htmlFor="token" className="block text-sm font-medium text-[var(--color-text-muted)]">
-            Token Masuk <span className="text-red-400">*</span>
-          </label>
-          <div className="flex gap-2">
-            <input
+        <section className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface-light)] p-5">
+          <div className="mb-5 border-b border-[var(--color-border)] pb-4">
+            <p className="text-xs font-semibold uppercase tracking-wider text-[var(--color-primary-light)]">
+              Akses dan Keamanan
+            </p>
+            <h2 className="mt-1 text-lg font-bold">Token, Kode Pengawas, dan Pengacakan</h2>
+          </div>
+
+          <div className="grid gap-4 lg:grid-cols-2">
+            <CodeInput
               id="token"
-              name="token"
+              label="Token Masuk"
               value={token}
-              onChange={(e) => setToken(e.target.value)}
-              required
-              className="flex-1 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-4 py-2 font-mono text-sm uppercase text-[var(--color-text)] outline-none focus:border-[var(--color-primary-light)] focus:ring-1 focus:ring-[var(--color-primary-light)]"
+              onChange={setToken}
+              onGenerate={() => setToken(generateRandomCode())}
             />
-            <button
-              type="button"
-              onClick={() => setToken(generateRandomCode())}
-              className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3 text-xs font-semibold hover:bg-[var(--color-border)] transition-colors"
-            >
-              Generate
-            </button>
-          </div>
-        </div>
-
-
-        {/* Kode Pengawas */}
-        <div className="space-y-2">
-          <label htmlFor="proctor_pin" className="block text-sm font-medium text-[var(--color-text-muted)]">
-            Kode Pengawas <span className="text-red-400">*</span>
-          </label>
-          <div className="flex gap-2">
-            <input
+            <CodeInput
               id="proctor_pin"
-              name="proctor_pin"
+              label="Kode Pengawas"
               value={proctorPin}
-              onChange={(e) => setProctorPin(e.target.value)}
-              required
-              className="flex-1 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-4 py-2 font-mono text-sm uppercase text-[var(--color-text)] outline-none focus:border-[var(--color-primary-light)] focus:ring-1 focus:ring-[var(--color-primary-light)]"
+              onChange={setProctorPin}
+              onGenerate={() => setProctorPin(generateRandomCode())}
+              hint="Dipakai untuk membuka layar siswa yang terkunci anti-cheat."
             />
-            <button
-              type="button"
-              onClick={() => setProctorPin(generateRandomCode())}
-              className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3 text-xs font-semibold hover:bg-[var(--color-border)] transition-colors"
-            >
-              Generate
-            </button>
           </div>
-          <p className="text-xs text-[var(--color-text-muted)]">Kode untuk membuka layar ujian siswa jika terdeteksi curang.</p>
-        </div>
-      </div>
 
-      {/* --- Blok Alat Bantu Ujian (Ekstensi) --- */}
-      <div className="space-y-4 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] p-5">
-        <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between mb-4">
-          <div>
-            <h3 className="text-sm font-bold text-[var(--color-text)]">Alat Bantu Ujian (Ekstensi)</h3>
-            <p className="text-xs text-[var(--color-text-muted)]">Pilih alat bantu yang boleh diakses siswa selama ujian ini.</p>
-          </div>
-          <div className="flex gap-2">
-            <button
-              type="button"
-              onClick={() => setSelectedExtensions(new Set(AVAILABLE_EXTENSIONS.map(e => e.id)))}
-              className="rounded bg-[var(--color-surface-light)] px-2 py-1 text-xs font-semibold hover:bg-[var(--color-border)] transition-colors"
-            >
-              Pilih Semua
-            </button>
-            <button
-              type="button"
-              onClick={() => setSelectedExtensions(new Set())}
-              className="rounded bg-[var(--color-surface-light)] px-2 py-1 text-xs font-semibold text-red-500 hover:bg-red-500/10 transition-colors"
-            >
-              Hapus Semua
-            </button>
-          </div>
-        </div>
+          {tipeUjian === "internal" && (
+            <div className="mt-4 grid gap-3 sm:grid-cols-2">
+              <ToggleRow
+                title="Acak Soal"
+                description="Urutan soal berbeda per siswa."
+                checked={acakSoal}
+                onChange={setAcakSoal}
+              />
+              <ToggleRow
+                title="Acak Opsi"
+                description="Posisi pilihan ganda diacak otomatis."
+                checked={acakOpsi}
+                onChange={setAcakOpsi}
+              />
+            </div>
+          )}
+        </section>
 
-        <div className="space-y-6">
-          {EXTENSION_CATEGORIES.map(category => {
-            const categoryExtensions = AVAILABLE_EXTENSIONS.filter(ext => ext.category === category.id);
-            if (categoryExtensions.length === 0) return null;
+        <section className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface-light)]">
+          <button
+            type="button"
+            onClick={() => setExtensionsOpen((value) => !value)}
+            className="flex w-full items-center justify-between gap-4 p-5 text-left"
+          >
+            <span>
+              <span className="block text-xs font-semibold uppercase tracking-wider text-[var(--color-primary-light)]">
+                Alat Bantu
+              </span>
+              <span className="mt-1 block text-lg font-bold">Ekstensi Ujian</span>
+              <span className="mt-1 block text-sm text-[var(--color-text-muted)]">
+                {selectedExtensionCount} dari {AVAILABLE_EXTENSIONS.length} alat dipilih
+              </span>
+            </span>
+            <span className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2 text-xs font-semibold text-[var(--color-text-muted)]">
+              {extensionsOpen ? "Tutup" : "Atur"}
+            </span>
+          </button>
 
-            return (
-              <div key={category.id} className="space-y-3">
-                <h4 className="text-sm font-semibold text-[var(--color-primary-light)] border-b border-[var(--color-border)] pb-1">
-                  {category.label}
-                </h4>
-                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                  {categoryExtensions.map(ext => {
-                    const isSelected = selectedExtensions.has(ext.id);
-                    return (
-                      <label
-                        key={ext.id}
-                        className={`flex cursor-pointer items-start gap-3 rounded-lg border p-3 transition-colors ${
-                          isSelected
-                            ? "border-[var(--color-primary)] bg-[var(--color-primary)]/10"
-                            : "border-[var(--color-border)] hover:border-[var(--color-primary-light)] bg-[var(--color-surface-light)]"
-                        }`}
-                      >
-                        <div className="flex h-5 items-center">
-                          <input
-                            type="checkbox"
-                            name="allowed_extensions"
-                            value={ext.id}
-                            checked={isSelected}
-                            onChange={(e) => {
-                              const newSet = new Set(selectedExtensions);
-                              if (e.target.checked) newSet.add(ext.id);
-                              else newSet.delete(ext.id);
-                              setSelectedExtensions(newSet);
-                            }}
-                            className="h-4 w-4 rounded border-[var(--color-border)] text-[var(--color-primary)] focus:ring-[var(--color-primary-light)]"
-                          />
-                        </div>
-                        <div className="min-w-0 flex-1">
-                          <div className="flex items-center gap-2">
-                            <span className="text-base">{ext.icon}</span>
-                            <span className="text-sm font-medium text-[var(--color-text)] truncate">{ext.label}</span>
-                          </div>
-                          <p className="mt-0.5 text-xs text-[var(--color-text-muted)] line-clamp-1" title={ext.description}>
-                            {ext.description}
-                          </p>
-                        </div>
-                      </label>
-                    );
-                  })}
-                </div>
+          {extensionsOpen && (
+            <div className="space-y-5 border-t border-[var(--color-border)] p-5">
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={() => setSelectedExtensions(new Set(AVAILABLE_EXTENSIONS.map((extension) => extension.id)))}
+                  className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2 text-xs font-semibold transition-colors hover:border-[var(--color-primary-light)]"
+                >
+                  Pilih Semua
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSelectedExtensions(new Set())}
+                  className="rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs font-semibold text-red-400 transition-colors hover:bg-red-500/15"
+                >
+                  Hapus Semua
+                </button>
               </div>
-            );
-          })}
-        </div>
-      </div>
-      {/* --- End Blok Alat Bantu Ujian --- */}
 
-      <div className="mt-8 flex items-center gap-4">
-        <button
-          type="submit"
-          disabled={isPending}
-          className="rounded-lg bg-[var(--color-primary)] px-6 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[var(--color-primary-light)] disabled:opacity-50"
-        >
-          {isPending ? "Menyimpan..." : "Simpan"}
-        </button>
-        <Link
-          href={basePath}
-          className="text-sm font-medium text-[var(--color-text-muted)] hover:text-[var(--color-text)]"
-        >
-          Batal
-        </Link>
+              <div className="space-y-5">
+                {EXTENSION_CATEGORIES.map((category) => {
+                  const categoryExtensions = AVAILABLE_EXTENSIONS.filter((extension) => extension.category === category.id);
+                  if (categoryExtensions.length === 0) return null;
+
+                  return (
+                    <div key={category.id} className="space-y-3">
+                      <h3 className="border-b border-[var(--color-border)] pb-2 text-sm font-bold text-[var(--color-text)]">
+                        {category.label}
+                      </h3>
+                      <div className="grid gap-2 md:grid-cols-2 xl:grid-cols-3">
+                        {categoryExtensions.map((extension) => {
+                          const isSelected = selectedExtensions.has(extension.id);
+                          return (
+                            <label
+                              key={extension.id}
+                              className={`flex cursor-pointer items-start gap-3 rounded-lg border p-3 transition-colors ${
+                                isSelected
+                                  ? "border-[var(--color-primary)] bg-[var(--color-primary)]/10"
+                                  : "border-[var(--color-border)] bg-[var(--color-surface)] hover:border-[var(--color-primary-light)]"
+                              }`}
+                            >
+                              <input
+                                type="checkbox"
+                                checked={isSelected}
+                                onChange={(event) => {
+                                  const next = new Set(selectedExtensions);
+                                  if (event.target.checked) next.add(extension.id);
+                                  else next.delete(extension.id);
+                                  setSelectedExtensions(next);
+                                }}
+                                className="mt-1 h-4 w-4 rounded border-[var(--color-border)] accent-[var(--color-primary)]"
+                              />
+                              <span className="min-w-0">
+                                <span className="block truncate text-sm font-semibold text-[var(--color-text)]">
+                                  {extension.label}
+                                </span>
+                                <span className="mt-0.5 block truncate text-xs text-[var(--color-text-muted)]">
+                                  {extension.description}
+                                </span>
+                              </span>
+                            </label>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+        </section>
       </div>
+
+      <aside className="order-first xl:order-none">
+        <div className="sticky top-24 space-y-4 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface-light)] p-5">
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-wider text-[var(--color-primary-light)]">
+              Ringkasan Setup
+            </p>
+            <h2 className="mt-1 text-lg font-bold">
+              {mapel.trim() || "Ujian baru"}
+            </h2>
+          </div>
+
+          <div className="grid gap-2 text-sm">
+            <SummaryRow label="Mode" value={tipeUjian === "internal" ? "Internal CBT" : "External Link"} />
+            <SummaryRow label="Token" value={token || "-"} mono />
+            <SummaryRow label="Kode Pengawas" value={proctorPin || "-"} mono />
+            <SummaryRow label="Mulai" value={formatCompactDateTime(waktuMulai)} />
+            <SummaryRow label="Selesai" value={formatCompactDateTime(waktuSelesai)} />
+            <SummaryRow label="Durasi" value={`${durasiUjian || 0} menit`} />
+            <SummaryRow label="Ekstensi" value={`${selectedExtensionCount} aktif`} />
+          </div>
+
+          <div className="grid gap-2 border-t border-[var(--color-border)] pt-4">
+            <button
+              type="submit"
+              disabled={isPending}
+              className="rounded-lg bg-[var(--color-primary)] px-4 py-3 text-sm font-semibold text-white transition-colors hover:bg-[var(--color-primary-light)] disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {isPending ? "Menyimpan..." : isEditing ? "Simpan Perubahan" : "Simpan Ujian"}
+            </button>
+            <Link
+              href={basePath}
+              className="rounded-lg border border-[var(--color-border)] px-4 py-2.5 text-center text-sm font-semibold text-[var(--color-text-muted)] transition-colors hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-text)]"
+            >
+              Batal
+            </Link>
+          </div>
+
+          {tipeUjian === "internal" && (
+            <div className="grid grid-cols-2 gap-2">
+              <StatusPill active={acakSoal} label="Acak Soal" />
+              <StatusPill active={acakOpsi} label="Acak Opsi" />
+            </div>
+          )}
+
+          {missingItems.length > 0 && (
+            <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-xs leading-5 text-amber-300">
+              Lengkapi: {missingItems.join(", ")}.
+            </div>
+          )}
+        </div>
+      </aside>
     </form>
+  );
+}
+
+function CodeInput({
+  id,
+  label,
+  value,
+  onChange,
+  onGenerate,
+  hint,
+}: {
+  id: "token" | "proctor_pin";
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  onGenerate: () => void;
+  hint?: string;
+}) {
+  return (
+    <div className="space-y-2">
+      <label htmlFor={id} className="block text-sm font-semibold text-[var(--color-text)]">
+        {label} <span className="text-red-400">*</span>
+      </label>
+      <div className="flex gap-2">
+        <input
+          id={id}
+          name={id}
+          value={value}
+          onChange={(event) => onChange(event.target.value.toUpperCase())}
+          required
+          className="min-w-0 flex-1 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-4 py-2.5 font-mono text-sm uppercase text-[var(--color-text)] outline-none focus:border-[var(--color-primary-light)] focus:ring-1 focus:ring-[var(--color-primary-light)]"
+        />
+        <button
+          type="button"
+          onClick={onGenerate}
+          className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3 text-xs font-semibold transition-colors hover:border-[var(--color-primary-light)] hover:bg-[var(--color-surface-hover)]"
+        >
+          Generate
+        </button>
+      </div>
+      {hint && <p className="text-xs leading-5 text-[var(--color-text-muted)]">{hint}</p>}
+    </div>
+  );
+}
+
+function ToggleRow({
+  title,
+  description,
+  checked,
+  onChange,
+}: {
+  title: string;
+  description: string;
+  checked: boolean;
+  onChange: (checked: boolean) => void;
+}) {
+  return (
+    <label className="flex cursor-pointer items-center justify-between gap-4 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] p-4 transition-colors hover:border-[var(--color-primary-light)]">
+      <span>
+        <span className="block text-sm font-bold text-[var(--color-text)]">{title}</span>
+        <span className="mt-1 block text-xs leading-5 text-[var(--color-text-muted)]">{description}</span>
+      </span>
+      <input
+        type="checkbox"
+        checked={checked}
+        onChange={(event) => onChange(event.target.checked)}
+        className="h-5 w-5 shrink-0 rounded border-[var(--color-border)] accent-[var(--color-primary)]"
+      />
+    </label>
+  );
+}
+
+function SummaryRow({
+  label,
+  value,
+  mono = false,
+}: {
+  label: string;
+  value: string;
+  mono?: boolean;
+}) {
+  return (
+    <div className="flex items-center justify-between gap-3 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2">
+      <span className="text-xs font-semibold uppercase text-[var(--color-text-muted)]">{label}</span>
+      <span className={`truncate text-right text-sm font-bold text-[var(--color-text)] ${mono ? "font-mono" : ""}`}>
+        {value}
+      </span>
+    </div>
+  );
+}
+
+function StatusPill({ active, label }: { active: boolean; label: string }) {
+  return (
+    <span
+      className={`rounded-lg border px-3 py-2 text-center text-xs font-bold ${
+        active
+          ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-300"
+          : "border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-text-muted)]"
+      }`}
+    >
+      {label}: {active ? "Aktif" : "Nonaktif"}
+    </span>
   );
 }

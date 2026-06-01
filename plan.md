@@ -778,6 +778,18 @@ vercel-react-best-practices
 
 ### Phase A - Exam Setup Workspace
 
+Status eksekusi:
+
+- `ExamForm` diubah menjadi workspace 2 kolom desktop dengan sticky setup summary/action panel.
+- Halaman `/teacher/exams/create` dan `/admin/exams/create` sekarang memakai `DashboardLayout` dan auth guard server-side.
+- Halaman edit ujian teacher/admin ikut dirapikan ke `DashboardLayout` full-width agar form shared tidak terjepit wrapper lama.
+- Tipe ujian diubah menjadi segmented control internal/external tanpa mengubah payload server action.
+- Preset durasi cepat ditambahkan: 60, 90, 120, 180 menit.
+- Pengaturan `Acak Soal` dan `Acak Opsi` dibuat sebagai toggle compact.
+- Ekstensi ujian dibuat collapsible dan tetap aman disubmit lewat hidden input dari state.
+- Visual smoke test desktop 1366x768 dan mobile 390x844 pass tanpa horizontal overflow.
+- Dokumentasi dibuat di `docs/exam_authoring_ui_phase_a.md`.
+
 Target halaman:
 
 ```text
