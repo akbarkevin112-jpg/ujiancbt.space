@@ -7,6 +7,8 @@ const PROTECTED_ROUTES = ["/admin", "/teacher"];
 /** Route yang hanya boleh diakses tanpa login (redirect jika sudah login) */
 const AUTH_ROUTES = ["/login", "/register"];
 
+const PENDING_APPROVAL_ROUTE = "/pending-approval";
+
 function getDashboardPath(role: string) {
   if (role === "admin") return "/admin";
   if (role === "teacher") return "/teacher";
@@ -63,8 +65,14 @@ export async function updateSession(request: NextRequest) {
       .eq("id", user.id)
       .single();
 
-    if (!profile || profile.status !== "active") {
+    if (!profile) {
       return NextResponse.redirect(new URL("/unauthorized", request.url));
+    }
+
+    if (profile.status !== "active") {
+      return NextResponse.redirect(
+        new URL(PENDING_APPROVAL_ROUTE, request.url)
+      );
     }
 
     if (pathname.startsWith("/admin") && profile.role !== "admin") {
@@ -95,8 +103,28 @@ export async function updateSession(request: NextRequest) {
       );
     }
 
+    if (profile) {
+      return NextResponse.redirect(
+        new URL(PENDING_APPROVAL_ROUTE, request.url)
+      );
+    }
+
     // Profil tidak ditemukan → unauthorized
     return NextResponse.redirect(new URL("/unauthorized", request.url));
+  }
+
+  if (pathname.startsWith(PENDING_APPROVAL_ROUTE) && user) {
+    const { data: profile } = await supabase
+      .from("profiles")
+      .select("role, status")
+      .eq("id", user.id)
+      .single();
+
+    if (profile?.status === "active") {
+      return NextResponse.redirect(
+        new URL(getDashboardPath(profile.role), request.url)
+      );
+    }
   }
 
   return supabaseResponse;

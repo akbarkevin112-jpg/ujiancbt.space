@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { createClient, createServiceClient } from "@/lib/supabase/server";
 import { recordAuditEvent } from "@/lib/security/audit-log";
 import { consumeRateLimit, getClientIpFromHeaders } from "@/lib/security/rate-limit";
+import { getPostLoginPath } from "@/lib/auth";
 import { adminLoginSchema, teacherRegistrationSchema } from "@/schemas";
 
 export interface AuthActionResult {
@@ -15,22 +16,6 @@ export interface AuthActionResult {
 
 function getEmailDomain(email: string) {
   return email.split("@")[1] ?? "unknown";
-}
-
-function getProfileStatusMessage(status: string) {
-  if (status === "pending") {
-    return "Akun guru Anda masih menunggu persetujuan admin.";
-  }
-
-  if (status === "rejected") {
-    return "Pengajuan akun guru Anda belum disetujui admin.";
-  }
-
-  if (status === "suspended") {
-    return "Akun guru Anda sedang dinonaktifkan. Hubungi admin.";
-  }
-
-  return "Akun belum aktif. Hubungi admin.";
 }
 
 /**
@@ -83,19 +68,7 @@ export async function loginAction(
     return { redirectUrl: "/unauthorized" };
   }
 
-  if (profile.status !== "active") {
-    await supabase.auth.signOut();
-    return { error: getProfileStatusMessage(profile.status) };
-  }
-
-  // Redirect berdasarkan role
-  if (profile.role === "admin") {
-    return { redirectUrl: "/admin" };
-  } else if (profile.role === "teacher") {
-    return { redirectUrl: "/teacher" };
-  } else {
-    return { redirectUrl: "/unauthorized" };
-  }
+  return { redirectUrl: getPostLoginPath(profile) };
 }
 
 /**

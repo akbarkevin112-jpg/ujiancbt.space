@@ -649,6 +649,16 @@ Tasks:
 
 ### Teacher Registration Phase 4 - Pending Approval Gate
 
+Status eksekusi:
+
+- Login sekarang memakai `getPostLoginPath(profile)`: profile `active` masuk dashboard, profile non-active masuk `/pending-approval`.
+- Auth helper ditambah `isProfileActive`, `getPostLoginPath`, dan `getProfileStatusDisplay`.
+- Middleware memblokir profile non-active dari `/admin` dan `/teacher`, lalu mengarahkannya ke `/pending-approval`.
+- Halaman `/pending-approval` dibuat untuk menampilkan status, identitas pengajuan, dan tombol logout.
+- Dashboard utama admin/guru menambah guard server-side untuk profile non-active.
+- Dokumentasi Phase 4 dibuat di `docs/teacher_registration_phase4.md`.
+- Verifikasi pass: lint, typecheck, test, dan build production.
+
 Tasks:
 
 | ID | Priority | Task | Acceptance Criteria |

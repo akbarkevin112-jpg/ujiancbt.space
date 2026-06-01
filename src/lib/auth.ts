@@ -1,5 +1,5 @@
 import { createClient } from "@/lib/supabase/server";
-import type { Profile, UserRole } from "@/types";
+import type { Profile, ProfileStatus, UserRole } from "@/types";
 
 export interface AuthUser {
   id: string;
@@ -67,6 +67,15 @@ export function hasRole(
 }
 
 /**
+ * Mengecek apakah profile sudah boleh mengakses dashboard operasional.
+ */
+export function isProfileActive(
+  profile: Pick<Profile, "status">
+): boolean {
+  return profile.status === "active";
+}
+
+/**
  * Menentukan path redirect berdasarkan role user.
  */
 export function getDashboardPath(role: UserRole): string {
@@ -77,5 +86,51 @@ export function getDashboardPath(role: UserRole): string {
       return "/teacher";
     default:
       return "/unauthorized";
+  }
+}
+
+/**
+ * Menentukan redirect setelah login berdasarkan role dan status approval.
+ */
+export function getPostLoginPath(
+  profile: Pick<Profile, "role" | "status">
+): string {
+  if (!isProfileActive(profile)) return "/pending-approval";
+  return getDashboardPath(profile.role);
+}
+
+export function getProfileStatusDisplay(status: ProfileStatus): {
+  label: string;
+  title: string;
+  description: string;
+} {
+  switch (status) {
+    case "pending":
+      return {
+        label: "Menunggu Approval",
+        title: "Pengajuan akun guru sedang ditinjau",
+        description:
+          "Admin perlu menyetujui akun Anda sebelum dashboard guru bisa digunakan.",
+      };
+    case "rejected":
+      return {
+        label: "Ditolak",
+        title: "Pengajuan akun belum disetujui",
+        description:
+          "Akun ini belum dapat digunakan. Hubungi admin jika data perlu diperbaiki.",
+      };
+    case "suspended":
+      return {
+        label: "Dinonaktifkan",
+        title: "Akun sedang dinonaktifkan",
+        description:
+          "Akses dashboard untuk akun ini sedang ditahan. Hubungi admin untuk informasi lanjutan.",
+      };
+    default:
+      return {
+        label: "Aktif",
+        title: "Akun aktif",
+        description: "Akun ini sudah bisa mengakses dashboard sesuai role.",
+      };
   }
 }
