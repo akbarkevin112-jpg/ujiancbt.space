@@ -115,7 +115,6 @@ async function run() {
       waktu_mulai: startTime.toISOString(),
       waktu_selesai: endTime.toISOString(),
       durasi_minimal_tombol_selesai: 0,
-      exit_code: 'SELESAI',
       created_by: creatorId
     }).select().single();
 

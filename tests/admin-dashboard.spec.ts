@@ -51,18 +51,17 @@ test.describe('Admin/Teacher Dashboard Flow E2E (Detailed)', () => {
     await page.fill('input[name="waktu_mulai"]', startTimeStr);
     await page.fill('input[name="waktu_selesai"]', endTimeStr);
     
-    // Set exit code and proctor pin
-    // Use generate buttons
+    // Generate token and proctor pin
     const buttons = await page.locator('button:has-text("Generate")').all();
     for (const btn of buttons) {
         await btn.click();
     }
 
-    // Ensure tokens are generated
-    const exitCodeVal = await page.inputValue('input[name="exit_code"]');
+    // Ensure token and proctor pin are generated
+    const tokenVal = await page.inputValue('input[name="token"]');
     const proctorPinVal = await page.inputValue('input[name="proctor_pin"]');
     
-    expect(exitCodeVal.length).toBeGreaterThan(0);
+    expect(tokenVal.length).toBeGreaterThan(0);
     expect(proctorPinVal.length).toBeGreaterThan(0);
 
     // Submit form

@@ -114,23 +114,9 @@ test.describe('Student Exam Flow E2E (Detailed)', () => {
     await expect(yaKumpulkanBtn).toBeVisible();
     await yaKumpulkanBtn.click();
 
-    // Now exit modal should appear asking for Exit Code
-    await expect(page.locator('h3:has-text("Masukkan Kode Keluar")')).toBeVisible();
-
-    // Input wrong exit code
-    const exitCodeInput = page.locator('input[placeholder="Masukkan kode..."]');
-    await exitCodeInput.fill('SALAHCODE');
-    await page.locator('button:has-text("Kumpulkan & Selesai")').click();
-
-    // Wait for error toast (the UI uses standard browser alert or internal toast?)
-    // Actually the action just returns { error: ... } which might be shown as toast.
-    await expect(page.locator('text=Exit Code salah')).toBeVisible();
-
-    // Input correct exit code
-    await exitCodeInput.fill('EXIT123');
-    await page.locator('button:has-text("Kumpulkan & Selesai")').click();
-
-    // Should redirect to /exam/[sessionId]/exit (or thank you page)
-    await expect(page.locator('text=Terima Kasih!')).toBeVisible({ timeout: 10000 });
+    // Should redirect to the clean finish page, then offer SEB quit flow only.
+    await expect(page.locator('h1:has-text("Ujian Selesai")')).toBeVisible({ timeout: 10000 });
+    await expect(page.locator('text=Tutup Safe Exam Browser (SEB)')).toBeVisible();
+    await expect(page.locator('a[href^="/seb-quit?sessionId="]:has-text("Tutup SEB Sekarang")')).toBeVisible();
   });
 });

@@ -1,0 +1,526 @@
+# Plan Improvement CBT Non-SaaS
+
+Dokumen ini menjadi rencana kerja peningkatan Portal Ujian CBT yang sudah ada. Fokus fase ini adalah memperbaiki stabilitas, keamanan, UX, dashboard, monitoring, import soal, dan SEB workflow tanpa masuk dulu ke membership, billing, multi-tenant, atau SaaS.
+
+## Prinsip Fase Ini
+
+1. Jangan menambah kompleksitas SaaS dulu.
+2. Dahulukan flow ujian yang stabil dan aman.
+3. Jangan sampai siswa kehilangan jawaban.
+4. Jangan sampai data sensitif bocor ke browser siswa.
+5. Dashboard admin/guru harus lebih mudah dipakai.
+6. SEB harus punya alur dan SOP yang jelas.
+7. Semua perubahan penting harus diverifikasi dengan build/lint/test/manual QA.
+
+## Skill Yang Digunakan
+
+| Skill | Fungsi Dalam Plan Ini |
+|---|---|
+| `supabase-postgres-best-practices` | Audit schema, RLS, query, index, dan keamanan data |
+| `vercel-react-best-practices` | Refactor Next.js/React, Server/Client boundary, performa, state |
+| `frontend-design` | Poles UI dashboard, halaman siswa, empty state, loading state |
+| `skill-creator` | Opsional: bikin skill custom khusus Portal Ujian CBT |
+| `find-skills` | Opsional: cari skill tambahan jika ada kebutuhan spesifik |
+
+Azure skills belum dipakai di fase ini, kecuali nanti ada kebutuhan khusus untuk AI, storage, observability, atau deployment Azure.
+
+## Level Reasoning Yang Disarankan
+
+| Level | Cocok Untuk |
+|---|---|
+| Low | Copy kecil, label, teks bantuan, edit minor |
+| Medium | UI polish, loading state, dokumentasi, cleanup ringan |
+| High | Flow siswa, SEB, autosave, submit, database, RLS, security, import soal |
+| Extra High | Audit arsitektur besar, migrasi database besar, SaaS/multi-tenant |
+
+Strategi hemat:
+
+```text
+Medium untuk UI/copy/loading/docs
+High untuk flow ujian/security/database
+Extra High hanya untuk audit besar atau redesign arsitektur
+```
+
+## Urutan Kerja Utama
+
+```text
+1. Cleanup exit_code lama
+2. Stabilkan flow siswa
+3. Poles dashboard admin/guru
+4. Improve monitoring realtime
+5. Improve import soal
+6. Rapikan SEB workflow
+7. Audit database + security
+8. Baru pikirkan SaaS
+```
+
+## Phase 0 - Audit Kondisi Sekarang
+
+Tujuan: mengetahui kondisi repo sebelum perubahan besar.
+
+Skill:
+
+```text
+supabase-postgres-best-practices
+vercel-react-best-practices
+```
+
+Tasks:
+
+| ID | Priority | Reasoning | Task | Acceptance Criteria |
+|---|---|---|---|---|
+| A0.1 | P0 | Medium | Jalankan `npm run build` | Build production lolos atau daftar error terdokumentasi |
+| A0.2 | P0 | Medium | Jalankan `npm run lint` | Tidak ada lint error; warning dicatat |
+| A0.3 | P0 | High | Audit route/action siswa | Flow login, save answer, submit, exit, dan proctor pin dipahami |
+| A0.4 | P0 | High | Audit data sensitif ke client | `token`, `proctor_pin`, `is_correct`, dan kode SEB tidak bocor ke siswa |
+| A0.5 | P1 | Medium | Catat file/komponen dashboard utama | Daftar file admin/guru/siswa terdokumentasi |
+
+Output yang disarankan:
+
+```text
+docs/audit_current_cbt.md
+```
+
+## Phase 1 - Cleanup Flow Lama `exit_code`
+
+Tujuan: menghapus sisa alur `exit_code` lama agar tidak membingungkan dan tidak membuka jalur status lama.
+
+Skill:
+
+```text
+vercel-react-best-practices
+supabase-postgres-best-practices
+```
+
+Tasks:
+
+| ID | Priority | Reasoning | Task | Acceptance Criteria |
+|---|---|---|---|---|
+| C1.1 | P0 | High | Cari semua referensi `exit_code` | Semua referensi ditemukan dan dikategorikan: masih dipakai, legacy, atau harus dihapus |
+| C1.2 | P0 | High | Hapus route legacy `/exam/[sessionId]/verify-exit` jika tidak lagi dipakai | Tidak ada flow siswa yang mengarah ke route legacy |
+| C1.3 | P0 | High | Hapus `exit_code` dari type/schema/action yang tidak relevan | Type dan schema sesuai flow terbaru |
+| C1.4 | P0 | Medium | Rapikan copywriting kode | Hanya ada istilah `Kode Pengawas` dan `Kode Keluar SEB` |
+| C1.5 | P0 | High | Pastikan halaman selesai hanya mengarah ke `/seb-quit` untuk keluar SEB | Flow selesai ujian bersih dan tidak punya form exit code lama |
+| C1.6 | P0 | High | Verifikasi build/lint | Build lolos, lint tanpa error |
+
+Flow final yang diharapkan:
+
+```text
+/exam/[sessionId]/exit
+-> /seb-quit
+-> /api/seb/verify-quit
+-> /api/seb/quit-trigger
+```
+
+## Phase 2 - Stabilitas Flow Siswa
+
+Tujuan: membuat pengalaman ujian siswa aman, jelas, dan tahan error.
+
+Skill:
+
+```text
+vercel-react-best-practices
+frontend-design
+```
+
+Tasks:
+
+| ID | Priority | Reasoning | Task | Acceptance Criteria |
+|---|---|---|---|---|
+| S2.1 | P0 | High | Audit login siswa by token | Error token/waktu/status muncul jelas dan tidak bocor detail sensitif |
+| S2.2 | P0 | High | Audit submit manual dan time expired | Status session benar, score dihitung, redirect ke halaman selesai |
+| S2.3 | P1 | High | Tambah indikator autosave | Siswa melihat status `Menyimpan`, `Tersimpan`, atau `Gagal menyimpan` |
+| S2.4 | P1 | Medium | Tambah confirmation modal submit | Submit manual tidak terjadi karena salah klik |
+| S2.5 | P1 | Medium | Tambah peringatan waktu | Warning 10 menit, 5 menit, dan 1 menit muncul jelas |
+| S2.6 | P1 | High | Audit anti-cheat lock/unlock | Kode pengawas bekerja dan tidak bocor ke client |
+| S2.7 | P2 | Medium | Tambah indikator koneksi sederhana | Siswa/pengawas tahu jika koneksi bermasalah |
+| S2.8 | P0 | High | Verifikasi flow siswa manual | Login -> jawab -> autosave -> submit -> selesai -> keluar SEB berjalan |
+
+Catatan:
+
+- Jangan menambah login siswa permanen.
+- Jangan menambah fitur SaaS.
+- Fokus ke reliabilitas ujian.
+
+## Phase 2B - Guard Auto-Submit Time Expired
+
+Tujuan: memastikan waktu habis benar-benar mengunci ujian tanpa mengorbankan jawaban terakhir yang sedang tersimpan.
+
+Skill:
+
+```text
+vercel-react-best-practices
+supabase-postgres-best-practices
+frontend-design
+```
+
+Tasks:
+
+| ID | Priority | Reasoning | Task | Acceptance Criteria |
+|---|---|---|---|---|
+| T2B.1 | P0 | High | Audit race condition autosave vs timer habis | Titik rawan jawaban terakhir belum tersimpan terdokumentasi |
+| T2B.2 | P0 | High | Kunci UI saat timer habis | Siswa tidak bisa mengganti jawaban setelah waktu habis |
+| T2B.3 | P0 | High | Flush autosave terakhir sebelum submit otomatis | Jika ada autosave `saving`, sistem menunggu selesai atau timeout pendek sebelum `time_expired` |
+| T2B.4 | P0 | High | Pastikan status final mengunci perubahan jawaban | Setelah `submitted`, `time_expired`, atau `exit_verified`, server menolak save/submit ulang yang mengubah data |
+| T2B.5 | P1 | Medium | Tambah feedback visual saat auto-submit | Siswa melihat status seperti `Waktu habis, menyimpan jawaban terakhir...` |
+| T2B.6 | P0 | High | Verifikasi manual time expired | Jawaban yang tersimpan sebelum deadline dihitung, jawaban setelah status final ditolak |
+
+Catatan:
+
+- Auto-submit `time_expired` tidak boleh bergantung pada klik siswa.
+- Timeout flush autosave harus pendek dan deterministik agar ujian tetap selesai.
+- Phase ini boleh dikerjakan setelah Phase 4 atau sebelum Phase 5 jika reliabilitas time-expired dianggap prioritas.
+
+## Phase 3 - Dashboard Admin/Guru Lebih Siap Pakai
+
+Tujuan: admin/guru lebih cepat memahami apa yang harus dilakukan setelah login.
+
+Skill:
+
+```text
+frontend-design
+vercel-react-best-practices
+```
+
+Tasks:
+
+| ID | Priority | Reasoning | Task | Acceptance Criteria |
+|---|---|---|---|---|
+| D3.1 | P1 | Medium | Redesign dashboard home admin/guru secara operasional | Ada ringkasan dan shortcut utama |
+| D3.2 | P1 | Medium | Tambah shortcut `Buat Ujian`, `Import Soal`, `Monitoring`, `Hasil`, `Kode SEB` | Aksi utama mudah ditemukan |
+| D3.3 | P1 | Medium | Tambah loading state dashboard | Tidak ada proses yang terasa diam tanpa feedback |
+| D3.4 | P1 | Medium | Tambah empty state yang membantu | Halaman kosong memberi CTA jelas |
+| D3.5 | P1 | Medium | Rapikan form ujian | Token, jadwal, tipe ujian, kode pengawas, randomisasi, dan ekstensi lebih jelas |
+| D3.6 | P1 | Medium | Tambah copy button token/kode pengawas | Admin/guru bisa copy tanpa seleksi manual |
+| D3.7 | P2 | Medium | Tambah filter ujian aktif/selesai/belum mulai | Daftar ujian lebih mudah discan |
+| D3.8 | P0 | Medium | Verifikasi build/lint | Build lolos, lint tanpa error |
+
+Dashboard home ideal:
+
+```text
+Ringkasan:
+- Ujian aktif
+- Siswa login hari ini
+- Ujian selesai
+- Hasil terbaru
+
+Shortcut:
+- Buat Ujian
+- Import Soal
+- Monitoring
+- Hasil
+- Kode SEB
+```
+
+## Phase 4 - Monitoring Realtime dan Hasil
+
+Tujuan: monitoring bisa dipercaya pengawas dan mudah dipakai saat ujian berlangsung.
+
+Skill:
+
+```text
+supabase-postgres-best-practices
+vercel-react-best-practices
+frontend-design
+```
+
+Tasks:
+
+| ID | Priority | Reasoning | Task | Acceptance Criteria |
+|---|---|---|---|---|
+| M4.1 | P1 | High | Audit query monitoring | Query tidak mengambil data berlebihan |
+| M4.2 | P1 | High | Pastikan status siswa konsisten | Status hanya memakai enum yang valid |
+| M4.3 | P1 | Medium | Tambah filter kelas dan status | Pengawas bisa fokus ke siswa tertentu |
+| M4.4 | P1 | Medium | Highlight siswa bermasalah | Pelanggaran/timeout/submit terlihat jelas |
+| M4.5 | P1 | High | Tampilkan progress jawaban | Jumlah terjawab/total akurat |
+| M4.6 | P2 | Medium | Tambah refresh manual yang konsisten | Tombol refresh tidak reload browser penuh |
+| M4.7 | P1 | High | Audit export hasil | CSV/XLSX tetap akurat setelah improvement |
+| M4.8 | P0 | High | Verifikasi dengan data ujian dummy | Monitoring menunjukkan status/progress benar |
+
+Status siswa yang valid:
+
+```text
+login
+in_progress
+submitted
+time_expired
+exit_verified
+```
+
+## Phase 5 - Import Soal Lebih Aman
+
+Tujuan: import soal membantu guru tanpa merusak data soal.
+
+Skill:
+
+```text
+supabase-postgres-best-practices
+vercel-react-best-practices
+frontend-design
+```
+
+Tasks:
+
+| ID | Priority | Reasoning | Task | Acceptance Criteria |
+|---|---|---|---|---|
+| I5.1 | P1 | High | Audit importer DOCX/CSV/PDF | Alur parser dan insert dipahami |
+| I5.2 | P1 | High | Tambah/rapikan preview sebelum simpan | Guru melihat hasil parse sebelum insert |
+| I5.3 | P1 | High | Validasi jumlah opsi dan kunci jawaban | Soal invalid tidak langsung masuk database |
+| I5.4 | P1 | Medium | Tampilkan daftar soal gagal parse | Guru tahu bagian yang harus diperbaiki |
+| I5.5 | P2 | Medium | Beri label PDF eksperimental jika parser belum stabil | Ekspektasi user jelas |
+| I5.6 | P2 | High | Tambah guard agar import besar tidak timeout diam-diam | User mendapat feedback progres/error |
+| I5.7 | P0 | High | Verifikasi import dengan file contoh | Import menghasilkan soal dan opsi benar |
+
+Catatan:
+
+- Prioritaskan DOCX dan CSV.
+- PDF boleh tetap ada, tapi jangan dijual sebagai akurasi sempurna.
+- Jangan masuk AI parser dulu.
+
+## Phase 6 - SEB Readiness
+
+Tujuan: SEB menjadi fitur kuat dan punya SOP, bukan sumber kepanikan.
+
+Skill:
+
+```text
+frontend-design
+vercel-react-best-practices
+```
+
+Tasks:
+
+| ID | Priority | Reasoning | Task | Acceptance Criteria |
+|---|---|---|---|---|
+| B6.1 | P0 | High | Audit `/api/seb/generate` | Start URL `/exam`, quit URL `/api/seb/quit-trigger`, domain dinamis benar |
+| B6.2 | P1 | Medium | Rapikan halaman kode SEB | Kode aktif/terpakai jelas |
+| B6.3 | P1 | Medium | Tambah checklist tes SEB di dashboard | Admin/guru tahu urutan tes |
+| B6.4 | P1 | Medium | Tambah warning download dari domain resmi | Risiko mismatch domain berkurang |
+| B6.5 | P1 | Medium | Tambah tombol copy start URL | Pengawas mudah menyalin URL awal |
+| B6.6 | P1 | Medium | Tambah dokumentasi mini pengawas | SOP keluar SEB dan kode pengawas tersedia |
+| B6.7 | P0 | High | Manual QA SEB di Windows | Download config -> login -> submit -> keluar SEB diuji |
+
+Checklist tes SEB:
+
+```text
+1. Download config dari domain resmi
+2. Buka file .seb
+3. Login siswa test
+4. Kerjakan dan submit ujian test
+5. Klik Tutup SEB Sekarang
+6. Masukkan kode keluar SEB
+7. Pastikan aplikasi SEB keluar
+```
+
+## Phase 6B - Kode Keluar SEB Per Ujian
+
+Tujuan: mengganti model Kode Keluar SEB global sekali pakai menjadi kode yang berlaku untuk satu ujian. Satu kode yang sama boleh dipakai semua peserta pada ujian tersebut, tetapi tidak valid untuk peserta pada ujian lain.
+
+Skill:
+
+```text
+supabase-postgres-best-practices
+vercel-react-best-practices
+frontend-design
+```
+
+Prinsip desain:
+
+```text
+Kode Keluar SEB = milik exam
+Session siswa = bukti peserta berada di exam tersebut
+Verifikasi keluar = code + sessionId
+```
+
+Flow final yang diharapkan:
+
+```text
+Siswa selesai ujian
+-> /exam/[sessionId]/exit
+-> klik Tutup SEB Sekarang
+-> /seb-quit?sessionId=...
+-> siswa input Kode Keluar SEB ujian tersebut
+-> server ambil session.exam_id
+-> server validasi kode aktif untuk exam_id yang sama
+-> session berubah menjadi exit_verified
+-> redirect ke /api/seb/quit-trigger
+```
+
+Model data yang direkomendasikan:
+
+```text
+seb_quit_codes
+- id
+- exam_id
+- code
+- is_active
+- expires_at
+- created_by
+- created_at
+- revoked_at
+
+seb_quit_code_usages
+- id
+- code_id
+- exam_id
+- session_id
+- used_at
+```
+
+Catatan migrasi:
+
+- Kolom `is_used` pada model lama tidak cocok untuk kode per ujian, karena satu kode akan dipakai banyak peserta pada ujian yang sama.
+- Status pemakaian per peserta sebaiknya dilacak dari `student_sessions.status = exit_verified` dan tabel audit `seb_quit_code_usages`.
+- Kode aktif sebaiknya unik secara global atau punya entropy cukup tinggi agar kode yang sama tidak aktif di dua ujian berbeda.
+
+Index dan constraint penting:
+
+```text
+seb_quit_codes.exam_id
+seb_quit_codes.code
+seb_quit_codes.exam_id, is_active
+seb_quit_code_usages.session_id unique
+seb_quit_code_usages.exam_id
+seb_quit_code_usages.code_id
+```
+
+Tasks:
+
+| ID | Priority | Reasoning | Task | Acceptance Criteria |
+|---|---|---|---|---|
+| Q6B.1 | P0 | High | Audit model `seb_quit_codes` lama | Field lama yang masih dipakai dan yang perlu dimigrasi terdokumentasi |
+| Q6B.2 | P0 | High | Buat migration kode SEB per ujian | `seb_quit_codes` punya relasi `exam_id`, status aktif, dan expiry |
+| Q6B.3 | P0 | High | Tambah audit usage per session | Setiap peserta yang berhasil keluar tercatat tanpa menghanguskan kode ujian untuk peserta lain |
+| Q6B.4 | P0 | High | Ubah verifikasi `/api/seb/verify-quit` menjadi `{ sessionId, code }` | Kode hanya valid jika `code.exam_id === session.exam_id` |
+| Q6B.5 | P0 | High | Blokir peserta yang belum final | Session status selain `submitted` atau `time_expired` tidak bisa keluar SEB |
+| Q6B.6 | P1 | Medium | Ubah halaman `/seb-quit` membaca `sessionId` | Tanpa `sessionId`, halaman menampilkan error jelas |
+| Q6B.7 | P1 | Medium | Ubah link halaman selesai ke `/seb-quit?sessionId=...` | Siswa otomatis membawa konteks sesi ujian |
+| Q6B.8 | P1 | Medium | Ubah UI pengawas menjadi kelola kode per ujian | Pengawas bisa melihat, generate, copy, regenerate, dan revoke kode untuk ujian tertentu |
+| Q6B.9 | P1 | Medium | Tampilkan kode per ujian di monitoring/detail ujian | Pengawas tidak perlu membuat kode per peserta |
+| Q6B.10 | P0 | High | Verifikasi keamanan lintas ujian | Kode ujian A gagal dipakai session ujian B |
+| Q6B.11 | P0 | High | Verifikasi multi peserta satu ujian | Kode ujian A bisa dipakai beberapa peserta ujian A, masing-masing menjadi `exit_verified` |
+| Q6B.12 | P0 | High | Build/lint/test dan smoke test SEB quit | Flow selesai -> kode per ujian -> quit trigger berjalan |
+
+Status eksekusi:
+
+- Implementasi aplikasi selesai di `src/app/actions/seb.ts`, `src/app/api/seb/verify-quit/route.ts`, `src/app/seb-quit/page.tsx`, `src/components/admin/SebCodesManager.tsx`, dan `src/components/monitor/MonitorTable.tsx`.
+- Migration database disiapkan di `migration_seb_exam_scoped_quit_codes.sql`.
+- Smoke test runtime penuh membutuhkan migration tersebut dijalankan di Supabase lebih dulu.
+
+Acceptance criteria utama:
+
+- Satu ujian punya satu atau beberapa kode aktif.
+- Satu kode aktif bisa dipakai banyak peserta selama peserta berada pada ujian yang sama.
+- Kode tidak valid untuk session dari ujian lain.
+- Kode tidak bisa dipakai sebelum siswa selesai atau time expired.
+- Pemakaian kode mengubah session siswa menjadi `exit_verified`.
+- Pengawas dapat copy kode ujian dari halaman monitoring/detail ujian.
+- Kode lama global tidak lagi menjadi flow utama.
+
+## Phase 7 - Database dan Security Hardening
+
+Tujuan: memperkuat keamanan data dan performa sebelum dipakai lebih luas.
+
+Skill:
+
+```text
+supabase-postgres-best-practices
+```
+
+Tasks:
+
+| ID | Priority | Reasoning | Task | Acceptance Criteria |
+|---|---|---|---|---|
+| H7.1 | P0 | High | Audit RLS admin/guru | Admin/guru hanya mengakses data sesuai kewenangan saat ini |
+| H7.2 | P0 | High | Pastikan siswa tidak akses Supabase langsung | Flow siswa tetap lewat server action/route handler |
+| H7.3 | P0 | High | Audit payload soal siswa | `options.is_correct` tidak terkirim ke client |
+| H7.4 | P0 | High | Audit token dan proctor pin | `token` dan `proctor_pin` tidak terkirim ke client siswa |
+| H7.5 | P1 | High | Tambah/review index penting | Query exam/session/answer lebih aman performanya |
+| H7.6 | P1 | High | Rate limit login token dan verify kode SEB | Brute force lebih sulit |
+| H7.7 | P2 | High | Audit log ringan | Generate kode SEB, unlock, submit, dan delete ujian tercatat |
+| H7.8 | P0 | High | Build/lint dan smoke test | Tidak ada error production |
+
+Index penting:
+
+```text
+exams.token
+student_sessions.exam_id
+student_sessions.exam_id, nama, kelas
+student_answers.session_id
+student_answers.session_id, question_id
+questions.exam_id
+options.question_id
+seb_quit_codes.code
+```
+
+## Phase 8 - Verifikasi Akhir CBT
+
+Tujuan: memastikan semua improvement tidak merusak flow utama.
+
+Skill:
+
+```text
+vercel-react-best-practices
+supabase-postgres-best-practices
+frontend-design
+```
+
+Tasks:
+
+| ID | Priority | Reasoning | Task | Acceptance Criteria |
+|---|---|---|---|---|
+| V8.1 | P0 | Medium | Jalankan `npm run build` | Build lolos |
+| V8.2 | P0 | Medium | Jalankan `npm run lint` | Tidak ada lint error |
+| V8.3 | P0 | High | Test flow siswa internal | Login -> jawab -> submit -> selesai berhasil |
+| V8.4 | P0 | High | Test flow ujian external | Token external membuka flow yang benar |
+| V8.5 | P0 | High | Test monitoring | Status/progress siswa muncul benar |
+| V8.6 | P0 | High | Test export | CSV/XLSX bisa diunduh dan datanya benar |
+| V8.7 | P0 | High | Test SEB manual | Flow keluar SEB tervalidasi di perangkat nyata |
+| V8.8 | P1 | Medium | Update README jika ada perubahan flow | Dokumentasi sesuai kondisi aplikasi |
+
+## Backlog Prioritas Ringkas
+
+### P0 - Wajib Dulu
+
+- Cleanup `exit_code` lama.
+- Audit data sensitif siswa.
+- Verifikasi login, autosave, submit, dan selesai ujian.
+- Audit route SEB.
+- Build dan lint tanpa error.
+
+### P1 - Improvement Utama
+
+- Loading state dashboard.
+- Autosave indicator siswa.
+- Dashboard home admin/guru lebih jelas.
+- Monitoring filter dan highlight.
+- Preview import soal.
+- SOP SEB di dashboard.
+- Index/query audit.
+
+### P2 - Nice to Have
+
+- Indikator koneksi siswa.
+- Audit log ringan.
+- Filter daftar ujian lebih lengkap.
+- Label PDF eksperimental.
+- Dokumentasi pengawas yang lebih lengkap.
+
+## Definition of Done
+
+Satu task dianggap selesai jika:
+
+1. Scope sesuai task, tidak melebar ke SaaS.
+2. Tidak ada secret/hardcoded sensitive data baru.
+3. Tidak membocorkan data sensitif ke siswa.
+4. Build/lint/test relevan sudah dijalankan.
+5. Manual QA dilakukan jika menyentuh flow siswa atau SEB.
+6. README/dokumentasi diperbarui jika flow berubah.
+
+## Catatan Penting
+
+- Jangan mengubah arsitektur ke multi-tenant pada fase ini.
+- Jangan menambah payment gateway pada fase ini.
+- Jangan menambah login siswa permanen.
+- Jangan klaim SEB "pasti 100%" tanpa tes perangkat nyata.
+- Semua perubahan SEB harus diuji dengan file `.seb` baru dari domain resmi.

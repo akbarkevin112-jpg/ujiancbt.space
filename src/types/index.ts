@@ -14,6 +14,14 @@ export type StudentStatus =
   | "time_expired"
   | "exit_verified";
 
+export const STUDENT_STATUS_VALUES: StudentStatus[] = [
+  "login",
+  "in_progress",
+  "submitted",
+  "time_expired",
+  "exit_verified",
+];
+
 export type QuestionType = "pilihan_ganda" | "ganda_kompleks" | "essay" | "benar_salah" | "isian_singkat" | "menjodohkan";
 
 // === ENTITAS DATABASE ===
@@ -94,7 +102,7 @@ export interface StudentAnswer {
 export type SafeOption = Omit<Option, "is_correct">;
 
 /** Exam tanpa data sensitif — aman dikirim ke browser siswa */
-export type SafeExam = Omit<Exam, "token">;
+export type SafeExam = Omit<Exam, "token" | "proctor_pin">;
 
 /** Soal lengkap dengan opsi (tanpa kunci) untuk tampilan CBT */
 export interface ExamQuestion extends Question {

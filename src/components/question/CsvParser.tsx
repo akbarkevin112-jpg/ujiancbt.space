@@ -5,6 +5,7 @@ import Papa from "papaparse";
 import type { ParsedQuestion } from "@/lib/importers/types";
 
 import { parseCsvToQuestions } from "@/lib/importers/csv-importer";
+import { MAX_IMPORT_QUESTIONS } from "@/lib/importers/validate-import";
 
 interface CsvParserProps {
   onParsed: (questions: ParsedQuestion[]) => void;
@@ -18,6 +19,7 @@ const TEMPLATE_CSV = `nomor,teks_soal,opsi_a,opsi_b,opsi_c,opsi_d,opsi_e,kunci,b
 export default function CsvParser({ onParsed, onError }: CsvParserProps) {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [fileName, setFileName] = useState<string | null>(null);
+  const [isProcessing, setIsProcessing] = useState(false);
 
   const handleDownloadTemplate = () => {
     const blob = new Blob([TEMPLATE_CSV], { type: "text/csv;charset=utf-8;" });
@@ -34,20 +36,39 @@ export default function CsvParser({ onParsed, onError }: CsvParserProps) {
     if (!file) return;
 
     setFileName(file.name);
+    setIsProcessing(true);
 
     Papa.parse(file, {
       header: true,
       skipEmptyLines: true,
       complete: (results) => {
+        setIsProcessing(false);
+        if (fileInputRef.current) fileInputRef.current.value = "";
+
+        if (results.errors.length > 0) {
+          onError(`CSV memiliki ${results.errors.length} error parsing. Periksa delimiter, kutip, dan header file.`);
+          return;
+        }
+
         const parsedRows = results.data as Record<string, string>[];
+        if (parsedRows.length === 0) {
+          onError("CSV tidak berisi baris soal.");
+          return;
+        }
+
+        if (parsedRows.length > MAX_IMPORT_QUESTIONS) {
+          onError(`CSV berisi ${parsedRows.length} baris. Maksimal ${MAX_IMPORT_QUESTIONS} soal per import.`);
+          return;
+        }
         
         // Transform ke ParsedQuestion
         const questions = parseCsvToQuestions(parsedRows);
 
         onParsed(questions);
-        if (fileInputRef.current) fileInputRef.current.value = "";
       },
       error: (error) => {
+        setIsProcessing(false);
+        if (fileInputRef.current) fileInputRef.current.value = "";
         console.error("CSV Parse Error:", error);
         onError("Gagal membaca file CSV. Pastikan formatnya benar.");
       },
@@ -84,13 +105,19 @@ export default function CsvParser({ onParsed, onError }: CsvParserProps) {
           accept=".csv"
           ref={fileInputRef}
           onChange={handleFileChange}
+          disabled={isProcessing}
           className="mt-4 block w-full max-w-xs text-sm text-[var(--color-text-muted)]
             file:mr-4 file:rounded-full file:border-0
             file:bg-[var(--color-primary)]/10 file:px-4
             file:py-2 file:text-sm file:font-semibold
             file:text-[var(--color-primary-light)]
-            hover:file:bg-[var(--color-primary)]/20"
+            hover:file:bg-[var(--color-primary)]/20 disabled:opacity-50"
         />
+        {isProcessing && (
+          <p className="mt-3 text-xs font-semibold text-[var(--color-primary-light)] animate-pulse">
+            Sedang membaca CSV...
+          </p>
+        )}
       </div>
     </div>
   );

@@ -56,8 +56,16 @@ export default function ExamTimer({
   const minutes = Math.floor((remainingSeconds % 3600) / 60);
   const seconds = remainingSeconds % 60;
 
+  const isWarning = remainingSeconds <= 600; // 10 menit terakhir
   const isUrgent = remainingSeconds <= 300; // 5 menit terakhir
   const isCritical = remainingSeconds <= 60; // 1 menit terakhir
+  const warningLabel = isCritical
+    ? "1 menit terakhir"
+    : isUrgent
+      ? "5 menit terakhir"
+      : isWarning
+        ? "10 menit terakhir"
+        : "";
 
   return (
     <div
@@ -66,6 +74,8 @@ export default function ExamTimer({
           ? "animate-pulse bg-red-500/20 text-red-400"
           : isUrgent
             ? "bg-amber-500/10 text-amber-400"
+            : isWarning
+              ? "bg-yellow-500/10 text-yellow-300"
             : "bg-[var(--color-surface)] text-[var(--color-text)]"
       }`}
     >
@@ -76,6 +86,11 @@ export default function ExamTimer({
         {hours > 0 && `${String(hours).padStart(2, "0")}:`}
         {String(minutes).padStart(2, "0")}:{String(seconds).padStart(2, "0")}
       </span>
+      {warningLabel && (
+        <span className="hidden border-l border-current/25 pl-2 font-sans text-[10px] font-bold uppercase tracking-normal sm:inline">
+          {warningLabel}
+        </span>
+      )}
     </div>
   );
 }

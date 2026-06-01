@@ -22,4 +22,5 @@ export interface ImportValidationError {
 export interface PreviewRow extends ParsedQuestion {
   _index: number;
   _errors: string[];
+  _warnings: string[];
 }

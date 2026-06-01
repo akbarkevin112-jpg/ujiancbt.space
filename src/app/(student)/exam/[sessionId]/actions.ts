@@ -5,6 +5,36 @@ import { calculateScore } from "@/lib/scoring";
 import { blockSeededShuffle, seededShuffle } from "@/lib/prng";
 import type { ExamPayload, ExamQuestion, SafeOption } from "@/types";
 
+type StudentAnswerRow = {
+  question_id: string;
+  option_id: string | null;
+  jawaban_teks: string | null;
+  jawaban_json: unknown;
+  nilai_diperoleh?: number | null;
+};
+
+function hasAnswerValue(answer: Pick<StudentAnswerRow, "option_id" | "jawaban_teks" | "jawaban_json">) {
+  if (answer.option_id) return true;
+  if (typeof answer.jawaban_teks === "string" && answer.jawaban_teks.trim().length > 0) return true;
+  if (Array.isArray(answer.jawaban_json)) return answer.jawaban_json.length > 0;
+  if (answer.jawaban_json && typeof answer.jawaban_json === "object") {
+    return Object.keys(answer.jawaban_json).length > 0;
+  }
+  return false;
+}
+
+function isEmptyPayload(payload: AnswerPayload) {
+  if ("option_id" in payload) return !payload.option_id;
+  if ("jawaban_teks" in payload) return !payload.jawaban_teks?.trim();
+  if ("jawaban_json" in payload) {
+    const value = payload.jawaban_json;
+    if (!value) return true;
+    if (Array.isArray(value)) return value.length === 0;
+    return Object.keys(value).length === 0;
+  }
+  return true;
+}
+
 // ============================================================
 // 1. AMBIL PAYLOAD UJIAN (tanpa is_correct)
 // ============================================================
@@ -17,7 +47,7 @@ export async function getExamPayload(
   // 1a. Ambil session
   const { data: session, error: sErr } = await supabase
     .from("student_sessions")
-    .select("*")
+    .select("id, exam_id, nama, kelas, status")
     .eq("id", sessionId)
     .single();
 
@@ -105,10 +135,12 @@ export async function getExamPayload(
   const savedAnswers: Record<string, any /* eslint-disable-line @typescript-eslint/no-explicit-any */> = {};
   const doubtedQuestions: string[] = [];
   
-  (answers || []).forEach((a: any /* eslint-disable-line @typescript-eslint/no-explicit-any */) => {
+  (answers || []).forEach((a: StudentAnswerRow) => {
+    if (!hasAnswerValue(a)) return;
+
     if (a.option_id) {
       savedAnswers[a.question_id] = a.option_id;
-    } else if (a.jawaban_teks !== null && a.jawaban_teks !== undefined) {
+    } else if (typeof a.jawaban_teks === "string" && a.jawaban_teks.trim().length > 0) {
       savedAnswers[a.question_id] = a.jawaban_teks;
     } else if (a.jawaban_json !== null && a.jawaban_json !== undefined) {
       savedAnswers[a.question_id] = a.jawaban_json;
@@ -192,6 +224,38 @@ export async function saveAnswer(
     return { error: "Waktu ujian telah berakhir" };
   }
 
+  // Pastikan soal memang milik ujian pada session ini.
+  const { data: qData } = await supabase
+    .from("questions")
+    .select("id, bobot, jenis_soal")
+    .eq("id", questionId)
+    .eq("exam_id", session.exam_id)
+    .single();
+
+  if (!qData) {
+    return { error: "Soal tidak valid untuk sesi ini" };
+  }
+
+  const questionType = qData.jenis_soal || "pilihan_ganda";
+  if (payload.type !== questionType) {
+    return { error: "Tipe jawaban tidak sesuai dengan soal" };
+  }
+
+  if (isEmptyPayload(payload)) {
+    const { error } = await supabase
+      .from("student_answers")
+      .delete()
+      .eq("session_id", sessionId)
+      .eq("question_id", questionId);
+
+    if (error) {
+      console.error("Gagal menghapus jawaban kosong:", error);
+      return { error: "Gagal menyimpan jawaban" };
+    }
+
+    return {};
+  }
+
   const updateData: any /* eslint-disable-line @typescript-eslint/no-explicit-any */ = {
     session_id: sessionId,
     question_id: questionId,
@@ -205,13 +269,31 @@ export async function saveAnswer(
   if (payload.type === "ganda_kompleks" || payload.type === "menjodohkan") updateData.jawaban_json = payload.jawaban_json;
   if (payload.type === "essay" || payload.type === "isian_singkat") updateData.jawaban_teks = payload.jawaban_teks;
 
-  // -- LIVE SCORING --
-  // Ambil data soal dan opsi untuk evaluasi langsung
-  const { data: qData } = await supabase
-    .from("questions")
-    .select("id, bobot, jenis_soal")
-    .eq("id", questionId)
-    .single();
+  if (payload.type === "pilihan_ganda" || payload.type === "benar_salah") {
+    const { data: selectedOption } = await supabase
+      .from("options")
+      .select("id")
+      .eq("id", payload.option_id)
+      .eq("question_id", questionId)
+      .single();
+
+    if (!selectedOption) {
+      return { error: "Pilihan jawaban tidak valid untuk soal ini" };
+    }
+  }
+
+  if (payload.type === "ganda_kompleks") {
+    const selectedIds = payload.jawaban_json ?? [];
+    const { data: validOptions } = await supabase
+      .from("options")
+      .select("id")
+      .eq("question_id", questionId)
+      .in("id", selectedIds.length > 0 ? selectedIds : ["__none__"]);
+
+    if ((validOptions || []).length !== selectedIds.length) {
+      return { error: "Pilihan jawaban tidak valid untuk soal ini" };
+    }
+  }
 
   if (qData && qData.jenis_soal !== "essay") {
     const { data: optionsData } = await supabase
@@ -344,7 +426,7 @@ export async function submitExam(
   // 4b. Ambil data exam
   const { data: exam } = await supabase
     .from("exams")
-    .select("waktu_mulai, durasi_minimal_tombol_selesai")
+    .select("waktu_mulai, durasi_minimal_tombol_selesai, tipe_ujian")
     .eq("id", session.exam_id)
     .single();
 
@@ -380,6 +462,20 @@ export async function submitExam(
     .from("student_answers")
     .select("question_id, option_id, jawaban_teks, jawaban_json, nilai_diperoleh")
     .eq("session_id", sessionId);
+
+  if (reason === "submitted" && exam.tipe_ujian === "internal") {
+    const answeredQuestionIds = new Set(
+      ((studentAnswers || []) as StudentAnswerRow[])
+        .filter((answer) => questionIds.includes(answer.question_id) && hasAnswerValue(answer))
+        .map((answer) => answer.question_id)
+    );
+
+    if (answeredQuestionIds.size < questionIds.length) {
+      return {
+        error: `Jawaban belum lengkap. Anda baru menjawab ${answeredQuestionIds.size} dari ${questionIds.length} soal.`,
+      };
+    }
+  }
 
   const scoringResult = calculateScore(
     (questions || []).map((q) => ({ id: q.id, bobot: q.bobot, jenis_soal: q.jenis_soal || "pilihan_ganda" })),

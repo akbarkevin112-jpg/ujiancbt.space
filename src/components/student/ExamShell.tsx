@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useCallback } from "react";
+import { useState, useCallback, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import type { ExamPayload } from "@/types";
 import { saveAnswer, toggleDoubt, submitExam, reportInfraction } from "@/app/(student)/exam/[sessionId]/actions";
@@ -16,6 +16,60 @@ import WaitingRoom from "@/components/student/WaitingRoom";
 
 interface ExamShellProps {
   payload: ExamPayload;
+}
+
+type AutosaveStatus = "idle" | "saving" | "saved" | "error";
+
+function AutosaveStatusBadge({
+  status,
+  message,
+}: {
+  status: AutosaveStatus;
+  message: string;
+}) {
+  if (status === "idle") return null;
+
+  const config = {
+    saving: {
+      label: "Menyimpan",
+      className: "border-amber-500/30 bg-amber-500/10 text-amber-300",
+      dot: "bg-amber-300 animate-pulse",
+    },
+    saved: {
+      label: "Tersimpan",
+      className: "border-emerald-500/30 bg-emerald-500/10 text-emerald-300",
+      dot: "bg-emerald-300",
+    },
+    error: {
+      label: "Gagal menyimpan",
+      className: "border-red-500/30 bg-red-500/10 text-red-300",
+      dot: "bg-red-300 animate-pulse",
+    },
+  }[status];
+
+  return (
+    <span
+      title={message}
+      className={`hidden h-9 shrink-0 items-center gap-2 rounded-lg border px-3 text-xs font-semibold sm:inline-flex ${config.className}`}
+    >
+      <span className={`h-2 w-2 rounded-full ${config.dot}`} />
+      {config.label}
+    </span>
+  );
+}
+
+function ConnectionStatusBadge({ isOnline }: { isOnline: boolean }) {
+  if (isOnline) return null;
+
+  return (
+    <span
+      title="Koneksi perangkat sedang terputus. Jawaban terakhir mungkin belum tersimpan."
+      className="hidden h-9 shrink-0 items-center gap-2 rounded-lg border border-red-500/30 bg-red-500/10 px-3 text-xs font-semibold text-red-300 sm:inline-flex"
+    >
+      <span className="h-2 w-2 animate-pulse rounded-full bg-red-300" />
+      Offline
+    </span>
+  );
 }
 
 export default function ExamShell({ payload }: ExamShellProps) {
@@ -36,6 +90,12 @@ export default function ExamShell({ payload }: ExamShellProps) {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isTimeUp, setIsTimeUp] = useState(false);
   const [alertMessage, setAlertMessage] = useState<string | null>(null);
+  const [saveStatus, setSaveStatus] = useState<AutosaveStatus>("idle");
+  const [saveMessage, setSaveMessage] = useState("");
+  const [isOnline, setIsOnline] = useState(() =>
+    typeof navigator === "undefined" ? true : navigator.onLine
+  );
+  const saveRequestId = useRef(0);
 
   const [openExtensions, setOpenExtensions] = useState<string[]>([]);
   const [activeZIndex, setActiveZIndex] = useState(100);
@@ -47,6 +107,29 @@ export default function ExamShell({ payload }: ExamShellProps) {
   const currentQuestionExts = currentQuestion?.allowed_extensions === null || currentQuestion?.allowed_extensions === undefined
     ? exam.allowed_extensions || []
     : currentQuestion.allowed_extensions || [];
+  const autosaveIndicator = (
+    <>
+      <ConnectionStatusBadge isOnline={isOnline} />
+      <AutosaveStatusBadge status={saveStatus} message={saveMessage} />
+    </>
+  );
+
+  useEffect(() => {
+    const handleOnline = () => setIsOnline(true);
+    const handleOffline = () => {
+      setIsOnline(false);
+      setSaveStatus("error");
+      setSaveMessage("Koneksi perangkat terputus. Jawaban terakhir mungkin belum tersimpan.");
+    };
+
+    window.addEventListener("online", handleOnline);
+    window.addEventListener("offline", handleOffline);
+
+    return () => {
+      window.removeEventListener("online", handleOnline);
+      window.removeEventListener("offline", handleOffline);
+    };
+  }, []);
 
   // === Handlers ===
 
@@ -82,7 +165,27 @@ export default function ExamShell({ payload }: ExamShellProps) {
       else if (qType === "essay" || qType === "isian_singkat") payload.jawaban_teks = value;
 
       // Auto-save di background
-      await saveAnswer(session.id, qId, payload);
+      const requestId = ++saveRequestId.current;
+      setSaveStatus("saving");
+      setSaveMessage("Menyimpan jawaban terakhir...");
+
+      try {
+        const result = await saveAnswer(session.id, qId, payload);
+        if (requestId !== saveRequestId.current) return;
+
+        if (result.error) {
+          setSaveStatus("error");
+          setSaveMessage(result.error);
+          return;
+        }
+
+        setSaveStatus("saved");
+        setSaveMessage("Jawaban terakhir sudah tersimpan.");
+      } catch {
+        if (requestId !== saveRequestId.current) return;
+        setSaveStatus("error");
+        setSaveMessage("Gagal menyimpan jawaban. Periksa koneksi lalu ubah jawaban untuk mencoba lagi.");
+      }
     },
     [currentIndex, questions, session.id]
   );
@@ -114,6 +217,21 @@ export default function ExamShell({ payload }: ExamShellProps) {
   }, [session.id, router]);
 
   const handleSubmit = useCallback(async () => {
+    if (!isOnline) {
+      setAlertMessage("Koneksi perangkat sedang terputus. Sambungkan kembali internet sebelum mengumpulkan ujian.");
+      return;
+    }
+
+    if (saveStatus === "saving") {
+      setAlertMessage("Tunggu sebentar. Jawaban terakhir masih disimpan.");
+      return;
+    }
+
+    if (saveStatus === "error") {
+      setAlertMessage("Jawaban terakhir gagal disimpan. Periksa koneksi lalu ubah jawaban tersebut untuk mencoba menyimpan ulang.");
+      return;
+    }
+
     setIsSubmitting(true);
     const res = await submitExam(session.id, "submitted");
     if (res.error) {
@@ -125,7 +243,7 @@ export default function ExamShell({ payload }: ExamShellProps) {
     if (res.redirect) {
       router.push(res.redirect);
     }
-  }, [session.id, router]);
+  }, [isOnline, saveStatus, session.id, router]);
 
   const handleCanSubmitChange = useCallback((value: boolean) => {
     setCanSubmit(value);
@@ -185,15 +303,18 @@ export default function ExamShell({ payload }: ExamShellProps) {
           }
           submitButton={
             canSubmit ? (
-              <Button
-                variant="primary"
-                size="sm"
-                onClick={() => setShowConfirm(true)}
-                disabled={isSubmitting}
-                className="!bg-emerald-600 hover:!bg-emerald-500"
-              >
-                Akhiri Ujian
-              </Button>
+              <div className="flex items-center gap-2">
+                {autosaveIndicator}
+                <Button
+                  variant="primary"
+                  size="sm"
+                  onClick={() => setShowConfirm(true)}
+                  disabled={isSubmitting || saveStatus === "saving"}
+                  className="!bg-emerald-600 hover:!bg-emerald-500"
+                >
+                  Akhiri Ujian
+                </Button>
+              </div>
             ) : null
           }
           navigation={
@@ -267,21 +388,36 @@ export default function ExamShell({ payload }: ExamShellProps) {
         }
         submitButton={
           canSubmit ? (
-            <Button
-              variant="primary"
-              size="sm"
-              onClick={() => {
-                if (exam.tipe_ujian === "internal" && answeredSet.size < questions.length) {
-                  setAlertMessage(`Peringatan: Anda baru menjawab ${answeredSet.size} dari ${questions.length} soal. Wajib mengisi seluruh soal sebelum mengumpulkan ujian.`);
-                  return;
-                }
-                setShowConfirm(true);
-              }}
-              disabled={isSubmitting}
-              className="!bg-emerald-600 hover:!bg-emerald-500"
-            >
-              Kumpulkan
-            </Button>
+            <div className="flex items-center gap-2">
+              {autosaveIndicator}
+              <Button
+                variant="primary"
+                size="sm"
+                onClick={() => {
+                  if (saveStatus === "saving") {
+                    setAlertMessage("Tunggu sebentar. Jawaban terakhir masih disimpan.");
+                    return;
+                  }
+                  if (!isOnline) {
+                    setAlertMessage("Koneksi perangkat sedang terputus. Sambungkan kembali internet sebelum mengumpulkan ujian.");
+                    return;
+                  }
+                  if (saveStatus === "error") {
+                    setAlertMessage("Jawaban terakhir gagal disimpan. Periksa koneksi lalu ubah jawaban tersebut untuk mencoba menyimpan ulang.");
+                    return;
+                  }
+                  if (exam.tipe_ujian === "internal" && answeredSet.size < questions.length) {
+                    setAlertMessage(`Peringatan: Anda baru menjawab ${answeredSet.size} dari ${questions.length} soal. Wajib mengisi seluruh soal sebelum mengumpulkan ujian.`);
+                    return;
+                  }
+                  setShowConfirm(true);
+                }}
+                disabled={isSubmitting || saveStatus === "saving"}
+                className="!bg-emerald-600 hover:!bg-emerald-500"
+              >
+                Kumpulkan
+              </Button>
+            </div>
           ) : null
         }
         navigation={

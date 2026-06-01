@@ -3,7 +3,11 @@
 import React, { useState } from "react";
 import { useRouter } from "next/navigation";
 import type { ParsedQuestion, PreviewRow } from "@/lib/importers/types";
-import { validateParsedQuestions } from "@/lib/importers/validate-import";
+import {
+  getImportValidationSummary,
+  validateParsedQuestions,
+  MAX_IMPORT_QUESTIONS,
+} from "@/lib/importers/validate-import";
 import { importQuestionsFinal } from "@/app/actions/import";
 
 import CsvParser from "./CsvParser";
@@ -39,10 +43,12 @@ export default function UnifiedImporter({ examId, basePath }: UnifiedImporterPro
     setSubmitError(null);
   };
 
-  const totalErrors = previewData.reduce((sum, r) => sum + r._errors.length, 0);
+  const validationSummary = getImportValidationSummary(previewData);
+  const validRows = previewData.length - validationSummary.invalidRows;
+  const totalBobot = previewData.reduce((sum, row) => sum + (row.bobot || 0), 0);
 
   const handleImportFinal = async () => {
-    if (totalErrors > 0 || previewData.length === 0) return;
+    if (validationSummary.errors > 0 || previewData.length === 0) return;
 
     setIsSubmitting(true);
     setSubmitError(null);
@@ -81,7 +87,7 @@ export default function UnifiedImporter({ examId, basePath }: UnifiedImporterPro
                 : "text-[var(--color-text-muted)] hover:bg-[var(--color-surface-light)] hover:text-[var(--color-text)]"
             }`}
           >
-            Import Soal
+            Import CSV
           </button>
           <button
             onClick={() => { setActiveTab("word"); handleReset(); }}
@@ -102,10 +108,17 @@ export default function UnifiedImporter({ examId, basePath }: UnifiedImporterPro
             }`}
           >
             Import PDF
+            <span className="ml-2 rounded-full bg-amber-500/10 px-2 py-0.5 text-[10px] font-bold text-amber-400">
+              Eksperimental
+            </span>
           </button>
         </div>
 
         <div className="p-6">
+          <div className="mb-5 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] p-4 text-sm text-[var(--color-text-muted)]">
+            Maksimal {MAX_IMPORT_QUESTIONS} soal per import. Data akan masuk database hanya jika semua baris valid.
+          </div>
+
           {activeTab === "csv" && <CsvParser onParsed={handleParsed} onError={handleError} />}
           {activeTab === "word" && <WordParser examId={examId} onParsed={handleParsed} onError={handleError} />}
           {activeTab === "pdf" && <PdfParser examId={examId} onParsed={handleParsed} onError={handleError} />}
@@ -121,17 +134,44 @@ export default function UnifiedImporter({ examId, basePath }: UnifiedImporterPro
       {/* Tabel Preview */}
       {previewData.length > 0 && (
         <div className="rounded-xl border border-[var(--color-border)] bg-[var(--color-surface-light)] p-6">
-          <div className="mb-4 flex items-center justify-between">
-            <h2 className="text-lg font-bold">Preview Data</h2>
-            <div className="flex gap-4 text-sm font-semibold">
-              <span className="text-[var(--color-text-muted)]">Total Baris: {previewData.length}</span>
-              {totalErrors > 0 ? (
-                <span className="text-red-400">Total Error: {totalErrors}</span>
-              ) : (
-                <span className="text-emerald-400">Semua baris valid</span>
-              )}
+          <div className="mb-5 flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
+            <div>
+              <h2 className="text-lg font-bold">Preview Data</h2>
+              <p className="mt-1 text-sm text-[var(--color-text-muted)]">
+                Periksa soal, opsi, kunci, dan bobot sebelum menyimpan.
+              </p>
+            </div>
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+              <ImportMetric label="Baris" value={previewData.length} tone="neutral" />
+              <ImportMetric label="Valid" value={validRows} tone="success" />
+              <ImportMetric label="Error" value={validationSummary.errors} tone="danger" />
+              <ImportMetric label="Bobot" value={Math.round(totalBobot * 100) / 100} tone="warning" />
             </div>
           </div>
+
+          {validationSummary.errors > 0 && (
+            <div className="mb-4 rounded-lg border border-red-500/30 bg-red-500/10 p-4">
+              <p className="text-sm font-bold text-red-400">
+                {validationSummary.invalidRows} baris belum bisa diimport.
+              </p>
+              <div className="mt-2 grid gap-2 sm:grid-cols-2">
+                {previewData
+                  .filter((row) => row._errors.length > 0)
+                  .slice(0, 6)
+                  .map((row) => (
+                    <div key={row._index} className="text-xs text-red-300">
+                      Baris {row._index}: {row._errors.join(", ")}
+                    </div>
+                  ))}
+              </div>
+            </div>
+          )}
+
+          {validationSummary.errors === 0 && validationSummary.warnings > 0 && (
+            <div className="mb-4 rounded-lg border border-amber-500/30 bg-amber-500/10 p-4 text-sm text-amber-300">
+              Ada {validationSummary.warnings} catatan. Data tetap bisa diimport, tapi sebaiknya dicek dulu.
+            </div>
+          )}
 
           <div className="overflow-x-auto rounded-lg border border-[var(--color-border)]">
             <table className="w-full text-left text-sm text-[var(--color-text)]">
@@ -188,6 +228,17 @@ export default function UnifiedImporter({ examId, basePath }: UnifiedImporterPro
                             </span>
                           ))}
                         </div>
+                      ) : row._warnings.length > 0 ? (
+                        <div className="flex flex-col gap-1">
+                          <span className="inline-flex w-fit rounded-full bg-amber-500/10 px-2 py-0.5 text-xs font-semibold text-amber-400">
+                            Valid dengan catatan
+                          </span>
+                          {row._warnings.map((warning, i) => (
+                            <span key={i} className="text-xs text-amber-300">
+                              {warning}
+                            </span>
+                          ))}
+                        </div>
                       ) : (
                         <span className="inline-flex rounded-full bg-emerald-500/10 px-2 py-0.5 text-xs font-semibold text-emerald-400">
                           Valid
@@ -209,7 +260,7 @@ export default function UnifiedImporter({ examId, basePath }: UnifiedImporterPro
             </button>
             <button
               onClick={handleImportFinal}
-              disabled={totalErrors > 0 || isSubmitting}
+              disabled={validationSummary.errors > 0 || isSubmitting}
               className="rounded-lg bg-[var(--color-primary)] px-6 py-2 text-sm font-semibold text-white transition-colors hover:bg-[var(--color-primary-light)] disabled:opacity-50"
             >
               {isSubmitting ? "Menyimpan..." : "Import Final"}
@@ -217,6 +268,30 @@ export default function UnifiedImporter({ examId, basePath }: UnifiedImporterPro
           </div>
         </div>
       )}
+    </div>
+  );
+}
+
+function ImportMetric({
+  label,
+  value,
+  tone,
+}: {
+  label: string;
+  value: number;
+  tone: "neutral" | "success" | "warning" | "danger";
+}) {
+  const toneClass = {
+    neutral: "border-[var(--color-border)] text-[var(--color-text)]",
+    success: "border-emerald-500/30 text-emerald-400",
+    warning: "border-amber-500/30 text-amber-400",
+    danger: "border-red-500/30 text-red-400",
+  }[tone];
+
+  return (
+    <div className={`min-w-24 rounded-lg border bg-[var(--color-surface)] px-3 py-2 ${toneClass}`}>
+      <p className="text-[10px] font-bold uppercase text-[var(--color-text-muted)]">{label}</p>
+      <p className="text-lg font-bold">{value}</p>
     </div>
   );
 }

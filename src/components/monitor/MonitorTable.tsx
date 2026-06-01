@@ -1,9 +1,14 @@
 "use client";
 
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
-import { useState, useEffect, useCallback, useRef } from "react";
+import { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import { createClient } from "@/lib/supabase/client";
-import { getMonitorPayload, type MonitorSession } from "@/app/actions/monitor";
+import { usePathname } from "next/navigation";
+import {
+  getMonitorPayload,
+  type MonitorSebQuitCode,
+  type MonitorSession,
+} from "@/app/actions/monitor";
+import { STUDENT_STATUS_VALUES } from "@/types";
 import LiveRankingBoard from "./LiveRankingBoard";
 
 // === Tipe & Konstanta ===
@@ -14,11 +19,12 @@ interface MonitorTableProps {
   totalQuestions: number;
   waktuMulai: string;
   waktuSelesai: string;
+  initialSebQuitCode: MonitorSebQuitCode | null;
   serverTime: string;
 }
 
 const STATUS_CONFIG: Record<
-  string,
+  MonitorSession["status"],
   { label: string; bg: string; text: string; dot: string }
 > = {
   login: {
@@ -53,13 +59,20 @@ const STATUS_CONFIG: Record<
   },
 };
 
-function StatusBadge({ status }: { status: string }) {
-  const config = STATUS_CONFIG[status] ?? {
-    label: status,
-    bg: "bg-gray-500/15",
-    text: "text-gray-400",
-    dot: "bg-gray-400",
-  };
+const STATUS_FILTERS = [
+  { value: "ALL", label: "Semua Status" },
+  ...STUDENT_STATUS_VALUES.map((status) => ({
+    value: status,
+    label: STATUS_CONFIG[status].label,
+  })),
+];
+
+function isFinalStatus(status: MonitorSession["status"]) {
+  return status === "submitted" || status === "time_expired" || status === "exit_verified";
+}
+
+function StatusBadge({ status }: { status: MonitorSession["status"] }) {
+  const config = STATUS_CONFIG[status];
 
   return (
     <span
@@ -114,13 +127,21 @@ export default function MonitorTable({
   totalQuestions,
   totalBobot,
   waktuSelesai,
+  initialSebQuitCode,
   serverTime,
 }: MonitorTableProps & { totalBobot: number }) {
   const [sessions, setSessions] = useState<MonitorSession[]>(initialSessions);
+  const [sebQuitCode, setSebQuitCode] = useState<MonitorSebQuitCode | null>(initialSebQuitCode);
   const [isRealtimeConnected, setIsRealtimeConnected] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [lastUpdated, setLastUpdated] = useState<Date>(new Date());
-  const [, setTick] = useState(0); // untuk update countdown setiap detik
+  const [filterKelas, setFilterKelas] = useState("ALL");
+  const [filterStatus, setFilterStatus] = useState<"ALL" | MonitorSession["status"]>("ALL");
+  const [copiedSebCode, setCopiedSebCode] = useState(false);
+  const [currentTimeMs, setCurrentTimeMs] = useState(() => Date.now());
+  const refreshTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pathname = usePathname();
+  const sebCodesPath = pathname.startsWith("/teacher") ? "/teacher/seb-codes" : "/admin/seb-codes";
 
   // Hitung offset server vs client
   const [offset, setOffset] = useState(0);
@@ -131,23 +152,47 @@ export default function MonitorTable({
 
   // Tick setiap detik untuk update countdown
   useEffect(() => {
-    const timer = setInterval(() => setTick((t) => t + 1), 1000);
+    const timer = setInterval(() => setCurrentTimeMs(Date.now()), 1000);
     return () => clearInterval(timer);
   }, []);
 
   // Manual refresh
-  const handleRefresh = useCallback(async () => {
-    setIsRefreshing(true);
+  const handleRefresh = useCallback(async (options?: { silent?: boolean }) => {
+    if (!options?.silent) setIsRefreshing(true);
     try {
       const result = await getMonitorPayload(examId);
       if (result.data) {
         setSessions(result.data.sessions);
+        setSebQuitCode(result.data.sebQuitCode);
         setLastUpdated(new Date());
       }
     } finally {
-      setIsRefreshing(false);
+      if (!options?.silent) setIsRefreshing(false);
     }
   }, [examId]);
+
+  const scheduleAccurateRefresh = useCallback(() => {
+    if (refreshTimerRef.current) {
+      clearTimeout(refreshTimerRef.current);
+    }
+    refreshTimerRef.current = setTimeout(() => {
+      void handleRefresh({ silent: true });
+    }, 800);
+  }, [handleRefresh]);
+
+  const uniqueClasses = useMemo(() => {
+    return Array.from(new Set(sessions.map((s) => s.kelas).filter(Boolean))).sort((a, b) =>
+      a.localeCompare(b, "id-ID", { numeric: true })
+    );
+  }, [sessions]);
+
+  const filteredSessions = useMemo(() => {
+    return sessions.filter((s) => {
+      const classMatch = filterKelas === "ALL" || s.kelas === filterKelas;
+      const statusMatch = filterStatus === "ALL" || s.status === filterStatus;
+      return classMatch && statusMatch;
+    });
+  }, [sessions, filterKelas, filterStatus]);
 
   // Supabase Realtime subscriptions
   useEffect(() => {
@@ -176,7 +221,9 @@ export default function MonitorTable({
                   id: newRow.id,
                   nama: newRow.nama,
                   kelas: newRow.kelas,
-                  status: newRow.status,
+                  status: STUDENT_STATUS_VALUES.includes(newRow.status)
+                    ? newRow.status
+                    : "login",
                   waktu_login: newRow.waktu_login,
                   waktu_selesai_pengerjaan: newRow.waktu_selesai_pengerjaan,
                   score: newRow.score,
@@ -195,7 +242,9 @@ export default function MonitorTable({
                 s.id === updated.id
                   ? {
                       ...s,
-                      status: updated.status,
+                      status: STUDENT_STATUS_VALUES.includes(updated.status)
+                        ? updated.status
+                        : "login",
                       waktu_selesai_pengerjaan: updated.waktu_selesai_pengerjaan,
                       score: updated.score,
                       infraction_count: updated.infraction_count,
@@ -218,41 +267,10 @@ export default function MonitorTable({
         (payload) => {
           if (
             payload.eventType === "INSERT" ||
-            payload.eventType === "UPDATE"
+            payload.eventType === "UPDATE" ||
+            payload.eventType === "DELETE"
           ) {
-            const ans = payload.new as {
-              session_id: string;
-              option_id: string | null;
-              jawaban_teks: string | null;
-              jawaban_json: any /* eslint-disable-line @typescript-eslint/no-explicit-any */ | null;
-              nilai_diperoleh: number | null;
-            };
-            
-            // Cek apakah ini jawaban valid
-            const isAnswered = !!(ans.option_id || ans.jawaban_teks || (ans.jawaban_json && ans.jawaban_json.length > 0));
-
-            // Jika ada nilai_diperoleh (live scoring via saveAnswer)
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
-            const addedScore = ans.nilai_diperoleh || 0;
-            
-            setSessions((prev) =>
-              prev.map((s) => {
-                if (s.id === ans.session_id) {
-                  // Wait, Supabase only sends the CURRENT row. We can't know the PREVIOUS nilai_diperoleh for this specific question!
-                  // But wait! payload.old is available if we set REPLICA IDENTITY FULL, else we don't have it.
-                  // Since we only want a basic live score (and refresh fetches absolute truth), 
-                  // we can just eagerly add the new score? No, if student changes answer, it keeps adding!
-                  // It's safer to just trigger a debounced manual fetch of getMonitorPayload when answers update!
-                  // For now, we will increment answered_count, but we won't accurately maintain live_score via delta.
-                  // Wait, actually `MonitorTable` is realtime for answered_count, and if we want accurate live scores, 
-                  // we should just call getMonitorPayload when there's an update.
-                  // Or we just update the counter. Let's just update answered_count for UX, 
-                  // the score will refresh completely when the Admin hits "Refresh" or auto-refreshes every 15s.
-                  return { ...s, answered_count: isAnswered ? s.answered_count + 1 : s.answered_count };
-                }
-                return s;
-              })
-            );
+            scheduleAccurateRefresh();
             setLastUpdated(new Date());
           }
         }
@@ -262,20 +280,33 @@ export default function MonitorTable({
       });
 
     return () => {
+      if (refreshTimerRef.current) {
+        clearTimeout(refreshTimerRef.current);
+      }
       supabase.removeChannel(channel);
     };
-  }, [examId]);
+  }, [examId, scheduleAccurateRefresh]);
 
   // Hitung statistik
   const stats = {
-    total: sessions.length,
-    login: sessions.filter((s) => s.status === "login").length,
-    in_progress: sessions.filter((s) => s.status === "in_progress").length,
-    submitted: sessions.filter((s) => s.status === "submitted").length,
-    time_expired: sessions.filter((s) => s.status === "time_expired").length,
-    exit_verified: sessions.filter((s) => s.status === "exit_verified").length,
+    total: filteredSessions.length,
+    login: filteredSessions.filter((s) => s.status === "login").length,
+    in_progress: filteredSessions.filter((s) => s.status === "in_progress").length,
+    submitted: filteredSessions.filter((s) => s.status === "submitted").length,
+    time_expired: filteredSessions.filter((s) => s.status === "time_expired").length,
+    exit_verified: filteredSessions.filter((s) => s.status === "exit_verified").length,
   };
   const doneCount = stats.submitted + stats.time_expired + stats.exit_verified;
+  const sebCodeExpired = Boolean(
+    sebQuitCode?.expires_at && new Date(sebQuitCode.expires_at).getTime() < currentTimeMs
+  );
+
+  const copySebQuitCode = useCallback(async () => {
+    if (!sebQuitCode?.code) return;
+    await navigator.clipboard.writeText(sebQuitCode.code);
+    setCopiedSebCode(true);
+    window.setTimeout(() => setCopiedSebCode(false), 1400);
+  }, [sebQuitCode]);
 
   return (
     <div className="space-y-6">
@@ -299,7 +330,7 @@ export default function MonitorTable({
           </span>
         </div>
         <button
-          onClick={handleRefresh}
+          onClick={() => void handleRefresh()}
           disabled={isRefreshing}
           className="flex items-center gap-1.5 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-1.5 text-xs font-semibold text-[var(--color-text-muted)] transition-colors hover:bg-[var(--color-surface-light)] hover:text-[var(--color-text)] disabled:opacity-50"
         >
@@ -319,6 +350,85 @@ export default function MonitorTable({
         </button>
       </div>
 
+      <div className="flex flex-col gap-4 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface-light)] p-4 lg:flex-row lg:items-center lg:justify-between">
+        <div>
+          <p className="text-xs font-semibold uppercase text-[var(--color-text-muted)]">
+            Kode Keluar SEB Ujian
+          </p>
+          <p className="mt-1 text-sm text-[var(--color-text-muted)]">
+            Kode ini hanya valid untuk peserta pada ujian ini dan dapat dipakai setelah status siswa selesai.
+          </p>
+        </div>
+        {sebQuitCode && !sebCodeExpired ? (
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+            <div className="rounded-lg border border-emerald-500/25 bg-emerald-500/10 px-4 py-2">
+              <p className="text-[10px] font-bold uppercase text-emerald-500/80">Aktif</p>
+              <p className="font-mono text-xl font-black tracking-widest text-emerald-400">
+                {sebQuitCode.code}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={copySebQuitCode}
+              className="h-10 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3 text-sm font-semibold text-[var(--color-text)] transition-colors hover:bg-[var(--color-surface-hover)]"
+              title="Salin Kode Keluar SEB"
+            >
+              {copiedSebCode ? "Tersalin" : "Copy"}
+            </button>
+          </div>
+        ) : (
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+            <span className="rounded-lg border border-amber-500/25 bg-amber-500/10 px-3 py-2 text-sm font-semibold text-amber-400">
+              {sebCodeExpired ? "Kode kedaluwarsa" : "Belum ada kode aktif"}
+            </span>
+            <a
+              href={sebCodesPath}
+              className="inline-flex h-10 items-center justify-center rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3 text-sm font-semibold text-[var(--color-text)] transition-colors hover:bg-[var(--color-surface-hover)]"
+            >
+              Kelola Kode
+            </a>
+          </div>
+        )}
+      </div>
+
+      <div className="flex flex-col gap-3 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface-light)] p-4 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <p className="text-xs font-semibold uppercase text-[var(--color-text-muted)]">
+            Fokus Monitoring
+          </p>
+          <p className="mt-1 text-sm text-[var(--color-text-muted)]">
+            Filter ini hanya mengubah tampilan pengawas, data realtime tetap berjalan di belakang.
+          </p>
+        </div>
+        <div className="flex flex-col gap-2 sm:flex-row">
+          <select
+            value={filterKelas}
+            onChange={(event) => setFilterKelas(event.target.value)}
+            className="h-10 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3 text-sm outline-none transition-colors focus:border-[var(--color-primary-light)]"
+          >
+            <option value="ALL">Semua Kelas</option>
+            {uniqueClasses.map((kelas) => (
+              <option key={kelas} value={kelas}>
+                {kelas}
+              </option>
+            ))}
+          </select>
+          <select
+            value={filterStatus}
+            onChange={(event) =>
+              setFilterStatus(event.target.value as "ALL" | MonitorSession["status"])
+            }
+            className="h-10 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3 text-sm outline-none transition-colors focus:border-[var(--color-primary-light)]"
+          >
+            {STATUS_FILTERS.map((option) => (
+              <option key={option.value} value={option.value}>
+                {option.label}
+              </option>
+            ))}
+          </select>
+        </div>
+      </div>
+
       {/* Stats Cards */}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
         <StatCard label="Total Siswa" value={stats.total} color="text-[var(--color-text)]" />
@@ -330,7 +440,7 @@ export default function MonitorTable({
       </div>
 
       {/* Live Ranking Board */}
-      <LiveRankingBoard sessions={sessions} totalBobot={totalBobot} />
+      <LiveRankingBoard sessions={filteredSessions} totalBobot={totalBobot} />
 
       {/* Progress Bar */}
       <div>
@@ -388,7 +498,7 @@ export default function MonitorTable({
             </tr>
           </thead>
           <tbody>
-            {sessions.length === 0 ? (
+            {filteredSessions.length === 0 ? (
               <tr>
                 <td
                   colSpan={10}
@@ -404,25 +514,33 @@ export default function MonitorTable({
                       <path d="M4.5 6.375a4.125 4.125 0 1 1 8.25 0 4.125 4.125 0 0 1-8.25 0ZM14.25 8.625a3.375 3.375 0 1 1 6.75 0 3.375 3.375 0 0 1-6.75 0ZM1.5 19.125a7.125 7.125 0 0 1 14.25 0v.003l-.001.119a.75.75 0 0 1-.363.63 13.067 13.067 0 0 1-6.761 1.873c-2.472 0-4.786-.684-6.76-1.873a.75.75 0 0 1-.364-.63l-.001-.122ZM17.25 19.128l-.001.144a2.25 2.25 0 0 1-.233.96 10.088 10.088 0 0 0 5.06-1.01.75.75 0 0 0 .42-.643 4.875 4.875 0 0 0-6.957-4.611 8.586 8.586 0 0 1 1.71 5.157v.003Z" />
                     </svg>
                     <p className="text-sm">
-                      Belum ada siswa yang bergabung ke ujian ini.
+                      {sessions.length === 0
+                        ? "Belum ada siswa yang bergabung ke ujian ini."
+                        : "Tidak ada siswa yang cocok dengan filter monitoring."}
                     </p>
                   </div>
                 </td>
               </tr>
             ) : (
-              sessions.map((s, idx) => {
-                const isDone = ["submitted", "time_expired", "exit_verified"].includes(s.status);
+              filteredSessions.map((s, idx) => {
+                const isDone = isFinalStatus(s.status);
                 const isActive = s.status === "in_progress";
+                const hasIssue =
+                  s.infraction_count > 0 ||
+                  s.status === "time_expired" ||
+                  (isDone && s.answered_count < totalQuestions);
 
                 return (
                   <tr
                     key={s.id}
                     className={`border-b border-[var(--color-border)] transition-colors ${
-                      isActive
-                        ? "bg-blue-500/5"
-                        : isDone
-                          ? "bg-[var(--color-surface)]/50"
-                          : ""
+                      hasIssue
+                        ? "bg-red-500/5"
+                        : isActive
+                          ? "bg-blue-500/5"
+                          : isDone
+                            ? "bg-[var(--color-surface)]/50"
+                            : ""
                     } hover:bg-[var(--color-surface-light)]`}
                   >
                     <td className="px-4 py-3 font-mono text-xs text-[var(--color-text-muted)]">
@@ -447,7 +565,7 @@ export default function MonitorTable({
                       ) : (
                         <RemainingTime
                           waktuSelesai={waktuSelesai}
-                          now={new Date()}
+                          now={new Date(currentTimeMs)}
                           offset={offset}
                         />
                       )}
@@ -456,6 +574,7 @@ export default function MonitorTable({
                       <ProgressBar
                         answered={s.answered_count}
                         total={totalQuestions}
+                        tone={hasIssue ? "danger" : isDone ? "success" : "default"}
                       />
                     </td>
                     <td className="px-4 py-3">
@@ -523,21 +642,29 @@ function StatCard({
 function ProgressBar({
   answered,
   total,
+  tone = "default",
 }: {
   answered: number;
   total: number;
+  tone?: "default" | "success" | "danger";
 }) {
   if (total === 0) return <span className="text-xs text-[var(--color-text-muted)]">—</span>;
 
   // Cap answered at total to handle realtime over-counting
   const safeAnswered = Math.min(answered, total);
   const pct = Math.round((safeAnswered / total) * 100);
+  const fillClass =
+    tone === "danger"
+      ? "bg-red-400"
+      : tone === "success"
+        ? "bg-emerald-400"
+        : "bg-blue-400";
 
   return (
     <div className="flex items-center gap-2">
       <div className="h-1.5 w-16 overflow-hidden rounded-full bg-[var(--color-surface)]">
         <div
-          className="h-full rounded-full bg-blue-400 transition-all duration-300"
+          className={`h-full rounded-full transition-all duration-300 ${fillClass}`}
           style={{ width: `${pct}%` }}
         />
       </div>

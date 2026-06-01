@@ -13,11 +13,16 @@ interface AntiCheatGuardProps {
 export default function AntiCheatGuard({ children, onInfraction, examId }: AntiCheatGuardProps) {
   const [isLocked, setIsLocked] = useState(false);
   const isLockedRef = useRef(false);
+  const onInfractionRef = useRef(onInfraction);
   const [lockReason, setLockReason] = useState<"blur" | "fullscreen_exit" | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const [pin, setPin] = useState("");
   const [pinError, setPinError] = useState("");
   const [isUnlocking, setIsUnlocking] = useState(false);
+
+  useEffect(() => {
+    onInfractionRef.current = onInfraction;
+  }, [onInfraction]);
 
   // Fungsi untuk memaksa masuk ke mode Fullscreen
   const requestFullscreen = useCallback(async () => {
@@ -75,7 +80,7 @@ export default function AntiCheatGuard({ children, onInfraction, examId }: AntiC
           setIsLocked(true);
           isLockedRef.current = true;
           setLockReason("blur");
-          onInfraction?.();
+          onInfractionRef.current?.();
         }
       }
     };
@@ -85,7 +90,7 @@ export default function AntiCheatGuard({ children, onInfraction, examId }: AntiC
         setIsLocked(true);
         isLockedRef.current = true;
         setLockReason("blur");
-        onInfraction?.();
+        onInfractionRef.current?.();
       }
     };
 
@@ -96,7 +101,6 @@ export default function AntiCheatGuard({ children, onInfraction, examId }: AntiC
       window.removeEventListener("blur", handleBlur);
       document.removeEventListener("visibilitychange", handleVisibilityChange);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // Event Listener: Fullscreen Change
@@ -107,7 +111,7 @@ export default function AntiCheatGuard({ children, onInfraction, examId }: AntiC
           setIsLocked(true);
           isLockedRef.current = true;
           setLockReason("fullscreen_exit");
-          onInfraction?.();
+          onInfractionRef.current?.();
         }
       }
     };

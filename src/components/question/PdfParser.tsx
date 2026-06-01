@@ -52,7 +52,7 @@ export default function PdfParser({ examId, onParsed, onError }: PdfParserProps)
             Unggah file PDF teks yang berisi data soal. PDF hasil pemindaian/scan foto kertas tidak didukung.
           </p>
           <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-amber-500 font-medium">
-            ⚠️ PDF adalah format paling rawan gagal dibaca rapi. Untuk hasil terbaik gunakan Word atau CSV.
+            PDF masih eksperimental dan paling rawan gagal dibaca rapi. Untuk hasil terbaik gunakan Word atau CSV.
           </div>
         </div>
         <button

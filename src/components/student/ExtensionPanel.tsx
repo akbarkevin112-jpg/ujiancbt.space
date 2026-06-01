@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useRef, useEffect, lazy, Suspense } from "react";
+import { useState, useRef, useEffect, lazy, Suspense, useCallback } from "react";
 import { AVAILABLE_EXTENSIONS } from "@/lib/extensions";
 
 // Lazy load extensions so they don't bloat the main bundle unless opened
@@ -68,18 +68,18 @@ export default function ExtensionPanel({
     });
   };
 
-  const handleMouseMove = (e: MouseEvent) => {
+  const handleMouseMove = useCallback((e: MouseEvent) => {
     if (isDragging) {
       setPosition({
         x: Math.max(0, e.clientX - dragStart.x),
         y: Math.max(0, e.clientY - dragStart.y),
       });
     }
-  };
+  }, [dragStart.x, dragStart.y, isDragging]);
 
-  const handleMouseUp = () => {
+  const handleMouseUp = useCallback(() => {
     setIsDragging(false);
-  };
+  }, []);
 
   useEffect(() => {
     if (isDragging) {
@@ -93,7 +93,7 @@ export default function ExtensionPanel({
       window.removeEventListener("mousemove", handleMouseMove);
       window.removeEventListener("mouseup", handleMouseUp);
     };
-  }, [isDragging, dragStart]);
+  }, [isDragging, handleMouseMove, handleMouseUp]);
 
   if (!ext) return null;
 

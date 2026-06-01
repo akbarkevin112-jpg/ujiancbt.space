@@ -40,7 +40,7 @@ export default async function TeacherMonitorPage({
     );
   }
 
-  const { exam, totalQuestions, totalBobot, sessions, serverTime } = result.data;
+  const { exam, totalQuestions, totalBobot, sessions, sebQuitCode, serverTime } = result.data;
 
   return (
     <DashboardLayout role="teacher" userName={session.profile.full_name}>
@@ -97,6 +97,7 @@ export default async function TeacherMonitorPage({
         totalBobot={totalBobot}
         waktuMulai={exam.waktu_mulai}
         waktuSelesai={exam.waktu_selesai}
+        initialSebQuitCode={sebQuitCode}
         serverTime={serverTime}
       />
     </DashboardLayout>

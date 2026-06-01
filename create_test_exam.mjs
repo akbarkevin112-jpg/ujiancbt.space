@@ -23,7 +23,6 @@ async function setup() {
     durasi_minimal_tombol_selesai: 0,
     acak_soal: false,
     acak_opsi: false,
-    exit_code: 'EXIT123',
     proctor_pin: 'PIN123'
   }).select('id').single();
 

@@ -1,17 +1,24 @@
 "use client";
 
-import { useState } from "react";
+import { Suspense, useState } from "react";
 import Button from "@/components/ui/button";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 
-export default function SebQuitPage() {
+function SebQuitContent() {
   const [code, setCode] = useState("");
   const [error, setError] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const sessionId = searchParams.get("sessionId") ?? "";
 
   const handleVerify = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!sessionId) {
+      setError("Sesi ujian tidak ditemukan. Kembali ke halaman selesai ujian lalu coba lagi.");
+      return;
+    }
+
     if (!code.trim()) {
       setError("Kode tidak boleh kosong.");
       return;
@@ -26,7 +33,7 @@ export default function SebQuitPage() {
         headers: {
           "Content-Type": "application/json",
         },
-        body: JSON.stringify({ code: code.trim() }),
+        body: JSON.stringify({ code: code.trim().toUpperCase(), sessionId }),
       });
 
       const data = await res.json();
@@ -66,31 +73,36 @@ export default function SebQuitPage() {
           </div>
           <h1 className="text-2xl font-bold">Keluar dari Ujian</h1>
           <p className="mt-2 text-sm text-[var(--color-text-muted)]">
-            Minta kode keluar kepada pengawas ujian. Kode ini bersifat sekali pakai dan akan langsung hangus.
+            Minta Kode Keluar SEB kepada pengawas. Kode ini berlaku untuk ujian yang sedang Anda ikuti.
           </p>
         </div>
 
         <form onSubmit={handleVerify} className="space-y-6">
           <div>
             <label className="mb-2 block text-sm font-medium">
-              Kode Keluar (One-Time Code)
+              Kode Keluar SEB
             </label>
             <input
               type="text"
               value={code}
-              onChange={(e) => setCode(e.target.value)}
+              onChange={(e) => setCode(e.target.value.toUpperCase().replace(/\s+/g, ""))}
               className="w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-surface-light)] px-4 py-3 text-center text-xl font-bold tracking-widest text-white outline-none transition-colors focus:border-blue-500 focus:ring-1 focus:ring-blue-500"
-              placeholder="XXXXXX"
-              maxLength={10}
-              disabled={isLoading}
+              placeholder="XXXXXXXX"
+              maxLength={12}
+              disabled={isLoading || !sessionId}
             />
+            {!sessionId && (
+              <p className="mt-2 text-sm text-amber-300">
+                Link keluar belum membawa sesi ujian. Buka dari tombol Tutup SEB Sekarang di halaman selesai.
+              </p>
+            )}
             {error && <p className="mt-2 text-sm text-red-400">{error}</p>}
           </div>
 
           <Button
             type="submit"
             className="w-full py-3"
-            disabled={isLoading || !code.trim()}
+            disabled={isLoading || !code.trim() || !sessionId}
             loading={isLoading}
           >
             Verifikasi & Keluar
@@ -108,5 +120,23 @@ export default function SebQuitPage() {
         </div>
       </div>
     </div>
+  );
+}
+
+function SebQuitFallback() {
+  return (
+    <div className="flex min-h-screen items-center justify-center bg-[#0a0a0a] p-4 text-white">
+      <div className="w-full max-w-md rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] p-8 text-center shadow-2xl">
+        <p className="text-sm text-[var(--color-text-muted)]">Memuat halaman keluar SEB...</p>
+      </div>
+    </div>
+  );
+}
+
+export default function SebQuitPage() {
+  return (
+    <Suspense fallback={<SebQuitFallback />}>
+      <SebQuitContent />
+    </Suspense>
   );
 }

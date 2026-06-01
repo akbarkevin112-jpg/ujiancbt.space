@@ -4,6 +4,7 @@ import { getActiveUser } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { parseDocxBuffer } from "@/lib/importers/docx-importer";
 import type { ParsedQuestion } from "@/lib/importers/types";
+import { MAX_IMPORT_QUESTIONS } from "@/lib/importers/validate-import";
 
 export async function parseWordFile(
   examId: string,
@@ -58,6 +59,9 @@ export async function parseWordFile(
     const buffer = Buffer.from(arrayBuffer);
 
     const result = await parseDocxBuffer(buffer);
+    if (result.data && result.data.length > MAX_IMPORT_QUESTIONS) {
+      return { error: `Dokumen berisi ${result.data.length} soal. Maksimal ${MAX_IMPORT_QUESTIONS} soal per import.` };
+    }
     return result;
 
   } catch (error: any /* eslint-disable-line @typescript-eslint/no-explicit-any */) {

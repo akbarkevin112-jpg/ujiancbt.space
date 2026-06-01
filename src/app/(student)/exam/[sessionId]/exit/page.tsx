@@ -5,18 +5,15 @@ import FloatingThemeToggle from "@/components/ui/floating-theme-toggle";
 
 export const metadata: Metadata = {
   title: "Ujian Selesai",
-  description: "Masukkan kode keluar dari pengawas ujian.",
+  description: "Halaman selesai ujian dan alur keluar Safe Exam Browser.",
 };
 
 export default async function ExamFinishPage({
   params,
-  searchParams,
 }: {
   params: Promise<{ sessionId: string }>;
-  searchParams: Promise<{ error?: string }>;
 }) {
   const { sessionId } = await params;
-  const { error: exitError } = await searchParams;
   const supabase = createServiceClient();
 
   const { data: session } = await supabase
@@ -93,7 +90,7 @@ export default async function ExamFinishPage({
             </p>
             <div className="mt-4">
               <a
-                href="/seb-quit"
+                href={`/seb-quit?sessionId=${sessionId}`}
                 className="inline-flex w-full items-center justify-center rounded-lg bg-emerald-600 px-4 py-2 text-sm font-bold text-white transition-colors hover:bg-emerald-500"
               >
                 Tutup SEB Sekarang

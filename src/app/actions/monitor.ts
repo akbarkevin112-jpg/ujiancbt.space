@@ -3,18 +3,27 @@
 import { createClient } from "@/lib/supabase/server";
 import { createServiceClient } from "@/lib/supabase/server";
 import { getActiveUser } from "@/lib/auth";
+import { STUDENT_STATUS_VALUES, type StudentStatus } from "@/types";
 
 export interface MonitorSession {
   id: string;
   nama: string;
   kelas: string;
-  status: string;
+  status: StudentStatus;
   waktu_login: string;
   waktu_selesai_pengerjaan: string | null;
   score: number | null;
   live_score: number; // Raw earned bobot sum
   answered_count: number;
   infraction_count: number;
+}
+
+export interface MonitorSebQuitCode {
+  id: string;
+  code: string;
+  expires_at: string | null;
+  is_active: boolean;
+  created_at: string;
 }
 
 export interface MonitorPayload {
@@ -28,7 +37,28 @@ export interface MonitorPayload {
   totalQuestions: number;
   totalBobot: number;
   sessions: MonitorSession[];
+  sebQuitCode: MonitorSebQuitCode | null;
   serverTime: string;
+}
+
+function normalizeStudentStatus(status: string | null | undefined): StudentStatus {
+  return STUDENT_STATUS_VALUES.includes(status as StudentStatus)
+    ? (status as StudentStatus)
+    : "login";
+}
+
+function hasAnswerValue(answer: {
+  option_id: string | null;
+  jawaban_teks: string | null;
+  jawaban_json: unknown;
+}) {
+  if (answer.option_id) return true;
+  if (typeof answer.jawaban_teks === "string" && answer.jawaban_teks.trim().length > 0) return true;
+  if (Array.isArray(answer.jawaban_json)) return answer.jawaban_json.length > 0;
+  if (answer.jawaban_json && typeof answer.jawaban_json === "object") {
+    return Object.keys(answer.jawaban_json).length > 0;
+  }
+  return false;
 }
 
 /**
@@ -64,44 +94,62 @@ export async function getMonitorPayload(
   // Gunakan service client untuk ambil data student_sessions (bypass RLS)
   const serviceClient = createServiceClient();
 
-  // Ambil total soal dan total bobot
-  const { data: qData, count: totalQuestions } = await serviceClient
-    .from("questions")
-    .select("bobot", { count: "exact" })
-    .eq("exam_id", examId);
+  const [questionResult, sessionResult, sebCodeResult] = await Promise.all([
+    serviceClient
+      .from("questions")
+      .select("id, bobot", { count: "exact" })
+      .eq("exam_id", examId),
+    serviceClient
+      .from("student_sessions")
+      .select("id, nama, kelas, status, waktu_login, waktu_selesai_pengerjaan, score, infraction_count")
+      .eq("exam_id", examId)
+      .order("waktu_login", { ascending: true }),
+    serviceClient
+      .from("seb_quit_codes")
+      .select("id, code, expires_at, is_active, created_at")
+      .eq("exam_id", examId)
+      .eq("is_active", true)
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle(),
+  ]);
 
+  const { data: qData, count: totalQuestions } = questionResult;
   const totalBobot = (qData || []).reduce((sum, q) => sum + (q.bobot || 0), 0);
 
-  // Ambil semua student sessions untuk exam ini
-  const { data: sessions, error: sessErr } = await serviceClient
-    .from("student_sessions")
-    .select("id, nama, kelas, status, waktu_login, waktu_selesai_pengerjaan, score, infraction_count")
-    .eq("exam_id", examId)
-    .order("waktu_login", { ascending: true });
-
+  const { data: sessions, error: sessErr } = sessionResult;
   if (sessErr) {
     console.error("Error fetching sessions:", sessErr);
     return { error: "Gagal mengambil data sesi siswa" };
   }
 
+  if (sebCodeResult.error) {
+    console.error("Error fetching SEB quit code:", sebCodeResult.error);
+  }
+
+  const sebQuitCode = sebCodeResult.error
+    ? null
+    : ((sebCodeResult.data as MonitorSebQuitCode | null) ?? null);
+
   // Hitung jumlah jawaban per session
   const sessionIds = (sessions || []).map((s) => s.id);
 
-  const answerCounts: Record<string, number> = {};
+  const answeredQuestionIds: Record<string, Set<string>> = {};
   const liveScores: Record<string, number> = {};
 
   if (sessionIds.length > 0) {
-    // Ambil semua student_answers yang punya option_id (sudah dijawab) atau teks/json
+    // Ambil jawaban absolut per session agar progress tidak over-count saat jawaban diubah.
     const { data: answers } = await serviceClient
       .from("student_answers")
-      .select("session_id, option_id, jawaban_teks, jawaban_json, nilai_diperoleh")
+      .select("session_id, question_id, option_id, jawaban_teks, jawaban_json, nilai_diperoleh")
       .in("session_id", sessionIds);
 
-    // Hitung per session
     for (const ans of answers || []) {
-      const isAnswered = ans.option_id || ans.jawaban_teks || (ans.jawaban_json && ans.jawaban_json.length > 0);
-      if (isAnswered) {
-        answerCounts[ans.session_id] = (answerCounts[ans.session_id] || 0) + 1;
+      if (hasAnswerValue(ans)) {
+        if (!answeredQuestionIds[ans.session_id]) {
+          answeredQuestionIds[ans.session_id] = new Set<string>();
+        }
+        answeredQuestionIds[ans.session_id].add(ans.question_id);
       }
       liveScores[ans.session_id] = (liveScores[ans.session_id] || 0) + (ans.nilai_diperoleh || 0);
     }
@@ -111,12 +159,12 @@ export async function getMonitorPayload(
     id: s.id,
     nama: s.nama,
     kelas: s.kelas,
-    status: s.status,
+    status: normalizeStudentStatus(s.status),
     waktu_login: s.waktu_login,
     waktu_selesai_pengerjaan: s.waktu_selesai_pengerjaan,
     score: s.score,
     live_score: liveScores[s.id] || 0,
-    answered_count: answerCounts[s.id] || 0,
+    answered_count: answeredQuestionIds[s.id]?.size || 0,
     infraction_count: s.infraction_count || 0,
   }));
 
@@ -132,6 +180,7 @@ export async function getMonitorPayload(
       totalQuestions: totalQuestions ?? 0,
       totalBobot,
       sessions: monitorSessions,
+      sebQuitCode,
       serverTime: new Date().toISOString(),
     },
   };

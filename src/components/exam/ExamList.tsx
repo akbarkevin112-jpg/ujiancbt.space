@@ -1,4 +1,3 @@
-/* eslint-disable react/no-unescaped-entities */
 "use client";
 
 import Link from "next/link";
@@ -16,9 +15,74 @@ interface ExamListProps {
   basePath: string;
 }
 
+type ExamFilter = "all" | "active" | "upcoming" | "finished";
+
+function getExamStatus(exam: Pick<Exam, "waktu_mulai" | "waktu_selesai">): ExamFilter {
+  const now = Date.now();
+  const start = new Date(exam.waktu_mulai).getTime();
+  const end = new Date(exam.waktu_selesai).getTime();
+
+  if (now < start) return "upcoming";
+  if (now > end) return "finished";
+  return "active";
+}
+
+function ExamCode({
+  label,
+  value,
+  tone = "default",
+}: {
+  label: string;
+  value: string;
+  tone?: "default" | "amber";
+}) {
+  const [copied, setCopied] = useState(false);
+
+  async function handleCopy() {
+    if (!value) return;
+    await navigator.clipboard.writeText(value);
+    setCopied(true);
+    window.setTimeout(() => setCopied(false), 1200);
+  }
+
+  const colorClass = tone === "amber"
+    ? "border-amber-500/20 bg-amber-500/10 text-amber-500"
+    : "border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-text)]";
+
+  return (
+    <span className={`inline-flex items-center overflow-hidden rounded-[var(--radius-sm)] border font-mono text-xs ${colorClass}`}>
+      <span className="px-1.5 py-0.5">
+        <span className={tone === "amber" ? "mr-1 text-amber-500/70" : "mr-1 text-[var(--color-text-muted)]"}>
+          {label}:
+        </span>
+        {value || "-"}
+      </span>
+      <button
+        type="button"
+        onClick={handleCopy}
+        disabled={!value}
+        title={copied ? "Tersalin" : `Salin ${label}`}
+        className="flex h-6 w-7 items-center justify-center border-l border-current/15 transition-colors hover:bg-white/10 disabled:opacity-40"
+      >
+        {copied ? (
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="h-3.5 w-3.5">
+            <path fillRule="evenodd" d="M16.704 4.153a.75.75 0 0 1 .143 1.052l-8 10.5a.75.75 0 0 1-1.127.075l-4.5-4.5a.75.75 0 0 1 1.06-1.06l3.894 3.893 7.48-9.817a.75.75 0 0 1 1.05-.143Z" clipRule="evenodd" />
+          </svg>
+        ) : (
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="h-3.5 w-3.5">
+            <path d="M7 3.5A1.5 1.5 0 0 1 8.5 2h6A1.5 1.5 0 0 1 16 3.5v8a1.5 1.5 0 0 1-1.5 1.5h-6A1.5 1.5 0 0 1 7 11.5v-8Z" />
+            <path d="M4 6.5A1.5 1.5 0 0 1 5.5 5H6v6.5A2.5 2.5 0 0 0 8.5 14H13v.5A1.5 1.5 0 0 1 11.5 16h-6A1.5 1.5 0 0 1 4 14.5v-8Z" />
+          </svg>
+        )}
+      </button>
+    </span>
+  );
+}
+
 export default function ExamList({ exams, basePath }: ExamListProps) {
   const [isDeleting, setIsDeleting] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
+  const [filter, setFilter] = useState<ExamFilter>("all");
 
   async function handleDelete(id: string) {
     if (!window.confirm("Apakah Anda yakin ingin menghapus ujian ini?")) {
@@ -31,12 +95,22 @@ export default function ExamList({ exams, basePath }: ExamListProps) {
 
   const filteredExams = exams.filter((exam) => {
     const q = searchQuery.toLowerCase();
-    return (
+    const matchesQuery = (
       exam.mapel.toLowerCase().includes(q) ||
       exam.token.toLowerCase().includes(q) ||
       (exam.tipe_ujian && exam.tipe_ujian.toLowerCase().includes(q))
     );
+
+    const matchesFilter = filter === "all" || getExamStatus(exam) === filter;
+    return matchesQuery && matchesFilter;
   });
+
+  const filterItems: Array<{ key: ExamFilter; label: string }> = [
+    { key: "all", label: "Semua" },
+    { key: "active", label: "Aktif" },
+    { key: "upcoming", label: "Belum mulai" },
+    { key: "finished", label: "Selesai" },
+  ];
 
   return (
     <div className="space-y-4">
@@ -44,6 +118,23 @@ export default function ExamList({ exams, basePath }: ExamListProps) {
         <h2 className="text-lg font-bold">Daftar Ujian</h2>
         
         <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+          <div className="flex rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] p-1">
+            {filterItems.map((item) => (
+              <button
+                key={item.key}
+                type="button"
+                onClick={() => setFilter(item.key)}
+                className={`rounded-md px-2.5 py-1.5 text-xs font-semibold transition-colors ${
+                  filter === item.key
+                    ? "bg-[var(--color-primary)] text-white"
+                    : "text-[var(--color-text-muted)] hover:bg-[var(--color-surface-light)] hover:text-[var(--color-text)]"
+                }`}
+              >
+                {item.label}
+              </button>
+            ))}
+          </div>
+
           {/* Search Input */}
           <div className="relative">
             <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3">
@@ -87,7 +178,7 @@ export default function ExamList({ exams, basePath }: ExamListProps) {
         />
       ) : filteredExams.length === 0 ? (
         <div className="py-12 text-center text-[var(--color-text-muted)]">
-          Tidak ada ujian yang cocok dengan pencarian "{searchQuery}".
+          Tidak ada ujian yang cocok dengan filter atau pencarian saat ini.
         </div>
       ) : (
         <Table>
@@ -107,12 +198,8 @@ export default function ExamList({ exams, basePath }: ExamListProps) {
                       {exam.tipe_ujian}
                     </Badge>
                     <div className="flex gap-2">
-                      <span className="rounded-[var(--radius-sm)] border border-[var(--color-border)] bg-[var(--color-surface)] px-1.5 py-0.5 font-mono text-xs" title="Token Masuk">
-                        <span className="text-[var(--color-text-muted)] mr-1">Masuk:</span>{exam.token}
-                      </span>
-                      <span className="rounded-[var(--radius-sm)] border border-amber-500/20 bg-amber-500/10 px-1.5 py-0.5 font-mono text-xs text-amber-500" title="Kode Pengawas">
-                        <span className="text-amber-500/70 mr-1">Pengawas:</span>{exam.proctor_pin || "-"}
-                      </span>
+                      <ExamCode label="Masuk" value={exam.token} />
+                      <ExamCode label="Pengawas" value={exam.proctor_pin || ""} tone="amber" />
                     </div>
                   </div>
                 </TableCell>

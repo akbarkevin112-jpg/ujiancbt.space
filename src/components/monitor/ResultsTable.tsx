@@ -2,6 +2,7 @@
 
 import React, { useState, useMemo } from "react";
 import type { StudentResult } from "@/app/actions/results";
+import { STUDENT_STATUS_VALUES } from "@/types";
 
 interface ResultsTableProps {
   results: StudentResult[];
@@ -10,9 +11,18 @@ interface ResultsTableProps {
 export default function ResultsTable({ results }: ResultsTableProps) {
   const [search, setSearch] = useState("");
   const [filterKelas, setFilterKelas] = useState("ALL");
+  const [filterStatus, setFilterStatus] = useState("ALL");
   const [sortField, setSortField] = useState<"nama" | "score" | "kelas">("nama");
   const [sortOrder, setSortOrder] = useState<"asc" | "desc">("asc");
   const [expandedRow, setExpandedRow] = useState<string | null>(null);
+
+  const statusLabels: Record<string, string> = {
+    login: "Login",
+    in_progress: "Mengerjakan",
+    submitted: "Dikumpulkan",
+    time_expired: "Waktu Habis",
+    exit_verified: "Keluar",
+  };
 
   // Daftar kelas unik untuk dropdown filter
   const uniqueClasses = useMemo(() => {
@@ -22,7 +32,7 @@ export default function ResultsTable({ results }: ResultsTableProps) {
 
   // Filter & Sort
   const filteredAndSorted = useMemo(() => {
-    let filtered = results;
+    let filtered = [...results];
 
     if (search.trim()) {
       const q = search.toLowerCase();
@@ -31,6 +41,10 @@ export default function ResultsTable({ results }: ResultsTableProps) {
 
     if (filterKelas !== "ALL") {
       filtered = filtered.filter((r) => r.kelas === filterKelas);
+    }
+
+    if (filterStatus !== "ALL") {
+      filtered = filtered.filter((r) => r.status === filterStatus);
     }
 
     filtered.sort((a, b) => {
@@ -46,7 +60,14 @@ export default function ResultsTable({ results }: ResultsTableProps) {
     });
 
     return filtered;
-  }, [results, search, filterKelas, sortField, sortOrder]);
+  }, [results, search, filterKelas, filterStatus, sortField, sortOrder]);
+
+  const summary = useMemo(() => {
+    const submitted = filteredAndSorted.filter((r) => r.status === "submitted").length;
+    const timeExpired = filteredAndSorted.filter((r) => r.status === "time_expired").length;
+    const needsReview = filteredAndSorted.filter((r) => r.has_pending_essay || r.infraction_count > 0).length;
+    return { submitted, timeExpired, needsReview };
+  }, [filteredAndSorted]);
 
   const toggleSort = (field: "nama" | "score" | "kelas") => {
     if (sortField === field) {
@@ -85,10 +106,28 @@ export default function ResultsTable({ results }: ResultsTableProps) {
               </option>
             ))}
           </select>
+          <select
+            value={filterStatus}
+            onChange={(e) => setFilterStatus(e.target.value)}
+            className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2 text-sm outline-none transition-colors focus:border-[var(--color-primary-light)]"
+          >
+            <option value="ALL">Semua Status</option>
+            {STUDENT_STATUS_VALUES.map((status) => (
+              <option key={status} value={status}>
+                {statusLabels[status]}
+              </option>
+            ))}
+          </select>
         </div>
         <div className="text-sm text-[var(--color-text-muted)]">
           Menampilkan {filteredAndSorted.length} dari {results.length} data
         </div>
+      </div>
+
+      <div className="grid gap-3 sm:grid-cols-3">
+        <SummaryPill label="Dikumpulkan" value={summary.submitted} tone="success" />
+        <SummaryPill label="Waktu Habis" value={summary.timeExpired} tone="warning" />
+        <SummaryPill label="Perlu Ditinjau" value={summary.needsReview} tone="danger" />
       </div>
 
       {/* Table */}
@@ -113,6 +152,8 @@ export default function ResultsTable({ results }: ResultsTableProps) {
               <th className="px-4 py-3 font-semibold">Durasi</th>
               <th className="px-4 py-3 text-center font-semibold text-emerald-400">Benar</th>
               <th className="px-4 py-3 text-center font-semibold text-red-400">Salah</th>
+              <th className="px-4 py-3 text-center font-semibold text-amber-400">Kosong</th>
+              <th className="px-4 py-3 font-semibold">Peringatan</th>
               <th
                 className="cursor-pointer px-4 py-3 text-right font-semibold transition-colors hover:text-[var(--color-text)]"
                 onClick={() => toggleSort("score")}
@@ -124,14 +165,18 @@ export default function ResultsTable({ results }: ResultsTableProps) {
           <tbody className="divide-y divide-[var(--color-border)]">
             {filteredAndSorted.length === 0 ? (
               <tr>
-                <td colSpan={8} className="px-4 py-8 text-center text-[var(--color-text-muted)]">
+                <td colSpan={10} className="px-4 py-8 text-center text-[var(--color-text-muted)]">
                   Tidak ada data yang cocok.
                 </td>
               </tr>
             ) : (
               filteredAndSorted.map((row) => (
                 <React.Fragment key={row.session_id}>
-                  <tr className="transition-colors hover:bg-[var(--color-surface)]/50">
+                  <tr className={`transition-colors hover:bg-[var(--color-surface)]/50 ${
+                    row.infraction_count > 0 || row.status === "time_expired"
+                      ? "bg-red-500/5"
+                      : ""
+                  }`}>
                     <td className="px-4 py-3 text-center">
                       <button
                         onClick={() => toggleExpand(row.session_id)}
@@ -155,7 +200,7 @@ export default function ResultsTable({ results }: ResultsTableProps) {
                           ? "bg-emerald-500/10 text-emerald-400"
                           : "bg-blue-500/10 text-blue-400"
                       }`}>
-                        {row.status === "exit_verified" ? "Selesai (Verified)" : row.status}
+                        {statusLabels[row.status] ?? row.status}
                       </span>
                     </td>
                     <td className="px-4 py-3 font-mono text-xs text-[var(--color-text-muted)]">
@@ -163,6 +208,16 @@ export default function ResultsTable({ results }: ResultsTableProps) {
                     </td>
                     <td className="px-4 py-3 text-center font-bold text-emerald-400">{row.benar}</td>
                     <td className="px-4 py-3 text-center font-bold text-red-400">{row.salah}</td>
+                    <td className="px-4 py-3 text-center font-bold text-amber-400">{row.kosong}</td>
+                    <td className="px-4 py-3">
+                      {row.infraction_count > 0 ? (
+                        <span className="inline-flex rounded-full bg-red-500/10 px-2 py-0.5 text-xs font-bold text-red-400">
+                          {row.infraction_count}x
+                        </span>
+                      ) : (
+                        <span className="text-xs text-[var(--color-text-muted)]">-</span>
+                      )}
+                    </td>
                     <td className={`px-4 py-3 text-right font-bold ${
                       row.score === null ? "text-amber-400" :
                       row.score >= 75 ? "text-emerald-400" : row.score >= 50 ? "text-amber-400" : "text-red-400"
@@ -174,7 +229,7 @@ export default function ResultsTable({ results }: ResultsTableProps) {
                   {/* Expanded Detail Row */}
                   {expandedRow === row.session_id && (
                     <tr className="bg-[var(--color-surface)]/30">
-                      <td colSpan={8} className="p-0">
+                      <td colSpan={10} className="p-0">
                         <div className="border-t border-[var(--color-border)] p-4 shadow-inner">
                           <h4 className="mb-3 text-xs font-semibold uppercase text-[var(--color-text-muted)]">
                             Detail Jawaban (Nomor Soal)
@@ -217,6 +272,29 @@ export default function ResultsTable({ results }: ResultsTableProps) {
           </tbody>
         </table>
       </div>
+    </div>
+  );
+}
+
+function SummaryPill({
+  label,
+  value,
+  tone,
+}: {
+  label: string;
+  value: number;
+  tone: "success" | "warning" | "danger";
+}) {
+  const toneClass = {
+    success: "border-emerald-500/20 bg-emerald-500/10 text-emerald-400",
+    warning: "border-amber-500/20 bg-amber-500/10 text-amber-400",
+    danger: "border-red-500/20 bg-red-500/10 text-red-400",
+  }[tone];
+
+  return (
+    <div className={`rounded-lg border px-4 py-3 ${toneClass}`}>
+      <p className="text-xs font-semibold uppercase opacity-80">{label}</p>
+      <p className="mt-1 text-2xl font-bold">{value}</p>
     </div>
   );
 }

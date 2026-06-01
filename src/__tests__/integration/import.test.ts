@@ -40,6 +40,10 @@ vi.mock("next/cache", () => ({
 describe("Import Logic & Validation", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mockActiveUser = {
+      user: { id: "teacher123" },
+      profile: { role: "teacher" },
+    };
   });
 
   it("1. Import Word valid lalu insert final", async () => {
@@ -106,6 +110,17 @@ B. Opsi B`;
     expect(validated[0]._errors).toContain("Kunci jawaban tidak ditemukan");
   });
 
+  it("4b. Preview menolak kunci yang tidak punya opsi", () => {
+    const rawText = `1. Kunci Tidak Cocok
+A. Opsi A
+B. Opsi B
+Kunci: C`;
+    const parsed = parseTextToQuestions(rawText, "docx");
+    const validated = validateParsedQuestions(parsed);
+
+    expect(validated[0]._errors).toContain("Kunci 'C' menunjuk ke opsi yang tidak ada");
+  });
+
   it("5. Guru tidak bisa import ke exam milik guru lain", async () => {
     mockActiveUser = { user: { id: "teacher_B" }, profile: { role: "teacher" } };
     mockSupabase.from.mockReturnValue({
@@ -152,5 +167,18 @@ B. Opsi B`;
     const parsed = parseTextToQuestions("1. Soal External\nA. 1\nB. 2\nKunci:A", "docx");
     const res = await importQuestionsFinal("exam1", parsed);
     expect(res.error).toContain("hanya didukung untuk ujian tipe internal");
+  });
+
+  it("8. Import final tetap menolak payload invalid walau dikirim langsung", async () => {
+    mockActiveUser = { user: { id: "teacher_A" }, profile: { role: "teacher" } };
+    mockSupabase.from.mockReturnValue({
+      select: vi.fn().mockReturnThis(),
+      eq: vi.fn().mockReturnThis(),
+      single: vi.fn().mockResolvedValue({ data: { tipe_ujian: "internal", created_by: "teacher_A" }, error: null }),
+    });
+
+    const parsed = parseTextToQuestions("1. Soal Invalid\nA. 1\nB. 2\nKunci:C", "docx");
+    const res = await importQuestionsFinal("exam1", parsed);
+    expect(res.error).toContain("Import dibatalkan");
   });
 });

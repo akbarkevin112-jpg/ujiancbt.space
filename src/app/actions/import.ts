@@ -4,6 +4,11 @@ import { createClient } from "@/lib/supabase/server";
 import { getActiveUser } from "@/lib/auth";
 import { revalidatePath } from "next/cache";
 import type { ParsedQuestion } from "@/lib/importers/types";
+import {
+  getImportValidationSummary,
+  validateParsedQuestions,
+  MAX_IMPORT_QUESTIONS,
+} from "@/lib/importers/validate-import";
 
 export async function importQuestionsFinal(
   examId: string,
@@ -11,6 +16,10 @@ export async function importQuestionsFinal(
 ): Promise<{ success?: boolean; error?: string }> {
   if (!questions || questions.length === 0) {
     return { error: "Tidak ada data soal yang valid untuk diimpor." };
+  }
+
+  if (questions.length > MAX_IMPORT_QUESTIONS) {
+    return { error: `Import dibatasi maksimal ${MAX_IMPORT_QUESTIONS} soal per proses.` };
   }
 
   const session = await getActiveUser();
@@ -42,18 +51,30 @@ export async function importQuestionsFinal(
     return { error: "Anda tidak memiliki akses ke ujian ini." };
   }
 
-  // Cek apakah ada missing data kritis sebelum insert
-  const hasInvalid = questions.some(q => !q.nomor || !q.teks_soal || !q.kunci);
-  if (hasInvalid) {
-    return { error: "Data soal tidak lengkap. Harap periksa preview kembali." };
+  // Validasi ulang di server agar import final tidak hanya bergantung pada preview client.
+  const validatedRows = validateParsedQuestions(questions);
+  const summary = getImportValidationSummary(validatedRows);
+  if (summary.errors > 0) {
+    const firstInvalid = validatedRows.find((row) => row._errors.length > 0);
+    return {
+      error: `Import dibatalkan: ${summary.invalidRows} baris masih bermasalah. Contoh baris ${firstInvalid?._index ?? "-"}: ${firstInvalid?._errors[0] ?? "data tidak valid"}.`,
+    };
   }
 
   // 2. Persiapkan Data Insert Questions
-  const questionsToInsert = questions.map((q) => ({
-    exam_id: examId,
-    order_num: q.nomor as number,
-    teks_soal: q.teks_soal,
+  const cleanQuestions = validatedRows.map((q) => ({
+    nomor: q.nomor as number,
+    teks_soal: q.teks_soal.trim(),
+    options: q.options,
+    kunci: q.kunci as string,
     bobot: q.bobot || 0,
+  }));
+
+  const questionsToInsert = cleanQuestions.map((q) => ({
+    exam_id: examId,
+    order_num: q.nomor,
+    teks_soal: q.teks_soal,
+    bobot: q.bobot,
   }));
 
   // 3. Insert Questions & Kembalikan IDs
@@ -78,7 +99,7 @@ export async function importQuestionsFinal(
   }> = [];
 
   for (const q of insertedQuestions) {
-    const originalQ = questions.find((rq) => rq.nomor === q.order_num);
+    const originalQ = cleanQuestions.find((rq) => rq.nomor === q.order_num);
     if (!originalQ) continue;
 
     for (const opt of originalQ.options) {

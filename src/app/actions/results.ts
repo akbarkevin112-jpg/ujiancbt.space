@@ -3,6 +3,7 @@
 import { createClient, createServiceClient } from "@/lib/supabase/server";
 import { getActiveUser } from "@/lib/auth";
 import { calculateScore, type ScoringQuestion, type ScoringOption, type ScoringAnswer } from "@/lib/scoring";
+import { STUDENT_STATUS_VALUES, type StudentStatus } from "@/types";
 
 export interface StudentResultDetail {
   question_id: string;
@@ -17,7 +18,7 @@ export interface StudentResult {
   session_id: string;
   nama: string;
   kelas: string;
-  status: string;
+  status: StudentStatus;
   waktu_login: string;
   waktu_selesai: string | null;
   durasi_menit: number | null;
@@ -28,6 +29,12 @@ export interface StudentResult {
   has_pending_essay: boolean;
   infraction_count: number;
   details: StudentResultDetail[];
+}
+
+function normalizeStudentStatus(status: string | null | undefined): StudentStatus {
+  return STUDENT_STATUS_VALUES.includes(status as StudentStatus)
+    ? (status as StudentStatus)
+    : "login";
 }
 
 export interface ExamResultsPayload {
@@ -118,13 +125,21 @@ export async function getExamResults(examId: string): Promise<{ data?: ExamResul
   if (sessionIds.length > 0) {
     const { data: answers } = await serviceClient
       .from("student_answers")
-      .select("session_id, question_id, option_id, jawaban_teks, jawaban_json, nilai_diperoleh")
+      .select("session_id, question_id, option_id, jawaban_teks, jawaban_json, nilai_diperoleh, is_doubt")
       .in("session_id", sessionIds);
     allAnswers = answers || [];
   }
 
+  const answersBySession = new Map<string, any[] /* eslint-disable-line @typescript-eslint/no-explicit-any */>();
+  for (const answer of allAnswers) {
+    const list = answersBySession.get(answer.session_id) ?? [];
+    list.push(answer);
+    answersBySession.set(answer.session_id, list);
+  }
+
   const results: StudentResult[] = (sessions || []).map((s) => {
-    const sAnswers = allAnswers.filter((a) => a.session_id === s.id);
+    const sAnswers = answersBySession.get(s.id) ?? [];
+    const answerByQuestion = new Map(sAnswers.map((a) => [a.question_id, a]));
     
     const scoringAnswers: ScoringAnswer[] = sAnswers.map((a) => ({
       question_id: a.question_id,
@@ -146,13 +161,13 @@ export async function getExamResults(examId: string): Promise<{ data?: ExamResul
     const salah = scoreResult.answeredCount - scoreResult.correctCount;
 
     const details: StudentResultDetail[] = (questions || []).map((q) => {
-      const ans = sAnswers.find((a) => a.question_id === q.id);
+      const ans = answerByQuestion.get(q.id);
       const isCorrect = ans?.option_id ? correctOptionMap.get(q.id) === ans.option_id : false;
       return {
         question_id: q.id,
         question_order: q.order_num,
         is_correct: isCorrect,
-        is_doubt: false,
+        is_doubt: Boolean(ans?.is_doubt),
         student_option_id: ans?.option_id || null,
         correct_option_id: correctOptionMap.get(q.id) || null,
       };
@@ -162,7 +177,7 @@ export async function getExamResults(examId: string): Promise<{ data?: ExamResul
       session_id: s.id,
       nama: s.nama,
       kelas: s.kelas,
-      status: s.status,
+      status: normalizeStudentStatus(s.status),
       waktu_login: s.waktu_login,
       waktu_selesai: s.waktu_selesai_pengerjaan,
       durasi_menit: durasi,

@@ -114,6 +114,7 @@ export async function GET(request: Request) {
     headers: {
       "Content-Type": "application/seb",
       "Content-Disposition": `attachment; filename="CBT_Ujian_Strict.seb"`,
+      "Cache-Control": "no-store, max-age=0",
     },
   });
 }
