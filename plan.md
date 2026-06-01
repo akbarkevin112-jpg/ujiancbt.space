@@ -548,3 +548,107 @@ Satu task dianggap selesai jika:
 - Jangan menambah login siswa permanen.
 - Jangan klaim SEB "pasti 100%" tanpa tes perangkat nyata.
 - Semua perubahan SEB harus diuji dengan file `.seb` baru dari domain resmi.
+
+## Teacher Registration - Roadmap Non-SaaS
+
+Tujuan: menambahkan registrasi guru tanpa membuka akses liar ke dashboard guru dan tanpa masuk ke model SaaS/membership.
+
+Skill:
+
+```text
+supabase-postgres-best-practices
+vercel-react-best-practices
+frontend-design
+```
+
+Keputusan inti:
+
+```text
+Guru boleh daftar sendiri, tetapi default status pending.
+Admin harus approve sebelum guru bisa akses /teacher.
+Tidak ada jalur public untuk membuat admin.
+```
+
+### Teacher Registration Phase 0 - Planning dan Audit
+
+Status eksekusi:
+
+- Dokumentasi Phase 0 dibuat di `docs/teacher_registration_phase0.md`.
+- Kondisi login admin/guru, tabel `profiles`, middleware, dan RLS Phase 7 sudah diaudit.
+- Model final dipilih: public teacher registration dengan admin approval.
+- Tidak ada perubahan runtime aplikasi pada Phase 0.
+
+Acceptance:
+
+- Role public registration selalu `teacher`.
+- Guru baru selalu `pending`.
+- Admin approval menjadi syarat akses dashboard guru.
+
+### Teacher Registration Phase 1 - Database dan RLS
+
+Tasks:
+
+| ID | Priority | Task | Acceptance Criteria |
+|---|---|---|---|
+| TR1.1 | P0 | Tambah migration `profiles.status` dan metadata guru | User lama tetap active, user baru bisa pending |
+| TR1.2 | P0 | Tambah constraint status | Status hanya `pending`, `active`, `rejected`, `suspended` |
+| TR1.3 | P0 | Update helper RLS agar role harus active | Teacher pending tidak bisa akses data operasional |
+| TR1.4 | P1 | Tambah index `profiles(role,status,created_at)` | Query approval admin efisien |
+| TR1.5 | P1 | Audit log event registrasi/approval | Event penting tercatat |
+
+### Teacher Registration Phase 2 - Register UI
+
+Tasks:
+
+| ID | Priority | Task | Acceptance Criteria |
+|---|---|---|---|
+| TR2.1 | P0 | Buat halaman `/register` | Guru bisa mengisi form registrasi |
+| TR2.2 | P0 | Desain form dengan `frontend-design` | UI rapi, jelas, dan konsisten portal |
+| TR2.3 | P0 | Tambah link dari `/login` | Calon guru bisa menemukan halaman daftar |
+| TR2.4 | P1 | Tambah success state menunggu approval | User paham akun belum aktif |
+
+### Teacher Registration Phase 3 - Register Server Action
+
+Tasks:
+
+| ID | Priority | Task | Acceptance Criteria |
+|---|---|---|---|
+| TR3.1 | P0 | Tambah schema validasi registrasi guru | Input aman dan error jelas |
+| TR3.2 | P0 | Implement `registerTeacherAction` | Auth user + profile pending tercipta |
+| TR3.3 | P0 | Paksa role `teacher` di server | Tidak ada role dari client |
+| TR3.4 | P1 | Rate limit register by IP/email | Spam signup lebih sulit |
+| TR3.5 | P1 | Audit log `teacher_registration_submitted` | Event tercatat |
+
+### Teacher Registration Phase 4 - Pending Approval Gate
+
+Tasks:
+
+| ID | Priority | Task | Acceptance Criteria |
+|---|---|---|---|
+| TR4.1 | P0 | Update login redirect berdasarkan `profile.status` | Pending diarahkan ke pending page |
+| TR4.2 | P0 | Update auth helper dan middleware | Teacher non-active tidak bisa akses `/teacher` |
+| TR4.3 | P0 | Buat `/pending-approval` | Guru pending mendapat status jelas dan bisa logout |
+
+### Teacher Registration Phase 5 - Admin Approval UI
+
+Tasks:
+
+| ID | Priority | Task | Acceptance Criteria |
+|---|---|---|---|
+| TR5.1 | P0 | Buat `/admin/teachers` | Admin melihat daftar guru |
+| TR5.2 | P0 | Tambah approve/reject/suspend/reactivate | Status guru bisa dikelola |
+| TR5.3 | P0 | Pastikan hanya admin active bisa aksi | Teacher tidak bisa approve dirinya |
+| TR5.4 | P1 | Filter/search status guru | Admin mudah memantau |
+
+### Teacher Registration Phase 6 - Verification
+
+Tasks:
+
+| ID | Priority | Task | Acceptance Criteria |
+|---|---|---|---|
+| TR6.1 | P0 | Test register pending | Profile teacher pending tercipta |
+| TR6.2 | P0 | Test pending gate | Pending tidak bisa akses dashboard |
+| TR6.3 | P0 | Test approval admin | Active teacher bisa login |
+| TR6.4 | P0 | Test rejected/suspended | Tidak bisa akses teacher dashboard |
+| TR6.5 | P0 | Run lint/test/build | Semua pass |
+| TR6.6 | P1 | Update README | Flow registrasi terdokumentasi |
