@@ -54,6 +54,16 @@ export default function OperationalDashboard({
       tone: "secondary",
       description: "Buat Kode Keluar SEB sekali pakai.",
     },
+    ...(role === "admin"
+      ? [
+          {
+            label: "Approval Guru",
+            href: "/admin/teachers",
+            tone: "secondary",
+            description: "Tinjau registrasi, approve, reject, atau suspend guru.",
+          },
+        ]
+      : []),
   ] as const;
 
   return (

@@ -669,6 +669,20 @@ Tasks:
 
 ### Teacher Registration Phase 5 - Admin Approval UI
 
+Status eksekusi:
+
+- Halaman `/admin/teachers` dibuat untuk admin active.
+- Server action `getTeacherDirectory` dan `updateTeacherStatus` dibuat di `src/app/actions/teachers.ts`.
+- UI approval guru dibuat di `src/components/admin/TeacherApprovalTable.tsx`.
+- Admin bisa approve, reject, suspend, dan reactivate guru.
+- Tabel menampilkan email dari Supabase Auth, plus data profile guru.
+- Filter status dan pencarian ringan ditambahkan.
+- Menu `Guru` ditambahkan ke sidebar admin.
+- Shortcut `Approval Guru` ditambahkan ke dashboard admin.
+- Audit event `teacher_status_updated` dicatat memakai helper Phase 7.
+- Dokumentasi Phase 5 dibuat di `docs/teacher_registration_phase5.md`.
+- Verifikasi pass: lint, typecheck, test, dan build production.
+
 Tasks:
 
 | ID | Priority | Task | Acceptance Criteria |

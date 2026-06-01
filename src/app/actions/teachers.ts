@@ -1,0 +1,257 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { createClient, createServiceClient } from "@/lib/supabase/server";
+import { getActiveUser, isProfileActive } from "@/lib/auth";
+import { recordAuditEvent } from "@/lib/security/audit-log";
+import type { Profile, ProfileStatus } from "@/types";
+
+export type TeacherStatusFilter = ProfileStatus | "all";
+
+export type TeacherStatusAction =
+  | "approve"
+  | "reject"
+  | "suspend"
+  | "reactivate";
+
+export type TeacherListItem = Pick<
+  Profile,
+  | "id"
+  | "role"
+  | "status"
+  | "full_name"
+  | "phone"
+  | "institution"
+  | "subject"
+  | "approved_by"
+  | "approved_at"
+  | "rejected_at"
+  | "suspended_at"
+  | "created_at"
+  | "updated_at"
+> & {
+  email: string | null;
+};
+
+export interface TeacherDirectory {
+  teachers: TeacherListItem[];
+  stats: Record<ProfileStatus, number> & { total: number };
+}
+
+const VALID_STATUS_FILTERS: TeacherStatusFilter[] = [
+  "all",
+  "pending",
+  "active",
+  "rejected",
+  "suspended",
+];
+
+function normalizeStatusFilter(status?: string | null): TeacherStatusFilter {
+  if (VALID_STATUS_FILTERS.includes(status as TeacherStatusFilter)) {
+    return status as TeacherStatusFilter;
+  }
+
+  return "all";
+}
+
+async function requireActiveAdmin() {
+  const session = await getActiveUser();
+
+  if (
+    !session ||
+    session.profile.role !== "admin" ||
+    !isProfileActive(session.profile)
+  ) {
+    return null;
+  }
+
+  return session;
+}
+
+function createStatusPatch(
+  action: TeacherStatusAction,
+  adminUserId: string
+): Partial<Profile> {
+  const now = new Date().toISOString();
+
+  if (action === "approve" || action === "reactivate") {
+    return {
+      status: "active",
+      approved_by: adminUserId,
+      approved_at: now,
+      rejected_at: null,
+      suspended_at: null,
+      updated_at: now,
+    };
+  }
+
+  if (action === "reject") {
+    return {
+      status: "rejected",
+      approved_by: null,
+      approved_at: null,
+      rejected_at: now,
+      suspended_at: null,
+      updated_at: now,
+    };
+  }
+
+  return {
+    status: "suspended",
+    suspended_at: now,
+    updated_at: now,
+  };
+}
+
+function teacherMatchesSearch(teacher: TeacherListItem, query: string) {
+  if (!query) return true;
+  const normalized = query.toLowerCase();
+
+  return [
+    teacher.full_name,
+    teacher.email,
+    teacher.phone,
+    teacher.institution,
+    teacher.subject,
+  ]
+    .filter(Boolean)
+    .some((value) => value!.toLowerCase().includes(normalized));
+}
+
+export async function getTeacherDirectory(options?: {
+  status?: string | null;
+  q?: string | null;
+}): Promise<TeacherDirectory> {
+  const session = await requireActiveAdmin();
+  if (!session) {
+    return {
+      teachers: [],
+      stats: {
+        total: 0,
+        pending: 0,
+        active: 0,
+        rejected: 0,
+        suspended: 0,
+      },
+    };
+  }
+
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("profiles")
+    .select(
+      "id, role, status, full_name, phone, institution, subject, approved_by, approved_at, rejected_at, suspended_at, created_at, updated_at"
+    )
+    .eq("role", "teacher")
+    .order("created_at", { ascending: false });
+
+  if (error) {
+    console.error("Gagal mengambil daftar guru:", error);
+    return {
+      teachers: [],
+      stats: {
+        total: 0,
+        pending: 0,
+        active: 0,
+        rejected: 0,
+        suspended: 0,
+      },
+    };
+  }
+
+  const teachers = (data || []) as TeacherListItem[];
+  const serviceClient = createServiceClient();
+  const teachersWithEmail = await Promise.all(
+    teachers.map(async (teacher) => {
+      const { data: authUser } = await serviceClient.auth.admin.getUserById(
+        teacher.id
+      );
+
+      return {
+        ...teacher,
+        email: authUser.user?.email ?? null,
+      };
+    })
+  );
+  const stats = teachersWithEmail.reduce<TeacherDirectory["stats"]>(
+    (acc, teacher) => {
+      acc.total += 1;
+      acc[teacher.status] += 1;
+      return acc;
+    },
+    {
+      total: 0,
+      pending: 0,
+      active: 0,
+      rejected: 0,
+      suspended: 0,
+    }
+  );
+
+  const status = normalizeStatusFilter(options?.status);
+  const q = (options?.q || "").trim();
+
+  return {
+    stats,
+    teachers: teachersWithEmail.filter((teacher) => {
+      const statusMatches = status === "all" || teacher.status === status;
+      return statusMatches && teacherMatchesSearch(teacher, q);
+    }),
+  };
+}
+
+export async function updateTeacherStatus(formData: FormData) {
+  const session = await requireActiveAdmin();
+  if (!session) {
+    return;
+  }
+
+  const teacherId = formData.get("teacher_id");
+  const action = formData.get("action");
+
+  if (typeof teacherId !== "string" || typeof action !== "string") {
+    return;
+  }
+
+  if (!["approve", "reject", "suspend", "reactivate"].includes(action)) {
+    return;
+  }
+
+  const typedAction = action as TeacherStatusAction;
+  const supabase = await createClient();
+  const { data: target, error: targetError } = await supabase
+    .from("profiles")
+    .select("id, role, status")
+    .eq("id", teacherId)
+    .single();
+
+  if (targetError || !target || target.role !== "teacher") {
+    return;
+  }
+
+  const patch = createStatusPatch(typedAction, session.user.id);
+  const { error } = await supabase
+    .from("profiles")
+    .update(patch)
+    .eq("id", teacherId)
+    .eq("role", "teacher");
+
+  if (error) {
+    console.error("Gagal memperbarui status guru:", error);
+    return;
+  }
+
+  await recordAuditEvent({
+    eventType: "teacher_status_updated",
+    actorUserId: session.user.id,
+    metadata: {
+      teacher_id: teacherId,
+      previous_status: target.status,
+      next_status: patch.status,
+      action: typedAction,
+    },
+  });
+
+  revalidatePath("/admin/teachers");
+  revalidatePath("/admin");
+}
