@@ -4,6 +4,7 @@ import { useState, useCallback, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import type { ExamPayload } from "@/types";
 import { saveAnswer, toggleDoubt, submitExam, reportInfraction } from "@/app/(student)/exam/[sessionId]/actions";
+import type { AnswerPayload } from "@/app/(student)/exam/[sessionId]/actions";
 import ExamTimer from "@/components/student/ExamTimer";
 import QuestionNav from "@/components/student/QuestionNav";
 import QuestionPanel from "@/components/student/QuestionPanel";
@@ -19,6 +20,22 @@ interface ExamShellProps {
 }
 
 type AutosaveStatus = "idle" | "saving" | "saved" | "error";
+
+function buildAnswerPayload(qType: string, value: any /* eslint-disable-line @typescript-eslint/no-explicit-any */): AnswerPayload {
+  if (qType === "pilihan_ganda" || qType === "benar_salah") {
+    return { type: qType, option_id: value };
+  }
+
+  if (qType === "ganda_kompleks" || qType === "menjodohkan") {
+    return { type: qType, jawaban_json: value };
+  }
+
+  if (qType === "essay" || qType === "isian_singkat") {
+    return { type: qType, jawaban_teks: value };
+  }
+
+  return { type: "pilihan_ganda", option_id: value };
+}
 
 function AutosaveStatusBadge({
   status,
@@ -89,6 +106,7 @@ export default function ExamShell({ payload }: ExamShellProps) {
   const [showConfirm, setShowConfirm] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isTimeUp, setIsTimeUp] = useState(false);
+  const [timeUpMessage, setTimeUpMessage] = useState("Sistem sedang menyimpan jawaban terakhir sebelum mengumpulkan ujian otomatis.");
   const [alertMessage, setAlertMessage] = useState<string | null>(null);
   const [saveStatus, setSaveStatus] = useState<AutosaveStatus>("idle");
   const [saveMessage, setSaveMessage] = useState("");
@@ -96,6 +114,10 @@ export default function ExamShell({ payload }: ExamShellProps) {
     typeof navigator === "undefined" ? true : navigator.onLine
   );
   const saveRequestId = useRef(0);
+  const pendingSaveTimers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
+  const pendingSavePayloads = useRef(new Map<string, AnswerPayload>());
+  const inFlightSaves = useRef(new Set<Promise<void>>());
+  const autoSubmitStarted = useRef(false);
 
   const [openExtensions, setOpenExtensions] = useState<string[]>([]);
   const [activeZIndex, setActiveZIndex] = useState(100);
@@ -103,6 +125,7 @@ export default function ExamShell({ payload }: ExamShellProps) {
   const questionIds = questions.map((q) => q.id);
   const currentQuestion = questions[currentIndex];
   const answeredSet = new Set(Object.keys(answers));
+  const isLocked = isSubmitting || isTimeUp;
 
   const currentQuestionExts = currentQuestion?.allowed_extensions === null || currentQuestion?.allowed_extensions === undefined
     ? exam.allowed_extensions || []
@@ -131,10 +154,122 @@ export default function ExamShell({ payload }: ExamShellProps) {
     };
   }, []);
 
+  useEffect(() => {
+    const timers = pendingSaveTimers.current;
+    const payloads = pendingSavePayloads.current;
+
+    return () => {
+      timers.forEach((timer) => clearTimeout(timer));
+      timers.clear();
+      payloads.clear();
+    };
+  }, []);
+
   // === Handlers ===
+
+  const runAutosave = useCallback(
+    (questionId: string, payload: AnswerPayload) => {
+      const requestId = ++saveRequestId.current;
+      setSaveStatus("saving");
+      setSaveMessage("Menyimpan jawaban terakhir...");
+
+      const savePromise = saveAnswer(session.id, questionId, payload)
+        .then((result) => {
+          if (requestId !== saveRequestId.current) return;
+
+          if (result.error) {
+            setSaveStatus("error");
+            setSaveMessage(result.error);
+            return;
+          }
+
+          setSaveStatus("saved");
+          setSaveMessage("Jawaban terakhir sudah tersimpan.");
+        })
+        .catch(() => {
+          if (requestId !== saveRequestId.current) return;
+          setSaveStatus("error");
+          setSaveMessage("Gagal menyimpan jawaban. Periksa koneksi lalu ubah jawaban untuk mencoba lagi.");
+        })
+        .finally(() => {
+          inFlightSaves.current.delete(savePromise);
+        });
+
+      inFlightSaves.current.add(savePromise);
+      return savePromise;
+    },
+    [session.id]
+  );
+
+  const flushPendingAutosaves = useCallback(
+    async (timeoutMs = 3000) => {
+      const queued = Array.from(pendingSavePayloads.current.entries());
+
+      for (const [questionId] of queued) {
+        const timer = pendingSaveTimers.current.get(questionId);
+        if (timer) {
+          clearTimeout(timer);
+          pendingSaveTimers.current.delete(questionId);
+        }
+      }
+
+      for (const [questionId, payload] of queued) {
+        pendingSavePayloads.current.delete(questionId);
+        runAutosave(questionId, payload);
+      }
+
+      const activeSaves = Array.from(inFlightSaves.current);
+      if (activeSaves.length === 0) return true;
+
+      const timeout = new Promise<false>((resolve) => {
+        window.setTimeout(() => resolve(false), timeoutMs);
+      });
+
+      return Promise.race([
+        Promise.allSettled(activeSaves).then(() => true),
+        timeout,
+      ]);
+    },
+    [runAutosave]
+  );
+
+  const queueAutosave = useCallback(
+    (questionId: string, payload: AnswerPayload, delayMs: number) => {
+      pendingSavePayloads.current.set(questionId, payload);
+
+      const existingTimer = pendingSaveTimers.current.get(questionId);
+      if (existingTimer) {
+        clearTimeout(existingTimer);
+      }
+
+      if (delayMs <= 0) {
+        pendingSavePayloads.current.delete(questionId);
+        pendingSaveTimers.current.delete(questionId);
+        runAutosave(questionId, payload);
+        return;
+      }
+
+      setSaveStatus("saving");
+      setSaveMessage("Menunggu jeda ketik untuk menyimpan jawaban...");
+
+      const timer = setTimeout(() => {
+        const latestPayload = pendingSavePayloads.current.get(questionId);
+        pendingSaveTimers.current.delete(questionId);
+        pendingSavePayloads.current.delete(questionId);
+        if (latestPayload) {
+          runAutosave(questionId, latestPayload);
+        }
+      }, delayMs);
+
+      pendingSaveTimers.current.set(questionId, timer);
+    },
+    [runAutosave]
+  );
 
   const handleAnswerChange = useCallback(
     async (value: any /* eslint-disable-line @typescript-eslint/no-explicit-any */) => {
+      if (isLocked) return;
+
       const qId = questions[currentIndex]?.id;
       if (!qId) return;
       
@@ -158,39 +293,16 @@ export default function ExamShell({ payload }: ExamShellProps) {
         return newAnswers;
       });
 
-      // Buat payload
-      const payload: any /* eslint-disable-line @typescript-eslint/no-explicit-any */ = { type: qType };
-      if (qType === "pilihan_ganda" || qType === "benar_salah") payload.option_id = value;
-      else if (qType === "ganda_kompleks" || qType === "menjodohkan") payload.jawaban_json = value;
-      else if (qType === "essay" || qType === "isian_singkat") payload.jawaban_teks = value;
-
-      // Auto-save di background
-      const requestId = ++saveRequestId.current;
-      setSaveStatus("saving");
-      setSaveMessage("Menyimpan jawaban terakhir...");
-
-      try {
-        const result = await saveAnswer(session.id, qId, payload);
-        if (requestId !== saveRequestId.current) return;
-
-        if (result.error) {
-          setSaveStatus("error");
-          setSaveMessage(result.error);
-          return;
-        }
-
-        setSaveStatus("saved");
-        setSaveMessage("Jawaban terakhir sudah tersimpan.");
-      } catch {
-        if (requestId !== saveRequestId.current) return;
-        setSaveStatus("error");
-        setSaveMessage("Gagal menyimpan jawaban. Periksa koneksi lalu ubah jawaban untuk mencoba lagi.");
-      }
+      const payload = buildAnswerPayload(qType, value);
+      const shouldDebounce = qType === "essay" || qType === "isian_singkat";
+      queueAutosave(qId, payload, shouldDebounce ? 800 : 0);
     },
-    [currentIndex, questions, session.id]
+    [currentIndex, isLocked, questions, queueAutosave]
   );
 
   const handleToggleDoubt = useCallback(async () => {
+    if (isLocked) return;
+
     const qId = questions[currentIndex]?.id;
     if (!qId) return;
     const newIsDoubted = !doubts.has(qId);
@@ -204,17 +316,38 @@ export default function ExamShell({ payload }: ExamShellProps) {
       return next;
     });
     await toggleDoubt(session.id, qId, newIsDoubted);
-  }, [currentIndex, questions, session.id, doubts]);
+  }, [currentIndex, questions, session.id, doubts, isLocked]);
 
   const handleTimeUp = useCallback(async () => {
+    if (autoSubmitStarted.current) return;
+
+    autoSubmitStarted.current = true;
     setIsSubmitting(true);
     setIsTimeUp(true);
     setShowConfirm(false);
+    setSaveStatus("saving");
+    setSaveMessage("Waktu habis. Menyimpan jawaban terakhir sebelum submit otomatis...");
+    setTimeUpMessage("Waktu habis. Sistem sedang menyimpan jawaban terakhir sebelum mengumpulkan ujian otomatis.");
+
+    const flushed = await flushPendingAutosaves(3000);
+    if (!flushed) {
+      setTimeUpMessage("Jawaban terakhir belum mendapat konfirmasi penuh, sistem tetap mengumpulkan jawaban yang sudah diterima server.");
+    } else {
+      setTimeUpMessage("Jawaban terakhir sudah diproses. Sistem sedang mengumpulkan ujian otomatis.");
+    }
+
     const res = await submitExam(session.id, "time_expired");
+    if (res.error) {
+      setSaveStatus("error");
+      setSaveMessage(res.error);
+      setTimeUpMessage(res.error);
+      return;
+    }
+
     if (res.redirect) {
       router.push(res.redirect);
     }
-  }, [session.id, router]);
+  }, [flushPendingAutosaves, session.id, router]);
 
   const handleSubmit = useCallback(async () => {
     if (!isOnline) {
@@ -309,7 +442,7 @@ export default function ExamShell({ payload }: ExamShellProps) {
                   variant="primary"
                   size="sm"
                   onClick={() => setShowConfirm(true)}
-                  disabled={isSubmitting || saveStatus === "saving"}
+                  disabled={isLocked || saveStatus === "saving"}
                   className="!bg-emerald-600 hover:!bg-emerald-500"
                 >
                   Akhiri Ujian
@@ -394,6 +527,7 @@ export default function ExamShell({ payload }: ExamShellProps) {
                 variant="primary"
                 size="sm"
                 onClick={() => {
+                  if (isLocked) return;
                   if (saveStatus === "saving") {
                     setAlertMessage("Tunggu sebentar. Jawaban terakhir masih disimpan.");
                     return;
@@ -412,7 +546,7 @@ export default function ExamShell({ payload }: ExamShellProps) {
                   }
                   setShowConfirm(true);
                 }}
-                disabled={isSubmitting || saveStatus === "saving"}
+                disabled={isLocked || saveStatus === "saving"}
                 className="!bg-emerald-600 hover:!bg-emerald-500"
               >
                 Kumpulkan
@@ -431,6 +565,7 @@ export default function ExamShell({ payload }: ExamShellProps) {
                 doubtSet={doubts}
                 questionIds={questionIds}
                 onNavigate={setCurrentIndex}
+                disabled={isLocked}
               />
             </div>
 
@@ -455,6 +590,7 @@ export default function ExamShell({ payload }: ExamShellProps) {
             onToggleDoubt={handleToggleDoubt}
             onPrev={() => setCurrentIndex((i) => Math.max(0, i - 1))}
             onNext={() => setCurrentIndex((i) => Math.min(questions.length - 1, i + 1))}
+            disabled={isLocked}
           />
         ) : (
           <div className="flex h-full min-h-[50vh] items-center justify-center p-8 text-center text-[var(--color-text-muted)]">
@@ -536,7 +672,7 @@ export default function ExamShell({ payload }: ExamShellProps) {
             WAKTU UJIAN HABIS
           </h1>
           <p className="text-lg text-emerald-200/80 max-w-2xl leading-relaxed">
-            Sistem sedang mengumpulkan lembar jawaban Anda secara otomatis. Harap tunggu sebentar...
+            {timeUpMessage}
           </p>
         </div>
       )}

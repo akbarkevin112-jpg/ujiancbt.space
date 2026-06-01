@@ -1,6 +1,5 @@
 /* eslint-disable @next/next/no-img-element */
 "use client";
-import { useState, useEffect } from "react";
 
 import type { ExamQuestion, SafeOption } from "@/types";
 
@@ -14,6 +13,7 @@ interface QuestionPanelProps {
   onToggleDoubt: () => void;
   onPrev: () => void;
   onNext: () => void;
+  disabled?: boolean;
 }
 
 export default function QuestionPanel({
@@ -26,33 +26,10 @@ export default function QuestionPanel({
   onToggleDoubt,
   onPrev,
   onNext,
+  disabled = false,
 }: QuestionPanelProps) {
-  // Local state for text input debounce
-  const [textAnswer, setTextAnswer] = useState("");
-
-  // Sync text when question changes
-  useEffect(() => {
-    if (question.jenis_soal === "essay" || question.jenis_soal === "isian_singkat") {
-// eslint-disable-next-line react-hooks/set-state-in-effect
-      setTextAnswer(typeof currentAnswer === "string" ? currentAnswer : "");
-    }
-  }, [currentAnswer, question.id, question.jenis_soal]);
-
-  // Debounce saving text
-  useEffect(() => {
-    if (question.jenis_soal !== "essay" && question.jenis_soal !== "isian_singkat") return;
-    
-    const isSameAsSaved = textAnswer === (typeof currentAnswer === "string" ? currentAnswer : "");
-    if (isSameAsSaved) return;
-
-    const timer = setTimeout(() => {
-      onAnswerChange(textAnswer);
-    }, 1000); // 1 second debounce
-
-    return () => clearTimeout(timer);
-  }, [textAnswer, currentAnswer, question.jenis_soal, onAnswerChange]);
-
   const qType = question.jenis_soal || "pilihan_ganda";
+  const textAnswer = typeof currentAnswer === "string" ? currentAnswer : "";
 
   return (
     <div className="flex flex-1 flex-col">
@@ -68,6 +45,7 @@ export default function QuestionPanel({
         </div>
         <button
           onClick={onToggleDoubt}
+          disabled={disabled}
           className={`flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors ${
             isDoubted
               ? "border-amber-500/40 bg-amber-500/20 text-amber-300"
@@ -106,6 +84,7 @@ export default function QuestionPanel({
             <button
               key={opt.id}
               onClick={() => onAnswerChange(isSelected ? null : opt.id)}
+              disabled={disabled}
               className={`flex w-full items-start gap-4 rounded-xl border p-4 text-left transition-all shadow-sm ${
                 isSelected
                   ? "border-[var(--color-primary)] bg-[var(--color-primary)]/10 text-white ring-1 ring-[var(--color-primary)]"
@@ -136,6 +115,7 @@ export default function QuestionPanel({
               return (
                 <button
                   key={opt.id}
+                  disabled={disabled}
                   onClick={() => {
                     let nextArr;
                     if (isSelected) {
@@ -177,16 +157,9 @@ export default function QuestionPanel({
                className="w-full bg-[var(--color-surface)] border border-[var(--color-border)] rounded-xl p-4 text-[var(--color-text)] text-sm leading-relaxed focus:outline-none focus:border-[var(--color-primary)] focus:ring-1 focus:ring-[var(--color-primary)] transition-all shadow-sm"
                placeholder="Ketik jawaban singkat di sini..."
                value={textAnswer}
-               onChange={(e) => setTextAnswer(e.target.value)}
+               disabled={disabled}
+               onChange={(e) => onAnswerChange(e.target.value)}
             />
-            {textAnswer !== (typeof currentAnswer === "string" ? currentAnswer : "") && (
-              <p className="text-xs text-amber-500 mt-2 flex items-center gap-1 animate-pulse">
-                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="w-3 h-3">
-                  <path fillRule="evenodd" d="M15.312 11.424a5.5 5.5 0 0 1-9.201 2.466l-.312-.311h2.433a.75.75 0 0 0 0-1.5H3.989a.75.75 0 0 0-.75.75v4.242a.75.75 0 0 0 1.5 0v-2.43l.31.31a7 7 0 0 0 11.712-3.138.75.75 0 0 0-1.449-.39Zm1.23-3.723a.75.75 0 0 0 .219-.53V2.929a.75.75 0 0 0-1.5 0V5.36l-.31-.31A7 7 0 0 0 3.239 8.188a.75.75 0 1 0 1.448.389A5.5 5.5 0 0 1 13.89 6.11l.311.31h-2.432a.75.75 0 0 0 0 1.5h4.243a.75.75 0 0 0 .53-.219Z" clipRule="evenodd" />
-                </svg>
-                Menyimpan...
-              </p>
-            )}
           </div>
         )}
 
@@ -218,6 +191,7 @@ export default function QuestionPanel({
                     <div className="flex-1">
                       <select
                         value={selectedRight}
+                        disabled={disabled}
                         onChange={(e) => {
                           const val = e.target.value;
                           const newPairs = { ...currentPairs };
@@ -250,16 +224,9 @@ export default function QuestionPanel({
                className="w-full flex-1 bg-[var(--color-surface)] border border-[var(--color-border)] rounded-xl p-4 text-[var(--color-text)] text-sm leading-relaxed focus:outline-none focus:border-[var(--color-primary)] focus:ring-1 focus:ring-[var(--color-primary)] transition-all resize-none shadow-sm"
                placeholder="Ketik jawaban di sini..."
                value={textAnswer}
-               onChange={(e) => setTextAnswer(e.target.value)}
+               disabled={disabled}
+               onChange={(e) => onAnswerChange(e.target.value)}
             />
-            {textAnswer !== (typeof currentAnswer === "string" ? currentAnswer : "") && (
-              <p className="text-xs text-amber-500 mt-2 flex items-center gap-1 animate-pulse">
-                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="w-3 h-3">
-                  <path fillRule="evenodd" d="M15.312 11.424a5.5 5.5 0 0 1-9.201 2.466l-.312-.311h2.433a.75.75 0 0 0 0-1.5H3.989a.75.75 0 0 0-.75.75v4.242a.75.75 0 0 0 1.5 0v-2.43l.31.31a7 7 0 0 0 11.712-3.138.75.75 0 0 0-1.449-.39Zm1.23-3.723a.75.75 0 0 0 .219-.53V2.929a.75.75 0 0 0-1.5 0V5.36l-.31-.31A7 7 0 0 0 3.239 8.188a.75.75 0 1 0 1.448.389A5.5 5.5 0 0 1 13.89 6.11l.311.31h-2.432a.75.75 0 0 0 0 1.5h4.243a.75.75 0 0 0 .53-.219Z" clipRule="evenodd" />
-                </svg>
-                Menyimpan...
-              </p>
-            )}
           </div>
         )}
       </div>
@@ -268,14 +235,14 @@ export default function QuestionPanel({
       <div className="mt-6 flex items-center justify-between border-t border-[var(--color-border)] pt-4">
         <button
           onClick={onPrev}
-          disabled={questionIndex === 0}
+          disabled={disabled || questionIndex === 0}
           className="flex items-center gap-1 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface-light)] px-4 py-2 text-sm font-semibold transition-colors hover:bg-[var(--color-surface)] disabled:opacity-30"
         >
           ← Sebelumnya
         </button>
         <button
           onClick={onNext}
-          disabled={questionIndex === totalQuestions - 1}
+          disabled={disabled || questionIndex === totalQuestions - 1}
           className="flex items-center gap-1 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface-light)] px-4 py-2 text-sm font-semibold transition-colors hover:bg-[var(--color-surface)] disabled:opacity-30"
         >
           Selanjutnya →

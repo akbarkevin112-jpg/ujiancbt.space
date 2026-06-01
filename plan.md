@@ -171,6 +171,15 @@ Catatan:
 - Timeout flush autosave harus pendek dan deterministik agar ujian tetap selesai.
 - Phase ini boleh dikerjakan setelah Phase 4 atau sebelum Phase 5 jika reliabilitas time-expired dianggap prioritas.
 
+Status eksekusi:
+
+- Implementasi client selesai di `src/components/student/ExamShell.tsx`, `QuestionPanel.tsx`, dan `QuestionNav.tsx`.
+- Jawaban teks sekarang langsung masuk state utama, sementara save ke server tetap didebounce agar tidak terlalu banyak request.
+- Saat timer habis, UI dikunci, debounce pending dipaksa flush, autosave yang sedang berjalan ditunggu sampai timeout pendek, lalu `submitExam(..., "time_expired")` dipanggil.
+- Setelah auto-submit mulai berjalan, siswa tidak bisa mengubah jawaban, pindah soal, atau menandai ragu-ragu.
+- Server-side guard final status sudah ada di `saveAnswer`, sehingga jawaban setelah status final tetap ditolak.
+- Verifikasi: lint, test, dan build production pass.
+
 ## Phase 3 - Dashboard Admin/Guru Lebih Siap Pakai
 
 Tujuan: admin/guru lebih cepat memahami apa yang harus dilakukan setelah login.

@@ -7,6 +7,7 @@ interface QuestionNavProps {
   doubtSet: Set<string>;
   questionIds: string[];
   onNavigate: (index: number) => void;
+  disabled?: boolean;
 }
 
 export default function QuestionNav({
@@ -16,6 +17,7 @@ export default function QuestionNav({
   doubtSet,
   questionIds,
   onNavigate,
+  disabled = false,
 }: QuestionNavProps) {
   const answeredCount = answeredSet.size;
   const doubtCount = doubtSet.size;
@@ -61,6 +63,7 @@ export default function QuestionNav({
             <button
               key={qId}
               onClick={() => onNavigate(index)}
+              disabled={disabled}
               className={`flex h-9 w-full items-center justify-center rounded-lg border text-sm font-semibold transition-all hover:brightness-125 ${bgClass}`}
             >
               {index + 1}
