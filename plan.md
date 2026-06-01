@@ -828,6 +828,17 @@ Acceptance visual:
 
 ### Phase B - Question Management Workspace
 
+Status eksekusi:
+
+- Halaman `/teacher/exams/[id]/questions` dan `/admin/exams/[id]/questions` sekarang memakai `DashboardLayout` dan auth guard server-side.
+- `QuestionList` diubah menjadi workspace kelola soal dengan stats strip, toolbar compact, search, filter jenis soal, dan row-card compact.
+- Stats utama ditambahkan: total soal, total bobot, kunci siap, dan perlu manual.
+- Total bobot diberi highlight warna: 100 hijau, kurang 100 amber, lebih 100 merah.
+- Opsi jawaban default tertutup dan bisa dibuka per soal agar daftar lebih padat.
+- Empty state dan no-result state dibuat lebih operasional.
+- Visual smoke test desktop 1366x768 dan mobile 390x844 pass tanpa horizontal overflow.
+- Dokumentasi dibuat di `docs/exam_authoring_ui_phase_b.md`.
+
 Target halaman:
 
 ```text
