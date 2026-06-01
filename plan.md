@@ -713,3 +713,222 @@ Tasks:
 | TR6.4 | P0 | Test rejected/suspended | Tidak bisa akses teacher dashboard |
 | TR6.5 | P0 | Run lint/test/build | Semua pass |
 | TR6.6 | P1 | Update README | Flow registrasi terdokumentasi |
+
+## Exam Authoring UI Improvement - Fit To Screen
+
+Tujuan: memperbaiki pengalaman guru/admin saat membuat ujian, mengelola soal, dan membuat soal agar terasa seperti workspace operasional CBT yang padat, jelas, dan nyaman dipakai pada layar laptop/sekolah.
+
+Scope halaman:
+
+```text
+/teacher/exams/create
+/admin/exams/create
+/teacher/exams/[id]/questions
+/admin/exams/[id]/questions
+/teacher/exams/[id]/questions/create
+/admin/exams/[id]/questions/create
+/teacher/exams/[id]/questions/[qId]/edit
+/admin/exams/[id]/questions/[qId]/edit
+```
+
+Komponen utama:
+
+```text
+src/components/exam/ExamForm.tsx
+src/components/question/QuestionList.tsx
+src/components/question/QuestionForm.tsx
+src/components/exam/ExamNav.tsx
+src/app/teacher/exams/create/page.tsx
+src/app/admin/exams/create/page.tsx
+src/app/teacher/exams/[id]/questions/page.tsx
+src/app/admin/exams/[id]/questions/page.tsx
+src/app/teacher/exams/[id]/questions/create/page.tsx
+src/app/admin/exams/[id]/questions/create/page.tsx
+```
+
+Skill:
+
+```text
+frontend-design
+vercel-react-best-practices
+```
+
+### Masalah UI Saat Ini
+
+- Halaman create exam memakai wrapper sendiri dan belum konsisten memakai `DashboardLayout`.
+- `ExamForm` terkunci `max-w-3xl`, sehingga layar lebar tidak dimanfaatkan dan form menjadi terlalu panjang.
+- Tombol submit berada di bawah, membuat user harus scroll panjang.
+- Section penting seperti token, kode pengawas, waktu, pengacakan, dan ekstensi bercampur dalam satu alur vertikal.
+- Blok ekstensi terlalu panjang dan mendominasi halaman.
+- Halaman kelola soal masih berupa daftar card panjang, kurang cepat untuk scanning soal banyak.
+- Ringkasan jumlah soal, total bobot, dan status skor 100 belum cukup tegas sebagai control panel.
+- Halaman buat/edit soal sudah punya sidebar panduan, tetapi form masih terasa panjang, opsi jawaban memakan ruang, dan action submit tidak selalu terlihat.
+- Beberapa halaman teacher/admin create/question belum konsisten dengan layout dashboard dan guard visual yang sama.
+
+### Prinsip Desain
+
+1. Fit-to-screen pada desktop/laptop: field prioritas harus terlihat tanpa scroll panjang.
+2. Dense but calm: UI operasional, bukan landing page.
+3. Semua action penting selalu mudah dijangkau.
+4. Gunakan layout 2 kolom desktop dan 1 kolom mobile.
+5. Gunakan sticky summary/action panel untuk form panjang.
+6. Hindari kartu di dalam kartu; section besar harus berupa panel jelas, bukan tumpukan dekoratif.
+7. Pakai disclosure/collapse untuk bagian yang panjang seperti ekstensi dan opsi advanced.
+8. Pertahankan behavior existing; phase ini fokus UX/layout, bukan mengubah aturan ujian.
+
+### Phase A - Exam Setup Workspace
+
+Target halaman:
+
+```text
+/teacher/exams/create
+/admin/exams/create
+```
+
+Tasks:
+
+| ID | Priority | Task | Acceptance Criteria |
+|---|---|---|---|
+| UIA.1 | P0 | Bungkus create exam teacher/admin dengan `DashboardLayout` | Halaman create konsisten dengan dashboard, sidebar/topbar tetap ada |
+| UIA.2 | P0 | Ubah `ExamForm` menjadi layout 2 kolom desktop | Desktop memakai ruang penuh, bukan `max-w-3xl` sempit |
+| UIA.3 | P0 | Buat sticky setup summary/action panel | Token, kode pengawas, jadwal, durasi, mode, ekstensi aktif, submit, dan batal selalu mudah dilihat |
+| UIA.4 | P0 | Prioritaskan field utama di viewport pertama | Mapel, tipe ujian, token, kode pengawas, waktu mulai, durasi terlihat cepat |
+| UIA.5 | P1 | Ganti tipe ujian menjadi segmented control internal/external | Pilihan mode lebih cepat dipahami daripada select panjang |
+| UIA.6 | P1 | Tambah preset durasi cepat | 60, 90, 120, 180 menit bisa dipilih cepat |
+| UIA.7 | P1 | Ringkas pengacakan menjadi toggle compact | `Acak Soal` dan `Acak Opsi` tidak lagi memakai blok besar |
+| UIA.8 | P1 | Jadikan ekstensi collapsible/accordion | Form tidak jatuh terlalu panjang ketika ekstensi banyak |
+| UIA.9 | P2 | Tambah warning ringkas jika token/kode/waktu belum lengkap | User tahu kekurangan sebelum submit |
+
+Layout target desktop:
+
+```text
+Header compact
+Grid:
+  Left  68% -> basic settings, schedule, security, extensions
+  Right 32% -> sticky summary + submit
+```
+
+Acceptance visual:
+
+- Pada viewport 1366x768, header + field utama + panel submit terlihat tanpa scroll besar.
+- Pada viewport 390x844, form tetap 1 kolom dan tombol submit mudah dijangkau.
+- Tidak ada teks tombol/label yang overflow.
+
+### Phase B - Question Management Workspace
+
+Target halaman:
+
+```text
+/teacher/exams/[id]/questions
+/admin/exams/[id]/questions
+```
+
+Tasks:
+
+| ID | Priority | Task | Acceptance Criteria |
+|---|---|---|---|
+| UIB.1 | P0 | Bungkus halaman kelola soal dengan `DashboardLayout` jika belum konsisten | Sidebar/topbar tetap ada di teacher/admin |
+| UIB.2 | P0 | Buat header ujian compact dengan status ringkas | Mapel, tipe, total soal, total bobot, status bobot 100 terlihat di atas |
+| UIB.3 | P0 | Buat toolbar sticky/compact | `Buat Soal`, `Import Soal`, `Set Total 100`, dan kembali ke ujian mudah dijangkau |
+| UIB.4 | P1 | Tambah filter/search client-side ringan | Guru bisa cari teks soal dan filter jenis soal |
+| UIB.5 | P1 | Ubah daftar soal menjadi compact question rows/cards | Soal banyak lebih mudah discan, tidak terlalu boros tinggi |
+| UIB.6 | P1 | Tambah badge jenis soal, bobot, jumlah opsi, dan status kunci | Guru cepat melihat soal bermasalah |
+| UIB.7 | P1 | Tambah highlight bobot total | Total 100 hijau, kurang/lebih 100 amber/merah |
+| UIB.8 | P2 | Tambah toggle preview opsi | Default ringkas, opsi jawaban bisa dibuka jika perlu |
+| UIB.9 | P2 | Tambah empty state yang lebih operasional | Jika belum ada soal, CTA `Buat Soal` dan `Import Soal` jelas |
+
+Layout target:
+
+```text
+Header exam summary
+Toolbar actions
+Stats strip: total soal, total bobot, PG, essay/manual review
+Question list compact
+```
+
+Acceptance visual:
+
+- Pada 1366x768, minimal 4-6 soal ringkas dapat terlihat tanpa scroll ekstrem.
+- Action edit/hapus selalu mudah ditemukan tetapi tidak mendominasi kartu.
+- Total bobot 100 menjadi sinyal pertama yang terbaca.
+
+### Phase C - Question Builder Workspace
+
+Target halaman:
+
+```text
+/teacher/exams/[id]/questions/create
+/admin/exams/[id]/questions/create
+/teacher/exams/[id]/questions/[qId]/edit
+/admin/exams/[id]/questions/[qId]/edit
+```
+
+Tasks:
+
+| ID | Priority | Task | Acceptance Criteria |
+|---|---|---|---|
+| UIC.1 | P0 | Bungkus create/edit question dengan `DashboardLayout` jika belum konsisten | Halaman form soal konsisten dengan dashboard |
+| UIC.2 | P0 | Ubah `QuestionForm` menjadi 2 kolom desktop | Form utama + sticky guide/summary, bukan alur panjang penuh |
+| UIC.3 | P0 | Buat sticky action panel | Simpan soal, batal, jenis soal, bobot, jumlah opsi, dan validasi ringkas selalu terlihat |
+| UIC.4 | P0 | Jadikan jenis soal sebagai segmented/grid picker | Guru lebih cepat memilih jenis soal daripada select panjang |
+| UIC.5 | P1 | Ringkas editor pertanyaan dan upload gambar | Preview gambar tidak membuat form terlalu tinggi |
+| UIC.6 | P1 | Buat opsi jawaban lebih dense | Opsi PG/ganda kompleks/isian/menjodohkan mudah discan dan edit |
+| UIC.7 | P1 | Tambah validation hints per jenis soal | Contoh: PG harus satu benar, ganda kompleks minimal satu benar, isian minimal satu alternatif |
+| UIC.8 | P1 | Buat pengaturan rangkaian soal menjadi toggle compact | Hilangkan blok amber besar yang memakan ruang |
+| UIC.9 | P1 | Buat pengaturan ekstensi per soal collapsible | Advanced settings tidak mengganggu field utama |
+| UIC.10 | P2 | Tambah live preview ringkas soal | Guru bisa melihat bentuk soal siswa tanpa pindah halaman |
+
+Layout target desktop:
+
+```text
+Left  70% -> jenis soal, pertanyaan, media, opsi jawaban
+Right 30% -> sticky validation + guide + submit
+Advanced collapsible -> rangkaian soal, ekstensi per soal
+```
+
+Acceptance visual:
+
+- Pada 1366x768, jenis soal, bobot, pertanyaan, dan beberapa opsi awal terlihat cepat.
+- Submit/batal tidak hilang di bawah halaman.
+- Sidebar panduan tetap membantu, tetapi tidak membuat form utama sempit berlebihan.
+
+### Phase D - Shared Refactor dan Konsistensi
+
+Tasks:
+
+| ID | Priority | Task | Acceptance Criteria |
+|---|---|---|---|
+| UID.1 | P1 | Pecah `ExamForm` menjadi subkomponen internal | Kode lebih mudah dirawat tanpa mengubah action server |
+| UID.2 | P1 | Pecah `QuestionForm` menjadi subkomponen internal | Bagian jenis soal, opsi, advanced, dan guide lebih terstruktur |
+| UID.3 | P1 | Gunakan komponen UI existing (`Button`, `Card`, `Badge`, `Table`) bila cocok | Visual konsisten dengan dashboard |
+| UID.4 | P1 | Samakan teacher/admin route create/edit | Tidak ada perbedaan layout yang tidak disengaja |
+| UID.5 | P2 | Rapikan copywriting label/help text | Ringkas, operasional, tidak menjelaskan berlebihan |
+
+### QA dan Verifikasi
+
+Perintah wajib:
+
+```text
+npm run lint
+npx tsc --noEmit
+npx vitest run
+npm run build
+```
+
+Manual QA:
+
+| ID | Viewport | Flow | Acceptance |
+|---|---|---|---|
+| QA.1 | 1366x768 | Buat ujian internal | Field utama dan submit terlihat nyaman |
+| QA.2 | 390x844 | Buat ujian internal | Tidak ada overflow, sticky/bottom action aman |
+| QA.3 | 1366x768 | Kelola soal banyak | Daftar soal mudah discan, action jelas |
+| QA.4 | 390x844 | Kelola soal | Toolbar dan kartu soal tidak pecah |
+| QA.5 | 1366x768 | Buat soal PG | Pertanyaan, opsi, guide, submit ergonomis |
+| QA.6 | 1366x768 | Buat soal essay/isian/menjodohkan | Field berubah sesuai jenis dan validasi tetap benar |
+| QA.7 | Desktop | Submit create exam/question | Redirect dan data tersimpan seperti behavior lama |
+
+Risiko:
+
+- Refactor `QuestionForm` rawan menyentuh banyak state; lakukan bertahap dan jaga payload tetap sama.
+- Komponen dipakai admin dan teacher; setiap perubahan harus dicek di kedua basePath.
+- Jangan mengubah scoring atau schema pada phase UI ini kecuali bug nyata ditemukan.
