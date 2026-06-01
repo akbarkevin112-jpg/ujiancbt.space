@@ -1,420 +1,878 @@
 import ExcelJS from "exceljs";
 import { createServiceClient } from "@/lib/supabase/server";
 
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
-function sanitizeFilename(name: string) {
-  return name.replace(/[^a-z0-9_-]/gi, "_").toLowerCase();
-}
+type ExportExam = {
+  id: string;
+  mapel: string;
+  tipe_ujian: string;
+  waktu_mulai?: string | null;
+  waktu_selesai?: string | null;
+};
+
+type ExportDetail = {
+  question_id: string;
+  question_order: number;
+  is_correct: boolean;
+  is_answered?: boolean;
+  earned_bobot?: number;
+  max_bobot?: number;
+  student_option_id: string | null;
+};
+
+type ExportResult = {
+  session_id: string;
+  nama: string;
+  kelas: string;
+  status: string;
+  waktu_login: string | null;
+  waktu_selesai: string | null;
+  durasi_menit: number | null;
+  score: number | null;
+  benar: number;
+  salah: number;
+  kosong: number;
+  has_pending_essay: boolean;
+  infraction_count: number;
+  details: ExportDetail[];
+};
+
+type QuestionRow = {
+  id: string;
+  teks_soal: string | null;
+  order_num: number;
+  bobot: number;
+  jenis_soal: string | null;
+};
+
+const THEME = {
+  navy: "FF0B1220",
+  navy2: "FF111827",
+  blue: "FF2563EB",
+  cyan: "FF0891B2",
+  green: "FF059669",
+  greenBg: "FFD1FAE5",
+  red: "FFDC2626",
+  redBg: "FFFEE2E2",
+  amber: "FFD97706",
+  amberBg: "FFFEF3C7",
+  slateText: "FF334155",
+  muted: "FF64748B",
+  border: "FFCBD5E1",
+  lightBlue: "FFEFF6FF",
+  lightSlate: "FFF8FAFC",
+  white: "FFFFFFFF",
+};
+
+const thinBorder: Partial<ExcelJS.Borders> = {
+  top: { style: "thin", color: { argb: THEME.border } },
+  left: { style: "thin", color: { argb: THEME.border } },
+  bottom: { style: "thin", color: { argb: THEME.border } },
+  right: { style: "thin", color: { argb: THEME.border } },
+};
 
 function stripHtml(html: string) {
-  return html.replace(/<[^>]*>?/gm, '');
+  return html
+    .replace(/<style[\s\S]*?<\/style>/gi, " ")
+    .replace(/<script[\s\S]*?<\/script>/gi, " ")
+    .replace(/<[^>]*>/g, " ")
+    .replace(/&nbsp;/g, " ")
+    .replace(/&amp;/g, "&")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/\s+/g, " ")
+    .trim();
 }
 
-// Mengekstrak Angkatan dari string Kelas (misal: "X MIPA 1" -> "X", "10-A" -> "10")
-function getAngkatan(kelas: string): string {
-  if (!kelas) return "UMUM";
-  const parts = kelas.trim().split(/[\s-]/);
-  return parts[0].toUpperCase() || "UMUM";
+function truncate(text: string, max = 90) {
+  if (text.length <= max) return text;
+  return `${text.slice(0, max - 3)}...`;
 }
 
-export async function generateExamExcelBuffer(exam: any /* eslint-disable-line @typescript-eslint/no-explicit-any */, results: any[], format: "csv" | "xlsx") {
-  const workbook = new ExcelJS.Workbook();
-  workbook.creator = "CBT Portal Pro";
-  workbook.created = new Date();
+function getScore(result: ExportResult) {
+  return typeof result.score === "number" ? result.score : null;
+}
 
-  const THEME = {
-    primary: "FF0F172A", // Slate 900
-    secondary: "FF334155", // Slate 700
-    accent: "FF2563EB", // Blue 600
-    headerText: "FFFFFFFF", // White
-    rowEven: "FFF8FAFC", // Slate 50
-    rowOdd: "FFFFFFFF", // White
-    border: "FFCBD5E1", // Slate 300
-    dangerBg: "FFFEE2E2", // Red 100
-    dangerText: "FF991B1B", // Red 800
-    successBg: "FFDCFCE7", // Green 100
-    successText: "FF166534", // Green 800
-    neutralText: "FF64748B", // Slate 500
+function getStatusLabel(status: string) {
+  const labels: Record<string, string> = {
+    login: "Login",
+    in_progress: "Mengerjakan",
+    submitted: "Dikumpulkan",
+    time_expired: "Waktu Habis",
+    exit_verified: "Keluar SEB",
   };
+  return labels[status] ?? status;
+}
 
-  const premiumBorder: Partial<ExcelJS.Borders> = {
-    top: { style: "thin", color: { argb: THEME.border } },
+function isFinalStatus(status: string) {
+  return ["submitted", "time_expired", "exit_verified"].includes(status);
+}
+
+function getClassGroup(kelas: string) {
+  return kelas?.trim() || "Tanpa Kelas";
+}
+
+function average(values: number[]) {
+  if (values.length === 0) return null;
+  return values.reduce((sum, value) => sum + value, 0) / values.length;
+}
+
+function scoreTone(score: number | null) {
+  if (score === null) return { fg: THEME.amber, bg: THEME.amberBg };
+  if (score >= 75) return { fg: THEME.green, bg: THEME.greenBg };
+  if (score >= 50) return { fg: THEME.amber, bg: THEME.amberBg };
+  return { fg: THEME.red, bg: THEME.redBg };
+}
+
+function getReviewReasons(result: ExportResult) {
+  const reasons: string[] = [];
+  if (!isFinalStatus(result.status)) reasons.push("Belum final");
+  if (result.has_pending_essay) reasons.push("Essay belum dikoreksi");
+  if ((result.infraction_count || 0) > 0) reasons.push(`${result.infraction_count} pelanggaran`);
+  if (getScore(result) !== null && (getScore(result) ?? 0) < 75) reasons.push("Skor di bawah 75");
+  return reasons;
+}
+
+function csvSafe(value: unknown) {
+  const text = value === null || value === undefined ? "" : String(value);
+  const trimmed = text.trimStart();
+  const protectedText = /^[=+\-@]/.test(trimmed) ? `'${text}` : text;
+  return `"${protectedText.replace(/"/g, '""')}"`;
+}
+
+function toCsv(results: ExportResult[]) {
+  const headers = [
+    "No",
+    "Nama",
+    "Kelas",
+    "Status",
+    "Waktu Login",
+    "Waktu Selesai",
+    "Durasi Menit",
+    "Benar",
+    "Salah",
+    "Kosong",
+    "Pelanggaran",
+    "Skor",
+    "Catatan",
+  ];
+
+  const rows = results.map((result, index) => [
+    index + 1,
+    result.nama,
+    result.kelas,
+    getStatusLabel(result.status),
+    result.waktu_login ? new Date(result.waktu_login).toLocaleString("id-ID") : "",
+    result.waktu_selesai ? new Date(result.waktu_selesai).toLocaleString("id-ID") : "",
+    result.durasi_menit ?? "",
+    result.benar,
+    result.salah,
+    result.kosong,
+    result.infraction_count || 0,
+    result.score ?? "",
+    getReviewReasons(result).join("; "),
+  ]);
+
+  return [
+    headers.map(csvSafe).join(","),
+    ...rows.map((row) => row.map(csvSafe).join(",")),
+  ].join("\r\n");
+}
+
+function styleTitle(cell: ExcelJS.Cell, title: string) {
+  cell.value = title;
+  cell.font = { name: "Arial", size: 18, bold: true, color: { argb: THEME.white } };
+  cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: THEME.navy } };
+  cell.alignment = { vertical: "middle", horizontal: "left", indent: 1 };
+}
+
+function styleSectionHeader(row: ExcelJS.Row) {
+  row.height = 24;
+  row.eachCell({ includeEmpty: true }, (cell) => {
+    cell.font = { name: "Arial", size: 10, bold: true, color: { argb: THEME.white } };
+    cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: THEME.navy2 } };
+    cell.alignment = { vertical: "middle", horizontal: "center", wrapText: true };
+    cell.border = thinBorder;
+  });
+}
+
+function styleBodyRow(row: ExcelJS.Row, even: boolean) {
+  row.height = 22;
+  row.eachCell({ includeEmpty: true }, (cell) => {
+    cell.font = { name: "Arial", size: 10, color: { argb: THEME.slateText } };
+    cell.fill = {
+      type: "pattern",
+      pattern: "solid",
+      fgColor: { argb: even ? THEME.lightSlate : THEME.white },
+    };
+    cell.alignment = { vertical: "middle", horizontal: "center", wrapText: true };
+    cell.border = thinBorder;
+  });
+}
+
+function styleScoreCell(cell: ExcelJS.Cell, score: number | null) {
+  const tone = scoreTone(score);
+  cell.font = { name: "Arial", size: 10, bold: true, color: { argb: tone.fg } };
+  cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: tone.bg } };
+  cell.numFmt = "0";
+}
+
+function addKpiCard(
+  sheet: ExcelJS.Worksheet,
+  range: string,
+  label: string,
+  value: string | number,
+  color: string
+) {
+  sheet.mergeCells(range);
+  const cell = sheet.getCell(range.split(":")[0]);
+  cell.value = `${label}\n${value}`;
+  cell.font = { name: "Arial", size: 12, bold: true, color: { argb: color } };
+  cell.alignment = { vertical: "middle", horizontal: "center", wrapText: true };
+  cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: THEME.lightSlate } };
+  cell.border = {
+    top: { style: "medium", color: { argb: color } },
     left: { style: "thin", color: { argb: THEME.border } },
     bottom: { style: "thin", color: { argb: THEME.border } },
     right: { style: "thin", color: { argb: THEME.border } },
   };
+}
+
+function setWorkbookDefaults(workbook: ExcelJS.Workbook) {
+  workbook.creator = "Portal Ujian CBT";
+  workbook.subject = "Rekap hasil ujian";
+  workbook.created = new Date();
+  workbook.modified = new Date();
+  workbook.calcProperties.fullCalcOnLoad = true;
+}
+
+function buildClassSummaries(results: ExportResult[]) {
+  const groups = new Map<string, ExportResult[]>();
+  for (const result of results) {
+    const key = getClassGroup(result.kelas);
+    const list = groups.get(key) ?? [];
+    list.push(result);
+    groups.set(key, list);
+  }
+
+  return Array.from(groups.entries())
+    .sort(([a], [b]) => a.localeCompare(b, "id-ID", { numeric: true }))
+    .map(([kelas, rows]) => {
+      const scores = rows.map(getScore).filter((score): score is number => score !== null);
+      const finalCount = rows.filter((row) => isFinalStatus(row.status)).length;
+      const passCount = scores.filter((score) => score >= 75).length;
+      return {
+        kelas,
+        peserta: rows.length,
+        selesai: finalCount,
+        rataRata: average(scores),
+        tertinggi: scores.length ? Math.max(...scores) : null,
+        terendah: scores.length ? Math.min(...scores) : null,
+        lulus: scores.length ? passCount / scores.length : null,
+        perluTinjau: rows.filter((row) => getReviewReasons(row).length > 0).length,
+      };
+    });
+}
+
+function rankResults(results: ExportResult[]) {
+  const byClass = new Map<string, ExportResult[]>();
+  for (const result of results) {
+    const key = getClassGroup(result.kelas);
+    const list = byClass.get(key) ?? [];
+    list.push(result);
+    byClass.set(key, list);
+  }
+
+  const rankBySession = new Map<string, number>();
+  for (const rows of byClass.values()) {
+    const sorted = [...rows].sort((a, b) => {
+      const scoreDiff = (getScore(b) ?? -1) - (getScore(a) ?? -1);
+      if (scoreDiff !== 0) return scoreDiff;
+      return a.nama.localeCompare(b.nama, "id-ID");
+    });
+
+    let rank = 0;
+    let previousScore: number | null | undefined = undefined;
+    let itemsAtRank = 0;
+    for (const row of sorted) {
+      const score = getScore(row);
+      if (score !== previousScore) {
+        rank += itemsAtRank + 1;
+        itemsAtRank = 0;
+        previousScore = score;
+      } else {
+        itemsAtRank++;
+      }
+      rankBySession.set(row.session_id, rank);
+    }
+  }
+
+  return [...results].sort((a, b) => {
+    const classDiff = getClassGroup(a.kelas).localeCompare(getClassGroup(b.kelas), "id-ID", { numeric: true });
+    if (classDiff !== 0) return classDiff;
+    return (rankBySession.get(a.session_id) ?? 9999) - (rankBySession.get(b.session_id) ?? 9999);
+  }).map((result) => ({
+    ...result,
+    rank: rankBySession.get(result.session_id) ?? null,
+  }));
+}
+
+function buildSummarySheet(workbook: ExcelJS.Workbook, exam: ExportExam, results: ExportResult[]) {
+  const sheet = workbook.addWorksheet("Ringkasan", {
+    views: [{ showGridLines: false }],
+    pageSetup: { orientation: "landscape", fitToPage: true, fitToWidth: 1 },
+  });
+
+  sheet.columns = [
+    { width: 4 },
+    { width: 24 },
+    { width: 20 },
+    { width: 18 },
+    { width: 18 },
+    { width: 18 },
+    { width: 18 },
+    { width: 18 },
+    { width: 18 },
+  ];
+
+  sheet.mergeCells("B2:I3");
+  styleTitle(sheet.getCell("B2"), `Laporan Hasil Ujian - ${exam.mapel}`);
+  sheet.getRow(2).height = 28;
+  sheet.getRow(3).height = 28;
+
+  const scores = results.map(getScore).filter((score): score is number => score !== null);
+  const avgScore = average(scores);
+  const finalCount = results.filter((result) => isFinalStatus(result.status)).length;
+  const reviewCount = results.filter((result) => getReviewReasons(result).length > 0).length;
+  const passRate = scores.length ? scores.filter((score) => score >= 75).length / scores.length : null;
+
+  addKpiCard(sheet, "B5:C7", "Peserta", results.length, THEME.blue);
+  addKpiCard(sheet, "D5:E7", "Selesai", finalCount, THEME.green);
+  addKpiCard(sheet, "F5:G7", "Rata-rata", avgScore === null ? "-" : avgScore.toFixed(1), THEME.cyan);
+  addKpiCard(sheet, "H5:I7", "Perlu Tinjau", reviewCount, THEME.red);
+
+  const infoStart = 9;
+  sheet.getRow(infoStart).values = ["", "Informasi Ujian", "Nilai", "", "Distribusi", "Jumlah", "", "Kinerja", "Nilai"];
+  styleSectionHeader(sheet.getRow(infoStart));
+  sheet.mergeCells(`B${infoStart}:C${infoStart}`);
+  sheet.mergeCells(`E${infoStart}:F${infoStart}`);
+  sheet.mergeCells(`H${infoStart}:I${infoStart}`);
+
+  const infoRows: Array<{
+    label: string;
+    value: string | number | Date;
+    statusLabel: string;
+    statusValue: string | number;
+    metricLabel: string;
+    metricValue: string | number;
+    valueFormat?: string;
+    metricFormat?: string;
+  }> = [
+    {
+      label: "Mata Pelajaran",
+      value: exam.mapel,
+      statusLabel: "Dikumpulkan",
+      statusValue: results.filter((r) => r.status === "submitted").length,
+      metricLabel: "Tertinggi",
+      metricValue: scores.length ? Math.max(...scores) : "-",
+    },
+    {
+      label: "Tipe Ujian",
+      value: exam.tipe_ujian,
+      statusLabel: "Waktu Habis",
+      statusValue: results.filter((r) => r.status === "time_expired").length,
+      metricLabel: "Terendah",
+      metricValue: scores.length ? Math.min(...scores) : "-",
+    },
+    {
+      label: "Waktu Mulai",
+      value: exam.waktu_mulai ? new Date(exam.waktu_mulai) : "-",
+      statusLabel: "Keluar SEB",
+      statusValue: results.filter((r) => r.status === "exit_verified").length,
+      metricLabel: "Lulus >=75",
+      metricValue: passRate === null ? "-" : passRate,
+      valueFormat: "dd mmm yyyy hh:mm",
+      metricFormat: "0%",
+    },
+    {
+      label: "Waktu Selesai",
+      value: exam.waktu_selesai ? new Date(exam.waktu_selesai) : "-",
+      statusLabel: "Pelanggaran",
+      statusValue: results.reduce((sum, r) => sum + (r.infraction_count || 0), 0),
+      metricLabel: "Belum Dinilai",
+      metricValue: results.filter((r) => r.score === null).length,
+      valueFormat: "dd mmm yyyy hh:mm",
+    },
+    {
+      label: "Dicetak",
+      value: new Date(),
+      statusLabel: "Belum Final",
+      statusValue: results.filter((r) => !isFinalStatus(r.status)).length,
+      metricLabel: "Perlu Tinjau",
+      metricValue: reviewCount,
+      valueFormat: "dd mmm yyyy hh:mm",
+    },
+  ];
+
+  infoRows.forEach((rowValues, index) => {
+    const row = sheet.getRow(infoStart + 1 + index);
+    row.values = [
+      "",
+      rowValues.label,
+      rowValues.value,
+      "",
+      rowValues.statusLabel,
+      rowValues.statusValue,
+      "",
+      rowValues.metricLabel,
+      rowValues.metricValue,
+    ];
+    styleBodyRow(row, index % 2 === 0);
+    row.getCell(2).font = { bold: true, color: { argb: THEME.slateText } };
+    row.getCell(5).font = { bold: true, color: { argb: THEME.slateText } };
+    row.getCell(8).font = { bold: true, color: { argb: THEME.slateText } };
+    row.getCell(3).numFmt = rowValues.valueFormat ?? "General";
+    row.getCell(9).numFmt = rowValues.metricFormat ?? "General";
+  });
+
+  const classStart = 17;
+  sheet.getRow(classStart).values = ["", "Kelas", "Peserta", "Selesai", "Rata-rata", "Tertinggi", "Terendah", "Lulus", "Perlu Tinjau"];
+  styleSectionHeader(sheet.getRow(classStart));
+
+  buildClassSummaries(results).forEach((summary, index) => {
+    const row = sheet.getRow(classStart + 1 + index);
+    row.values = [
+      "",
+      summary.kelas,
+      summary.peserta,
+      summary.selesai,
+      summary.rataRata,
+      summary.tertinggi,
+      summary.terendah,
+      summary.lulus,
+      summary.perluTinjau,
+    ];
+    styleBodyRow(row, index % 2 === 0);
+    row.getCell(2).font = { bold: true, color: { argb: THEME.slateText } };
+    row.getCell(5).numFmt = "0.0";
+    row.getCell(6).numFmt = "0";
+    row.getCell(7).numFmt = "0";
+    row.getCell(8).numFmt = "0%";
+  });
+
+  const noteRow = classStart + buildClassSummaries(results).length + 3;
+  sheet.mergeCells(`B${noteRow}:I${noteRow + 1}`);
+  const noteCell = sheet.getCell(`B${noteRow}`);
+  noteCell.value = "Catatan: 'Perlu Tinjau' mencakup peserta dengan pelanggaran, essay belum dikoreksi, status belum final, atau skor di bawah 75.";
+  noteCell.font = { italic: true, color: { argb: THEME.muted } };
+  noteCell.alignment = { wrapText: true, vertical: "top" };
+  noteCell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: THEME.lightBlue } };
+  noteCell.border = thinBorder;
+}
+
+function buildRecapSheet(workbook: ExcelJS.Workbook, results: ExportResult[]) {
+  const sheet = workbook.addWorksheet("Rekap Nilai", {
+    views: [{ state: "frozen", ySplit: 4, showGridLines: false }],
+    pageSetup: { orientation: "landscape", fitToPage: true, fitToWidth: 1 },
+  });
+
+  sheet.columns = [
+    { key: "no", width: 6 },
+    { key: "rank", width: 10 },
+    { key: "nama", width: 32 },
+    { key: "kelas", width: 14 },
+    { key: "status", width: 16 },
+    { key: "login", width: 20 },
+    { key: "selesai", width: 20 },
+    { key: "durasi", width: 12 },
+    { key: "benar", width: 10 },
+    { key: "salah", width: 10 },
+    { key: "kosong", width: 10 },
+    { key: "pelanggaran", width: 14 },
+    { key: "skor", width: 12 },
+    { key: "catatan", width: 34 },
+  ];
+
+  sheet.mergeCells("A1:N2");
+  styleTitle(sheet.getCell("A1"), "Rekap Nilai Peserta");
+  sheet.getRow(1).height = 26;
+  sheet.getRow(2).height = 26;
+
+  const headerRow = sheet.getRow(4);
+  headerRow.values = [
+    "No",
+    "Rank Kelas",
+    "Nama Lengkap",
+    "Kelas",
+    "Status",
+    "Waktu Login",
+    "Waktu Selesai",
+    "Durasi",
+    "Benar",
+    "Salah",
+    "Kosong",
+    "Pelanggaran",
+    "Skor",
+    "Catatan",
+  ];
+  styleSectionHeader(headerRow);
+
+  rankResults(results).forEach((result, index) => {
+    const row = sheet.addRow({
+      no: index + 1,
+      rank: result.rank,
+      nama: result.nama,
+      kelas: result.kelas,
+      status: getStatusLabel(result.status),
+      login: result.waktu_login ? new Date(result.waktu_login) : null,
+      selesai: result.waktu_selesai ? new Date(result.waktu_selesai) : null,
+      durasi: result.durasi_menit,
+      benar: result.benar,
+      salah: result.salah,
+      kosong: result.kosong,
+      pelanggaran: result.infraction_count || 0,
+      skor: result.score,
+      catatan: getReviewReasons(result).join("; "),
+    });
+
+    styleBodyRow(row, index % 2 === 0);
+    row.getCell("nama").alignment = { vertical: "middle", horizontal: "left", wrapText: true };
+    row.getCell("catatan").alignment = { vertical: "middle", horizontal: "left", wrapText: true };
+    row.getCell("login").numFmt = "dd mmm yyyy hh:mm";
+    row.getCell("selesai").numFmt = "dd mmm yyyy hh:mm";
+    row.getCell("durasi").numFmt = '0 "m"';
+    styleScoreCell(row.getCell("skor"), result.score);
+    if ((result.infraction_count || 0) > 0) {
+      row.getCell("pelanggaran").font = { bold: true, color: { argb: THEME.red } };
+      row.getCell("pelanggaran").fill = { type: "pattern", pattern: "solid", fgColor: { argb: THEME.redBg } };
+    }
+  });
+
+  const lastRow = results.length + 4;
+  sheet.autoFilter = `A4:N${Math.max(lastRow, 4)}`;
+  sheet.addConditionalFormatting({
+    ref: `M5:M${Math.max(lastRow, 5)}`,
+    rules: [
+      {
+        type: "cellIs",
+        priority: 1,
+        operator: "greaterThan",
+        formulae: ["74"],
+        style: {
+          fill: { type: "pattern", pattern: "solid", bgColor: { argb: THEME.greenBg } },
+          font: { color: { argb: THEME.green }, bold: true },
+        },
+      },
+      {
+        type: "cellIs",
+        priority: 2,
+        operator: "lessThan",
+        formulae: ["75"],
+        style: {
+          fill: { type: "pattern", pattern: "solid", bgColor: { argb: THEME.redBg } },
+          font: { color: { argb: THEME.red }, bold: true },
+        },
+      },
+    ],
+  });
+}
+
+function buildQuestionAnalysisSheet(
+  workbook: ExcelJS.Workbook,
+  questions: QuestionRow[],
+  results: ExportResult[]
+) {
+  const sheet = workbook.addWorksheet("Analisis Soal", {
+    views: [{ state: "frozen", ySplit: 4, showGridLines: false }],
+    pageSetup: { orientation: "landscape", fitToPage: true, fitToWidth: 1 },
+  });
+
+  sheet.columns = [
+    { key: "no", width: 8 },
+    { key: "tipe", width: 18 },
+    { key: "bobot", width: 10 },
+    { key: "soal", width: 72 },
+    { key: "benar", width: 10 },
+    { key: "parsial", width: 10 },
+    { key: "salah", width: 10 },
+    { key: "kosong", width: 10 },
+    { key: "persen", width: 12 },
+    { key: "rataBobot", width: 12 },
+    { key: "kategori", width: 16 },
+    { key: "rekomendasi", width: 34 },
+  ];
+
+  sheet.mergeCells("A1:L2");
+  styleTitle(sheet.getCell("A1"), "Analisis Butir Soal");
+
+  const headerRow = sheet.getRow(4);
+  headerRow.values = [
+    "No",
+    "Tipe",
+    "Bobot",
+    "Ringkasan Soal",
+    "Benar",
+    "Parsial",
+    "Salah",
+    "Kosong",
+    "% Benar",
+    "Rata Bobot",
+    "Kategori",
+    "Rekomendasi",
+  ];
+  styleSectionHeader(headerRow);
+
+  const detailByQuestion = new Map<string, ExportDetail[]>();
+  for (const result of results) {
+    for (const detail of result.details || []) {
+      const list = detailByQuestion.get(detail.question_id) ?? [];
+      list.push(detail);
+      detailByQuestion.set(detail.question_id, list);
+    }
+  }
+
+  questions.forEach((question, index) => {
+    const details = detailByQuestion.get(question.id) ?? [];
+    const benar = details.filter((detail) => detail.is_correct).length;
+    const parsial = details.filter(
+      (detail) =>
+        detail.is_answered !== false &&
+        !detail.is_correct &&
+        (detail.earned_bobot ?? 0) > 0 &&
+        (detail.earned_bobot ?? 0) < (detail.max_bobot ?? question.bobot)
+    ).length;
+    const missingDetails = Math.max(0, results.length - details.length);
+    const kosong = details.filter((detail) => detail.is_answered === false).length + missingDetails;
+    const salah = Math.max(0, results.length - benar - parsial - kosong);
+    const pct = results.length > 0 ? benar / results.length : null;
+    const rataBobot =
+      results.length > 0
+        ? details.reduce((sum, detail) => sum + (detail.earned_bobot ?? 0), 0) / results.length
+        : null;
+    const kategori = pct === null ? "-" : pct >= 0.75 ? "Mudah" : pct >= 0.4 ? "Sedang" : "Sulit";
+    const rekomendasi =
+      pct === null
+        ? "-"
+        : pct < 0.4
+          ? "Tinjau materi, distraktor, atau redaksi soal"
+          : pct < 0.75
+            ? "Cek pola salah peserta"
+            : "Pertahankan";
+
+    const row = sheet.addRow({
+      no: question.order_num ?? index + 1,
+      tipe: question.jenis_soal ?? "pilihan_ganda",
+      bobot: question.bobot,
+      soal: truncate(stripHtml(question.teks_soal ?? ""), 160),
+      benar,
+      parsial,
+      salah,
+      kosong,
+      persen: pct,
+      rataBobot,
+      kategori,
+      rekomendasi,
+    });
+
+    styleBodyRow(row, index % 2 === 0);
+    row.getCell("soal").alignment = { vertical: "middle", horizontal: "left", wrapText: true };
+    row.getCell("persen").numFmt = "0%";
+    row.getCell("rataBobot").numFmt = "0.00";
+    if (kategori === "Sulit") {
+      row.getCell("kategori").font = { bold: true, color: { argb: THEME.red } };
+      row.getCell("kategori").fill = { type: "pattern", pattern: "solid", fgColor: { argb: THEME.redBg } };
+    } else if (kategori === "Sedang") {
+      row.getCell("kategori").font = { bold: true, color: { argb: THEME.amber } };
+      row.getCell("kategori").fill = { type: "pattern", pattern: "solid", fgColor: { argb: THEME.amberBg } };
+    } else {
+      row.getCell("kategori").font = { bold: true, color: { argb: THEME.green } };
+      row.getCell("kategori").fill = { type: "pattern", pattern: "solid", fgColor: { argb: THEME.greenBg } };
+    }
+  });
+
+  const lastRow = questions.length + 4;
+  sheet.autoFilter = `A4:L${Math.max(lastRow, 4)}`;
+}
+
+function buildAnswerMatrixSheet(
+  workbook: ExcelJS.Workbook,
+  questions: QuestionRow[],
+  results: ExportResult[]
+) {
+  const sheet = workbook.addWorksheet("Detail Jawaban", {
+    views: [{ state: "frozen", xSplit: 3, ySplit: 4, showGridLines: false }],
+    pageSetup: { orientation: "landscape", fitToPage: true, fitToWidth: 1 },
+  });
+
+  const baseColumns: Partial<ExcelJS.Column>[] = [
+    { key: "no", width: 6 },
+    { key: "nama", width: 30 },
+    { key: "kelas", width: 14 },
+    { key: "skor", width: 10 },
+  ];
+  questions.forEach((question) => {
+    baseColumns.push({ key: `q_${question.id}`, width: 9 });
+  });
+  sheet.columns = baseColumns;
+
+  const lastCol = Math.max(4 + questions.length, 4);
+  sheet.mergeCells(1, 1, 2, lastCol);
+  styleTitle(sheet.getCell(1, 1), "Matriks Detail Jawaban");
+
+  const headerRow = sheet.getRow(4);
+  headerRow.values = ["No", "Nama", "Kelas", "Skor", ...questions.map((question) => `Q${question.order_num}`)];
+  styleSectionHeader(headerRow);
+
+  results.forEach((result, index) => {
+    const detailByQuestion = new Map((result.details || []).map((detail) => [detail.question_id, detail]));
+    const values: Record<string, string | number | null> = {
+      no: index + 1,
+      nama: result.nama,
+      kelas: result.kelas,
+      skor: result.score,
+    };
+
+    for (const question of questions) {
+      const detail = detailByQuestion.get(question.id);
+      const earned = detail?.earned_bobot ?? 0;
+      const max = detail?.max_bobot ?? question.bobot;
+      values[`q_${question.id}`] = !detail || detail.is_answered === false
+        ? "-"
+        : detail.is_correct
+          ? "B"
+          : earned > 0 && earned < max
+            ? "P"
+            : "S";
+    }
+
+    const row = sheet.addRow(values);
+    styleBodyRow(row, index % 2 === 0);
+    row.getCell("nama").alignment = { vertical: "middle", horizontal: "left", wrapText: true };
+    styleScoreCell(row.getCell("skor"), result.score);
+
+    for (let col = 5; col <= 4 + questions.length; col += 1) {
+      const cell = row.getCell(col);
+      if (cell.value === "B") {
+        cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: THEME.greenBg } };
+        cell.font = { bold: true, color: { argb: THEME.green } };
+      } else if (cell.value === "S") {
+        cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: THEME.redBg } };
+        cell.font = { bold: true, color: { argb: THEME.red } };
+      } else if (cell.value === "P") {
+        cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: THEME.amberBg } };
+        cell.font = { bold: true, color: { argb: THEME.amber } };
+      } else {
+        cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: THEME.amberBg } };
+        cell.font = { bold: true, color: { argb: THEME.amber } };
+      }
+    }
+  });
+
+  const legendRow = results.length + 7;
+  sheet.mergeCells(legendRow, 1, legendRow, Math.min(lastCol, 8));
+  const legend = sheet.getCell(legendRow, 1);
+  legend.value = "Legenda: B = benar penuh, P = parsial, S = salah, - = kosong/tidak terjawab.";
+  legend.font = { italic: true, color: { argb: THEME.muted } };
+  legend.fill = { type: "pattern", pattern: "solid", fgColor: { argb: THEME.lightBlue } };
+  legend.border = thinBorder;
+}
+
+function buildReviewSheet(workbook: ExcelJS.Workbook, results: ExportResult[]) {
+  const sheet = workbook.addWorksheet("Perlu Tinjau", {
+    views: [{ state: "frozen", ySplit: 4, showGridLines: false }],
+  });
+
+  sheet.columns = [
+    { key: "no", width: 6 },
+    { key: "nama", width: 32 },
+    { key: "kelas", width: 14 },
+    { key: "status", width: 16 },
+    { key: "skor", width: 12 },
+    { key: "pelanggaran", width: 14 },
+    { key: "alasan", width: 56 },
+  ];
+
+  sheet.mergeCells("A1:G2");
+  styleTitle(sheet.getCell("A1"), "Peserta Perlu Tindak Lanjut");
+
+  const headerRow = sheet.getRow(4);
+  headerRow.values = ["No", "Nama", "Kelas", "Status", "Skor", "Pelanggaran", "Alasan"];
+  styleSectionHeader(headerRow);
+
+  const rows = results.filter((result) => getReviewReasons(result).length > 0);
+  if (rows.length === 0) {
+    const row = sheet.addRow(["", "Tidak ada peserta yang perlu tindak lanjut."]);
+    sheet.mergeCells(row.number, 2, row.number, 7);
+    styleBodyRow(row, true);
+    return;
+  }
+
+  rows.forEach((result, index) => {
+    const row = sheet.addRow({
+      no: index + 1,
+      nama: result.nama,
+      kelas: result.kelas,
+      status: getStatusLabel(result.status),
+      skor: result.score,
+      pelanggaran: result.infraction_count || 0,
+      alasan: getReviewReasons(result).join("; "),
+    });
+    styleBodyRow(row, index % 2 === 0);
+    row.getCell("nama").alignment = { vertical: "middle", horizontal: "left", wrapText: true };
+    row.getCell("alasan").alignment = { vertical: "middle", horizontal: "left", wrapText: true };
+    styleScoreCell(row.getCell("skor"), result.score);
+  });
+}
+
+export async function generateExamExcelBuffer(
+  exam: ExportExam,
+  results: ExportResult[],
+  format: "csv" | "xlsx"
+) {
+  const normalizedResults = [...results].sort((a, b) => {
+    const classDiff = getClassGroup(a.kelas).localeCompare(getClassGroup(b.kelas), "id-ID", { numeric: true });
+    if (classDiff !== 0) return classDiff;
+    return a.nama.localeCompare(b.nama, "id-ID");
+  });
+
+  if (format === "csv") {
+    return Buffer.from(`\uFEFF${toCsv(normalizedResults)}`, "utf8");
+  }
 
   const supabase = createServiceClient();
-  const { data: questions } = await supabase
+  const { data: questions, error: questionsError } = await supabase
     .from("questions")
-    .select("id, teks_soal, order_num")
+    .select("id, teks_soal, order_num, bobot, jenis_soal")
     .eq("exam_id", exam.id)
     .order("order_num", { ascending: true });
 
-  const questionMap = new Map<string, string>();
-  if (questions) {
-    for (const q of questions) {
-      let snippet = stripHtml(q.teks_soal || "");
-      if (snippet.length > 40) snippet = snippet.substring(0, 40) + "...";
-      questionMap.set(q.id, snippet);
-    }
+  if (questionsError) {
+    console.error("Gagal mengambil soal untuk export:", questionsError);
+    throw new Error("Gagal mengambil soal untuk export Excel");
   }
 
-  // GROUPING BERDASARKAN ANGKATAN
-  // Struktur: angkatanMap -> { "X": [results...], "XI": [results...] }
-  const angkatanMap = new Map<string, any /* eslint-disable-line @typescript-eslint/no-explicit-any */[]>();
-  results.forEach(r => {
-    const angkatan = getAngkatan(r.kelas);
-    if (!angkatanMap.has(angkatan)) {
-      angkatanMap.set(angkatan, []);
-    }
-    angkatanMap.get(angkatan)!.push(r);
-  });
+  const workbook = new ExcelJS.Workbook();
+  setWorkbookDefaults(workbook);
 
-  // Urutkan angkatan (misal 10, 11, 12 atau X, XI, XII)
-  const sortedAngkatans = Array.from(angkatanMap.keys()).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+  const questionRows = ((questions || []) as QuestionRow[]).sort((a, b) => a.order_num - b.order_num);
+  buildSummarySheet(workbook, exam, normalizedResults);
+  buildRecapSheet(workbook, normalizedResults);
+  buildQuestionAnalysisSheet(workbook, questionRows, normalizedResults);
+  buildAnswerMatrixSheet(workbook, questionRows, normalizedResults);
+  buildReviewSheet(workbook, normalizedResults);
 
-  // ==========================================
-  // SHEET 1: LAPORAN EKSEKUTIF (INFO UJIAN)
-  // ==========================================
-  if (format === "xlsx") {
-    const sheetInfo = workbook.addWorksheet("Laporan Eksekutif", {
-      views: [{ showGridLines: false }],
-    });
-    
-    sheetInfo.getColumn(1).width = 4;
-    sheetInfo.getColumn(2).width = 30;
-    sheetInfo.getColumn(3).width = 40;
-
-    sheetInfo.mergeCells("B2:C3");
-    const titleCell = sheetInfo.getCell("B2");
-    titleCell.value = "LAPORAN HASIL UJIAN (CBT)";
-    titleCell.font = { name: "Arial", size: 18, bold: true, color: { argb: THEME.primary } };
-    titleCell.alignment = { vertical: "middle", horizontal: "left" };
-
-    sheetInfo.getCell("B4").value = `Dicetak pada: ${new Date().toLocaleString("id-ID")}`;
-    sheetInfo.getCell("B4").font = { color: { argb: THEME.neutralText }, italic: true };
-
-    sheetInfo.getCell("B6").value = "INFORMASI PELAKSANAAN";
-    sheetInfo.getCell("B6").font = { bold: true, color: { argb: THEME.headerText } };
-    sheetInfo.getCell("B6").fill = { type: "pattern", pattern: "solid", fgColor: { argb: THEME.secondary } };
-    sheetInfo.getCell("B6").alignment = { vertical: "middle", horizontal: "center" };
-    sheetInfo.mergeCells("B6:C6");
-
-    const infoData = [
-      ["Mata Pelajaran", exam.mapel],
-      ["Tipe Ujian", exam.tipe_ujian === "internal" ? "Lokal (CBT)" : "Eksternal"],
-      ["Waktu Mulai", exam.waktu_mulai ? new Date(exam.waktu_mulai).toLocaleString("id-ID") : "-"],
-      ["Waktu Selesai", exam.waktu_selesai ? new Date(exam.waktu_selesai).toLocaleString("id-ID") : "-"],
-      ["Jumlah Seluruh Peserta", `${results.length} Siswa`]
-    ];
-
-    let rIdx = 7;
-    infoData.forEach(([k, v]) => {
-      const c1 = sheetInfo.getCell(`B${rIdx}`);
-      const c2 = sheetInfo.getCell(`C${rIdx}`);
-      c1.value = k; c2.value = v;
-      c1.font = { bold: true, color: { argb: THEME.primary } };
-      c1.border = premiumBorder; c2.border = premiumBorder;
-      c1.fill = { type: "pattern", pattern: "solid", fgColor: { argb: THEME.rowEven } };
-      rIdx++;
-    });
-
-    // Kotak Statistik Per Angkatan
-    rIdx++;
-    sheetInfo.getCell(`B${rIdx}`).value = "STATISTIK KELAS / ANGKATAN";
-    sheetInfo.getCell(`B${rIdx}`).font = { bold: true, color: { argb: THEME.headerText } };
-    sheetInfo.getCell(`B${rIdx}`).fill = { type: "pattern", pattern: "solid", fgColor: { argb: THEME.accent } };
-    sheetInfo.getCell(`B${rIdx}`).alignment = { vertical: "middle", horizontal: "center" };
-    sheetInfo.mergeCells(`B${rIdx}:C${rIdx}`);
-    rIdx++;
-
-    sortedAngkatans.forEach((angkatan) => {
-      const aData = angkatanMap.get(angkatan)!;
-      const endRow = aData.length + 3; // Relatif terhadap sheet angkatan
-      const sheetName = `Rekap - ${angkatan}`;
-
-      sheetInfo.getCell(`B${rIdx}`).value = `Angkatan ${angkatan} (${aData.length} Peserta)`;
-      sheetInfo.getCell(`C${rIdx}`).value = { formula: `AVERAGE('${sheetName}'!K4:K${endRow})`, result: 0 };
-      
-      const c1 = sheetInfo.getCell(`B${rIdx}`);
-      const c2 = sheetInfo.getCell(`C${rIdx}`);
-      c1.font = { bold: true, color: { argb: THEME.primary } };
-      c2.font = { bold: true, size: 12 };
-      c2.alignment = { horizontal: "center" };
-      c1.border = premiumBorder; c2.border = premiumBorder;
-      c1.fill = { type: "pattern", pattern: "solid", fgColor: { argb: THEME.rowEven } };
-      rIdx++;
+  for (const sheet of workbook.worksheets) {
+    sheet.eachRow((row) => {
+      row.eachCell((cell) => {
+        cell.font = {
+          name: cell.font?.name ?? "Arial",
+          size: cell.font?.size ?? 10,
+          bold: cell.font?.bold,
+          italic: cell.font?.italic,
+          color: cell.font?.color,
+        };
+      });
     });
   }
 
-  // ==========================================
-  // LOOP PER ANGKATAN: SHEET REKAP & SHEET ANALISIS
-  // ==========================================
-  sortedAngkatans.forEach((angkatan) => {
-    const angkatanResults = angkatanMap.get(angkatan)!;
-
-    // SORTING DALAM 1 ANGKATAN: Berdasarkan Kelas (Ascending), lalu Skor (Descending)
-    const rankedResults = [...angkatanResults].sort((a, b) => {
-      const classCmp = (a.kelas || "").localeCompare(b.kelas || "");
-      if (classCmp !== 0) return classCmp;
-      return (b.score ?? 0) - (a.score ?? 0);
-    });
-
-    // Assign peringkat per KELAS
-    let currentClass = "";
-    let currentRank = 1;
-    let currentScore = -1;
-    let itemsAtCurrentRank = 0;
-
-    const resultsWithRank = rankedResults.map((r) => {
-      if (r.kelas !== currentClass) {
-        currentClass = r.kelas;
-        currentRank = 1;
-        currentScore = -1;
-        itemsAtCurrentRank = 0;
-      }
-
-      const s = r.score ?? 0;
-      if (s !== currentScore) {
-        currentRank = currentRank + itemsAtCurrentRank;
-        currentScore = s;
-        itemsAtCurrentRank = 1;
-      } else {
-        itemsAtCurrentRank++;
-      }
-      return { ...r, rank: currentRank };
-    });
-
-    // ==========================================
-    // REKAP NILAI (PER ANGKATAN)
-    // ==========================================
-    const sheetRekapName = format === "xlsx" ? `Rekap - ${angkatan}` : "Rekap Nilai"; // CSV only supports 1 sheet reliably, but we will write multiple
-    
-    const sheet1 = workbook.addWorksheet(sheetRekapName, {
-      views: [{ state: "frozen", xSplit: 0, ySplit: 3, showGridLines: false }],
-    });
-
-    sheet1.mergeCells("A1:K1");
-    const st1Title = sheet1.getCell("A1");
-    st1Title.value = `REKAPITULASI NILAI ANGKATAN ${angkatan} - ${exam.mapel.toUpperCase()}`;
-    st1Title.font = { size: 16, bold: true, color: { argb: THEME.primary } };
-    st1Title.alignment = { vertical: "middle", horizontal: "center" };
-    sheet1.getRow(1).height = 30;
-    sheet1.getRow(2).height = 10;
-
-    sheet1.columns = [
-      { key: "rank", width: 12 },
-      { key: "nama", width: 35 },
-      { key: "kelas", width: 15 },
-      { key: "status", width: 15 },
-      { key: "login", width: 22 },
-      { key: "selesai", width: 22 },
-      { key: "durasi", width: 15 },
-      { key: "benar", width: 12 },
-      { key: "salah", width: 12 },
-      { key: "pelanggaran", width: 15 },
-      { key: "skor", width: 15 },
-    ];
-
-    const headers = ["Peringkat (Per Kelas)", "Nama Lengkap", "Kelas", "Status", "Waktu Login", "Waktu Selesai", "Durasi (Mnt)", "Benar", "Salah", "Pelanggaran", "Skor Akhir"];
-    const hRow = sheet1.getRow(3);
-    hRow.values = headers;
-    hRow.height = 25;
-
-    hRow.eachCell((cell) => {
-      cell.font = { bold: true, color: { argb: THEME.headerText } };
-      cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: THEME.primary } };
-      cell.alignment = { vertical: "middle", horizontal: "center" };
-      cell.border = premiumBorder;
-    });
-
-    resultsWithRank.forEach((r, idx) => {
-      const row = sheet1.addRow({
-        rank: r.rank,
-        nama: r.nama,
-        kelas: r.kelas,
-        status: r.status,
-        login: r.waktu_login ? new Date(r.waktu_login).toLocaleString("id-ID") : "-",
-        selesai: r.waktu_selesai ? new Date(r.waktu_selesai).toLocaleString("id-ID") : "-",
-        durasi: r.durasi_menit !== null ? r.durasi_menit : 0,
-        benar: r.benar,
-        salah: r.salah,
-        pelanggaran: r.infraction_count,
-        skor: r.score,
-      });
-
-      row.height = 20;
-      const isEven = idx % 2 === 0;
-      const rowColor = isEven ? THEME.rowEven : THEME.rowOdd;
-
-      row.eachCell((cell, colNumber) => {
-        cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: rowColor } };
-        cell.border = premiumBorder;
-        cell.alignment = { vertical: "middle", horizontal: colNumber === 2 ? "left" : "center" };
-        if (colNumber === 2) {
-          cell.alignment = { vertical: "middle", horizontal: "left", indent: 1 };
-        }
-      });
-    });
-
-    if (format === "xlsx") {
-      const startDataRow = 4;
-      const endDataRow = resultsWithRank.length + 3;
-      sheet1.addConditionalFormatting({
-        ref: `K${startDataRow}:K${endDataRow}`,
-        rules: [
-          {
-            type: "cellIs",
-            priority: 1,
-            operator: "lessThan",
-            formulae: ["75"],
-            style: {
-              fill: { type: "pattern", pattern: "solid", bgColor: { argb: THEME.dangerBg } },
-              font: { color: { argb: THEME.dangerText }, bold: true }
-            },
-          },
-          {
-            type: "dataBar",
-            priority: 2,
-            cfvo: [{ type: "num", value: 0 }, { type: "num", value: 100 }]
-          }
-        ]
-      });
-      // Add autofilter
-      sheet1.autoFilter = `A3:K${endDataRow}`;
-    }
-
-    // ==========================================
-    // ANALISIS BUTIR SOAL (PER ANGKATAN)
-    // ==========================================
-    if (format === "xlsx" && resultsWithRank.length > 0) {
-      const sheet2 = workbook.addWorksheet(`Analisis - ${angkatan}`, {
-        views: [{ state: "frozen", xSplit: 2, ySplit: 3, showGridLines: false }],
-      });
-
-      const allQuestions = [...resultsWithRank[0].details].sort((a, b) => a.question_order - b.question_order);
-      
-      const maxCol = allQuestions.length + 2;
-      sheet2.mergeCells(1, 1, 1, maxCol);
-      const st2Title = sheet2.getCell(1, 1);
-      st2Title.value = `ANALISIS KESULITAN SOAL ANGKATAN ${angkatan} - ${exam.mapel.toUpperCase()}`;
-      st2Title.font = { size: 16, bold: true, color: { argb: THEME.primary } };
-      st2Title.alignment = { vertical: "middle", horizontal: "center" };
-      sheet2.getRow(1).height = 30;
-
-      const headerRow1 = ["Nama Peserta", "Kelas"];
-      const headerRow2 = ["", ""];
-
-      allQuestions.forEach((q) => {
-        headerRow1.push(`Soal ${q.question_order}`);
-        headerRow2.push(questionMap.get(q.question_id) || "-");
-      });
-
-      const hRow1Obj = sheet2.addRow(headerRow1);
-      const hRow2Obj = sheet2.addRow(headerRow2);
-      hRow1Obj.height = 25;
-      hRow2Obj.height = 45;
-
-      const cols: Partial<ExcelJS.Column>[] = [
-        { key: "nama", width: 30 },
-        { key: "kelas", width: 12 },
-      ];
-      allQuestions.forEach((q) => {
-        cols.push({ key: `q_${q.question_id}`, width: 12 });
-      });
-      sheet2.columns = cols;
-
-      resultsWithRank.forEach((r, idx) => {
-        const rowData: Record<string, any /* eslint-disable-line @typescript-eslint/no-explicit-any */> = { nama: r.nama, kelas: r.kelas };
-        
-        r.details.forEach((d: any /* eslint-disable-line @typescript-eslint/no-explicit-any */) => {
-          if (d.student_option_id === null && !d.is_doubt) {
-            rowData[`q_${d.question_id}`] = "-";
-          } else {
-            rowData[`q_${d.question_id}`] = d.is_correct ? 1 : 0;
-          }
-        });
-        
-        const row = sheet2.addRow(rowData);
-        row.height = 20;
-        const isEven = idx % 2 === 0;
-        
-        row.eachCell((cell, colNumber) => {
-          cell.border = premiumBorder;
-          cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: isEven ? THEME.rowEven : THEME.rowOdd } };
-          
-          if (colNumber > 2) {
-            cell.alignment = { vertical: "middle", horizontal: "center" };
-            if (cell.value === 1) cell.font = { color: { argb: THEME.successText }, bold: true };
-            else if (cell.value === 0) cell.font = { color: { argb: THEME.dangerText }, bold: true };
-            else if (cell.value === "-") cell.font = { color: { argb: THEME.neutralText } };
-          } else {
-            cell.alignment = { vertical: "middle", horizontal: "left", indent: colNumber === 1 ? 1 : 0 };
-          }
-        });
-      });
-
-      const statsRow: any /* eslint-disable-line @typescript-eslint/no-explicit-any */[] = ["Tingkat Kesulitan (% Benar)", ""];
-      allQuestions.forEach((q, idx) => {
-        const colLetter = sheet2.getColumn(idx + 3).letter;
-        const startCell = `${colLetter}4`;
-        const endCell = `${colLetter}${resultsWithRank.length + 3}`;
-        statsRow.push({ formula: `SUM(${startCell}:${endCell})/${resultsWithRank.length}`, result: 0 });
-      });
-      
-      const statsRowObj = sheet2.addRow(statsRow);
-      statsRowObj.height = 30;
-      statsRowObj.eachCell((cell, colNumber) => {
-        cell.font = { bold: true, color: { argb: THEME.headerText } };
-        cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: THEME.secondary } };
-        cell.border = premiumBorder;
-        cell.alignment = { vertical: "middle", horizontal: colNumber > 2 ? "center" : "right", indent: 1 };
-        if (colNumber > 2) cell.numFmt = "0%";
-      });
-
-      [2, 3].forEach(rIdx => {
-        sheet2.getRow(rIdx).eachCell((cell) => {
-          cell.font = { bold: true, color: { argb: THEME.headerText }, size: rIdx === 3 ? 9 : 11 };
-          cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: THEME.primary } };
-          cell.alignment = { vertical: "middle", horizontal: "center", wrapText: rIdx === 3 };
-          cell.border = premiumBorder;
-        });
-      });
-
-      sheet2.mergeCells("A2:A3");
-      sheet2.mergeCells("B2:B3");
-      sheet2.getCell("A2").value = "Nama Peserta";
-      sheet2.getCell("B2").value = "Kelas";
-
-      const endColLetter = sheet2.getColumn(allQuestions.length + 2).letter;
-      sheet2.addConditionalFormatting({
-        ref: `C${resultsWithRank.length + 4}:${endColLetter}${resultsWithRank.length + 4}`,
-        rules: [
-          {
-            type: "cellIs",
-            priority: 1,
-            operator: "lessThan",
-            formulae: ["0.3"],
-            style: {
-              fill: { type: "pattern", pattern: "solid", bgColor: { argb: "FFFFEDD5" } },
-              font: { color: { argb: "FFC2410C" }, bold: true }
-            },
-          }
-        ]
-      });
-      // Add autofilter to analisis sheet too
-      sheet2.autoFilter = `A3:B${resultsWithRank.length + 3}`;
-    }
-  });
-
-  // ==========================================
-  // EXPORT
-  // ==========================================
-  if (format === "csv") {
-    // If multiple sheets, CSV writer of exceljs only dumps the first one usually. 
-    // This is a known limitation, but users requesting advanced formats typically use xlsx.
-    return (await workbook.csv.writeBuffer()) as unknown as Buffer;
-  }
   return (await workbook.xlsx.writeBuffer()) as unknown as Buffer;
 }

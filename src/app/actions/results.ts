@@ -9,7 +9,10 @@ export interface StudentResultDetail {
   question_id: string;
   question_order: number;
   is_correct: boolean;
+  is_answered: boolean;
   is_doubt: boolean;
+  earned_bobot: number;
+  max_bobot: number;
   student_option_id: string | null;
   correct_option_id: string | null;
 }
@@ -190,7 +193,10 @@ export async function getExamResults(examId: string): Promise<{ data?: ExamResul
         question_id: q.id,
         question_order: q.order_num,
         is_correct: Boolean(scoringDetail?.isCorrect),
+        is_answered: Boolean(scoringDetail?.isAnswered),
         is_doubt: Boolean(ans?.is_doubt),
+        earned_bobot: scoringDetail?.earnedBobot ?? 0,
+        max_bobot: scoringDetail?.maxBobot ?? q.bobot,
         student_option_id: ans?.option_id || null,
         correct_option_id: correctOptionMap.get(q.id) || null,
       };
