@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { getActiveUser } from "@/lib/auth";
+import { recordAuditEvent } from "@/lib/security/audit-log";
 import { examConfigSchema } from "@/schemas";
 
 export interface ActionResponse {
@@ -279,6 +280,12 @@ export async function deleteExam(id: string) {
   }
 
   const supabase = await createClient();
+  await recordAuditEvent({
+    eventType: "exam_deleted",
+    actorUserId: session.user.id,
+    examId: id,
+  });
+
   const { error } = await supabase.from("exams").delete().eq("id", id);
 
   if (error) {

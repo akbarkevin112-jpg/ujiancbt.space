@@ -4,6 +4,7 @@ import { randomBytes } from "crypto";
 import { revalidatePath } from "next/cache";
 import { getActiveUser } from "@/lib/auth";
 import { createClient, createServiceClient } from "@/lib/supabase/server";
+import { recordAuditEvent } from "@/lib/security/audit-log";
 
 type ExamCodeRow = {
   id: string;
@@ -232,6 +233,14 @@ export async function generateSebCodeForExam(
       .single();
 
     if (!insertError && newCode) {
+      await recordAuditEvent({
+        eventType: "seb_quit_code_generated",
+        actorUserId: exam.authorizedUserId,
+        examId: exam.id,
+        metadata: {
+          codeId: newCode.id,
+        },
+      });
       revalidateSebPaths(exam.id);
       return { success: true, data: newCode as SebExamQuitCode };
     }
@@ -271,5 +280,10 @@ export async function revokeSebCodeForExam(examId: string): Promise<SebActionRes
   }
 
   revalidateSebPaths(examResult.data.id);
+  await recordAuditEvent({
+    eventType: "seb_quit_code_revoked",
+    actorUserId: examResult.data.authorizedUserId,
+    examId: examResult.data.id,
+  });
   return { success: true };
 }

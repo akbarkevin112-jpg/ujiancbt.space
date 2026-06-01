@@ -3,6 +3,7 @@
 import { createServiceClient } from "@/lib/supabase/server";
 import { calculateScore } from "@/lib/scoring";
 import { blockSeededShuffle, seededShuffle } from "@/lib/prng";
+import { recordAuditEvent } from "@/lib/security/audit-log";
 import type { ExamPayload, ExamQuestion, SafeOption } from "@/types";
 
 type StudentAnswerRow = {
@@ -509,6 +510,18 @@ export async function submitExam(
     return { error: "Gagal mengumpulkan ujian" };
   }
 
+  await recordAuditEvent({
+    eventType: "exam_submit",
+    examId: session.exam_id,
+    sessionId,
+    metadata: {
+      reason,
+      score: scoringResult.score,
+      answeredCount: scoringResult.answeredCount,
+      totalQuestions: scoringResult.totalQuestions,
+    },
+  });
+
   return { redirect: `/exam/${sessionId}/exit` };
 }
 
@@ -532,5 +545,11 @@ export async function verifyProctorPin(
   }
 
   // Bandingkan input pin dengan proctor_pin dari database
-  return data.proctor_pin === pin;
+  const isValid = data.proctor_pin === pin;
+  await recordAuditEvent({
+    eventType: isValid ? "proctor_unlock_success" : "proctor_unlock_failed",
+    examId,
+  });
+
+  return isValid;
 }

@@ -1,7 +1,9 @@
 "use server";
 
 import { redirect } from "next/navigation";
+import { headers } from "next/headers";
 import { createServiceClient } from "@/lib/supabase/server";
+import { consumeRateLimit, getClientIpFromHeaders } from "@/lib/security/rate-limit";
 import { studentLoginSchema } from "@/schemas";
 
 export interface StudentActionResponse {
@@ -26,6 +28,21 @@ export async function studentLoginAction(
   }
 
   const { nama, kelas, token } = parsed.data;
+  const requestHeaders = await headers();
+  const clientIp = getClientIpFromHeaders(requestHeaders);
+  const rateLimit = await consumeRateLimit({
+    scope: "student_login_by_ip",
+    identifier: clientIp,
+    maxAttempts: 80,
+    windowSeconds: 300,
+    blockSeconds: 600,
+  });
+
+  if (!rateLimit.allowed) {
+    return {
+      error: `Terlalu banyak percobaan login. Coba lagi sekitar ${rateLimit.retryAfterSeconds ?? 600} detik.`,
+    };
+  }
 
   // Gunakan Service Role untuk bypass RLS
   const supabase = createServiceClient();
@@ -33,7 +50,7 @@ export async function studentLoginAction(
   // 1. Cari ujian berdasarkan token
   const { data: exam, error: examError } = await supabase
     .from("exams")
-    .select("*")
+    .select("id, waktu_mulai, waktu_selesai")
     .eq("token", token)
     .single();
 

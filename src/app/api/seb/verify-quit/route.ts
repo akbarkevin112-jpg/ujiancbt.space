@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
 import { createServiceClient } from "@/lib/supabase/server";
+import { consumeRateLimit, getClientIpFromHeaders } from "@/lib/security/rate-limit";
+import { recordAuditEvent } from "@/lib/security/audit-log";
 
 const FINAL_STATUSES = ["submitted", "time_expired", "exit_verified"];
 
@@ -14,6 +16,28 @@ export async function POST(request: Request) {
 
     if (!code || typeof code !== "string" || code.trim().length < 4) {
       return NextResponse.json({ error: "Kode tidak valid" }, { status: 400 });
+    }
+
+    const clientIp = getClientIpFromHeaders(request.headers);
+    const rateLimit = await consumeRateLimit({
+      scope: "seb_verify_quit_by_session_ip",
+      identifier: `${sessionId}:${clientIp}`,
+      maxAttempts: 8,
+      windowSeconds: 300,
+      blockSeconds: 900,
+    });
+
+    if (!rateLimit.allowed) {
+      await recordAuditEvent({
+        eventType: "seb_quit_rate_limited",
+        sessionId,
+      });
+      return NextResponse.json(
+        {
+          error: `Terlalu banyak percobaan kode. Coba lagi sekitar ${rateLimit.retryAfterSeconds ?? 900} detik.`,
+        },
+        { status: 429 }
+      );
     }
 
     const supabase = createServiceClient();
@@ -56,6 +80,11 @@ export async function POST(request: Request) {
     }
 
     if (!codeData) {
+      await recordAuditEvent({
+        eventType: "seb_quit_code_failed",
+        examId: session.exam_id,
+        sessionId: session.id,
+      });
       return NextResponse.json(
         { error: "Kode salah atau tidak berlaku untuk ujian ini." },
         { status: 400 }
@@ -63,6 +92,11 @@ export async function POST(request: Request) {
     }
 
     if (codeData.expires_at && new Date(codeData.expires_at).getTime() < Date.now()) {
+      await recordAuditEvent({
+        eventType: "seb_quit_code_expired",
+        examId: session.exam_id,
+        sessionId: session.id,
+      });
       return NextResponse.json(
         { error: "Kode Keluar SEB untuk ujian ini sudah kedaluwarsa." },
         { status: 400 }
@@ -107,6 +141,15 @@ export async function POST(request: Request) {
         { status: 500 }
       );
     }
+
+    await recordAuditEvent({
+      eventType: "seb_quit_verified",
+      examId: session.exam_id,
+      sessionId: session.id,
+      metadata: {
+        codeId: codeData.id,
+      },
+    });
 
     return NextResponse.json({ success: true, message: "Kode berhasil diverifikasi" });
   } catch (err: any /* eslint-disable-line @typescript-eslint/no-explicit-any */) {

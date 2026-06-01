@@ -440,6 +440,14 @@ Tasks:
 | H7.7 | P2 | High | Audit log ringan | Generate kode SEB, unlock, submit, dan delete ujian tercatat |
 | H7.8 | P0 | High | Build/lint dan smoke test | Tidak ada error production |
 
+Status eksekusi:
+
+- Implementasi aplikasi selesai untuk rate limit login siswa, rate limit verifikasi Kode Keluar SEB, payload login siswa yang lebih minimal, dan audit log ringan.
+- Migration hardening disiapkan di `phase7_security_hardening.sql`.
+- Catatan eksekusi tersedia di `docs/phase7_security_hardening.md`.
+- Rate-limit dan audit log bersifat fail-open jika migration belum dijalankan agar deployment kode tidak memutus flow ujian.
+- RLS baseline disiapkan di SQL, tetapi tetap perlu dijalankan dan diverifikasi langsung di Supabase production.
+
 Index penting:
 
 ```text
