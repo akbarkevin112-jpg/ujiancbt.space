@@ -605,6 +605,15 @@ Tasks:
 
 ### Teacher Registration Phase 2 - Register UI
 
+Status eksekusi:
+
+- Halaman `/register` dibuat di `src/app/(auth)/register/page.tsx`.
+- Komponen form dibuat di `src/app/(auth)/register/register-form.tsx`.
+- Link `Daftar sebagai guru` ditambahkan dari halaman `/login`.
+- Dokumentasi Phase 2 dibuat di `docs/teacher_registration_phase2.md`.
+- Submit masih bersifat UI-only; server action registrasi masuk Phase 3.
+- Verifikasi pass: lint, typecheck, test, dan build production.
+
 Tasks:
 
 | ID | Priority | Task | Acceptance Criteria |

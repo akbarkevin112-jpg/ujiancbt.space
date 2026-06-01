@@ -28,6 +28,16 @@ export default function LoginPage() {
         {/* Form */}
         <LoginForm />
 
+        <p className="text-center text-sm text-[var(--color-text-muted)]">
+          Belum punya akun guru?{" "}
+          <Link
+            href="/register"
+            className="font-semibold text-[var(--color-primary-light)] transition-colors hover:text-[var(--color-text)]"
+          >
+            Daftar sebagai guru
+          </Link>
+        </p>
+
         {/* Back link */}
         <p className="text-center text-sm text-[var(--color-text-muted)]">
           <Link
