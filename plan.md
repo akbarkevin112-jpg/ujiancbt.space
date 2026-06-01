@@ -495,6 +495,13 @@ Tasks:
 | V8.7 | P0 | High | Test SEB manual | Flow keluar SEB tervalidasi di perangkat nyata |
 | V8.8 | P1 | Medium | Update README jika ada perubahan flow | Dokumentasi sesuai kondisi aplikasi |
 
+Status eksekusi:
+
+- Verifikasi kode selesai dan dicatat di `docs/phase8_final_verification.md`.
+- `npm run lint`, `npx vitest run`, dan `npm run build` pass.
+- README diperbarui untuk flow auto-submit Phase 2B dan migration `phase7_security_hardening.sql`.
+- Browser/live flow penuh tetap membutuhkan token ujian aktif, session admin/guru, dan tes SEB di perangkat Windows.
+
 ## Backlog Prioritas Ringkas
 
 ### P0 - Wajib Dulu

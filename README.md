@@ -103,10 +103,12 @@ Server akan mengecek token, waktu mulai, waktu selesai, dan status sesi sebelum 
 6. Untuk ujian external, siswa diarahkan ke link external yang dikunci dalam shell ujian.
 7. Jawaban disimpan bertahap ke `student_answers`.
 8. Tombol selesai mengikuti durasi minimal dari konfigurasi ujian.
-9. Setelah submit atau waktu habis, siswa masuk halaman selesai.
-10. Jika sedang memakai SEB, siswa menekan `Tutup SEB Sekarang`.
-11. Siswa memasukkan Kode Keluar SEB dari pengawas yang berlaku untuk ujian tersebut.
-12. Setelah kode valid, browser diarahkan ke `/api/seb/quit-trigger`.
+9. Submit manual internal hanya berjalan jika koneksi aman, autosave terakhir selesai, dan seluruh soal sudah terjawab.
+10. Jika waktu habis, UI siswa dikunci, autosave pending dipaksa flush dengan timeout pendek, lalu sistem menjalankan submit otomatis.
+11. Setelah submit atau waktu habis, siswa masuk halaman selesai.
+12. Jika sedang memakai SEB, siswa menekan `Tutup SEB Sekarang`.
+13. Siswa memasukkan Kode Keluar SEB dari pengawas yang berlaku untuk ujian tersebut.
+14. Setelah kode valid, browser diarahkan ke `/api/seb/quit-trigger`.
 
 ## Safe Exam Browser
 
@@ -208,6 +210,7 @@ Command lain:
 
 ```bash
 npm run lint
+npx vitest run
 npm run build
 ```
 
@@ -231,6 +234,7 @@ supabase_migration.sql
 supabase_migrations.sql
 migration_anticheat.sql
 migration_seb_exam_scoped_quit_codes.sql
+phase7_security_hardening.sql
 add_proctor_pin.sql
 ```
 
@@ -261,6 +265,8 @@ Sebelum production, pastikan schema Supabase sudah selaras dengan kode terbaru, 
 - `seb_quit_codes.expires_at`
 - `seb_quit_codes.revoked_at`
 - `seb_quit_code_usages`
+- `security_rate_limits`
+- `security_audit_events`
 
 ## Keamanan Data
 
