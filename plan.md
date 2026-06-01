@@ -694,6 +694,15 @@ Tasks:
 
 ### Teacher Registration Phase 6 - Verification
 
+Status eksekusi:
+
+- Database smoke test berhasil: user sementara dibuat, profile `teacher pending` dibuat, status diuji `pending -> active -> rejected -> suspended`, lalu user/profile test dibersihkan.
+- Flow register pending diverifikasi dari `registerTeacherAction` dan schema validasi.
+- Pending gate diverifikasi dari helper auth, middleware, dan halaman `/pending-approval`.
+- Admin approval diverifikasi dari `/admin/teachers`, `updateTeacherStatus`, dan tabel approval.
+- README diperbarui dengan flow registrasi guru, route, status, migration, dan kolom profile approval.
+- Dokumentasi Phase 6 dibuat di `docs/teacher_registration_phase6.md`.
+
 Tasks:
 
 | ID | Priority | Task | Acceptance Criteria |

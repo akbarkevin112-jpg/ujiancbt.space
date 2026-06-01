@@ -19,6 +19,7 @@ https://ujiancbt.space/exam
 Aplikasi saat ini sudah mencakup:
 
 - Login admin dan guru menggunakan Supabase Auth.
+- Registrasi guru public dengan status awal pending dan approval admin.
 - Login siswa tanpa akun permanen, memakai nama, kelas, dan token ujian.
 - Validasi token dan waktu ujian di sisi server.
 - Mode ujian internal dan external.
@@ -26,6 +27,7 @@ Aplikasi saat ini sudah mencakup:
 - Kode pengawas per ujian untuk membuka kunci anti-cheat.
 - Kode Keluar SEB per ujian untuk menutup Safe Exam Browser dari halaman selesai ujian.
 - Dashboard admin dan guru untuk kelola ujian, soal, bank soal, monitoring, hasil, dan kode SEB.
+- Halaman admin untuk approve, reject, suspend, dan reactivate akun guru.
 - Export hasil ujian internal ke CSV dan XLSX.
 - Import soal dari DOCX, PDF, dan CSV.
 - Theme light/dark.
@@ -54,11 +56,13 @@ Catatan penting: alur lama di pengaturan ujian sudah tidak dipakai. Flow keluar 
 ### Admin
 
 Admin dapat mengelola seluruh data ujian, bank soal, monitoring, hasil ujian, dan Kode Keluar SEB.
+Admin juga dapat meninjau registrasi guru dan mengelola status akun guru.
 
 Route utama:
 
 ```text
 /admin
+/admin/teachers
 /admin/exams
 /admin/bank-soal
 /admin/seb-codes
@@ -76,6 +80,39 @@ Route utama:
 /teacher/bank-soal
 /teacher/seb-codes
 ```
+
+### Registrasi Guru
+
+Calon guru dapat mendaftar melalui:
+
+```text
+/register
+```
+
+Flow registrasi:
+
+1. Guru mengisi nama, email, kontak, instansi, mapel, dan password.
+2. Server membuat Supabase Auth user.
+3. Server membuat profile dengan `role = teacher` dan `status = pending`.
+4. Guru yang belum aktif diarahkan ke `/pending-approval`.
+5. Admin membuka `/admin/teachers` untuk approve, reject, suspend, atau reactivate guru.
+6. Guru dengan status `active` dapat masuk ke dashboard `/teacher`.
+
+Status profile yang valid:
+
+```text
+pending
+active
+rejected
+suspended
+```
+
+Catatan keamanan:
+
+- Client tidak boleh mengirim atau menentukan `role` dan `status`.
+- Public registration selalu menghasilkan role `teacher`.
+- Hanya admin active yang boleh mengubah status guru.
+- Akun non-active tidak bisa membuka dashboard admin/guru.
 
 ### Siswa
 
@@ -235,6 +272,7 @@ supabase_migrations.sql
 migration_anticheat.sql
 migration_seb_exam_scoped_quit_codes.sql
 phase7_security_hardening.sql
+migration_teacher_registration.sql
 add_proctor_pin.sql
 ```
 
@@ -267,6 +305,14 @@ Sebelum production, pastikan schema Supabase sudah selaras dengan kode terbaru, 
 - `seb_quit_code_usages`
 - `security_rate_limits`
 - `security_audit_events`
+- `profiles.status`
+- `profiles.phone`
+- `profiles.institution`
+- `profiles.subject`
+- `profiles.approved_by`
+- `profiles.approved_at`
+- `profiles.rejected_at`
+- `profiles.suspended_at`
 
 ## Keamanan Data
 
@@ -285,7 +331,7 @@ Prinsip keamanan utama:
 ```text
 src/
   app/
-    (auth)/              Halaman login admin/guru
+    (auth)/              Login, register guru, dan pending approval
     (student)/           Login siswa, CBT, selesai ujian
     admin/               Dashboard admin
     teacher/             Dashboard guru
