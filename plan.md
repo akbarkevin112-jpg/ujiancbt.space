@@ -586,6 +586,13 @@ Acceptance:
 
 ### Teacher Registration Phase 1 - Database dan RLS
 
+Status eksekusi:
+
+- Migration disiapkan di `migration_teacher_registration.sql`.
+- Dokumentasi eksekusi dibuat di `docs/teacher_registration_phase1.md`.
+- TypeScript `Profile` diperbarui dengan `status` dan metadata guru.
+- Runtime gate pending/approval belum diaktifkan pada Phase 1; itu masuk Phase 4 setelah UI/register action tersedia.
+
 Tasks:
 
 | ID | Priority | Task | Acceptance Criteria |

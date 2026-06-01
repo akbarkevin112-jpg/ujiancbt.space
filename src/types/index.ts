@@ -5,6 +5,8 @@
 
 export type UserRole = "admin" | "teacher";
 
+export type ProfileStatus = "pending" | "active" | "rejected" | "suspended";
+
 export type ExamType = "internal" | "external";
 
 export type StudentStatus =
@@ -29,7 +31,15 @@ export type QuestionType = "pilihan_ganda" | "ganda_kompleks" | "essay" | "benar
 export interface Profile {
   id: string;
   role: UserRole;
+  status: ProfileStatus;
   full_name: string;
+  phone: string | null;
+  institution: string | null;
+  subject: string | null;
+  approved_by: string | null;
+  approved_at: string | null;
+  rejected_at: string | null;
+  suspended_at: string | null;
   created_at: string;
   updated_at: string;
 }
