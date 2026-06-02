@@ -86,12 +86,22 @@ export default function AntiCheatGuard({ children, onInfraction, examId }: AntiC
     };
 
     const handleBlur = () => {
-      if (!isLockedRef.current) {
+      if (isLockedRef.current) return;
+
+      // Tunggu 1 tick agar browser sempat update document.activeElement.
+      // Klik di dalam iframe (GForm, extension panel, dll.) menyebabkan
+      // window.blur tapi fokus tetap di halaman — bukan pelanggaran.
+      window.setTimeout(() => {
+        if (document.activeElement?.tagName === "IFRAME") {
+          // Fokus pindah ke iframe di halaman ini → bukan pelanggaran.
+          return;
+        }
+        if (isLockedRef.current) return;
         setIsLocked(true);
         isLockedRef.current = true;
         setLockReason("blur");
         onInfractionRef.current?.();
-      }
+      }, 0);
     };
 
     window.addEventListener("blur", handleBlur);
