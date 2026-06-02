@@ -22,7 +22,7 @@ interface UnifiedImporterProps {
 export default function UnifiedImporter({ examId, basePath }: UnifiedImporterProps) {
   const router = useRouter();
 
-  const [activeTab, setActiveTab] = useState<"csv" | "word" | "pdf">("csv");
+  const [activeTab, setActiveTab] = useState<"csv" | "word" | "pdf">("word");
   const [previewData, setPreviewData] = useState<PreviewRow[]>([]);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
@@ -80,20 +80,10 @@ export default function UnifiedImporter({ examId, basePath }: UnifiedImporterPro
         {/* Tabs */}
         <div className="flex border-b border-[var(--color-border)] bg-[var(--color-surface)] overflow-x-auto">
           <button
-            onClick={() => { setActiveTab("csv"); handleReset(); }}
-            className={`px-6 py-3 text-sm font-semibold transition-colors whitespace-nowrap ${
-              activeTab === "csv" 
-                ? "border-b-2 border-[var(--color-primary)] text-[var(--color-primary-light)]" 
-                : "text-[var(--color-text-muted)] hover:bg-[var(--color-surface-light)] hover:text-[var(--color-text)]"
-            }`}
-          >
-            Import CSV
-          </button>
-          <button
             onClick={() => { setActiveTab("word"); handleReset(); }}
             className={`px-6 py-3 text-sm font-semibold transition-colors whitespace-nowrap ${
-              activeTab === "word" 
-                ? "border-b-2 border-[var(--color-info)]/40 text-[var(--color-info-fg)]" 
+              activeTab === "word"
+                ? "border-b-2 border-[var(--color-primary)] text-[var(--color-primary-light)]"
                 : "text-[var(--color-text-muted)] hover:bg-[var(--color-surface-light)] hover:text-[var(--color-text)]"
             }`}
           >
@@ -102,8 +92,8 @@ export default function UnifiedImporter({ examId, basePath }: UnifiedImporterPro
           <button
             onClick={() => { setActiveTab("pdf"); handleReset(); }}
             className={`px-6 py-3 text-sm font-semibold transition-colors whitespace-nowrap ${
-              activeTab === "pdf" 
-                ? "border-b-2 border-[var(--color-danger)]/40 text-[var(--color-danger-fg)]" 
+              activeTab === "pdf"
+                ? "border-b-2 border-[var(--color-primary)] text-[var(--color-primary-light)]"
                 : "text-[var(--color-text-muted)] hover:bg-[var(--color-surface-light)] hover:text-[var(--color-text)]"
             }`}
           >
@@ -111,6 +101,16 @@ export default function UnifiedImporter({ examId, basePath }: UnifiedImporterPro
             <span className="ml-2 rounded-full bg-[var(--color-warning-bg)] px-2 py-0.5 text-[10px] font-bold text-[var(--color-warning-fg)]">
               Eksperimental
             </span>
+          </button>
+          <button
+            onClick={() => { setActiveTab("csv"); handleReset(); }}
+            className={`px-6 py-3 text-sm font-semibold transition-colors whitespace-nowrap ${
+              activeTab === "csv"
+                ? "border-b-2 border-[var(--color-primary)] text-[var(--color-primary-light)]"
+                : "text-[var(--color-text-muted)] hover:bg-[var(--color-surface-light)] hover:text-[var(--color-text)]"
+            }`}
+          >
+            Import CSV
           </button>
         </div>
 
