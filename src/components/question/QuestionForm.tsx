@@ -1,87 +1,313 @@
 "use client";
 
-import { useState } from "react";
+import type { ChangeEvent, FormEvent } from "react";
+import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createQuestion, updateQuestion } from "@/app/actions/question";
-import type { FullExamQuestion, Option, QuestionType } from "@/types";
 import { AVAILABLE_EXTENSIONS } from "@/lib/extensions";
+import type { FullExamQuestion, Option, QuestionType } from "@/types";
 
 interface QuestionFormProps {
   initialData?: FullExamQuestion;
   examId: string;
-  basePath: string; // e.g., "/admin/exams/[id]"
+  basePath: string;
   examAllowedExtensions?: string[];
 }
 
-export default function QuestionForm({ initialData, examId, basePath, examAllowedExtensions = [] }: QuestionFormProps) {
+type ExtensionMode = "inherit" | "none" | "custom";
+type OptionDraft = Partial<Option>;
+
+const QUESTION_TYPES: Array<{
+  value: QuestionType;
+  label: string;
+  shortLabel: string;
+  helper: string;
+}> = [
+  {
+    value: "pilihan_ganda",
+    label: "Pilihan Ganda",
+    shortLabel: "PG",
+    helper: "Satu jawaban benar.",
+  },
+  {
+    value: "ganda_kompleks",
+    label: "Ganda Kompleks",
+    shortLabel: "Multi",
+    helper: "Bisa lebih dari satu benar.",
+  },
+  {
+    value: "benar_salah",
+    label: "Benar / Salah",
+    shortLabel: "B/S",
+    helper: "Dua pilihan tetap.",
+  },
+  {
+    value: "isian_singkat",
+    label: "Isian Singkat",
+    shortLabel: "Isian",
+    helper: "Alternatif teks kunci.",
+  },
+  {
+    value: "menjodohkan",
+    label: "Menjodohkan",
+    shortLabel: "Match",
+    helper: "Pasangan kiri dan kanan.",
+  },
+  {
+    value: "essay",
+    label: "Essay",
+    shortLabel: "Essay",
+    helper: "Koreksi manual.",
+  },
+];
+
+function normalizeQuestionType(value?: string | null): QuestionType {
+  return QUESTION_TYPES.some((type) => type.value === value)
+    ? (value as QuestionType)
+    : "pilihan_ganda";
+}
+
+function getInitialOptions(type: QuestionType): OptionDraft[] {
+  if (type === "benar_salah") {
+    return [
+      { teks_pilihan: "Benar", is_correct: true },
+      { teks_pilihan: "Salah", is_correct: false },
+    ];
+  }
+
+  if (type === "isian_singkat") {
+    return [{ teks_pilihan: "", is_correct: true }];
+  }
+
+  if (type === "essay") {
+    return [];
+  }
+
+  return [
+    { teks_pilihan: "", is_correct: true },
+    { teks_pilihan: "", is_correct: false },
+  ];
+}
+
+function getOptionLimit(type: QuestionType) {
+  return type === "isian_singkat" || type === "menjodohkan" ? 20 : 10;
+}
+
+function getOptionMinimum(type: QuestionType) {
+  return type === "isian_singkat" ? 1 : 2;
+}
+
+function getGuide(type: QuestionType) {
+  if (type === "ganda_kompleks") {
+    return {
+      title: "Ganda kompleks",
+      items: [
+        "Tandai semua opsi yang memang benar.",
+        "Sistem memberi nilai parsial berdasarkan pilihan benar siswa.",
+        "Cocok untuk soal pernyataan benar lebih dari satu.",
+      ],
+    };
+  }
+
+  if (type === "benar_salah") {
+    return {
+      title: "Benar / salah",
+      items: [
+        "Opsi tetap Benar dan Salah.",
+        "Pilih satu kunci jawaban.",
+        "Paling pas untuk validasi fakta atau pernyataan tunggal.",
+      ],
+    };
+  }
+
+  if (type === "isian_singkat") {
+    return {
+      title: "Isian singkat",
+      items: [
+        "Masukkan semua variasi jawaban yang dianggap benar.",
+        "Pemeriksaan mengabaikan besar kecil huruf.",
+        "Tambahkan angka dan bentuk kata bila keduanya valid.",
+      ],
+    };
+  }
+
+  if (type === "menjodohkan") {
+    return {
+      title: "Menjodohkan",
+      items: [
+        "Isi item kiri dan pasangan benar di kanan.",
+        "Saat ujian, pilihan kanan akan diacak.",
+        "Nilai diberikan proporsional sesuai jumlah pasangan benar.",
+      ],
+    };
+  }
+
+  if (type === "essay") {
+    return {
+      title: "Essay",
+      items: [
+        "Tidak ada penilaian otomatis.",
+        "Guru memberi nilai manual setelah ujian.",
+        "Bobot menjadi nilai maksimal untuk soal ini.",
+      ],
+    };
+  }
+
+  return {
+    title: "Pilihan ganda",
+    items: [
+      "Gunakan untuk satu jawaban benar.",
+      "Pastikan hanya satu opsi yang ditandai sebagai kunci.",
+      "Opsi pendek dan setara membuat soal lebih mudah dibaca.",
+    ],
+  };
+}
+
+export default function QuestionForm({
+  initialData,
+  examId,
+  basePath,
+  examAllowedExtensions = [],
+}: QuestionFormProps) {
   const router = useRouter();
   const isEditing = !!initialData;
+  const initialType = normalizeQuestionType(initialData?.jenis_soal);
   const [isPending, setIsPending] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
-
-  // Form States
   const [teksSoal, setTeksSoal] = useState(initialData?.teks_soal || "");
-  const [gambar, setGambar] = useState(initialData?.gambar || null);
+  const [gambar, setGambar] = useState<string | null>(initialData?.gambar || null);
   const [bobot, setBobot] = useState(initialData?.bobot || 1);
-  const [terikatSebelumnya, setTerikatSebelumnya] = useState(initialData?.terikat_sebelumnya || false);
-  const [jenisSoal, setJenisSoal] = useState<"pilihan_ganda" | "ganda_kompleks" | "essay" | "benar_salah" | "isian_singkat" | "menjodohkan">(
-    (initialData?.jenis_soal as any /* eslint-disable-line @typescript-eslint/no-explicit-any */) || "pilihan_ganda"
+  const [terikatSebelumnya, setTerikatSebelumnya] = useState(
+    initialData?.terikat_sebelumnya || false
   );
-  const [options, setOptions] = useState<Partial<Option>[]>(
-    initialData?.options?.length ? initialData.options : [
-      { teks_pilihan: "", is_correct: true },
-      { teks_pilihan: "", is_correct: false },
-    ]
+  const [jenisSoal, setJenisSoal] = useState<QuestionType>(initialType);
+  const [options, setOptions] = useState<OptionDraft[]>(
+    initialData?.options?.length ? initialData.options : getInitialOptions(initialType)
   );
-
-  const [extensionMode, setExtensionMode] = useState<"inherit" | "none" | "custom">(
-    initialData?.allowed_extensions === null || initialData?.allowed_extensions === undefined ? "inherit" :
-    initialData?.allowed_extensions.length === 0 ? "none" : "custom"
+  const [extensionMode, setExtensionMode] = useState<ExtensionMode>(
+    initialData?.allowed_extensions === null || initialData?.allowed_extensions === undefined
+      ? "inherit"
+      : initialData.allowed_extensions.length === 0
+        ? "none"
+        : "custom"
   );
   const [selectedExtensions, setSelectedExtensions] = useState<Set<string>>(
     new Set(initialData?.allowed_extensions || [])
   );
-
   const [isUploadingImage, setIsUploadingImage] = useState(false);
 
+  const availableQuestionExtensions = useMemo(
+    () => AVAILABLE_EXTENSIONS.filter((ext) => examAllowedExtensions.includes(ext.id)),
+    [examAllowedExtensions]
+  );
+
+  const guide = getGuide(jenisSoal);
+  const currentType = QUESTION_TYPES.find((type) => type.value === jenisSoal) || QUESTION_TYPES[0];
+  const filledOptions = options.filter((opt) => (opt.teks_pilihan || "").trim()).length;
+  const correctOptions = options.filter((opt) => opt.is_correct).length;
+  const extensionSummary =
+    extensionMode === "inherit"
+      ? "Ikut ujian"
+      : extensionMode === "none"
+        ? "Dimatikan"
+        : `${selectedExtensions.size} dipilih`;
+
+  const validationHints = useMemo(() => {
+    const hints: string[] = [];
+
+    if (!teksSoal.trim()) hints.push("Pertanyaan belum diisi.");
+    if (!bobot || Number(bobot) < 1) hints.push("Bobot minimal 1 poin.");
+
+    if (jenisSoal !== "essay") {
+      if (filledOptions < getOptionMinimum(jenisSoal)) {
+        hints.push("Opsi atau kunci jawaban belum lengkap.");
+      }
+
+      if (
+        (jenisSoal === "pilihan_ganda" || jenisSoal === "benar_salah") &&
+        correctOptions !== 1
+      ) {
+        hints.push("Harus ada tepat satu kunci benar.");
+      }
+
+      if (jenisSoal === "ganda_kompleks" && correctOptions < 1) {
+        hints.push("Pilih minimal satu jawaban benar.");
+      }
+    }
+
+    if (extensionMode === "custom" && availableQuestionExtensions.length === 0) {
+      hints.push("Belum ada ekstensi aktif di pengaturan ujian.");
+    }
+
+    return hints;
+  }, [
+    availableQuestionExtensions.length,
+    bobot,
+    correctOptions,
+    extensionMode,
+    filledOptions,
+    jenisSoal,
+    teksSoal,
+  ]);
+
   const addOption = () => {
-    if (options.length >= 10) return;
-    setOptions([...options, { teks_pilihan: "", is_correct: false }]);
+    if (options.length >= getOptionLimit(jenisSoal)) return;
+    setOptions([
+      ...options,
+      { teks_pilihan: "", is_correct: jenisSoal === "isian_singkat" },
+    ]);
   };
 
   const removeOption = (indexToRemove: number) => {
-    if (options.length <= 2) return;
-    const newOptions = options.filter((_, i) => i !== indexToRemove);
-    // Jika opsi yang dihapus adalah jawaban benar dan tipe PG, set opsi pertama jadi benar
-    if (jenisSoal === "pilihan_ganda" && options[indexToRemove].is_correct && newOptions.length > 0) {
-      newOptions[0].is_correct = true;
+    if (options.length <= getOptionMinimum(jenisSoal)) return;
+
+    const newOptions = options.filter((_, index) => index !== indexToRemove);
+    if (
+      (jenisSoal === "pilihan_ganda" || jenisSoal === "benar_salah") &&
+      options[indexToRemove].is_correct &&
+      newOptions.length > 0
+    ) {
+      newOptions[0] = { ...newOptions[0], is_correct: true };
     }
     setOptions(newOptions);
   };
 
   const updateOptionText = (index: number, text: string) => {
     const newOptions = [...options];
-    newOptions[index].teks_pilihan = text;
+    newOptions[index] = { ...newOptions[index], teks_pilihan: text };
     setOptions(newOptions);
   };
 
   const toggleCorrectOption = (index: number) => {
     if (jenisSoal === "pilihan_ganda" || jenisSoal === "benar_salah") {
-      const newOptions = options.map((opt, i) => ({
-        ...opt,
-        is_correct: i === index,
-      }));
-      setOptions(newOptions);
-    } else if (jenisSoal === "ganda_kompleks") {
+      setOptions(
+        options.map((opt, optionIndex) => ({
+          ...opt,
+          is_correct: optionIndex === index,
+        }))
+      );
+      return;
+    }
+
+    if (jenisSoal === "ganda_kompleks") {
       const newOptions = [...options];
-      newOptions[index].is_correct = !newOptions[index].is_correct;
+      newOptions[index] = {
+        ...newOptions[index],
+        is_correct: !newOptions[index].is_correct,
+      };
       setOptions(newOptions);
     }
   };
 
-  const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
+  const changeQuestionType = (type: QuestionType) => {
+    if (isEditing) return;
+    setJenisSoal(type);
+    setOptions(getInitialOptions(type));
+  };
+
+  const handleImageUpload = async (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
     if (!file) return;
 
     if (file.size > 2 * 1024 * 1024) {
@@ -96,554 +322,598 @@ export default function QuestionForm({ initialData, examId, basePath, examAllowe
       const formData = new FormData();
       formData.append("file", file);
 
-      const res = await fetch("/api/upload/image", {
+      const response = await fetch("/api/upload/image", {
         method: "POST",
         body: formData,
       });
 
-      if (!res.ok) {
-        const errorData = await res.json();
+      if (!response.ok) {
+        const errorData = (await response.json()) as { error?: string };
         throw new Error(errorData.error || "Gagal mengunggah gambar");
       }
 
-      const data = await res.json();
+      const data = (await response.json()) as { url: string };
       setGambar(data.url);
-    } catch (error: any /* eslint-disable-line @typescript-eslint/no-explicit-any */) {
-      setErrorMsg(error.message);
+    } catch (error) {
+      setErrorMsg(error instanceof Error ? error.message : "Gagal mengunggah gambar");
     } finally {
       setIsUploadingImage(false);
     }
   };
 
-  async function handleSubmit(e: React.FormEvent) {
-    e.preventDefault();
+  async function handleSubmit(event: FormEvent) {
+    event.preventDefault();
     setErrorMsg(null);
     setIsPending(true);
 
-    let finalOptions: any /* eslint-disable-line @typescript-eslint/no-explicit-any */[] = [];
-    if (jenisSoal !== "essay") {
-      finalOptions = options.map(opt => ({
-        teks_pilihan: opt.teks_pilihan,
-        is_correct: opt.is_correct
-      }));
-    }
+    const finalOptions =
+      jenisSoal === "essay"
+        ? []
+        : options.map((opt) => ({
+            teks_pilihan: opt.teks_pilihan,
+            is_correct: jenisSoal === "isian_singkat" ? true : Boolean(opt.is_correct),
+          }));
 
     const payload = {
       teks_soal: teksSoal,
-      gambar: gambar,
+      gambar,
       bobot: Number(bobot),
       jenis_soal: jenisSoal,
       terikat_sebelumnya: terikatSebelumnya,
       options: finalOptions,
-      allowed_extensions: extensionMode === "inherit" ? null : extensionMode === "none" ? [] : Array.from(selectedExtensions),
+      allowed_extensions:
+        extensionMode === "inherit"
+          ? null
+          : extensionMode === "none"
+            ? []
+            : Array.from(selectedExtensions),
     };
 
-    const action = isEditing
-      ? updateQuestion(initialData.id, examId, JSON.stringify(payload))
-      : createQuestion(examId, JSON.stringify(payload));
+    const result = isEditing
+      ? await updateQuestion(initialData.id, examId, JSON.stringify(payload))
+      : await createQuestion(examId, JSON.stringify(payload));
 
-    const res = await action;
-
-    if (res?.error) {
-      setErrorMsg(res.error);
+    if (result?.error) {
+      setErrorMsg(result.error);
       setIsPending(false);
-    } else {
-      router.push(`${basePath}/questions`);
+      return;
     }
+
+    router.push(`${basePath}/questions`);
   }
 
   return (
-    <div className="flex flex-col lg:flex-row gap-6 items-start w-full">
-      <form onSubmit={handleSubmit} className="flex-1 min-w-0 w-full space-y-5 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface-light)] p-5 sm:p-6">
-      <h2 className="text-xl font-bold">{isEditing ? "Edit Soal" : "Buat Soal Baru"}</h2>
+    <form onSubmit={handleSubmit} className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_340px]">
+      <div className="min-w-0 space-y-4">
+        {errorMsg && (
+          <div className="rounded-lg border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm font-medium text-red-300">
+            {errorMsg}
+          </div>
+        )}
 
-      {errorMsg && (
-        <div className="rounded-lg border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-400">
-          {errorMsg}
-        </div>
-      )}
-
-      <div className="space-y-5">
-        {/* Tipe Soal & Bobot Poin */}
-        <div className="grid gap-4 sm:grid-cols-2">
-          {/* Tipe Soal */}
-          <div className="space-y-1.5">
-            <label className="block text-sm font-medium text-[var(--color-text-muted)]">
-              Jenis Soal <span className="text-red-400">*</span>
-            </label>
-            <select
-              value={jenisSoal}
-              onChange={(e) => {
-                const val = e.target.value as any /* eslint-disable-line @typescript-eslint/no-explicit-any */;
-                setJenisSoal(val);
-                if (val === "benar_salah") {
-                  setOptions([
-                    { teks_pilihan: "Benar", is_correct: true },
-                    { teks_pilihan: "Salah", is_correct: false },
-                  ]);
-                } else if (val === "isian_singkat") {
-                  setOptions([
-                    { teks_pilihan: "", is_correct: true },
-                  ]);
-                } else if (val === "pilihan_ganda" || val === "ganda_kompleks") {
-                  setOptions([
-                    { teks_pilihan: "", is_correct: true },
-                    { teks_pilihan: "", is_correct: false },
-                  ]);
-                } else if (val === "menjodohkan") {
-                  setOptions([
-                    { teks_pilihan: "", is_correct: true },
-                    { teks_pilihan: "", is_correct: false },
-                  ]);
-                }
-              }}
-              disabled={isEditing}
-              className="w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-4 py-2 text-sm text-[var(--color-text)] outline-none focus:border-[var(--color-primary-light)] focus:ring-1 focus:ring-[var(--color-primary-light)] disabled:opacity-50"
-            >
-              <option value="pilihan_ganda">Pilihan Ganda (Satu Jawaban)</option>
-              <option value="ganda_kompleks">Ganda Kompleks (Banyak Jawaban)</option>
-              <option value="benar_salah">Benar / Salah</option>
-              <option value="isian_singkat">Isian Singkat</option>
-              <option value="menjodohkan">Menjodohkan</option>
-              <option value="essay">Essay / Uraian</option>
-            </select>
+        <section className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface-light)] p-4 sm:p-5">
+          <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-wider text-[var(--color-primary-light)]">
+                Format Soal
+              </p>
+              <h2 className="mt-1 text-lg font-bold text-[var(--color-text)]">
+                Pilih tipe dan bobot
+              </h2>
+            </div>
             {isEditing && (
-              <p className="text-xs text-amber-500">Jenis soal tidak dapat diubah setelah dibuat.</p>
-            )}
-          </div>
-
-          {/* Bobot Poin */}
-          <div className="space-y-1.5">
-            <label className="block text-sm font-medium text-[var(--color-text-muted)]">
-              Bobot Poin <span className="text-red-400">*</span>
-            </label>
-            <input
-              type="number"
-              min="1"
-              required
-              value={bobot}
-              onChange={(e) => setBobot(Number(e.target.value))}
-              className="w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-4 py-2 text-sm text-[var(--color-text)] outline-none focus:border-[var(--color-primary-light)] focus:ring-1 focus:ring-[var(--color-primary-light)]"
-            />
-            <p className="text-xs text-[var(--color-text-muted)]">Point dasar sebelum di-auto-distribute.</p>
-          </div>
-        </div>
-
-        {/* Teks Soal */}
-        <div className="space-y-1.5">
-          <label className="block text-sm font-medium text-[var(--color-text-muted)]">
-            Pertanyaan <span className="text-red-400">*</span>
-          </label>
-          <textarea
-            required
-            rows={3}
-            value={teksSoal}
-            onChange={(e) => setTeksSoal(e.target.value)}
-            className="w-full resize-y rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-4 py-2 text-sm text-[var(--color-text)] outline-none focus:border-[var(--color-primary-light)] focus:ring-1 focus:ring-[var(--color-primary-light)]"
-            placeholder="Tuliskan pertanyaan di sini..."
-          />
-        </div>
-
-        {/* Upload Gambar */}
-        <div className="space-y-1.5">
-          <label className="block text-sm font-medium text-[var(--color-text-muted)]">
-            Gambar Pendukung (Opsional)
-          </label>
-          <div className="flex flex-col gap-3">
-            {gambar && (
-              <div className="relative inline-block overflow-hidden rounded-lg border border-[var(--color-border)] w-fit">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={gambar} alt="Preview Soal" className="max-h-32 w-auto object-contain" />
-                <button
-                  type="button"
-                  onClick={() => setGambar(null)}
-                  className="absolute right-1 top-1 rounded bg-red-500 p-1 text-white hover:bg-red-600"
-                  title="Hapus Gambar"
-                >
-                  <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" viewBox="0 0 20 20" fill="currentColor">
-                    <path fillRule="evenodd" d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z" clipRule="evenodd" />
-                  </svg>
-                </button>
-              </div>
-            )}
-            <input
-              type="file"
-              accept="image/*"
-              onChange={handleImageUpload}
-              disabled={isUploadingImage}
-              className="block w-full text-sm text-[var(--color-text)] file:mr-4 file:rounded-full file:border-0 file:bg-[var(--color-primary)]/10 file:px-4 file:py-1.5 file:text-sm file:font-semibold file:text-[var(--color-primary-light)] hover:file:bg-[var(--color-primary)]/20 focus:outline-none"
-            />
-            {isUploadingImage && <p className="text-xs text-[var(--color-primary-light)]">Mengunggah gambar...</p>}
-          </div>
-        </div>
-
-        {/* --- Blok Pengacakan (Rangkaian Soal) --- */}
-        {/* --- Blok Pengacakan (Rangkaian Soal) --- */}
-        <div className="space-y-2.5 rounded-lg border border-amber-200 bg-amber-50/50 p-4">
-          <div>
-            <h3 className="text-sm font-bold text-amber-900">Rangkaian Soal (Blok)</h3>
-            <p className="text-[11px] leading-tight text-amber-700/80">Jika soal ini kelanjutan wacana dari soal sebelumnya, centang ini agar urutannya tidak dipisahkan saat diacak.</p>
-          </div>
-          <label className="flex cursor-pointer items-center gap-3 rounded-lg border border-amber-200 bg-white px-3 py-2 shadow-sm hover:border-amber-400">
-            <input
-              type="checkbox"
-              checked={terikatSebelumnya}
-              onChange={(e) => setTerikatSebelumnya(e.target.checked)}
-              className="h-4 w-4 rounded border-amber-300 text-amber-600 focus:ring-amber-500"
-            />
-            <div className="flex flex-col">
-              <span className="text-sm font-bold text-amber-900">Terikat dengan soal sebelumnya</span>
-              <span className="text-[10px] text-amber-700">Soal ini akan diacak sepaket (satu blok) dengan soal sebelumnya</span>
-            </div>
-          </label>
-        </div>
-
-        {/* --- Pengaturan Ekstensi Per-Soal --- */}
-        {/* --- Pengaturan Ekstensi Per-Soal --- */}
-        <div className="space-y-2.5 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] p-4">
-          <div>
-            <h3 className="text-sm font-bold text-[var(--color-text)]">Alat Bantu Ekstensi</h3>
-            <p className="text-[11px] leading-tight text-[var(--color-text-muted)]">Atur ketersediaan kalkulator/tabel khusus untuk soal ini saja.</p>
-          </div>
-
-          <div className="flex flex-col gap-3 sm:flex-row sm:gap-6 mt-2">
-            <label className="flex items-center gap-2 cursor-pointer text-sm text-[var(--color-text)]">
-              <input
-                type="radio"
-                name="extension_mode"
-                checked={extensionMode === "inherit"}
-                onChange={() => setExtensionMode("inherit")}
-                className="accent-[var(--color-primary)]"
-              />
-              Ikut Pengaturan Ujian
-            </label>
-            <label className="flex items-center gap-2 cursor-pointer text-sm text-[var(--color-text)]">
-              <input
-                type="radio"
-                name="extension_mode"
-                checked={extensionMode === "none"}
-                onChange={() => setExtensionMode("none")}
-                className="accent-[var(--color-primary)]"
-              />
-              Sembunyikan Semua
-            </label>
-            <label className="flex items-center gap-2 cursor-pointer text-sm text-[var(--color-text)]">
-              <input
-                type="radio"
-                name="extension_mode"
-                checked={extensionMode === "custom"}
-                onChange={() => setExtensionMode("custom")}
-                className="accent-[var(--color-primary)]"
-              />
-              Pilih Ekstensi Tertentu
-            </label>
-          </div>
-
-          {extensionMode === "custom" && (
-            <div className="mt-4 border-t border-[var(--color-border)] pt-4">
-              {examAllowedExtensions.length === 0 ? (
-                <p className="text-xs text-amber-500">Tidak ada ekstensi yang diaktifkan di pengaturan ujian.</p>
-              ) : (
-                <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-                  {AVAILABLE_EXTENSIONS.filter(ext => examAllowedExtensions.includes(ext.id)).map(ext => {
-                    const isSelected = selectedExtensions.has(ext.id);
-                    return (
-                      <label
-                        key={ext.id}
-                        className={`flex cursor-pointer items-start gap-3 rounded-md border p-2 transition-colors ${
-                          isSelected
-                            ? "border-[var(--color-primary)] bg-[var(--color-primary)]/10"
-                            : "border-[var(--color-border)] hover:border-[var(--color-primary-light)] bg-[var(--color-surface-light)]"
-                        }`}
-                      >
-                        <div className="flex h-5 items-center">
-                          <input
-                            type="checkbox"
-                            checked={isSelected}
-                            onChange={(e) => {
-                              const newSet = new Set(selectedExtensions);
-                              if (e.target.checked) newSet.add(ext.id);
-                              else newSet.delete(ext.id);
-                              setSelectedExtensions(newSet);
-                            }}
-                            className="h-4 w-4 rounded border-[var(--color-border)] text-[var(--color-primary)] focus:ring-[var(--color-primary-light)]"
-                          />
-                        </div>
-                        <div className="min-w-0 flex-1 flex items-center gap-2">
-                          <span className="text-base">{ext.icon}</span>
-                          <span className="text-xs font-medium text-[var(--color-text)] truncate">{ext.label}</span>
-                        </div>
-                      </label>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-          )}
-        </div>
-        {/* --- End Pengaturan Ekstensi Per-Soal --- */}
-
-        {/* Opsi Jawaban (jika bukan essay) */}
-        {jenisSoal !== "essay" && (
-          <div className="space-y-4">
-            <div className="flex items-center justify-between">
-              <label className="block text-sm font-medium text-[var(--color-text-muted)]">
-                {jenisSoal === "isian_singkat" ? "Alternatif Kunci Jawaban" : jenisSoal === "menjodohkan" ? "Pasangan Jawaban" : "Opsi Jawaban"} <span className="text-red-400">*</span>
-              </label>
-              <span className="text-xs text-[var(--color-text-muted)]">
-                {jenisSoal === "pilihan_ganda" || jenisSoal === "benar_salah" ? "Pilih satu sebagai jawaban benar" : jenisSoal === "ganda_kompleks" ? "Pilih satu atau lebih sebagai jawaban benar" : jenisSoal === "isian_singkat" ? "Masukkan alternatif teks (case-insensitive)" : "Masukkan item kiri dan pasangannya di kanan"}
+              <span className="w-fit rounded-full border border-amber-500/30 bg-amber-500/10 px-3 py-1 text-xs font-semibold text-amber-300">
+                Tipe soal terkunci
               </span>
-            </div>
+            )}
+          </div>
 
-            <div className="space-y-3">
-              {options.map((opt, index) => {
-                const letter = String.fromCharCode(65 + index);
-
-                if (jenisSoal === "benar_salah") {
-                  return (
-                    <div key={index} className="flex items-center gap-3">
-                      <div className="flex shrink-0 items-center justify-center">
-                        <input
-                          type="radio"
-                          name="correct_option"
-                          checked={opt.is_correct}
-                          onChange={() => toggleCorrectOption(index)}
-                          className="h-5 w-5 cursor-pointer accent-[var(--color-primary)]"
-                        />
-                      </div>
-                      <span className={`px-4 py-2 text-sm font-semibold rounded-lg border w-full ${opt.is_correct ? "border-[var(--color-primary)] bg-[var(--color-primary)]/10 text-[var(--color-primary-light)]" : "border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-text-muted)]"}`}>
-                        {opt.teks_pilihan}
-                      </span>
-                    </div>
-                  );
-                }
-
-                if (jenisSoal === "isian_singkat") {
-                  return (
-                    <div key={index} className="flex items-center gap-3">
-                      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-emerald-500/30 bg-emerald-500/10 font-bold text-emerald-400">
-                        {index + 1}
-                      </div>
-                      <input
-                        type="text"
-                        required
-                        value={opt.teks_pilihan}
-                        onChange={(e) => updateOptionText(index, e.target.value)}
-                        placeholder={`Alternatif Jawaban Benar ke-${index + 1}`}
-                        className="w-full rounded-lg border border-[var(--color-primary)] bg-[var(--color-primary)]/5 px-4 py-2 text-sm text-[var(--color-text)] outline-none focus:ring-1 focus:ring-[var(--color-primary)]"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => removeOption(index)}
-                        disabled={options.length <= 1}
-                        className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-red-500/30 text-red-400 transition-colors hover:bg-red-500/10 disabled:opacity-30"
-                        title="Hapus opsi"
-                      >
-                        &times;
-                      </button>
-                    </div>
-                  );
-                }
-
-                if (jenisSoal === "menjodohkan") {
-                  // For matching, we need left and right side. But since we use options model, we can split it using '|||' in teks_pilihan.
-                  // E.g. "Item Kiri ||| Pasangan Kanan"
-                  const parts = (opt.teks_pilihan || "").split("|||");
-                  const left = parts[0] || "";
-                  const right = parts[1] || "";
-                  return (
-                    <div key={index} className="flex items-center gap-3">
-                      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] font-bold text-[var(--color-text-muted)]">
-                        {index + 1}
-                      </div>
-                      <input
-                        type="text"
-                        required
-                        value={left}
-                        onChange={(e) => updateOptionText(index, e.target.value + "|||" + right)}
-                        placeholder={`Kiri ${index + 1}`}
-                        className="w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-4 py-2 text-sm text-[var(--color-text)] outline-none focus:border-[var(--color-primary-light)] focus:ring-1 focus:ring-[var(--color-primary-light)]"
-                      />
-                      <span className="font-bold text-[var(--color-text-muted)]">-</span>
-                      <input
-                        type="text"
-                        required
-                        value={right}
-                        onChange={(e) => updateOptionText(index, left + "|||" + e.target.value)}
-                        placeholder={`Kanan ${index + 1}`}
-                        className="w-full rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-4 py-2 text-sm text-[var(--color-text)] outline-none focus:border-emerald-400 focus:ring-1 focus:ring-emerald-400"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => removeOption(index)}
-                        disabled={options.length <= 2}
-                        className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-red-500/30 text-red-400 transition-colors hover:bg-red-500/10 disabled:opacity-30"
-                        title="Hapus pasangan"
-                      >
-                        &times;
-                      </button>
-                    </div>
-                  );
-                }
-
-                // Default behavior (Pilihan Ganda & Ganda Kompleks)
+          <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_150px]">
+            <div className="grid gap-2 sm:grid-cols-2 2xl:grid-cols-3">
+              {QUESTION_TYPES.map((type) => {
+                const isSelected = jenisSoal === type.value;
                 return (
-                  <div key={index} className="flex items-center gap-3">
-                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] font-bold text-[var(--color-text-muted)]">
-                      {letter}
-                    </div>
-                    
-                    <div className="flex shrink-0 items-center justify-center">
-                      <input
-                        type={jenisSoal === "pilihan_ganda" ? "radio" : "checkbox"}
-                        name={jenisSoal === "pilihan_ganda" ? "correct_option" : `correct_option_${index}`}
-                        checked={opt.is_correct}
-                        onChange={() => toggleCorrectOption(index)}
-                        className="h-5 w-5 cursor-pointer accent-[var(--color-primary)]"
-                      />
-                    </div>
-
-                    <input
-                      type="text"
-                      required
-                      value={opt.teks_pilihan}
-                      onChange={(e) => updateOptionText(index, e.target.value)}
-                      placeholder={`Jawaban ${letter}`}
-                      className={`w-full rounded-lg border px-4 py-2 text-sm outline-none transition-colors focus:ring-1 ${
-                        opt.is_correct
-                          ? "border-[var(--color-primary)] bg-[var(--color-primary)]/5 text-white focus:border-[var(--color-primary)] focus:ring-[var(--color-primary)]"
-                          : "border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-text)] focus:border-[var(--color-primary-light)] focus:ring-[var(--color-primary-light)]"
-                      }`}
-                    />
-                    
-                    <button
-                      type="button"
-                      onClick={() => removeOption(index)}
-                      disabled={options.length <= 2}
-                      className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-red-500/30 text-red-400 transition-colors hover:bg-red-500/10 disabled:opacity-30"
-                      title="Hapus opsi"
-                    >
-                      &times;
-                    </button>
-                  </div>
+                  <button
+                    key={type.value}
+                    type="button"
+                    onClick={() => changeQuestionType(type.value)}
+                    disabled={isEditing}
+                    className={`min-h-[82px] rounded-lg border p-3 text-left transition ${
+                      isSelected
+                        ? "border-[var(--color-primary)] bg-[var(--color-primary)]/15 text-[var(--color-text)]"
+                        : "border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-text-muted)] hover:border-[var(--color-primary-light)] hover:text-[var(--color-text)]"
+                    } disabled:cursor-not-allowed disabled:opacity-80`}
+                  >
+                    <span className="inline-flex rounded-md bg-white/5 px-2 py-1 text-[11px] font-bold uppercase tracking-wide text-[var(--color-primary-light)]">
+                      {type.shortLabel}
+                    </span>
+                    <span className="mt-2 block text-sm font-bold">{type.label}</span>
+                    <span className="mt-1 block text-xs leading-5">{type.helper}</span>
+                  </button>
                 );
               })}
             </div>
 
-            {options.length < (jenisSoal === "isian_singkat" || jenisSoal === "menjodohkan" ? 20 : 10) && jenisSoal !== "benar_salah" && (
+            <label className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] p-3">
+              <span className="text-xs font-semibold uppercase tracking-wider text-[var(--color-text-muted)]">
+                Bobot
+              </span>
+              <input
+                type="number"
+                min="1"
+                required
+                value={bobot}
+                onChange={(event) => setBobot(Number(event.target.value))}
+                className="mt-2 h-12 w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-surface-light)] px-3 text-2xl font-bold text-[var(--color-text)] outline-none focus:border-[var(--color-primary-light)] focus:ring-1 focus:ring-[var(--color-primary-light)]"
+              />
+              <span className="mt-2 block text-xs leading-5 text-[var(--color-text-muted)]">
+                Poin maksimal soal ini.
+              </span>
+            </label>
+          </div>
+        </section>
+
+        <section className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface-light)] p-4 sm:p-5">
+          <div className="mb-4 flex flex-col gap-1">
+            <p className="text-xs font-semibold uppercase tracking-wider text-[var(--color-primary-light)]">
+              Materi Soal
+            </p>
+            <h2 className="text-lg font-bold text-[var(--color-text)]">Pertanyaan dan media</h2>
+          </div>
+
+          <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_220px]">
+            <label className="space-y-2">
+              <span className="block text-sm font-semibold text-[var(--color-text-muted)]">
+                Pertanyaan <span className="text-red-300">*</span>
+              </span>
+              <textarea
+                required
+                rows={7}
+                value={teksSoal}
+                onChange={(event) => setTeksSoal(event.target.value)}
+                className="min-h-[180px] w-full resize-y rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-4 py-3 text-sm leading-6 text-[var(--color-text)] outline-none focus:border-[var(--color-primary-light)] focus:ring-1 focus:ring-[var(--color-primary-light)]"
+                placeholder="Tuliskan pertanyaan, stimulus, atau instruksi soal..."
+              />
+            </label>
+
+            <div className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] p-3">
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <p className="text-sm font-bold text-[var(--color-text)]">Gambar</p>
+                  <p className="text-xs leading-5 text-[var(--color-text-muted)]">Opsional, maksimal 2MB.</p>
+                </div>
+                {gambar && (
+                  <button
+                    type="button"
+                    onClick={() => setGambar(null)}
+                    className="rounded-md border border-red-500/30 px-2 py-1 text-xs font-semibold text-red-300 hover:bg-red-500/10"
+                  >
+                    Hapus
+                  </button>
+                )}
+              </div>
+
+              <div className="mt-3 overflow-hidden rounded-lg border border-dashed border-[var(--color-border)] bg-[var(--color-surface-light)]">
+                {gambar ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={gambar} alt="Preview Soal" className="h-32 w-full object-contain" />
+                ) : (
+                  <div className="flex h-32 items-center justify-center px-4 text-center text-xs leading-5 text-[var(--color-text-muted)]">
+                    Belum ada gambar pendukung.
+                  </div>
+                )}
+              </div>
+
+              <input
+                type="file"
+                accept="image/*"
+                onChange={handleImageUpload}
+                disabled={isUploadingImage}
+                className="mt-3 block w-full text-xs text-[var(--color-text)] file:mr-3 file:rounded-md file:border-0 file:bg-[var(--color-primary)]/10 file:px-3 file:py-2 file:text-xs file:font-semibold file:text-[var(--color-primary-light)] hover:file:bg-[var(--color-primary)]/20 focus:outline-none"
+              />
+              {isUploadingImage && (
+                <p className="mt-2 text-xs font-medium text-[var(--color-primary-light)]">
+                  Mengunggah gambar...
+                </p>
+              )}
+            </div>
+          </div>
+        </section>
+
+        <section className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface-light)] p-4 sm:p-5">
+          <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-wider text-[var(--color-primary-light)]">
+                Kunci Jawaban
+              </p>
+              <h2 className="mt-1 text-lg font-bold text-[var(--color-text)]">
+                {jenisSoal === "essay"
+                  ? "Essay tanpa opsi"
+                  : jenisSoal === "isian_singkat"
+                    ? "Alternatif jawaban benar"
+                    : jenisSoal === "menjodohkan"
+                      ? "Pasangan jawaban"
+                      : "Opsi jawaban"}
+              </h2>
+            </div>
+            {jenisSoal !== "essay" && jenisSoal !== "benar_salah" && (
               <button
                 type="button"
                 onClick={addOption}
-                className="mt-2 text-sm font-semibold text-[var(--color-primary-light)] hover:underline"
+                disabled={options.length >= getOptionLimit(jenisSoal)}
+                className="rounded-lg border border-[var(--color-primary)]/50 px-3 py-2 text-sm font-semibold text-[var(--color-primary-light)] hover:bg-[var(--color-primary)]/10 disabled:cursor-not-allowed disabled:opacity-40"
               >
-                + Tambah {jenisSoal === "isian_singkat" ? "Alternatif Lain" : jenisSoal === "menjodohkan" ? "Pasangan Lain" : "Opsi Lainnya"}
+                Tambah
               </button>
             )}
           </div>
-        )}
+
+          {jenisSoal === "essay" ? (
+            <div className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] p-4 text-sm leading-6 text-[var(--color-text-muted)]">
+              Essay tidak membutuhkan opsi. Setelah ujian selesai, nilai diberikan manual pada rekap hasil.
+            </div>
+          ) : (
+            <div className="space-y-2">
+              {options.map((option, index) => (
+                <QuestionOptionRow
+                  key={index}
+                  index={index}
+                  option={option}
+                  questionType={jenisSoal}
+                  minimumOptions={getOptionMinimum(jenisSoal)}
+                  optionsLength={options.length}
+                  onTextChange={updateOptionText}
+                  onToggleCorrect={toggleCorrectOption}
+                  onRemove={removeOption}
+                />
+              ))}
+            </div>
+          )}
+        </section>
+
+        <details className="group rounded-lg border border-[var(--color-border)] bg-[var(--color-surface-light)] p-4 sm:p-5">
+          <summary className="flex cursor-pointer list-none items-center justify-between gap-4">
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-wider text-[var(--color-primary-light)]">
+                Pengaturan Lanjutan
+              </p>
+              <h2 className="mt-1 text-lg font-bold text-[var(--color-text)]">
+                Rangkaian dan ekstensi
+              </h2>
+            </div>
+            <span className="rounded-full border border-[var(--color-border)] px-3 py-1 text-xs font-semibold text-[var(--color-text-muted)] group-open:hidden">
+              Buka
+            </span>
+            <span className="hidden rounded-full border border-[var(--color-border)] px-3 py-1 text-xs font-semibold text-[var(--color-text-muted)] group-open:inline">
+              Tutup
+            </span>
+          </summary>
+
+          <div className="mt-4 grid gap-4 lg:grid-cols-2">
+            <label className="flex cursor-pointer items-start gap-3 rounded-lg border border-amber-500/25 bg-amber-500/10 p-3">
+              <input
+                type="checkbox"
+                checked={terikatSebelumnya}
+                onChange={(event) => setTerikatSebelumnya(event.target.checked)}
+                className="mt-1 h-4 w-4 rounded border-amber-300 text-amber-500 focus:ring-amber-400"
+              />
+              <span>
+                <span className="block text-sm font-bold text-amber-200">
+                  Terikat dengan soal sebelumnya
+                </span>
+                <span className="mt-1 block text-xs leading-5 text-amber-100/75">
+                  Gunakan untuk stimulus atau wacana berseri agar tidak terpisah saat soal diacak.
+                </span>
+              </span>
+            </label>
+
+            <div className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] p-3">
+              <p className="text-sm font-bold text-[var(--color-text)]">Alat bantu ekstensi</p>
+              <p className="mt-1 text-xs leading-5 text-[var(--color-text-muted)]">
+                Atur kalkulator, tabel, atau alat bantu lain khusus soal ini.
+              </p>
+              <div className="mt-3 grid gap-2">
+                {[
+                  ["inherit", "Ikut pengaturan ujian"],
+                  ["none", "Sembunyikan semua"],
+                  ["custom", "Pilih tertentu"],
+                ].map(([mode, label]) => (
+                  <label
+                    key={mode}
+                    className="flex cursor-pointer items-center gap-2 rounded-md border border-[var(--color-border)] bg-[var(--color-surface-light)] px-3 py-2 text-sm text-[var(--color-text)]"
+                  >
+                    <input
+                      type="radio"
+                      name="extension_mode"
+                      checked={extensionMode === mode}
+                      onChange={() => setExtensionMode(mode as ExtensionMode)}
+                      className="accent-[var(--color-primary)]"
+                    />
+                    {label}
+                  </label>
+                ))}
+              </div>
+
+              {extensionMode === "custom" && (
+                <div className="mt-3 border-t border-[var(--color-border)] pt-3">
+                  {availableQuestionExtensions.length === 0 ? (
+                    <p className="text-xs font-medium text-amber-300">
+                      Tidak ada ekstensi yang aktif di pengaturan ujian.
+                    </p>
+                  ) : (
+                    <div className="grid gap-2 sm:grid-cols-2">
+                      {availableQuestionExtensions.map((extension) => {
+                        const isSelected = selectedExtensions.has(extension.id);
+                        return (
+                          <label
+                            key={extension.id}
+                            className={`flex cursor-pointer items-center gap-2 rounded-md border px-2 py-2 text-xs ${
+                              isSelected
+                                ? "border-[var(--color-primary)] bg-[var(--color-primary)]/10 text-[var(--color-text)]"
+                                : "border-[var(--color-border)] text-[var(--color-text-muted)]"
+                            }`}
+                          >
+                            <input
+                              type="checkbox"
+                              checked={isSelected}
+                              onChange={(event) => {
+                                const newSet = new Set(selectedExtensions);
+                                if (event.target.checked) newSet.add(extension.id);
+                                else newSet.delete(extension.id);
+                                setSelectedExtensions(newSet);
+                              }}
+                              className="h-4 w-4 rounded border-[var(--color-border)] text-[var(--color-primary)] focus:ring-[var(--color-primary-light)]"
+                            />
+                            <span className="min-w-0 truncate">{extension.label}</span>
+                          </label>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          </div>
+        </details>
       </div>
 
-      <div className="mt-8 flex items-center gap-4 border-t border-[var(--color-border)] pt-6">
-        <button
-          type="submit"
-          disabled={isPending}
-          className="rounded-lg bg-[var(--color-primary)] px-6 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[var(--color-primary-light)] disabled:opacity-50"
-        >
-          {isPending ? "Menyimpan..." : "Simpan Soal"}
-        </button>
-        <Link
-          href={`${basePath}/questions`}
-          className="text-sm font-medium text-[var(--color-text-muted)] hover:text-[var(--color-text)]"
-        >
-          Batal
-        </Link>
-      </div>
-      </form>
+      <aside className="order-first xl:order-none">
+        <div className="sticky top-6 space-y-4">
+          <section className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface-light)] p-4">
+            <p className="text-xs font-semibold uppercase tracking-wider text-[var(--color-primary-light)]">
+              Ringkasan
+            </p>
+            <h2 className="mt-1 text-xl font-bold text-[var(--color-text)]">
+              {isEditing ? "Edit soal" : "Soal baru"}
+            </h2>
 
-      {/* Panduan Pengisian (Right Sidebar) */}
-      <div className="w-full lg:w-80 shrink-0">
-        <QuestionGuide jenisSoal={jenisSoal} />
-      </div>
+            <div className="mt-4 grid grid-cols-2 gap-2">
+              <SummaryMetric label="Tipe" value={currentType.shortLabel} />
+              <SummaryMetric label="Bobot" value={`${bobot || 0}`} />
+              <SummaryMetric label="Opsi" value={jenisSoal === "essay" ? "-" : `${filledOptions}`} />
+              <SummaryMetric label="Ekstensi" value={extensionSummary} />
+            </div>
+
+            <div className="mt-4 flex flex-col gap-2">
+              <button
+                type="submit"
+                disabled={isPending}
+                className="rounded-lg bg-[var(--color-primary)] px-4 py-3 text-sm font-bold text-white transition-colors hover:bg-[var(--color-primary-light)] disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {isPending ? "Menyimpan..." : "Simpan Soal"}
+              </button>
+              <Link
+                href={`${basePath}/questions`}
+                className="rounded-lg border border-[var(--color-border)] px-4 py-3 text-center text-sm font-semibold text-[var(--color-text-muted)] hover:text-[var(--color-text)]"
+              >
+                Batal
+              </Link>
+            </div>
+
+            <div className="mt-4 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] p-3">
+              <p className="text-xs font-semibold uppercase tracking-wider text-[var(--color-text-muted)]">
+                Preview cepat
+              </p>
+              <p className="mt-2 line-clamp-4 text-sm leading-6 text-[var(--color-text)]">
+                {teksSoal.trim() || "Pertanyaan belum diisi."}
+              </p>
+              {gambar && (
+                <p className="mt-2 text-xs font-medium text-[var(--color-primary-light)]">
+                  Gambar pendukung terpasang.
+                </p>
+              )}
+            </div>
+
+            <div className="mt-4 space-y-2">
+              {validationHints.length === 0 ? (
+                <div className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-sm font-semibold text-emerald-300">
+                  Siap disimpan.
+                </div>
+              ) : (
+                validationHints.map((hint) => (
+                  <div
+                    key={hint}
+                    className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs leading-5 text-amber-200"
+                  >
+                    {hint}
+                  </div>
+                ))
+              )}
+            </div>
+          </section>
+
+          <section className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface-light)] p-4">
+            <p className="text-sm font-bold text-[var(--color-text)]">Panduan: {guide.title}</p>
+            <ul className="mt-3 space-y-2 text-xs leading-5 text-[var(--color-text-muted)]">
+              {guide.items.map((item) => (
+                <li key={item} className="flex gap-2">
+                  <span className="mt-1 h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--color-primary-light)]" />
+                  <span>{item}</span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        </div>
+      </aside>
+    </form>
+  );
+}
+
+function SummaryMetric({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] p-3">
+      <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--color-text-muted)]">
+        {label}
+      </p>
+      <p className="mt-1 truncate text-lg font-bold text-[var(--color-text)]">{value}</p>
     </div>
   );
 }
 
-function QuestionGuide({ jenisSoal }: { jenisSoal: QuestionType }) {
-  let title = "Panduan: Pilihan Ganda";
-  let content: string[] = [];
-  
-  if (jenisSoal === "pilihan_ganda") {
-    title = "Panduan: Pilihan Ganda";
-    content = [
-      "Pertanyaan dengan satu jawaban benar yang mutlak.",
-      "Siswa hanya dapat memilih satu opsi/radio button.",
-      "Gunakan untuk soal evaluasi ingatan atau pemahaman teori spesifik.",
-    ];
-  } else if (jenisSoal === "ganda_kompleks") {
-    title = "Panduan: Ganda Kompleks";
-    content = [
-      "Siswa dapat memilih lebih dari satu opsi sebagai jawaban benar.",
-      "Penilaian otomatis menggunakan sistem parsial berdasarkan persentase jawaban benar yang dipilih.",
-      "Gunakan untuk soal bertipe 'manakah pernyataan berikut yang benar' dengan lebih dari satu poin benar."
-    ];
-  } else if (jenisSoal === "benar_salah") {
-    title = "Panduan: Benar / Salah";
-    content = [
-      "Hanya menyediakan dua opsi mutlak: Benar dan Salah.",
-      "Pilih salah satunya sebagai kunci jawaban yang tepat.",
-      "Cocok untuk mengevaluasi fakta tegas atau validitas suatu pernyataan tunggal."
-    ];
-  } else if (jenisSoal === "isian_singkat") {
-    title = "Panduan: Isian Singkat";
-    content = [
-      "Penilaian otomatis membandingkan ketikan siswa dengan teks alternatif kunci jawaban Anda.",
-      "Pemeriksaan dilakukan secara case-insensitive (huruf besar/kecil tidak berpengaruh).",
-      "Tambahkan semua alternatif jawaban valid yang mungkin (contoh: 'tiga', '3', 'Tiga').",
-      "Spasi berlebih otomatis diabaikan."
-    ];
-  } else if (jenisSoal === "menjodohkan") {
-    title = "Panduan: Menjodohkan";
-    content = [
-      "Isi pasangan item pada kotak Kiri (pernyataan) dan pasangannya di Kanan (kunci jawaban).",
-      "Saat ujian, urutan Kiri akan tetap, namun opsi dropdown Kanan akan diacak.",
-      "Siswa akan mendapatkan skor parsial secara proporsional sesuai jumlah pasangan yang dijawab benar."
-    ];
-  } else if (jenisSoal === "essay") {
-    title = "Panduan: Essay / Uraian";
-    content = [
-      "Tipe soal terbuka yang tidak memiliki auto-grading (kunci jawaban pasti).",
-      "Setelah ujian selesai, guru harus melakukan koreksi manual melalui panel ujian.",
-      "Nilai dapat diberikan di antara 0 hingga poin maksimal yang Anda tentukan di bobot soal."
-    ];
+function QuestionOptionRow({
+  index,
+  option,
+  questionType,
+  minimumOptions,
+  optionsLength,
+  onTextChange,
+  onToggleCorrect,
+  onRemove,
+}: {
+  index: number;
+  option: OptionDraft;
+  questionType: QuestionType;
+  minimumOptions: number;
+  optionsLength: number;
+  onTextChange: (index: number, text: string) => void;
+  onToggleCorrect: (index: number) => void;
+  onRemove: (index: number) => void;
+}) {
+  const letter = String.fromCharCode(65 + index);
+  const canRemove = optionsLength > minimumOptions;
+
+  if (questionType === "benar_salah") {
+    return (
+      <label className="flex cursor-pointer items-center gap-3 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2">
+        <input
+          type="radio"
+          name="correct_option"
+          checked={Boolean(option.is_correct)}
+          onChange={() => onToggleCorrect(index)}
+          className="h-5 w-5 shrink-0 accent-[var(--color-primary)]"
+        />
+        <span
+          className={`w-full rounded-md px-3 py-2 text-sm font-semibold ${
+            option.is_correct
+              ? "bg-[var(--color-primary)]/10 text-[var(--color-primary-light)]"
+              : "text-[var(--color-text-muted)]"
+          }`}
+        >
+          {option.teks_pilihan}
+        </span>
+      </label>
+    );
+  }
+
+  if (questionType === "isian_singkat") {
+    return (
+      <div className="grid gap-2 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] p-2 sm:grid-cols-[44px_minmax(0,1fr)_40px]">
+        <div className="flex h-10 items-center justify-center rounded-md bg-emerald-500/10 text-sm font-bold text-emerald-300">
+          {index + 1}
+        </div>
+        <input
+          type="text"
+          required
+          value={option.teks_pilihan || ""}
+          onChange={(event) => onTextChange(index, event.target.value)}
+          placeholder={`Alternatif jawaban benar ${index + 1}`}
+          className="h-10 min-w-0 rounded-md border border-emerald-500/30 bg-emerald-500/10 px-3 text-sm text-[var(--color-text)] outline-none focus:border-emerald-300 focus:ring-1 focus:ring-emerald-300"
+        />
+        <button
+          type="button"
+          onClick={() => onRemove(index)}
+          disabled={!canRemove}
+          className="h-10 rounded-md border border-red-500/30 text-lg font-bold text-red-300 hover:bg-red-500/10 disabled:cursor-not-allowed disabled:opacity-30"
+          title="Hapus alternatif"
+        >
+          x
+        </button>
+      </div>
+    );
+  }
+
+  if (questionType === "menjodohkan") {
+    const [left = "", right = ""] = (option.teks_pilihan || "").split("|||");
+    return (
+      <div className="grid gap-2 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] p-2 lg:grid-cols-[44px_minmax(0,1fr)_minmax(0,1fr)_40px]">
+        <div className="flex h-10 items-center justify-center rounded-md bg-[var(--color-surface-light)] text-sm font-bold text-[var(--color-text-muted)]">
+          {index + 1}
+        </div>
+        <input
+          type="text"
+          required
+          value={left}
+          onChange={(event) => onTextChange(index, `${event.target.value}|||${right}`)}
+          placeholder={`Item kiri ${index + 1}`}
+          className="h-10 min-w-0 rounded-md border border-[var(--color-border)] bg-[var(--color-surface-light)] px-3 text-sm text-[var(--color-text)] outline-none focus:border-[var(--color-primary-light)] focus:ring-1 focus:ring-[var(--color-primary-light)]"
+        />
+        <input
+          type="text"
+          required
+          value={right}
+          onChange={(event) => onTextChange(index, `${left}|||${event.target.value}`)}
+          placeholder={`Pasangan kanan ${index + 1}`}
+          className="h-10 min-w-0 rounded-md border border-emerald-500/30 bg-emerald-500/10 px-3 text-sm text-[var(--color-text)] outline-none focus:border-emerald-300 focus:ring-1 focus:ring-emerald-300"
+        />
+        <button
+          type="button"
+          onClick={() => onRemove(index)}
+          disabled={!canRemove}
+          className="h-10 rounded-md border border-red-500/30 text-lg font-bold text-red-300 hover:bg-red-500/10 disabled:cursor-not-allowed disabled:opacity-30"
+          title="Hapus pasangan"
+        >
+          x
+        </button>
+      </div>
+    );
   }
 
   return (
-    <div className="sticky top-24 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface-light)] p-6 shadow-sm">
-      <div className="mb-4 flex items-center gap-3">
-        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-[var(--color-primary)]/10 text-[var(--color-primary-light)]">
-          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="h-6 w-6">
-            <path fillRule="evenodd" d="M18 10a8 8 0 1 1-16 0 8 8 0 0 1 16 0Zm-7-4a1 1 0 1 1-2 0 1 1 0 0 1 2 0ZM9 9a.75.75 0 0 0 0 1.5h.253a.25.25 0 0 1 .244.304l-.459 2.066A1.75 1.75 0 0 0 10.747 15H11a.75.75 0 0 0 0-1.5h-.253a.25.25 0 0 1-.244-.304l.459-2.066A1.75 1.75 0 0 0 9.253 9H9Z" clipRule="evenodd" />
-          </svg>
-        </div>
-        <h3 className="text-lg font-bold">{title}</h3>
+    <div className="grid gap-2 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] p-2 sm:grid-cols-[44px_34px_minmax(0,1fr)_40px]">
+      <div className="flex h-10 items-center justify-center rounded-md bg-[var(--color-surface-light)] text-sm font-bold text-[var(--color-text-muted)]">
+        {letter}
       </div>
-      <ul className="space-y-3 text-sm text-[var(--color-text-muted)]">
-        {content.map((c, i) => (
-          <li key={i} className="flex gap-3 items-start">
-            <span className="text-[var(--color-primary-light)] mt-0.5 shrink-0">
-              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="w-4 h-4">
-                <path fillRule="evenodd" d="M16.704 4.153a.75.75 0 0 1 .143 1.052l-8 10.5a.75.75 0 0 1-1.127.075l-4.5-4.5a.75.75 0 0 1 1.06-1.06l3.894 3.893 7.48-9.817a.75.75 0 0 1 1.05-.143Z" clipRule="evenodd" />
-              </svg>
-            </span>
-            <span className="leading-relaxed">{c}</span>
-          </li>
-        ))}
-      </ul>
-
-      <div className="mt-6 rounded-lg bg-[var(--color-surface)] p-4 text-xs leading-relaxed text-[var(--color-text-muted)] border border-[var(--color-border)]">
-        <strong className="text-[var(--color-text)]">💡 Tips Umum:</strong><br />
-        Beri bobot poin secara proporsional antar soal. Sistem akan otomatis mengakumulasi skor total siswa lalu memproyeksikannya menjadi skala persentase (0 - 100) setelah selesai.
-      </div>
+      <label className="flex h-10 items-center justify-center">
+        <input
+          type={questionType === "pilihan_ganda" ? "radio" : "checkbox"}
+          name={questionType === "pilihan_ganda" ? "correct_option" : `correct_option_${index}`}
+          checked={Boolean(option.is_correct)}
+          onChange={() => onToggleCorrect(index)}
+          className="h-5 w-5 cursor-pointer accent-[var(--color-primary)]"
+          title="Tandai sebagai jawaban benar"
+        />
+      </label>
+      <input
+        type="text"
+        required
+        value={option.teks_pilihan || ""}
+        onChange={(event) => onTextChange(index, event.target.value)}
+        placeholder={`Jawaban ${letter}`}
+        className={`h-10 min-w-0 rounded-md border px-3 text-sm outline-none transition focus:ring-1 ${
+          option.is_correct
+            ? "border-[var(--color-primary)] bg-[var(--color-primary)]/10 text-[var(--color-text)] focus:border-[var(--color-primary)] focus:ring-[var(--color-primary)]"
+            : "border-[var(--color-border)] bg-[var(--color-surface-light)] text-[var(--color-text)] focus:border-[var(--color-primary-light)] focus:ring-[var(--color-primary-light)]"
+        }`}
+      />
+      <button
+        type="button"
+        onClick={() => onRemove(index)}
+        disabled={!canRemove}
+        className="h-10 rounded-md border border-red-500/30 text-lg font-bold text-red-300 hover:bg-red-500/10 disabled:cursor-not-allowed disabled:opacity-30"
+        title="Hapus opsi"
+      >
+        x
+      </button>
     </div>
   );
 }

@@ -915,6 +915,16 @@ Acceptance visual:
 - Submit/batal tidak hilang di bawah halaman.
 - Sidebar panduan tetap membantu, tetapi tidak membuat form utama sempit berlebihan.
 
+Status eksekusi:
+
+- Selesai pada 02 Jun 2026.
+- `QuestionForm` diubah menjadi workspace 2 kolom: form utama di kiri dan panel ringkasan sticky di kanan.
+- Halaman create/edit soal admin dan teacher sudah memakai `DashboardLayout`, auth guard, dan `ExamNav`.
+- Jenis soal sudah berbentuk grid picker, opsi jawaban lebih ringkas, upload gambar dibuat compact, dan action simpan/batal selalu mudah dijangkau.
+- Pengaturan rangkaian soal serta ekstensi per soal dipindah ke advanced collapsible.
+- Preview cepat, ringkasan tipe/bobot/opsi/ekstensi, dan validation hints per tipe soal sudah tersedia.
+- Detail eksekusi dicatat di `docs/exam_authoring_ui_phase_c.md`.
+
 ### Phase D - Shared Refactor dan Konsistensi
 
 Tasks:
