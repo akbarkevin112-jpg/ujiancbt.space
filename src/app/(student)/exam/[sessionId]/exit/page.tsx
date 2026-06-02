@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { createServiceClient } from "@/lib/supabase/server";
 import FloatingThemeToggle from "@/components/ui/floating-theme-toggle";
+import SebEmergencyExit from "@/components/student/SebEmergencyExit";
 
 export const metadata: Metadata = {
   title: "Ujian Selesai",
@@ -40,6 +41,7 @@ export default async function ExamFinishPage({
   return (
     <main className="flex min-h-screen items-center justify-center bg-[var(--color-background)] p-4">
       <FloatingThemeToggle />
+      <SebEmergencyExit sessionId={sessionId} />
       <div className="w-full max-w-md overflow-hidden rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface-light)] text-center shadow-2xl">
         <div className="bg-emerald-600 p-8 text-white">
           <svg

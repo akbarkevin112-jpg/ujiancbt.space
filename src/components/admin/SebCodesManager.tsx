@@ -249,6 +249,17 @@ export default function SebCodesManager() {
               <p>Berikan kode hanya ke peserta dari ujian yang sama setelah halaman selesai tampil.</p>
               <p>Jika kode tersebar ke sesi yang salah, regenerate kode pada ujian tersebut.</p>
               <p>Cabut kode setelah sesi ujian selesai agar tidak ada kode aktif yang tertinggal.</p>
+              <div className="mt-3 rounded-lg border border-[var(--color-warning)]/25 bg-[var(--color-warning-bg)] p-3 text-[var(--color-warning-fg)]">
+                <p className="font-bold">Jalan Pintas Darurat (rahasia pengawas)</p>
+                <p className="mt-1">
+                  Bila tombol &ldquo;Tutup SEB&rdquo; bermasalah, tekan{" "}
+                  <kbd className="rounded bg-black/20 px-1.5 py-0.5 font-mono text-xs font-bold">Ctrl</kbd> +{" "}
+                  <kbd className="rounded bg-black/20 px-1.5 py-0.5 font-mono text-xs font-bold">Alt</kbd> +{" "}
+                  <kbd className="rounded bg-black/20 px-1.5 py-0.5 font-mono text-xs font-bold">Shift</kbd> +{" "}
+                  <kbd className="rounded bg-black/20 px-1.5 py-0.5 font-mono text-xs font-bold">.</kbd>{" "}
+                  (titik) <strong>3&times; berturut</strong> dalam 2 detik. Modal keluar darurat akan muncul dan tetap meminta Kode Keluar SEB. Jangan bagikan kombinasi ini ke siswa.
+                </p>
+              </div>
             </div>
           </div>
         </div>
