@@ -145,7 +145,7 @@ export default function UnifiedImporter({ examId, basePath }: UnifiedImporterPro
               <ImportMetric label="Baris" value={previewData.length} tone="neutral" />
               <ImportMetric label="Valid" value={validRows} tone="success" />
               <ImportMetric label="Error" value={validationSummary.errors} tone="danger" />
-              <ImportMetric label="Bobot" value={Math.round(totalBobot * 100) / 100} tone="warning" />
+              <ImportMetric label="Bobot" value={Math.round(totalBobot * 100) / 100} tone="neutral" />
             </div>
           </div>
 
