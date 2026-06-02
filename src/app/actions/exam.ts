@@ -97,7 +97,8 @@ export async function cloneBankSoal(bankExamId: string): Promise<ActionResponse>
     waktu_selesai: endTime.toISOString(),
     durasi_minimal_tombol_selesai: 0,
     proctor_pin: '123456',
-    created_by: session.user.id
+    created_by: session.user.id,
+    institution_id: session.profile.institution_id,
   }).select().single();
 
   if (newExamErr) return { error: "Gagal membuat ujian baru" };
@@ -191,11 +192,16 @@ export async function createExam(
     return { error: firstError };
   }
 
+  if (!session.profile.institution_id) {
+    return { error: "Akun belum terhubung ke sekolah. Hubungi admin." };
+  }
+
   const supabase = await createClient();
   const { error } = await supabase.from("exams").insert({
     ...parsed.data,
     token: rawData.token,
     created_by: session.user.id,
+    institution_id: session.profile.institution_id,
   });
 
   if (error) {

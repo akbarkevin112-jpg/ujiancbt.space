@@ -166,6 +166,15 @@ export async function registerTeacherAction(
 
   const userId = createdUser.user.id;
 
+  // F1 (multi-tenant): semua registrasi baru default ke institusi SRMA 14.
+  // F2 (self-serve signup) akan menggantikan ini dengan pemilihan/pembuatan
+  // institusi sendiri saat daftar.
+  const { data: defaultInstitution } = await serviceClient
+    .from("institutions")
+    .select("id")
+    .eq("slug", "srma14")
+    .single();
+
   const { error: profileError } = await serviceClient.from("profiles").insert({
     id: userId,
     role: "teacher",
@@ -173,6 +182,7 @@ export async function registerTeacherAction(
     full_name: parsed.data.full_name,
     phone: parsed.data.phone,
     institution: parsed.data.institution,
+    institution_id: defaultInstitution?.id ?? null,
     subject: parsed.data.subject,
   });
 

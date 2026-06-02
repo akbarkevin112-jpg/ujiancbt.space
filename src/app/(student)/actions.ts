@@ -50,7 +50,7 @@ export async function studentLoginAction(
   // 1. Cari ujian berdasarkan token
   const { data: exam, error: examError } = await supabase
     .from("exams")
-    .select("id, waktu_mulai, waktu_selesai")
+    .select("id, waktu_mulai, waktu_selesai, institution_id")
     .eq("token", token)
     .single();
 
@@ -100,6 +100,7 @@ export async function studentLoginAction(
         nama,
         kelas,
         status: "login",
+        institution_id: exam.institution_id,
       })
       .select("id")
       .single();

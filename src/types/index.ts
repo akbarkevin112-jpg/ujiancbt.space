@@ -3,7 +3,15 @@
 
 // === ENUMS ===
 
-export type UserRole = "admin" | "teacher";
+export type UserRole = "admin" | "teacher" | "super_admin";
+
+export type InstitutionStatus =
+  | "trial"
+  | "active"
+  | "past_due"
+  | "suspended"
+  | "canceled"
+  | "founding_free";
 
 export type ProfileStatus = "pending" | "active" | "rejected" | "suspended";
 
@@ -28,13 +36,28 @@ export type QuestionType = "pilihan_ganda" | "ganda_kompleks" | "essay" | "benar
 
 // === ENTITAS DATABASE ===
 
+/** Sekolah / tenant pada arsitektur multi-tenant SaaS. */
+export interface Institution {
+  id: string;
+  nama: string;
+  slug: string | null;
+  logo_url: string | null;
+  status: InstitutionStatus;
+  founding: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
 export interface Profile {
   id: string;
   role: UserRole;
   status: ProfileStatus;
   full_name: string;
   phone: string | null;
+  /** Free-text dari registrasi guru (nama sekolah ketikan). Berbeda dari institution_id. */
   institution: string | null;
+  /** FK ke institutions — tenant pemilik profil ini (multi-tenant). */
+  institution_id: string | null;
   subject: string | null;
   approved_by: string | null;
   approved_at: string | null;
@@ -47,6 +70,7 @@ export interface Profile {
 export interface Exam {
   id: string;
   created_by: string | null;
+  institution_id?: string | null;
   mapel: string;
   token: string;
   tipe_ujian: ExamType;
