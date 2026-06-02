@@ -6,6 +6,8 @@ interface CardProps {
   children: React.ReactNode;
   className?: string;
   padding?: "none" | "sm" | "md" | "lg";
+  /** Adds a subtle lift on hover (use for clickable cards) */
+  hover?: boolean;
 }
 
 const paddings = {
@@ -15,11 +17,13 @@ const paddings = {
   lg: "p-8",
 };
 
-export function Card({ children, className, padding = "md" }: CardProps) {
+export function Card({ children, className, padding = "md", hover = false }: CardProps) {
   return (
     <div
       className={clsx(
-        "rounded-[var(--radius-xl)] border border-[var(--color-border)] bg-[var(--color-surface-light)]",
+        "rounded-[var(--radius-xl)] border border-[var(--color-border)] bg-[var(--color-surface-light)] shadow-token-sm",
+        hover &&
+          "transition-all duration-150 hover:-translate-y-0.5 hover:border-[var(--color-accent-light)]/50 hover:shadow-token-md",
         paddings[padding],
         className
       )}
@@ -41,27 +45,27 @@ interface StatCardProps {
 export function StatCard({ label, value, icon, trend, className }: StatCardProps) {
   const trendColor =
     trend === "up"
-      ? "text-emerald-400"
+      ? "text-[var(--color-success-fg)]"
       : trend === "down"
-        ? "text-red-400"
+        ? "text-[var(--color-danger-fg)]"
         : "text-[var(--color-text)]";
 
   return (
     <div
       className={clsx(
-        "rounded-[var(--radius-xl)] border border-[var(--color-border)] bg-[var(--color-surface-light)] p-4",
+        "rounded-[var(--radius-xl)] border border-[var(--color-border)] bg-[var(--color-surface-light)] p-4 shadow-token-sm transition-all duration-150 hover:-translate-y-0.5 hover:shadow-token-md",
         className
       )}
     >
-      <div className="flex items-start justify-between">
-        <div>
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
           <p className="text-xs font-medium uppercase tracking-wider text-[var(--color-text-muted)]">
             {label}
           </p>
-          <p className={clsx("mt-1.5 text-2xl font-bold", trendColor)}>{value}</p>
+          <p className={clsx("mt-1.5 font-display text-2xl font-bold", trendColor)}>{value}</p>
         </div>
         {icon && (
-          <div className="rounded-[var(--radius-lg)] bg-[var(--color-surface)] p-2.5 text-[var(--color-text-muted)]">
+          <div className="rounded-[var(--radius-lg)] bg-[var(--color-accent-bg)] p-2.5 text-[var(--color-accent-fg)]">
             {icon}
           </div>
         )}

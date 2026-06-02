@@ -26,7 +26,7 @@ export default async function AdminGradePage({
   if (result.error || !result.data) {
     return (
       <main className="flex flex-1 flex-col p-6">
-        <div className="rounded-xl border border-red-500/30 bg-red-500/10 px-6 py-4 text-sm text-red-400">
+        <div className="rounded-xl border border-[var(--color-danger)]/30 bg-[var(--color-danger-bg)] px-6 py-4 text-sm text-[var(--color-danger-fg)]">
           Gagal memuat data hasil ujian.
         </div>
       </main>

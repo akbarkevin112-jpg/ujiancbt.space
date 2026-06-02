@@ -3,6 +3,9 @@
 import { useActionState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { loginAction, type AuthActionResult } from "@/app/(auth)/actions";
+import { FormField, Input } from "@/components/ui/form-field";
+import Button from "@/components/ui/button";
+import { Alert } from "@/components/ui/error-state";
 
 const initialState: AuthActionResult = {};
 
@@ -20,63 +23,36 @@ export default function LoginForm() {
   }, [state.redirectUrl, router]);
 
   return (
-    <form action={formAction} className="w-full max-w-sm space-y-5">
-      {/* Error Message */}
-      {state.error && (
-        <div className="rounded-lg border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-400">
-          {state.error}
-        </div>
-      )}
+    <form action={formAction} className="w-full space-y-5">
+      {state.error && <Alert variant="error">{state.error}</Alert>}
 
-      {/* Email */}
-      <div className="space-y-2">
-        <label
-          htmlFor="email"
-          className="block text-sm font-medium text-[var(--color-text-muted)]"
-        >
-          Email
-        </label>
-        <input
+      <FormField label="Email" id="email" required>
+        <Input
           id="email"
           name="email"
           type="email"
           required
           autoComplete="email"
           placeholder="admin@srma14.sch.id"
-          className="w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-surface-light)] px-4 py-2.5 text-sm text-[var(--color-text)] placeholder-[var(--color-text-muted)]/50 outline-none transition-colors focus:border-[var(--color-primary-light)] focus:ring-1 focus:ring-[var(--color-primary-light)]"
           suppressHydrationWarning
         />
-      </div>
+      </FormField>
 
-      {/* Password */}
-      <div className="space-y-2">
-        <label
-          htmlFor="password"
-          className="block text-sm font-medium text-[var(--color-text-muted)]"
-        >
-          Password
-        </label>
-        <input
+      <FormField label="Password" id="password" required>
+        <Input
           id="password"
           name="password"
           type="password"
           required
           autoComplete="current-password"
           placeholder="••••••••"
-          className="w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-surface-light)] px-4 py-2.5 text-sm text-[var(--color-text)] placeholder-[var(--color-text-muted)]/50 outline-none transition-colors focus:border-[var(--color-primary-light)] focus:ring-1 focus:ring-[var(--color-primary-light)]"
           suppressHydrationWarning
         />
-      </div>
+      </FormField>
 
-      {/* Submit */}
-      <button
-        type="submit"
-        disabled={isPending}
-        className="w-full rounded-lg bg-[var(--color-primary)] px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[var(--color-primary-light)] disabled:cursor-not-allowed disabled:opacity-50"
-        suppressHydrationWarning
-      >
+      <Button type="submit" className="w-full" loading={isPending} suppressHydrationWarning>
         {isPending ? "Memproses..." : "Masuk"}
-      </button>
+      </Button>
     </form>
   );
 }

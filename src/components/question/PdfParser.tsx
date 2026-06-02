@@ -51,7 +51,7 @@ export default function PdfParser({ examId, onParsed, onError }: PdfParserProps)
           <p className="text-sm text-[var(--color-text-muted)]">
             Unggah file PDF teks yang berisi data soal. PDF hasil pemindaian/scan foto kertas tidak didukung.
           </p>
-          <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-amber-500 font-medium">
+          <div className="rounded-lg border border-[var(--color-warning)]/30 bg-[var(--color-warning-bg)] p-3 text-sm text-[var(--color-warning-fg)] font-medium">
             PDF masih eksperimental dan paling rawan gagal dibaca rapi. Untuk hasil terbaik gunakan Word atau CSV.
           </div>
         </div>
@@ -82,13 +82,13 @@ export default function PdfParser({ examId, onParsed, onError }: PdfParserProps)
           disabled={isProcessing}
           className="mt-4 block w-full max-w-xs text-sm text-[var(--color-text-muted)]
             file:mr-4 file:rounded-full file:border-0
-            file:bg-red-500/10 file:px-4
+            file:bg-[var(--color-danger-bg)] file:px-4
             file:py-2 file:text-sm file:font-semibold
-            file:text-red-500
-            hover:file:bg-red-500/20 disabled:opacity-50"
+            file:text-[var(--color-danger-fg)]
+            hover:file:bg-[var(--color-danger-bg)] disabled:opacity-50"
         />
         {isProcessing && (
-          <p className="mt-3 text-xs font-semibold text-red-400 animate-pulse">
+          <p className="mt-3 text-xs font-semibold text-[var(--color-danger-fg)] animate-pulse">
             Sedang membaca dokumen PDF...
           </p>
         )}

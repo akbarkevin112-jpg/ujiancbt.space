@@ -56,9 +56,9 @@ function SebQuitContent() {
     <div className="flex min-h-screen items-center justify-center bg-[#0a0a0a] p-4 text-white">
       <div className="w-full max-w-md rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] p-8 shadow-2xl">
         <div className="mb-8 text-center">
-          <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-red-500/10">
+          <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-[var(--color-danger-bg)]">
             <svg
-              className="h-8 w-8 text-red-500"
+              className="h-8 w-8 text-[var(--color-danger-fg)]"
               fill="none"
               viewBox="0 0 24 24"
               stroke="currentColor"
@@ -86,17 +86,17 @@ function SebQuitContent() {
               type="text"
               value={code}
               onChange={(e) => setCode(e.target.value.toUpperCase().replace(/\s+/g, ""))}
-              className="w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-surface-light)] px-4 py-3 text-center text-xl font-bold tracking-widest text-white outline-none transition-colors focus:border-blue-500 focus:ring-1 focus:ring-blue-500"
+              className="w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-surface-light)] px-4 py-3 text-center text-xl font-bold tracking-widest text-white outline-none transition-colors focus:border-[var(--color-info)]/40 focus:ring-1 focus:ring-[var(--color-info)]"
               placeholder="XXXXXXXX"
               maxLength={12}
               disabled={isLoading || !sessionId}
             />
             {!sessionId && (
-              <p className="mt-2 text-sm text-amber-300">
+              <p className="mt-2 text-sm text-[var(--color-warning-fg)]">
                 Link keluar belum membawa sesi ujian. Buka dari tombol Tutup SEB Sekarang di halaman selesai.
               </p>
             )}
-            {error && <p className="mt-2 text-sm text-red-400">{error}</p>}
+            {error && <p className="mt-2 text-sm text-[var(--color-danger-fg)]">{error}</p>}
           </div>
 
           <Button

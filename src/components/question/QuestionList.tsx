@@ -6,6 +6,8 @@ import { autoDistributeScores, deleteQuestion } from "@/app/actions/question";
 import Badge from "@/components/ui/badge";
 import Button from "@/components/ui/button";
 import EmptyState from "@/components/ui/empty-state";
+import ConfirmDialog from "@/components/ui/confirm-dialog";
+import { useToast } from "@/components/ui/toast";
 import type { Exam, FullExamQuestion, QuestionType } from "@/types";
 
 interface QuestionListProps {
@@ -43,23 +45,27 @@ function stripText(value: string) {
     .trim();
 }
 
+const TONE_SUCCESS = "border-[var(--color-success)]/30 bg-[var(--color-success-bg)] text-[var(--color-success-fg)]";
+const TONE_WARNING = "border-[var(--color-warning)]/30 bg-[var(--color-warning-bg)] text-[var(--color-warning-fg)]";
+const TONE_DANGER = "border-[var(--color-danger)]/30 bg-[var(--color-danger-bg)] text-[var(--color-danger-fg)]";
+
 function getScoreTone(totalBobot: number) {
-  if (totalBobot === 100) return "border-emerald-500/30 bg-emerald-500/10 text-emerald-300";
-  if (totalBobot < 100) return "border-amber-500/30 bg-amber-500/10 text-amber-300";
-  return "border-red-500/30 bg-red-500/10 text-red-300";
+  if (totalBobot === 100) return TONE_SUCCESS;
+  if (totalBobot < 100) return TONE_WARNING;
+  return TONE_DANGER;
 }
 
 function getKeyStatus(question: FullExamQuestion) {
   if (question.jenis_soal === "essay") {
-    return { label: "Manual", tone: "border-amber-500/30 bg-amber-500/10 text-amber-300" };
+    return { label: "Manual", tone: TONE_WARNING };
   }
 
   const correctCount = question.options?.filter((option) => option.is_correct).length ?? 0;
   if (correctCount > 0) {
-    return { label: `${correctCount} kunci`, tone: "border-emerald-500/30 bg-emerald-500/10 text-emerald-300" };
+    return { label: `${correctCount} kunci`, tone: TONE_SUCCESS };
   }
 
-  return { label: "Belum ada kunci", tone: "border-red-500/30 bg-red-500/10 text-red-300" };
+  return { label: "Belum ada kunci", tone: TONE_DANGER };
 }
 
 function countByType(questions: FullExamQuestion[], type: QuestionType) {
@@ -67,10 +73,13 @@ function countByType(questions: FullExamQuestion[], type: QuestionType) {
 }
 
 export default function QuestionList({ questions, exam, basePath }: QuestionListProps) {
+  const toast = useToast();
   const [isProcessing, setIsProcessing] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const [activeType, setActiveType] = useState<QuestionFilter>("all");
   const [expandedQuestionId, setExpandedQuestionId] = useState<string | null>(null);
+  const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
+  const [confirmAutoDist, setConfirmAutoDist] = useState(false);
 
   const totalBobot = questions.reduce((sum, question) => sum + question.bobot, 0);
   const manualCount = countByType(questions, "essay");
@@ -96,21 +105,31 @@ export default function QuestionList({ questions, exam, basePath }: QuestionList
     });
   }, [activeType, query, questions]);
 
-  async function handleDelete(id: string) {
-    if (!window.confirm("Apakah Anda yakin ingin menghapus soal ini?")) return;
+  async function confirmDeleteQuestion() {
+    if (!pendingDeleteId) return;
+    const id = pendingDeleteId;
     setIsProcessing(`del-${id}`);
-    await deleteQuestion(id, exam.id);
-    setIsProcessing(null);
+    try {
+      await deleteQuestion(id, exam.id);
+      toast.success("Soal berhasil dihapus.");
+    } catch {
+      toast.error("Gagal menghapus soal.");
+    } finally {
+      setIsProcessing(null);
+      setPendingDeleteId(null);
+    }
   }
 
-  async function handleAutoDistribute() {
-    if (!window.confirm("Bobot semua soal akan diubah agar total menjadi 100. Lanjutkan?")) return;
+  async function runAutoDistribute() {
     setIsProcessing("auto-dist");
     const result = await autoDistributeScores(exam.id);
     if (result?.error) {
-      alert(result.error);
+      toast.error(result.error);
+    } else {
+      toast.success("Bobot soal didistribusikan ulang menjadi total 100.");
     }
     setIsProcessing(null);
+    setConfirmAutoDist(false);
   }
 
   return (
@@ -149,7 +168,7 @@ export default function QuestionList({ questions, exam, basePath }: QuestionList
             <Button
               type="button"
               variant="secondary"
-              onClick={handleAutoDistribute}
+              onClick={() => setConfirmAutoDist(true)}
               disabled={isProcessing === "auto-dist" || questions.length === 0}
               loading={isProcessing === "auto-dist"}
             >
@@ -229,7 +248,7 @@ export default function QuestionList({ questions, exam, basePath }: QuestionList
                         {keyStatus.label}
                       </span>
                       {question.terikat_sebelumnya && (
-                        <span className="rounded-full border border-blue-500/30 bg-blue-500/10 px-2.5 py-1 text-xs font-semibold text-blue-300">
+                        <span className="rounded-full border border-[var(--color-info)]/30 bg-[var(--color-info-bg)] px-2.5 py-1 text-xs font-semibold text-[var(--color-info-fg)]">
                           Terikat
                         </span>
                       )}
@@ -267,9 +286,9 @@ export default function QuestionList({ questions, exam, basePath }: QuestionList
                     </Link>
                     <button
                       type="button"
-                      onClick={() => handleDelete(question.id)}
+                      onClick={() => setPendingDeleteId(question.id)}
                       disabled={isProcessing === `del-${question.id}`}
-                      className="rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs font-semibold text-red-400 transition-colors hover:bg-red-500/15 disabled:cursor-not-allowed disabled:opacity-50"
+                      className="rounded-lg border border-[var(--color-danger)]/30 bg-[var(--color-danger-bg)] px-3 py-2 text-xs font-semibold text-[var(--color-danger-fg)] transition-colors hover:opacity-80 disabled:cursor-not-allowed disabled:opacity-50"
                     >
                       {isProcessing === `del-${question.id}` ? "Menghapus..." : "Hapus"}
                     </button>
@@ -285,7 +304,7 @@ export default function QuestionList({ questions, exam, basePath }: QuestionList
                           key={option.id || optionIndex}
                           className={`flex items-start gap-3 rounded-lg border p-3 text-sm ${
                             option.is_correct
-                              ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-300"
+                              ? TONE_SUCCESS
                               : "border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-text-muted)]"
                           }`}
                         >
@@ -302,6 +321,28 @@ export default function QuestionList({ questions, exam, basePath }: QuestionList
           })}
         </section>
       )}
+
+      <ConfirmDialog
+        open={pendingDeleteId !== null}
+        title="Hapus soal ini?"
+        description="Soal beserta seluruh opsi jawabannya akan dihapus permanen."
+        confirmLabel="Ya, Hapus"
+        tone="danger"
+        loading={isProcessing?.startsWith("del-") ?? false}
+        onConfirm={confirmDeleteQuestion}
+        onCancel={() => setPendingDeleteId(null)}
+      />
+
+      <ConfirmDialog
+        open={confirmAutoDist}
+        title="Distribusikan ulang bobot?"
+        description="Bobot semua soal akan diubah agar totalnya menjadi 100 poin secara merata."
+        confirmLabel="Ya, Lanjutkan"
+        tone="primary"
+        loading={isProcessing === "auto-dist"}
+        onConfirm={runAutoDistribute}
+        onCancel={() => setConfirmAutoDist(false)}
+      />
     </div>
   );
 }

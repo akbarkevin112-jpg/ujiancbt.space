@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Card, StatCard } from "@/components/ui/card";
 import Button from "@/components/ui/button";
 import EmptyState from "@/components/ui/empty-state";
+import PageHeader from "@/components/ui/page-header";
 import { formatDateTime } from "@/lib/utils";
 import type { DashboardSummary } from "@/app/actions/dashboard";
 
@@ -16,8 +17,8 @@ function Icon({ children }: { children: React.ReactNode }) {
 }
 
 function statusClass(status: string) {
-  if (status === "Aktif") return "border-emerald-500/25 bg-emerald-500/10 text-emerald-300";
-  if (status === "Belum mulai") return "border-blue-500/25 bg-blue-500/10 text-blue-300";
+  if (status === "Aktif") return "border-[var(--color-success)]/25 bg-[var(--color-success-bg)] text-[var(--color-success-fg)]";
+  if (status === "Belum mulai") return "border-[var(--color-info)]/25 bg-[var(--color-info-bg)] text-[var(--color-info-fg)]";
   return "border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-text-muted)]";
 }
 
@@ -68,26 +69,26 @@ export default function OperationalDashboard({
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-        <div>
-          <p className="text-xs font-semibold uppercase tracking-wider text-[var(--color-primary-light)]">
-            Dashboard {label}
-          </p>
-          <h1 className="mt-1 text-2xl font-bold">Operasional Ujian</h1>
-          <p className="mt-1 text-sm text-[var(--color-text-muted)]">
-            Selamat datang, {userName}. Pantau kondisi ujian dan buka aksi utama dari satu tempat.
-          </p>
-        </div>
-
-        <div className="flex flex-wrap gap-2">
-          <Link href={`${basePath}/exams/create`}>
-            <Button size="sm">Buat Ujian</Button>
-          </Link>
-          <Link href={`${basePath}/exams`}>
-            <Button variant="secondary" size="sm">Daftar Ujian</Button>
-          </Link>
-        </div>
-      </div>
+      <PageHeader
+        eyebrow={`Dashboard ${label}`}
+        title="Operasional Ujian"
+        description={`Selamat datang, ${userName}. Pantau kondisi ujian dan buka aksi utama dari satu tempat.`}
+        icon={
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="h-6 w-6">
+            <path fillRule="evenodd" d="M9.293 2.293a1 1 0 0 1 1.414 0l7 7A1 1 0 0 1 17 11h-1v6a1 1 0 0 1-1 1h-2a1 1 0 0 1-1-1v-3a1 1 0 0 0-1-1H9a1 1 0 0 0-1 1v3a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-6H3a1 1 0 0 1-.707-1.707l7-7Z" clipRule="evenodd" />
+          </svg>
+        }
+        actions={
+          <>
+            <Link href={`${basePath}/exams/create`}>
+              <Button size="sm">Buat Ujian</Button>
+            </Link>
+            <Link href={`${basePath}/exams`}>
+              <Button variant="secondary" size="sm">Daftar Ujian</Button>
+            </Link>
+          </>
+        }
+      />
 
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard
@@ -171,9 +172,9 @@ export default function OperationalDashboard({
               <Link
                 key={item.href}
                 href={item.href}
-                className="rounded-[var(--radius-xl)] border border-[var(--color-border)] bg-[var(--color-surface-light)] p-4 transition-colors hover:border-[var(--color-primary-light)]/60 hover:bg-[var(--color-surface-hover)]"
+                className="group rounded-[var(--radius-xl)] border border-[var(--color-border)] bg-[var(--color-surface-light)] p-4 shadow-token-sm transition-all duration-150 hover:-translate-y-0.5 hover:border-[var(--color-accent-light)]/50 hover:shadow-token-md"
               >
-                <p className="text-sm font-bold">{item.label}</p>
+                <p className="text-sm font-bold transition-colors group-hover:text-[var(--color-accent-fg)]">{item.label}</p>
                 <p className="mt-1 text-xs leading-relaxed text-[var(--color-text-muted)]">{item.description}</p>
               </Link>
             ))}

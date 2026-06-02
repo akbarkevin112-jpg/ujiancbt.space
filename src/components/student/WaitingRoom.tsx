@@ -66,18 +66,18 @@ export default function WaitingRoom({
   return (
     <div className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-[var(--color-background)] p-4 sm:p-8">
       <div className="w-full max-w-2xl text-center">
-        {/* Lottie or Icon placeholder */}
-        <div className="mx-auto mb-8 flex h-24 w-24 items-center justify-center rounded-full bg-[var(--color-primary)]/10 text-[var(--color-primary)]">
+        {/* Icon */}
+        <div className="mx-auto mb-8 flex h-24 w-24 items-center justify-center rounded-full bg-gradient-brand-soft text-[var(--color-accent-fg)]">
           <svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="h-12 w-12 animate-pulse"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
         </div>
-        
+
         <h1 className="mb-2 text-3xl font-bold md:text-5xl">Ruang Tunggu Ujian</h1>
         <p className="text-lg text-[var(--color-text-muted)] md:text-xl">
           Halo <span className="font-semibold text-[var(--color-text)]">{studentName}</span>, ujian Anda akan segera dimulai.
         </p>
 
-        <div className="my-10 flex flex-col items-center justify-center rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] p-8 shadow-xl">
-          <div className="mb-6 flex items-center gap-3 text-lg font-medium text-[var(--color-primary)]">
+        <div className="my-10 flex flex-col items-center justify-center rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] p-8 shadow-token-lg">
+          <div className="mb-6 flex items-center gap-3 text-lg font-medium text-[var(--color-accent-fg)]">
             <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="h-6 w-6"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
             <span>Mata Pelajaran: {mapel}</span>
           </div>
@@ -103,7 +103,7 @@ export default function WaitingRoom({
           </div>
         </div>
 
-        <div className="mx-auto flex max-w-lg items-start gap-3 rounded-xl border border-amber-500/20 bg-amber-500/10 p-4 text-left text-sm text-amber-600 dark:text-amber-400">
+        <div className="mx-auto flex max-w-lg items-start gap-3 rounded-xl border border-[var(--color-warning)]/20 bg-[var(--color-warning-bg)] p-4 text-left text-sm text-[var(--color-warning-fg)]">
           <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="mt-0.5 h-5 w-5 flex-shrink-0"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
           <p>
             <strong>Mohon perhatian:</strong> Jangan menutup atau me-refresh (*reload*) halaman ini.

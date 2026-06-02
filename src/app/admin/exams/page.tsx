@@ -4,6 +4,7 @@ import { getActiveUser } from "@/lib/auth";
 import { getExams } from "@/app/actions/exam";
 import DashboardLayout from "@/components/layout/dashboard-layout";
 import ExamList from "@/components/exam/ExamList";
+import PageHeader from "@/components/ui/page-header";
 
 export const metadata: Metadata = {
   title: "Daftar Ujian - Admin",
@@ -19,10 +20,16 @@ export default async function AdminExamsPage() {
   return (
     <DashboardLayout role="admin" userName={session.profile.full_name}>
       <div className="mb-6">
-        <h1 className="text-2xl font-bold">Manajemen Ujian</h1>
-        <p className="mt-1 text-sm text-[var(--color-text-muted)]">
-          Kelola semua data ujian di portal ini.
-        </p>
+        <PageHeader
+          eyebrow="Manajemen"
+          title="Manajemen Ujian"
+          description="Kelola semua data ujian di portal ini."
+          icon={
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="h-6 w-6">
+              <path fillRule="evenodd" d="M3 3.5A1.5 1.5 0 0 1 4.5 2h6.879a1.5 1.5 0 0 1 1.06.44l4.122 4.12A1.5 1.5 0 0 1 17 7.622V16.5a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 3 16.5v-13Z" clipRule="evenodd" />
+            </svg>
+          }
+        />
       </div>
 
       <ExamList exams={exams} basePath="/admin/exams" />

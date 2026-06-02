@@ -37,7 +37,7 @@ export default function GradingList({ examId, results }: GradingListProps) {
                 <td className="px-4 py-3 font-medium">{row.nama}</td>
                 <td className="px-4 py-3 text-[var(--color-text-muted)]">{row.kelas}</td>
                 <td className="px-4 py-3">
-                  <span className="inline-flex rounded-full bg-amber-500/10 px-2 py-0.5 text-xs font-semibold text-amber-400">
+                  <span className="inline-flex rounded-full bg-[var(--color-warning-bg)] px-2 py-0.5 text-xs font-semibold text-[var(--color-warning-fg)]">
                     Menunggu Koreksi
                   </span>
                 </td>

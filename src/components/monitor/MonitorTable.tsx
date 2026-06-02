@@ -35,26 +35,26 @@ const STATUS_CONFIG: Record<
   },
   in_progress: {
     label: "Mengerjakan",
-    bg: "bg-blue-500/15",
-    text: "text-blue-400",
+    bg: "bg-[var(--color-info-bg)]",
+    text: "text-[var(--color-info-fg)]",
     dot: "bg-blue-400",
   },
   submitted: {
     label: "Dikumpulkan",
-    bg: "bg-emerald-500/15",
-    text: "text-emerald-400",
+    bg: "bg-[var(--color-success-bg)]",
+    text: "text-[var(--color-success-fg)]",
     dot: "bg-emerald-400",
   },
   time_expired: {
     label: "Waktu Habis",
-    bg: "bg-amber-500/15",
-    text: "text-amber-400",
+    bg: "bg-[var(--color-warning-bg)]",
+    text: "text-[var(--color-warning-fg)]",
     dot: "bg-amber-400",
   },
   exit_verified: {
     label: "Keluar",
-    bg: "bg-purple-500/15",
-    text: "text-purple-400",
+    bg: "bg-[var(--color-accent-bg)]",
+    text: "text-[var(--color-accent-fg)]",
     dot: "bg-purple-400",
   },
 };
@@ -361,9 +361,9 @@ export default function MonitorTable({
         </div>
         {sebQuitCode && !sebCodeExpired ? (
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-            <div className="rounded-lg border border-emerald-500/25 bg-emerald-500/10 px-4 py-2">
-              <p className="text-[10px] font-bold uppercase text-emerald-500/80">Aktif</p>
-              <p className="font-mono text-xl font-black tracking-widest text-emerald-400">
+            <div className="rounded-lg border border-[var(--color-success)]/25 bg-[var(--color-success-bg)] px-4 py-2">
+              <p className="text-[10px] font-bold uppercase text-[var(--color-success-fg)]">Aktif</p>
+              <p className="font-mono text-xl font-black tracking-widest text-[var(--color-success-fg)]">
                 {sebQuitCode.code}
               </p>
             </div>
@@ -378,7 +378,7 @@ export default function MonitorTable({
           </div>
         ) : (
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-            <span className="rounded-lg border border-amber-500/25 bg-amber-500/10 px-3 py-2 text-sm font-semibold text-amber-400">
+            <span className="rounded-lg border border-[var(--color-warning)]/25 bg-[var(--color-warning-bg)] px-3 py-2 text-sm font-semibold text-[var(--color-warning-fg)]">
               {sebCodeExpired ? "Kode kedaluwarsa" : "Belum ada kode aktif"}
             </span>
             <a
@@ -433,10 +433,10 @@ export default function MonitorTable({
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
         <StatCard label="Total Siswa" value={stats.total} color="text-[var(--color-text)]" />
         <StatCard label="Login" value={stats.login} color="text-slate-400" />
-        <StatCard label="Mengerjakan" value={stats.in_progress} color="text-blue-400" />
-        <StatCard label="Dikumpulkan" value={stats.submitted} color="text-emerald-400" />
-        <StatCard label="Waktu Habis" value={stats.time_expired} color="text-amber-400" />
-        <StatCard label="Keluar" value={stats.exit_verified} color="text-purple-400" />
+        <StatCard label="Mengerjakan" value={stats.in_progress} color="text-[var(--color-info-fg)]" />
+        <StatCard label="Dikumpulkan" value={stats.submitted} color="text-[var(--color-success-fg)]" />
+        <StatCard label="Waktu Habis" value={stats.time_expired} color="text-[var(--color-warning-fg)]" />
+        <StatCard label="Keluar" value={stats.exit_verified} color="text-[var(--color-accent-fg)]" />
       </div>
 
       {/* Live Ranking Board */}
@@ -535,9 +535,9 @@ export default function MonitorTable({
                     key={s.id}
                     className={`border-b border-[var(--color-border)] transition-colors ${
                       hasIssue
-                        ? "bg-red-500/5"
+                        ? "bg-[var(--color-danger-bg)]"
                         : isActive
-                          ? "bg-blue-500/5"
+                          ? "bg-[var(--color-info-bg)]"
                           : isDone
                             ? "bg-[var(--color-surface)]/50"
                             : ""
@@ -579,13 +579,13 @@ export default function MonitorTable({
                     </td>
                     <td className="px-4 py-3">
                       {s.infraction_count > 0 ? (
-                        <span className="inline-flex items-center gap-1.5 rounded-md bg-red-500/10 px-2 py-1 text-xs font-bold text-red-500">
+                        <span className="inline-flex items-center gap-1.5 rounded-md bg-[var(--color-danger-bg)] px-2 py-1 text-xs font-bold text-[var(--color-danger-fg)]">
                           <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-red-500" />
                           Melanggar ({s.infraction_count}x)
                         </span>
                       ) : (
                         <span className="text-xs text-[var(--color-text-muted)] flex items-center gap-1">
-                          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="w-3.5 h-3.5 text-emerald-400">
+                          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="w-3.5 h-3.5 text-[var(--color-success-fg)]">
                             <path fillRule="evenodd" d="M16.704 4.153a.75.75 0 01.143 1.052l-8 10.5a.75.75 0 01-1.127.075l-4.5-4.5a.75.75 0 011.06-1.06l3.894 3.893 7.48-9.817a.75.75 0 011.05-.143z" clipRule="evenodd" />
                           </svg>
                           Aman
@@ -597,10 +597,10 @@ export default function MonitorTable({
                         <span
                           className={`text-sm font-bold ${
                             s.score >= 75
-                              ? "text-emerald-400"
+                              ? "text-[var(--color-success-fg)]"
                               : s.score >= 50
-                                ? "text-amber-400"
-                                : "text-red-400"
+                                ? "text-[var(--color-warning-fg)]"
+                                : "text-[var(--color-danger-fg)]"
                           }`}
                         >
                           {s.score}
@@ -700,11 +700,11 @@ function RemainingTime({
     <span
       className={
         remainingMs <= 0
-          ? "text-red-400"
+          ? "text-[var(--color-danger-fg)]"
           : isCritical
-            ? "text-red-400 animate-pulse font-bold"
+            ? "text-[var(--color-danger-fg)] animate-pulse font-bold"
             : isUrgent
-              ? "text-amber-400 font-semibold"
+              ? "text-[var(--color-warning-fg)] font-semibold"
               : "text-[var(--color-text-muted)]"
       }
     >

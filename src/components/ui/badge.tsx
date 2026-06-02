@@ -11,12 +11,12 @@ interface BadgeProps {
 }
 
 const variantStyles: Record<BadgeVariant, { bg: string; text: string; dot: string }> = {
-  success: { bg: "bg-emerald-500/15", text: "text-emerald-400", dot: "bg-emerald-400" },
-  warning: { bg: "bg-amber-500/15", text: "text-amber-400", dot: "bg-amber-400" },
-  danger:  { bg: "bg-red-500/15", text: "text-red-400", dot: "bg-red-400" },
-  info:    { bg: "bg-blue-500/15", text: "text-blue-400", dot: "bg-blue-400" },
-  neutral: { bg: "bg-slate-500/15", text: "text-slate-400", dot: "bg-slate-400" },
-  purple:  { bg: "bg-purple-500/15", text: "text-purple-400", dot: "bg-purple-400" },
+  success: { bg: "bg-[var(--color-success-bg)]", text: "text-[var(--color-success-fg)]", dot: "bg-[var(--color-success-fg)]" },
+  warning: { bg: "bg-[var(--color-warning-bg)]", text: "text-[var(--color-warning-fg)]", dot: "bg-[var(--color-warning-fg)]" },
+  danger:  { bg: "bg-[var(--color-danger-bg)]",  text: "text-[var(--color-danger-fg)]",  dot: "bg-[var(--color-danger-fg)]" },
+  info:    { bg: "bg-[var(--color-info-bg)]",    text: "text-[var(--color-info-fg)]",    dot: "bg-[var(--color-info-fg)]" },
+  neutral: { bg: "bg-[var(--color-neutral-bg)]", text: "text-[var(--color-neutral-fg)]", dot: "bg-[var(--color-neutral-fg)]" },
+  purple:  { bg: "bg-[var(--color-accent-bg)]",  text: "text-[var(--color-accent-fg)]",  dot: "bg-[var(--color-accent-fg)]" },
 };
 
 export default function Badge({ children, variant = "neutral", dot = false, className }: BadgeProps) {

@@ -77,20 +77,20 @@ export default function LiveRankingBoard({ sessions, totalBobot }: LiveRankingBo
     <div className="mb-6 grid grid-cols-1 gap-4 lg:grid-cols-2">
       {/* Top 5 Card */}
       <div className="overflow-hidden rounded-2xl border border-[var(--color-border)] bg-gradient-to-br from-emerald-500/10 to-transparent">
-        <div className="border-b border-[var(--color-border)] bg-emerald-500/5 px-4 py-3 flex items-center justify-between">
-          <h3 className="font-bold text-emerald-500 flex items-center gap-2">
+        <div className="border-b border-[var(--color-border)] bg-[var(--color-success-bg)] px-4 py-3 flex items-center justify-between">
+          <h3 className="font-bold text-[var(--color-success-fg)] flex items-center gap-2">
             <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" className="w-5 h-5">
               <path fillRule="evenodd" d="M10.788 3.21c.448-1.077 1.976-1.077 2.424 0l2.082 5.006 5.404.434c1.164.093 1.636 1.545.749 2.305l-4.117 3.527 1.257 5.273c.271 1.136-.964 2.033-1.96 1.425L12 18.354 7.373 21.18c-.996.608-2.231-.29-1.96-1.425l1.257-5.273-4.117-3.527c-.887-.76-.415-2.212.749-2.305l5.404-.434 2.082-5.005Z" clipRule="evenodd" />
             </svg>
             Top 5 Teratas
           </h3>
-          <span className="text-xs font-semibold text-emerald-600/70 uppercase">Realtime Live</span>
+          <span className="text-xs font-semibold text-[var(--color-success-fg)] uppercase">Realtime Live</span>
         </div>
         <div className="p-2">
           {top5.map((student, idx) => (
-            <div key={student.id} className="flex items-center justify-between rounded-xl px-3 py-2.5 transition-colors hover:bg-emerald-500/10">
+            <div key={student.id} className="flex items-center justify-between rounded-xl px-3 py-2.5 transition-colors hover:bg-[var(--color-success-bg)]">
               <div className="flex items-center gap-3">
-                <div className={`flex h-7 w-7 items-center justify-center rounded-full font-bold text-xs ${idx === 0 ? "bg-amber-400 text-amber-950 shadow-sm" : idx === 1 ? "bg-slate-300 text-slate-800" : idx === 2 ? "bg-orange-300 text-orange-950" : "bg-emerald-500/10 text-emerald-500"}`}>
+                <div className={`flex h-7 w-7 items-center justify-center rounded-full font-bold text-xs ${idx === 0 ? "bg-amber-400 text-slate-900 shadow-sm" : idx === 1 ? "bg-slate-300 text-slate-800" : idx === 2 ? "bg-orange-300 text-slate-900" : "bg-[var(--color-neutral-bg)] text-[var(--color-text-muted)]"}`}>
                   {student.rank}
                 </div>
                 <div>
@@ -103,7 +103,7 @@ export default function LiveRankingBoard({ sessions, totalBobot }: LiveRankingBo
                 </div>
               </div>
               <div className="text-right">
-                <p className="font-bold text-emerald-500">{student.absoluteScore}</p>
+                <p className="font-bold text-[var(--color-success-fg)]">{student.absoluteScore}</p>
                 <p className="text-[10px] text-[var(--color-text-muted)]">Skor</p>
               </div>
             </div>
@@ -113,23 +113,23 @@ export default function LiveRankingBoard({ sessions, totalBobot }: LiveRankingBo
 
       {/* Bottom 5 Card */}
       <div className="overflow-hidden rounded-2xl border border-[var(--color-border)] bg-gradient-to-br from-red-500/5 to-transparent">
-        <div className="border-b border-[var(--color-border)] bg-red-500/5 px-4 py-3 flex items-center justify-between">
-          <h3 className="font-bold text-red-500 flex items-center gap-2">
+        <div className="border-b border-[var(--color-border)] bg-[var(--color-danger-bg)] px-4 py-3 flex items-center justify-between">
+          <h3 className="font-bold text-[var(--color-danger-fg)] flex items-center gap-2">
             <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" className="w-5 h-5">
               <path fillRule="evenodd" d="M12 2.25c-5.385 0-9.75 4.365-9.75 9.75s4.365 9.75 9.75 9.75 9.75-4.365 9.75-9.75S17.385 2.25 12 2.25Zm-1.72 6.97a.75.75 0 1 0-1.06 1.06L10.94 12l-1.72 1.72a.75.75 0 1 0 1.06 1.06L12 13.06l1.72 1.72a.75.75 0 1 0 1.06-1.06L13.06 12l1.72-1.72a.75.75 0 1 0-1.06-1.06L12 10.94l-1.72-1.72Z" clipRule="evenodd" />
             </svg>
             5 Terbawah
           </h3>
-          <span className="text-xs font-semibold text-red-600/70 uppercase">Realtime Live</span>
+          <span className="text-xs font-semibold text-[var(--color-danger-fg)] uppercase">Realtime Live</span>
         </div>
         <div className="p-2">
           {bottom5.length === 0 ? (
              <div className="flex h-32 items-center justify-center text-sm text-[var(--color-text-muted)]">Belum cukup data.</div>
           ) : (
             bottom5.map((student) => (
-              <div key={student.id} className="flex items-center justify-between rounded-xl px-3 py-2.5 transition-colors hover:bg-red-500/10">
+              <div key={student.id} className="flex items-center justify-between rounded-xl px-3 py-2.5 transition-colors hover:bg-[var(--color-danger-bg)]">
                 <div className="flex items-center gap-3">
-                  <div className="flex h-7 w-7 items-center justify-center rounded-full bg-red-500/10 text-xs font-bold text-red-500">
+                  <div className="flex h-7 w-7 items-center justify-center rounded-full bg-[var(--color-danger-bg)] text-xs font-bold text-[var(--color-danger-fg)]">
                     {student.rank}
                   </div>
                   <div>
@@ -142,7 +142,7 @@ export default function LiveRankingBoard({ sessions, totalBobot }: LiveRankingBo
                   </div>
                 </div>
                 <div className="text-right">
-                  <p className="font-bold text-red-500">{student.absoluteScore}</p>
+                  <p className="font-bold text-[var(--color-danger-fg)]">{student.absoluteScore}</p>
                   <p className="text-[10px] text-[var(--color-text-muted)]">Skor</p>
                 </div>
               </div>

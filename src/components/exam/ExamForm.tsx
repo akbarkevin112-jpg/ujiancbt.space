@@ -254,7 +254,7 @@ function ExamMainColumn({
   return (
     <div className="min-w-0 space-y-4">
       {errorMsg && (
-        <div className="rounded-lg border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-400">
+        <div className="rounded-lg border border-[var(--color-danger)]/30 bg-[var(--color-danger-bg)] px-4 py-3 text-sm text-[var(--color-danger-fg)]">
           {errorMsg}
         </div>
       )}
@@ -328,7 +328,7 @@ function ExamIdentitySection({
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_280px]">
         <div className="space-y-2">
           <label htmlFor="mapel" className="block text-sm font-semibold text-[var(--color-text)]">
-            Mata Pelajaran <span className="text-red-400">*</span>
+            Mata Pelajaran <span className="text-[var(--color-danger-fg)]">*</span>
           </label>
           <input
             id="mapel"
@@ -346,7 +346,7 @@ function ExamIdentitySection({
         {tipeUjian === "external" && (
           <div className="space-y-2 lg:col-span-2">
             <label htmlFor="link_eksternal" className="block text-sm font-semibold text-[var(--color-text)]">
-              Link Eksternal <span className="text-red-400">*</span>
+              Link Eksternal <span className="text-[var(--color-danger-fg)]">*</span>
             </label>
             <input
               id="link_eksternal"
@@ -408,7 +408,7 @@ function ExamScheduleSection({
 
       <div className="mt-4 max-w-md space-y-2">
         <label htmlFor="durasi_minimal_tombol_selesai" className="block text-sm font-semibold text-[var(--color-text)]">
-          Tombol selesai muncul setelah <span className="text-red-400">*</span>
+          Tombol selesai muncul setelah <span className="text-[var(--color-danger-fg)]">*</span>
         </label>
         <div className="flex rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] focus-within:border-[var(--color-primary-light)] focus-within:ring-1 focus-within:ring-[var(--color-primary-light)]">
           <input
@@ -544,7 +544,7 @@ function ExamExtensionsSection({
             <button
               type="button"
               onClick={() => onSelectedExtensionsChange(new Set())}
-              className="rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs font-semibold text-red-400 transition-colors hover:bg-red-500/15"
+              className="rounded-lg border border-[var(--color-danger)]/30 bg-[var(--color-danger-bg)] px-3 py-2 text-xs font-semibold text-[var(--color-danger-fg)] transition-colors hover:bg-[var(--color-danger-bg)]"
             >
               Hapus Semua
             </button>
@@ -675,7 +675,7 @@ function ExamSummaryPanel({
         )}
 
         {missingItems.length > 0 && (
-          <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-xs leading-5 text-amber-300">
+          <div className="rounded-lg border border-[var(--color-warning)]/30 bg-[var(--color-warning-bg)] p-3 text-xs leading-5 text-[var(--color-warning-fg)]">
             Lengkapi: {missingItems.join(", ")}.
           </div>
         )}
@@ -705,7 +705,7 @@ function ExamTypePicker({
   return (
     <div className="space-y-2">
       <span className="block text-sm font-semibold text-[var(--color-text)]">
-        Tipe Ujian <span className="text-red-400">*</span>
+        Tipe Ujian <span className="text-[var(--color-danger-fg)]">*</span>
       </span>
       <div className="grid grid-cols-2 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] p-1">
         {[
@@ -774,7 +774,7 @@ function DateTimeField({
   return (
     <div className="space-y-2">
       <label htmlFor={id} className="block text-sm font-semibold text-[var(--color-text)]">
-        {label} {required && <span className="text-red-400">*</span>}
+        {label} {required && <span className="text-[var(--color-danger-fg)]">*</span>}
       </label>
       <input
         id={id}
@@ -835,7 +835,7 @@ function CodeInput({
   return (
     <div className="space-y-2">
       <label htmlFor={id} className="block text-sm font-semibold text-[var(--color-text)]">
-        {label} <span className="text-red-400">*</span>
+        {label} <span className="text-[var(--color-danger-fg)]">*</span>
       </label>
       <div className="flex gap-2">
         <input
@@ -910,7 +910,7 @@ function StatusPill({ active, label }: { active: boolean; label: string }) {
     <span
       className={`rounded-lg border px-3 py-2 text-center text-xs font-bold ${
         active
-          ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-300"
+          ? "border-[var(--color-success)]/30 bg-[var(--color-success-bg)] text-[var(--color-success-fg)]"
           : "border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-text-muted)]"
       }`}
     >

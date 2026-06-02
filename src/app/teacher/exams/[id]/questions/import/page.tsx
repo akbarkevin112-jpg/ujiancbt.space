@@ -25,7 +25,7 @@ export default async function TeacherImportQuestionsPage({
   if (!exam) {
     return (
       <main className="flex flex-1 flex-col items-center justify-center p-6">
-        <div className="rounded-xl border border-red-500/30 bg-red-500/10 px-6 py-4 text-sm text-red-400">
+        <div className="rounded-xl border border-[var(--color-danger)]/30 bg-[var(--color-danger-bg)] px-6 py-4 text-sm text-[var(--color-danger-fg)]">
           Ujian tidak ditemukan
         </div>
       </main>
@@ -35,7 +35,7 @@ export default async function TeacherImportQuestionsPage({
   if (exam.created_by !== session.user.id) {
     return (
       <main className="flex flex-1 flex-col items-center justify-center p-6">
-        <div className="rounded-xl border border-red-500/30 bg-red-500/10 px-6 py-4 text-sm text-red-400">
+        <div className="rounded-xl border border-[var(--color-danger)]/30 bg-[var(--color-danger-bg)] px-6 py-4 text-sm text-[var(--color-danger-fg)]">
           Anda tidak memiliki akses ke ujian ini
         </div>
       </main>
@@ -45,7 +45,7 @@ export default async function TeacherImportQuestionsPage({
   if (exam.tipe_ujian !== "internal") {
     return (
       <main className="flex flex-1 flex-col items-center justify-center p-6">
-        <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-6 py-4 text-sm text-amber-400">
+        <div className="rounded-xl border border-[var(--color-warning)]/30 bg-[var(--color-warning-bg)] px-6 py-4 text-sm text-[var(--color-warning-fg)]">
           Import soal hanya didukung untuk tipe ujian internal.
         </div>
         <Link

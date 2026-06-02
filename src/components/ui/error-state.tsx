@@ -17,14 +17,14 @@ export default function ErrorState({
 }: ErrorStateProps) {
   return (
     <div className={clsx("flex flex-col items-center justify-center py-16 text-center", className)}>
-      <div className="mb-4 rounded-full bg-red-500/10 p-4">
+      <div className="mb-4 rounded-full bg-[var(--color-danger-bg)] p-4">
         <svg
           xmlns="http://www.w3.org/2000/svg"
           fill="none"
           viewBox="0 0 24 24"
           strokeWidth={1.5}
           stroke="currentColor"
-          className="h-10 w-10 text-red-400"
+          className="h-10 w-10 text-[var(--color-danger-fg)]"
         >
           <path
             strokeLinecap="round"
@@ -56,10 +56,10 @@ interface AlertProps {
 }
 
 const alertStyles: Record<AlertVariant, string> = {
-  error:   "border-red-500/30 bg-red-500/10 text-red-400",
-  warning: "border-amber-500/30 bg-amber-500/10 text-amber-400",
-  info:    "border-blue-500/30 bg-blue-500/10 text-blue-400",
-  success: "border-emerald-500/30 bg-emerald-500/10 text-emerald-400",
+  error:   "border-[var(--color-danger)]/30 bg-[var(--color-danger-bg)] text-[var(--color-danger-fg)]",
+  warning: "border-[var(--color-warning)]/30 bg-[var(--color-warning-bg)] text-[var(--color-warning-fg)]",
+  info:    "border-[var(--color-info)]/30 bg-[var(--color-info-bg)] text-[var(--color-info-fg)]",
+  success: "border-[var(--color-success)]/30 bg-[var(--color-success-bg)] text-[var(--color-success-fg)]",
 };
 
 export function Alert({ variant = "error", children, className }: AlertProps) {

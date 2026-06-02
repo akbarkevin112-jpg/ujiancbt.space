@@ -67,12 +67,12 @@ export default async function ExamFinishPage({
           {session.score !== null && session.score !== undefined && exam?.tipe_ujian !== 'external' && (
             <div className="mt-4 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-4 text-center">
               <p className="text-xs font-semibold uppercase text-[var(--color-text-muted)]">Skor Anda</p>
-              <p className={`mt-1 text-4xl font-bold ${
+              <p className={`mt-1 font-display text-4xl font-bold ${
                 session.score >= 75
-                  ? "text-emerald-400"
+                  ? "text-[var(--color-success-fg)]"
                   : session.score >= 50
-                    ? "text-amber-400"
-                    : "text-red-400"
+                    ? "text-[var(--color-warning-fg)]"
+                    : "text-[var(--color-danger-fg)]"
               }`}>
                 {session.score}
               </p>

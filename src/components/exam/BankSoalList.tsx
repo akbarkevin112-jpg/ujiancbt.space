@@ -82,7 +82,7 @@ export default function BankSoalList({ initialExams }: BankSoalListProps) {
           filteredExams.map((exam) => (
             <Card key={exam.id} padding="md" className="flex flex-col">
               <div className="mb-4 flex-1">
-                <span className="mb-2 inline-flex items-center rounded-md bg-purple-50 px-2 py-1 text-xs font-medium text-purple-700 ring-1 ring-inset ring-purple-700/10">
+                <span className="mb-2 inline-flex items-center rounded-md bg-[var(--color-accent-bg)] px-2 py-1 text-xs font-medium text-[var(--color-accent-fg)] ring-1 ring-inset ring-[var(--color-accent)]/30">
                   Master Soal
                 </span>
                 <h3 className="text-lg font-bold line-clamp-2">
@@ -188,7 +188,7 @@ export default function BankSoalList({ initialExams }: BankSoalListProps) {
             <div className="flex-1 overflow-y-auto px-6 py-4 space-y-6">
               {isLoadingPreview ? (
                 <div className="flex flex-col items-center justify-center py-12 text-[var(--color-text-muted)]">
-                  <div className="w-8 h-8 border-4 border-indigo-500 border-t-transparent rounded-full animate-spin mb-4"></div>
+                  <div className="w-8 h-8 border-4 border-[var(--color-info)]/40 border-t-transparent rounded-full animate-spin mb-4"></div>
                   <p>Memuat daftar soal...</p>
                 </div>
               ) : previewQuestions.length === 0 ? (
@@ -222,13 +222,13 @@ export default function BankSoalList({ initialExams }: BankSoalListProps) {
                               key={opt.id}
                               className={`flex items-start gap-3 p-3 rounded-lg border transition-all ${
                                 opt.is_correct
-                                  ? "border-green-500/50 bg-green-50/50 dark:bg-green-900/20 text-green-800 dark:text-green-200"
+                                  ? "border-[var(--color-success)]/50 bg-[var(--color-success-bg)] dark:bg-[var(--color-success-bg)] text-[var(--color-success-fg)] dark:text-[var(--color-success-fg)]"
                                   : "border-[var(--color-border)] bg-[var(--color-surface)]"
                               }`}
                             >
                               <div className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border text-xs font-bold ${
                                 opt.is_correct 
-                                  ? "border-green-500 bg-green-500 text-white" 
+                                  ? "border-[var(--color-success)]/40 bg-green-500 text-white" 
                                   : "border-gray-300 text-gray-500 dark:border-gray-600"
                               }`}>
                                 {opt.is_correct && (

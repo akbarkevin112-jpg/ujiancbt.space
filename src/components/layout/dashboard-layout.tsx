@@ -148,28 +148,38 @@ export default function DashboardLayout({ children, role, userName }: DashboardL
 
         {/* Navigation */}
         <nav className="flex-1 space-y-1 px-3 py-4">
-          {navItems.map((item) => (
-            <Link
-              key={item.href}
-              href={item.href}
-              onClick={() => setSidebarOpen(false)}
-              className={clsx(
-                "flex items-center gap-3 rounded-[var(--radius-lg)] px-3 py-2.5 text-sm font-medium transition-colors duration-100",
-                isActive(item.href)
-                  ? "bg-[var(--color-primary)]/15 text-[var(--color-primary-light)]"
-                  : "text-[var(--color-text-muted)] hover:bg-[var(--color-surface-light)] hover:text-[var(--color-text)]"
-              )}
-            >
-              {item.icon}
-              {item.label}
-            </Link>
-          ))}
+          {navItems.map((item) => {
+            const active = isActive(item.href);
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                onClick={() => setSidebarOpen(false)}
+                className={clsx(
+                  "group relative flex items-center gap-3 rounded-[var(--radius-lg)] px-3 py-2.5 text-sm font-medium transition-colors duration-100",
+                  active
+                    ? "bg-[var(--color-accent-bg)] text-[var(--color-accent-fg)]"
+                    : "text-[var(--color-text-muted)] hover:bg-[var(--color-surface-light)] hover:text-[var(--color-text)]"
+                )}
+              >
+                {/* Active accent bar */}
+                <span
+                  className={clsx(
+                    "absolute left-0 top-1/2 h-6 w-1 -translate-y-1/2 rounded-r-full bg-gradient-brand transition-opacity",
+                    active ? "opacity-100" : "opacity-0"
+                  )}
+                />
+                {item.icon}
+                {item.label}
+              </Link>
+            );
+          })}
         </nav>
 
         {/* User Footer */}
         <div className="border-t border-[var(--color-border)] p-4">
           <div className="mb-3 flex items-center gap-3">
-            <div className="flex h-9 w-9 items-center justify-center rounded-full bg-[var(--color-surface-light)] text-xs font-bold uppercase text-[var(--color-text-muted)]">
+            <div className="flex h-9 w-9 items-center justify-center rounded-full bg-gradient-brand text-xs font-bold uppercase text-white shadow-token-sm">
               {userName.charAt(0)}
             </div>
             <div className="min-w-0 flex-1">
@@ -243,7 +253,7 @@ export default function DashboardLayout({ children, role, userName }: DashboardL
         </header>
 
         {/* Content */}
-        <main className="flex-1 overflow-y-auto px-4 py-6 lg:px-8 lg:py-8">
+        <main className="surface-mesh flex-1 overflow-y-auto px-4 py-6 lg:px-8 lg:py-8">
           {children}
         </main>
       </div>

@@ -1,7 +1,7 @@
 import React from "react";
 import clsx from "clsx";
 
-type ButtonVariant = "primary" | "secondary" | "danger" | "ghost";
+type ButtonVariant = "primary" | "accent" | "secondary" | "danger" | "ghost";
 type ButtonSize = "sm" | "md" | "lg";
 
 interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
@@ -13,11 +13,13 @@ interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
 
 const variantStyles: Record<ButtonVariant, string> = {
   primary:
-    "bg-[var(--color-primary)] text-white hover:bg-[var(--color-primary-hover)] active:bg-[var(--color-primary)]",
+    "bg-gradient-brand text-white shadow-token-sm hover:shadow-token-md hover:-translate-y-px active:translate-y-0 active:shadow-token-sm",
+  accent:
+    "bg-[var(--color-accent)] text-white shadow-token-sm hover:bg-[var(--color-accent-hover)] hover:shadow-token-md hover:-translate-y-px active:translate-y-0",
   secondary:
     "border border-[var(--color-border)] bg-[var(--color-surface-light)] text-[var(--color-text)] hover:bg-[var(--color-surface-hover)] hover:border-[var(--color-border-light)]",
   danger:
-    "bg-red-600 text-white hover:bg-red-500 active:bg-red-700",
+    "bg-[var(--color-danger)] text-white shadow-token-sm hover:opacity-90 hover:shadow-token-md hover:-translate-y-px active:translate-y-0",
   ghost:
     "text-[var(--color-text-muted)] hover:text-[var(--color-text)] hover:bg-[var(--color-surface-light)]",
 };
@@ -41,7 +43,7 @@ export default function Button({
   return (
     <button
       className={clsx(
-        "inline-flex items-center justify-center font-semibold transition-colors duration-150 focus-ring",
+        "inline-flex items-center justify-center font-semibold transition-all duration-150 focus-ring",
         "disabled:pointer-events-none disabled:opacity-50",
         variantStyles[variant],
         sizeStyles[size],

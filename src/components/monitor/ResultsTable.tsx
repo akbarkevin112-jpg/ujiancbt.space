@@ -150,9 +150,9 @@ export default function ResultsTable({ results }: ResultsTableProps) {
               </th>
               <th className="px-4 py-3 font-semibold">Status</th>
               <th className="px-4 py-3 font-semibold">Durasi</th>
-              <th className="px-4 py-3 text-center font-semibold text-emerald-400">Benar</th>
-              <th className="px-4 py-3 text-center font-semibold text-red-400">Salah</th>
-              <th className="px-4 py-3 text-center font-semibold text-amber-400">Kosong</th>
+              <th className="px-4 py-3 text-center font-semibold text-[var(--color-success-fg)]">Benar</th>
+              <th className="px-4 py-3 text-center font-semibold text-[var(--color-danger-fg)]">Salah</th>
+              <th className="px-4 py-3 text-center font-semibold text-[var(--color-warning-fg)]">Kosong</th>
               <th className="px-4 py-3 font-semibold">Peringatan</th>
               <th
                 className="cursor-pointer px-4 py-3 text-right font-semibold transition-colors hover:text-[var(--color-text)]"
@@ -174,7 +174,7 @@ export default function ResultsTable({ results }: ResultsTableProps) {
                 <React.Fragment key={row.session_id}>
                   <tr className={`transition-colors hover:bg-[var(--color-surface)]/50 ${
                     row.infraction_count > 0 || row.status === "time_expired"
-                      ? "bg-red-500/5"
+                      ? "bg-[var(--color-danger-bg)]"
                       : ""
                   }`}>
                     <td className="px-4 py-3 text-center">
@@ -188,7 +188,7 @@ export default function ResultsTable({ results }: ResultsTableProps) {
                     <td className="px-4 py-3 font-medium">
                       {row.nama}
                       {row.has_pending_essay && (
-                        <span className="ml-2 inline-flex rounded-full bg-amber-500/10 px-2 py-0.5 text-[10px] font-bold text-amber-400">
+                        <span className="ml-2 inline-flex rounded-full bg-[var(--color-warning-bg)] px-2 py-0.5 text-[10px] font-bold text-[var(--color-warning-fg)]">
                           Menunggu Koreksi
                         </span>
                       )}
@@ -197,8 +197,8 @@ export default function ResultsTable({ results }: ResultsTableProps) {
                     <td className="px-4 py-3">
                       <span className={`inline-flex rounded-full px-2 py-0.5 text-xs font-semibold ${
                         ["submitted", "time_expired", "exit_verified"].includes(row.status)
-                          ? "bg-emerald-500/10 text-emerald-400"
-                          : "bg-blue-500/10 text-blue-400"
+                          ? "bg-[var(--color-success-bg)] text-[var(--color-success-fg)]"
+                          : "bg-[var(--color-info-bg)] text-[var(--color-info-fg)]"
                       }`}>
                         {statusLabels[row.status] ?? row.status}
                       </span>
@@ -206,12 +206,12 @@ export default function ResultsTable({ results }: ResultsTableProps) {
                     <td className="px-4 py-3 font-mono text-xs text-[var(--color-text-muted)]">
                       {row.durasi_menit !== null ? `${row.durasi_menit} m` : "—"}
                     </td>
-                    <td className="px-4 py-3 text-center font-bold text-emerald-400">{row.benar}</td>
-                    <td className="px-4 py-3 text-center font-bold text-red-400">{row.salah}</td>
-                    <td className="px-4 py-3 text-center font-bold text-amber-400">{row.kosong}</td>
+                    <td className="px-4 py-3 text-center font-bold text-[var(--color-success-fg)]">{row.benar}</td>
+                    <td className="px-4 py-3 text-center font-bold text-[var(--color-danger-fg)]">{row.salah}</td>
+                    <td className="px-4 py-3 text-center font-bold text-[var(--color-warning-fg)]">{row.kosong}</td>
                     <td className="px-4 py-3">
                       {row.infraction_count > 0 ? (
-                        <span className="inline-flex rounded-full bg-red-500/10 px-2 py-0.5 text-xs font-bold text-red-400">
+                        <span className="inline-flex rounded-full bg-[var(--color-danger-bg)] px-2 py-0.5 text-xs font-bold text-[var(--color-danger-fg)]">
                           {row.infraction_count}x
                         </span>
                       ) : (
@@ -219,8 +219,8 @@ export default function ResultsTable({ results }: ResultsTableProps) {
                       )}
                     </td>
                     <td className={`px-4 py-3 text-right font-bold ${
-                      row.score === null ? "text-amber-400" :
-                      row.score >= 75 ? "text-emerald-400" : row.score >= 50 ? "text-amber-400" : "text-red-400"
+                      row.score === null ? "text-[var(--color-warning-fg)]" :
+                      row.score >= 75 ? "text-[var(--color-success-fg)]" : row.score >= 50 ? "text-[var(--color-warning-fg)]" : "text-[var(--color-danger-fg)]"
                     }`}>
                       {row.score === null ? "Pending" : row.score}
                     </td>
@@ -239,15 +239,15 @@ export default function ResultsTable({ results }: ResultsTableProps) {
                               let statusColor = "bg-[var(--color-surface)] text-[var(--color-text-muted)] border-[var(--color-border)]"; // Kosong
                               if (det.student_option_id) {
                                 statusColor = det.is_correct
-                                  ? "bg-emerald-500/10 text-emerald-400 border-emerald-500/30"
-                                  : "bg-red-500/10 text-red-400 border-red-500/30";
+                                  ? "bg-[var(--color-success-bg)] text-[var(--color-success-fg)] border-[var(--color-success)]/30"
+                                  : "bg-[var(--color-danger-bg)] text-[var(--color-danger-fg)] border-[var(--color-danger)]/30";
                               }
 
                               return (
                                 <div
                                   key={det.question_id}
                                   className={`flex h-8 w-8 items-center justify-center rounded border text-xs font-medium ${statusColor} ${
-                                    det.is_doubt ? "ring-2 ring-amber-400 ring-offset-1 ring-offset-[var(--color-background)]" : ""
+                                    det.is_doubt ? "ring-2 ring-[var(--color-warning)] ring-offset-1 ring-offset-[var(--color-background)]" : ""
                                   }`}
                                   title={
                                     !det.student_option_id
@@ -286,9 +286,9 @@ function SummaryPill({
   tone: "success" | "warning" | "danger";
 }) {
   const toneClass = {
-    success: "border-emerald-500/20 bg-emerald-500/10 text-emerald-400",
-    warning: "border-amber-500/20 bg-amber-500/10 text-amber-400",
-    danger: "border-red-500/20 bg-red-500/10 text-red-400",
+    success: "border-[var(--color-success)]/20 bg-[var(--color-success-bg)] text-[var(--color-success-fg)]",
+    warning: "border-[var(--color-warning)]/20 bg-[var(--color-warning-bg)] text-[var(--color-warning-fg)]",
+    danger: "border-[var(--color-danger)]/20 bg-[var(--color-danger-bg)] text-[var(--color-danger-fg)]",
   }[tone];
 
   return (

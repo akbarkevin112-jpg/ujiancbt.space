@@ -76,7 +76,7 @@ export default function FormatGuideModal({ isOpen, onClose, type }: FormatGuideM
 
           <section>
             <h3 className="mb-3 font-bold text-lg text-[var(--color-primary-light)]">2. Contoh Format Benar</h3>
-            <div className="rounded-xl border border-green-500/30 bg-green-500/5 p-4 font-mono text-sm">
+            <div className="rounded-xl border border-[var(--color-success)]/30 bg-[var(--color-success-bg)] p-4 font-mono text-sm">
               <p>1. Apa ibukota negara Indonesia?</p>
               <p>A. Jakarta</p>
               <p>B. Bandung</p>
@@ -95,7 +95,7 @@ export default function FormatGuideModal({ isOpen, onClose, type }: FormatGuideM
 
           <section>
             <h3 className="mb-3 font-bold text-lg text-[var(--color-primary-light)]">3. Contoh Format Salah ❌</h3>
-            <div className="rounded-xl border border-red-500/30 bg-red-500/5 p-4 font-mono text-sm opacity-80">
+            <div className="rounded-xl border border-[var(--color-danger)]/30 bg-[var(--color-danger-bg)] p-4 font-mono text-sm opacity-80">
               <p>No 1. (Penomoran harus `1.`, `1)`, atau `Nomor 1`)</p>
               <p>Apa ibukota negara Indonesia?</p>
               <br />

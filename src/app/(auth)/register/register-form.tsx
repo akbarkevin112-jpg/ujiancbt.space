@@ -15,8 +15,8 @@ export default function RegisterTeacherForm() {
 
   if (state.success) {
     return (
-      <div className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 p-5">
-        <p className="text-sm font-semibold text-emerald-300">
+      <div className="rounded-lg border border-[var(--color-success)]/30 bg-[var(--color-success-bg)] p-5">
+        <p className="text-sm font-semibold text-[var(--color-success-fg)]">
           Pengajuan registrasi berhasil dikirim.
         </p>
         <p className="mt-2 text-sm leading-relaxed text-[var(--color-text-muted)]">
@@ -40,7 +40,7 @@ export default function RegisterTeacherForm() {
       className="space-y-5"
     >
       {state.error && (
-        <div className="rounded-lg border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-300">
+        <div className="rounded-lg border border-[var(--color-danger)]/30 bg-[var(--color-danger-bg)] px-4 py-3 text-sm text-[var(--color-danger-fg)]">
           {state.error}
         </div>
       )}

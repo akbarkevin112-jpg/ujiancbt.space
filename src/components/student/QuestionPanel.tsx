@@ -48,7 +48,7 @@ export default function QuestionPanel({
           disabled={disabled}
           className={`flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors ${
             isDoubted
-              ? "border-amber-500/40 bg-amber-500/20 text-amber-300"
+              ? "border-[var(--color-warning)]/40 bg-[var(--color-warning-bg)] text-[var(--color-warning-fg)]"
               : "border-[var(--color-border)] text-[var(--color-text-muted)] hover:bg-[var(--color-surface)]"
           }`}
         >

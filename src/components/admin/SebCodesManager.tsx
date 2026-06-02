@@ -4,6 +4,9 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { usePathname } from "next/navigation";
 import Button from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import PageHeader from "@/components/ui/page-header";
+import ConfirmDialog from "@/components/ui/confirm-dialog";
+import { useToast } from "@/components/ui/toast";
 import {
   generateSebCodeForExam,
   getSebCodesOverview,
@@ -32,16 +35,18 @@ function getExamStatus(exam: SebExamCodeItem["exam"]) {
   const start = new Date(exam.waktu_mulai).getTime();
   const end = new Date(exam.waktu_selesai).getTime();
 
-  if (now < start) return { label: "Belum mulai", className: "bg-blue-500/10 text-blue-400" };
-  if (now > end) return { label: "Selesai", className: "bg-slate-500/10 text-slate-400" };
-  return { label: "Aktif", className: "bg-emerald-500/10 text-emerald-400" };
+  if (now < start) return { label: "Belum mulai", className: "bg-[var(--color-info-bg)] text-[var(--color-info-fg)]" };
+  if (now > end) return { label: "Selesai", className: "bg-[var(--color-neutral-bg)] text-[var(--color-neutral-fg)]" };
+  return { label: "Aktif", className: "bg-[var(--color-success-bg)] text-[var(--color-success-fg)]" };
 }
 
 export default function SebCodesManager() {
+  const toast = useToast();
   const [overview, setOverview] = useState<SebCodeOverview | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState("");
   const [pending, setPending] = useState<{ examId: string; action: PendingAction } | null>(null);
+  const [confirmState, setConfirmState] = useState<{ item: SebExamCodeItem; action: PendingAction } | null>(null);
   const [origin] = useState(() => (typeof window === "undefined" ? "" : window.location.origin));
   const [copiedValue, setCopiedValue] = useState<string | null>(null);
   const pathname = usePathname();
@@ -80,74 +85,85 @@ export default function SebCodesManager() {
       setCopiedValue(value);
       window.setTimeout(() => setCopiedValue(null), 1800);
     } catch {
-      alert("Gagal menyalin. Salin manual dari layar.");
+      toast.error("Gagal menyalin. Salin manual dari layar.");
     }
   };
 
-  const handleGenerate = async (item: SebExamCodeItem) => {
-    if (
-      item.quitCode &&
-      !window.confirm("Regenerate kode ujian ini? Kode aktif lama akan dicabut.")
-    ) {
-      return;
+  // Generate without existing code does not need confirmation; regenerate does.
+  const handleGenerateClick = (item: SebExamCodeItem) => {
+    if (item.quitCode) {
+      setConfirmState({ item, action: "generate" });
+    } else {
+      void runGenerate(item);
     }
+  };
 
+  const runGenerate = async (item: SebExamCodeItem) => {
     setPending({ examId: item.exam.id, action: "generate" });
     const result = await generateSebCodeForExam(item.exam.id);
     if (result.error) {
-      alert(result.error);
+      toast.error(result.error);
+    } else {
+      toast.success(`Kode Keluar SEB untuk "${item.exam.mapel}" dibuat.`);
     }
     await fetchOverview();
     setPending(null);
+    setConfirmState(null);
   };
 
-  const handleRevoke = async (item: SebExamCodeItem) => {
-    if (!window.confirm("Cabut kode aktif untuk ujian ini?")) return;
-
+  const runRevoke = async (item: SebExamCodeItem) => {
     setPending({ examId: item.exam.id, action: "revoke" });
     const result = await revokeSebCodeForExam(item.exam.id);
     if (result.error) {
-      alert(result.error);
+      toast.error(result.error);
+    } else {
+      toast.success(`Kode untuk "${item.exam.mapel}" dicabut.`);
     }
     await fetchOverview();
     setPending(null);
+    setConfirmState(null);
   };
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="text-2xl font-bold">Kode Keluar SEB Per Ujian</h1>
-          <p className="mt-1 text-sm text-[var(--color-text-muted)]">
-            Satu kode aktif berlaku untuk semua peserta di ujian yang sama, dan tidak berlaku untuk ujian lain.
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <Button
-            variant="secondary"
-            onClick={fetchOverview}
-            disabled={isLoading || Boolean(pending)}
-            title="Refresh Data"
-          >
-            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="h-4 w-4">
-              <path fillRule="evenodd" d="M4 2a1 1 0 011 1v2.101a7.002 7.002 0 0111.601 2.566 1 1 0 11-1.885.666A5.002 5.002 0 005.999 7H9a1 1 0 010 2H4a1 1 0 01-1-1V3a1 1 0 011-1zm.008 9.057a1 1 0 011.276.61A5.002 5.002 0 0014.001 13H11a1 1 0 110-2h5a1 1 0 011 1v5a1 1 0 11-2 0v-2.101a7.002 7.002 0 01-11.601-2.566 1 1 0 01.61-1.276z" clipRule="evenodd" />
-            </svg>
-          </Button>
-          <a
-            href="/api/seb/generate"
-            className="inline-flex items-center justify-center rounded-[var(--radius-md)] border border-emerald-500/20 bg-emerald-500/10 px-4 py-2 text-sm font-semibold text-emerald-600 transition-colors hover:bg-emerald-500/20 dark:text-emerald-400"
-            download
-          >
-            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="mr-2 h-4 w-4">
-              <path fillRule="evenodd" d="M10 3a1 1 0 011 1v8.586l2.293-2.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 111.414-1.414L9 12.586V4a1 1 0 011-1z" clipRule="evenodd" />
-            </svg>
-            Download Config SEB
-          </a>
-        </div>
-      </div>
+      <PageHeader
+        eyebrow="Keamanan Ujian"
+        title="Kode Keluar SEB Per Ujian"
+        description="Satu kode aktif berlaku untuk semua peserta di ujian yang sama, dan tidak berlaku untuk ujian lain."
+        icon={
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="h-6 w-6">
+            <path fillRule="evenodd" d="M10 1a4.5 4.5 0 00-4.5 4.5V9H5a2 2 0 00-2 2v6a2 2 0 002 2h10a2 2 0 002-2v-6a2 2 0 00-2-2h-.5V5.5A4.5 4.5 0 0010 1zm3 8V5.5a3 3 0 10-6 0V9h6z" clipRule="evenodd" />
+          </svg>
+        }
+        actions={
+          <>
+            <Button
+              variant="secondary"
+              onClick={fetchOverview}
+              disabled={isLoading || Boolean(pending)}
+              title="Refresh Data"
+              aria-label="Refresh data"
+            >
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="h-4 w-4">
+                <path fillRule="evenodd" d="M4 2a1 1 0 011 1v2.101a7.002 7.002 0 0111.601 2.566 1 1 0 11-1.885.666A5.002 5.002 0 005.999 7H9a1 1 0 010 2H4a1 1 0 01-1-1V3a1 1 0 011-1zm.008 9.057a1 1 0 011.276.61A5.002 5.002 0 0014.001 13H11a1 1 0 110-2h5a1 1 0 011 1v5a1 1 0 11-2 0v-2.101a7.002 7.002 0 01-11.601-2.566 1 1 0 01.61-1.276z" clipRule="evenodd" />
+              </svg>
+            </Button>
+            <a
+              href="/api/seb/generate"
+              className="inline-flex items-center justify-center rounded-[var(--radius-lg)] border border-[var(--color-success)]/20 bg-[var(--color-success-bg)] px-4 py-2 text-sm font-semibold text-[var(--color-success-fg)] transition-colors hover:opacity-80"
+              download
+            >
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="mr-2 h-4 w-4">
+                <path fillRule="evenodd" d="M10 3a1 1 0 011 1v8.586l2.293-2.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 111.414-1.414L9 12.586V4a1 1 0 011-1z" clipRule="evenodd" />
+              </svg>
+              Download Config SEB
+            </a>
+          </>
+        }
+      />
 
       {error && (
-        <div className="rounded-lg border border-red-500/25 bg-red-500/10 p-4 text-sm text-red-300">
+        <div className="rounded-lg border border-[var(--color-danger)]/25 bg-[var(--color-danger-bg)] p-4 text-sm text-[var(--color-danger-fg)]">
           {error}
         </div>
       )}
@@ -162,7 +178,7 @@ export default function SebCodesManager() {
                   Unduh file SEB dari domain resmi yang akan dipakai siswa.
                 </p>
               </div>
-              <span className="inline-flex w-fit rounded-full border border-amber-500/30 bg-amber-500/10 px-3 py-1 text-xs font-bold text-amber-400">
+              <span className="inline-flex w-fit rounded-full border border-[var(--color-warning)]/30 bg-[var(--color-warning-bg)] px-3 py-1 text-xs font-bold text-[var(--color-warning-fg)]">
                 Tes di Windows wajib
               </span>
             </div>
@@ -182,7 +198,7 @@ export default function SebCodesManager() {
               />
             </div>
 
-            <div className="rounded-lg border border-amber-500/25 bg-amber-500/10 p-4 text-sm text-amber-200">
+            <div className="rounded-lg border border-[var(--color-warning)]/25 bg-[var(--color-warning-bg)] p-4 text-sm text-[var(--color-warning-fg)]">
               File .seb menyimpan domain saat diunduh. Jika ujian berjalan di domain lain, download ulang config dari domain tersebut sebelum dibagikan.
             </div>
           </div>
@@ -331,14 +347,14 @@ export default function SebCodesManager() {
                             <span
                               className={`rounded px-2 py-1 text-xs font-medium ${
                                 expired
-                                  ? "bg-red-500/10 text-red-400"
-                                  : "bg-emerald-500/10 text-emerald-400"
+                                  ? "bg-[var(--color-danger-bg)] text-[var(--color-danger-fg)]"
+                                  : "bg-[var(--color-success-bg)] text-[var(--color-success-fg)]"
                               }`}
                             >
                               {expired ? "Kode kedaluwarsa" : "Kode aktif"}
                             </span>
                           ) : (
-                            <span className="rounded bg-amber-500/10 px-2 py-1 text-xs font-medium text-amber-400">
+                            <span className="rounded bg-[var(--color-warning-bg)] px-2 py-1 text-xs font-medium text-[var(--color-warning-fg)]">
                               Perlu generate
                             </span>
                           )}
@@ -348,14 +364,14 @@ export default function SebCodesManager() {
                         <div className="flex flex-wrap items-center justify-end gap-1.5">
                           <a
                             href={monitorPath}
-                            className="inline-flex items-center justify-center rounded-[var(--radius-md)] px-3 py-1.5 text-xs font-semibold text-emerald-400 transition-colors hover:bg-emerald-500/10"
+                            className="inline-flex items-center justify-center rounded-[var(--radius-md)] px-3 py-1.5 text-xs font-semibold text-[var(--color-success-fg)] transition-colors hover:bg-[var(--color-success-bg)]"
                           >
                             Monitor
                           </a>
                           <Button
                             size="sm"
                             variant={item.quitCode ? "secondary" : "primary"}
-                            onClick={() => handleGenerate(item)}
+                            onClick={() => handleGenerateClick(item)}
                             disabled={Boolean(pending)}
                             loading={isPendingGenerate}
                           >
@@ -365,7 +381,7 @@ export default function SebCodesManager() {
                             <Button
                               size="sm"
                               variant="danger"
-                              onClick={() => handleRevoke(item)}
+                              onClick={() => setConfirmState({ item, action: "revoke" })}
                               disabled={Boolean(pending)}
                               loading={isPendingRevoke}
                             >
@@ -382,6 +398,25 @@ export default function SebCodesManager() {
           </table>
         </div>
       </Card>
+
+      <ConfirmDialog
+        open={confirmState !== null}
+        title={confirmState?.action === "revoke" ? "Cabut kode aktif?" : "Regenerate kode ujian?"}
+        description={
+          confirmState?.action === "revoke"
+            ? `Kode keluar untuk "${confirmState?.item.exam.mapel}" akan dicabut dan tidak bisa dipakai lagi.`
+            : `Kode aktif lama untuk "${confirmState?.item.exam.mapel}" akan dicabut dan diganti kode baru.`
+        }
+        confirmLabel={confirmState?.action === "revoke" ? "Ya, Cabut" : "Ya, Regenerate"}
+        tone={confirmState?.action === "revoke" ? "danger" : "primary"}
+        loading={Boolean(pending)}
+        onConfirm={() => {
+          if (!confirmState) return;
+          if (confirmState.action === "revoke") void runRevoke(confirmState.item);
+          else void runGenerate(confirmState.item);
+        }}
+        onCancel={() => setConfirmState(null)}
+      />
     </div>
   );
 }
@@ -425,11 +460,11 @@ function SebStat({
 }) {
   const color =
     tone === "success"
-      ? "text-emerald-400"
+      ? "text-[var(--color-success-fg)]"
       : tone === "warning"
-        ? "text-amber-400"
+        ? "text-[var(--color-warning-fg)]"
         : tone === "danger"
-          ? "text-red-400"
+          ? "text-[var(--color-danger-fg)]"
           : "text-[var(--color-text)]";
 
   return (

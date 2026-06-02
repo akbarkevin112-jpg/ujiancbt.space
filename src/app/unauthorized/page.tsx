@@ -16,9 +16,9 @@ export default async function UnauthorizedPage() {
       <FloatingThemeToggle />
       <div className="w-full max-w-md space-y-6">
         {/* Icon */}
-        <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-red-500/10">
+        <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-[var(--color-danger-bg)]">
           <svg
-            className="h-8 w-8 text-red-400"
+            className="h-8 w-8 text-[var(--color-danger-fg)]"
             fill="none"
             viewBox="0 0 24 24"
             strokeWidth={1.5}

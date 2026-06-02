@@ -9,6 +9,10 @@ import { Table, TableHead, TableBody, TableRow, TableCell } from "@/components/u
 import Badge from "@/components/ui/badge";
 import Button from "@/components/ui/button";
 import EmptyState from "@/components/ui/empty-state";
+import { Input } from "@/components/ui/form-field";
+import { DropdownMenu, DropdownItem } from "@/components/ui/dropdown-menu";
+import ConfirmDialog from "@/components/ui/confirm-dialog";
+import { useToast } from "@/components/ui/toast";
 
 interface ExamListProps {
   exams: Exam[];
@@ -46,13 +50,13 @@ function ExamCode({
   }
 
   const colorClass = tone === "amber"
-    ? "border-amber-500/20 bg-amber-500/10 text-amber-500"
+    ? "border-[var(--color-warning)]/20 bg-[var(--color-warning-bg)] text-[var(--color-warning-fg)]"
     : "border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-text)]";
 
   return (
     <span className={`inline-flex items-center overflow-hidden rounded-[var(--radius-sm)] border font-mono text-xs ${colorClass}`}>
       <span className="px-1.5 py-0.5">
-        <span className={tone === "amber" ? "mr-1 text-amber-500/70" : "mr-1 text-[var(--color-text-muted)]"}>
+        <span className={tone === "amber" ? "mr-1 opacity-70" : "mr-1 text-[var(--color-text-muted)]"}>
           {label}:
         </span>
         {value || "-"}
@@ -62,7 +66,8 @@ function ExamCode({
         onClick={handleCopy}
         disabled={!value}
         title={copied ? "Tersalin" : `Salin ${label}`}
-        className="flex h-6 w-7 items-center justify-center border-l border-current/15 transition-colors hover:bg-white/10 disabled:opacity-40"
+        aria-label={copied ? "Tersalin" : `Salin ${label}`}
+        className="flex h-6 w-7 items-center justify-center border-l border-current/15 transition-colors hover:bg-black/10 disabled:opacity-40"
       >
         {copied ? (
           <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="h-3.5 w-3.5">
@@ -79,18 +84,57 @@ function ExamCode({
   );
 }
 
+/* Shared row action menu — kebab with secondary actions */
+function RowActions({
+  exam,
+  basePath,
+  onRequestDelete,
+  isDeleting,
+}: {
+  exam: Exam;
+  basePath: string;
+  onRequestDelete: (exam: Exam) => void;
+  isDeleting: boolean;
+}) {
+  return (
+    <div className="flex items-center justify-end gap-1.5">
+      <Link href={`${basePath}/${exam.id}/monitor`}>
+        <Button variant="secondary" size="sm">Monitor</Button>
+      </Link>
+      <DropdownMenu>
+        <DropdownItem href={`${basePath}/${exam.id}/results`}>Rekap Hasil</DropdownItem>
+        {exam.tipe_ujian === "internal" && (
+          <DropdownItem href={`${basePath}/${exam.id}/questions`}>Kelola Soal</DropdownItem>
+        )}
+        <DropdownItem href={`${basePath}/${exam.id}/edit`}>Edit Ujian</DropdownItem>
+        <DropdownItem tone="danger" onClick={() => onRequestDelete(exam)} disabled={isDeleting}>
+          Hapus Ujian
+        </DropdownItem>
+      </DropdownMenu>
+    </div>
+  );
+}
+
 export default function ExamList({ exams, basePath }: ExamListProps) {
+  const toast = useToast();
   const [isDeleting, setIsDeleting] = useState<string | null>(null);
+  const [pendingDelete, setPendingDelete] = useState<Exam | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [filter, setFilter] = useState<ExamFilter>("all");
 
-  async function handleDelete(id: string) {
-    if (!window.confirm("Apakah Anda yakin ingin menghapus ujian ini?")) {
-      return;
+  async function confirmDelete() {
+    if (!pendingDelete) return;
+    const target = pendingDelete;
+    setIsDeleting(target.id);
+    try {
+      await deleteExam(target.id);
+      toast.success(`Ujian "${target.mapel}" berhasil dihapus.`);
+    } catch {
+      toast.error("Gagal menghapus ujian. Coba lagi.");
+    } finally {
+      setIsDeleting(null);
+      setPendingDelete(null);
     }
-    setIsDeleting(id);
-    await deleteExam(id);
-    setIsDeleting(null);
   }
 
   const filteredExams = exams.filter((exam) => {
@@ -114,19 +158,19 @@ export default function ExamList({ exams, basePath }: ExamListProps) {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <h2 className="text-lg font-bold">Daftar Ujian</h2>
-        
-        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
-          <div className="flex rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] p-1">
+
+        <div className="flex flex-col items-stretch gap-3 sm:flex-row sm:items-center">
+          <div className="flex rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-[var(--color-surface)] p-1">
             {filterItems.map((item) => (
               <button
                 key={item.key}
                 type="button"
                 onClick={() => setFilter(item.key)}
-                className={`rounded-md px-2.5 py-1.5 text-xs font-semibold transition-colors ${
+                className={`rounded-[var(--radius-md)] px-2.5 py-1.5 text-xs font-semibold transition-colors ${
                   filter === item.key
-                    ? "bg-[var(--color-primary)] text-white"
+                    ? "bg-gradient-brand text-white shadow-token-sm"
                     : "text-[var(--color-text-muted)] hover:bg-[var(--color-surface-light)] hover:text-[var(--color-text)]"
                 }`}
               >
@@ -142,9 +186,9 @@ export default function ExamList({ exams, basePath }: ExamListProps) {
                 <path fillRule="evenodd" d="M9 3.5a5.5 5.5 0 100 11 5.5 5.5 0 000-11zM2 9a7 7 0 1112.452 4.391l3.328 3.329a.75.75 0 11-1.06 1.06l-3.329-3.328A7 7 0 012 9z" clipRule="evenodd" />
               </svg>
             </div>
-            <input
+            <Input
               type="text"
-              className="block w-full rounded-md border-0 py-1.5 pl-9 pr-3 text-sm ring-1 ring-inset ring-[var(--color-border)] placeholder:text-[var(--color-text-muted)] focus:ring-2 focus:ring-inset focus:ring-[var(--color-primary)] bg-[var(--color-surface)] text-[var(--color-text)]"
+              className="!py-2 pl-9"
               placeholder="Cari mapel atau token..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
@@ -181,65 +225,87 @@ export default function ExamList({ exams, basePath }: ExamListProps) {
           Tidak ada ujian yang cocok dengan filter atau pencarian saat ini.
         </div>
       ) : (
-        <Table>
-          <TableHead>
-            <TableCell header>Mapel</TableCell>
-            <TableCell header>Tipe & Token</TableCell>
-            <TableCell header>Waktu Pelaksanaan</TableCell>
-            <TableCell header className="text-right">Aksi</TableCell>
-          </TableHead>
-          <TableBody>
+        <>
+          {/* ── Mobile: card list ── */}
+          <div className="space-y-3 md:hidden">
             {filteredExams.map((exam) => (
-              <TableRow key={exam.id}>
-                <TableCell className="font-medium">{exam.mapel}</TableCell>
-                <TableCell>
-                  <div className="flex flex-col gap-1.5 items-start">
-                    <Badge variant={exam.tipe_ujian === "internal" ? "info" : "purple"}>
+              <div
+                key={exam.id}
+                className="rounded-[var(--radius-xl)] border border-[var(--color-border)] bg-[var(--color-surface-light)] p-4 shadow-token-sm"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <h3 className="truncate font-semibold">{exam.mapel}</h3>
+                    <Badge variant={exam.tipe_ujian === "internal" ? "info" : "purple"} className="mt-1">
                       {exam.tipe_ujian}
                     </Badge>
-                    <div className="flex gap-2">
-                      <ExamCode label="Masuk" value={exam.token} />
-                      <ExamCode label="Pengawas" value={exam.proctor_pin || ""} tone="amber" />
-                    </div>
                   </div>
-                </TableCell>
-                <TableCell className="text-[var(--color-text-muted)]">
-                  <div>{formatDateTime(exam.waktu_mulai)}</div>
-                  <div>s/d {formatDateTime(exam.waktu_selesai)}</div>
-                </TableCell>
-                <TableCell className="text-right">
-                  <div className="flex items-center justify-end gap-1.5">
-                    <Link href={`${basePath}/${exam.id}/monitor`}>
-                      <Button variant="ghost" size="sm" className="!text-emerald-400 hover:!bg-emerald-500/10">Monitor</Button>
-                    </Link>
-                    <Link href={`${basePath}/${exam.id}/results`}>
-                      <Button variant="ghost" size="sm" className="!text-blue-400 hover:!bg-blue-500/10">Rekap</Button>
-                    </Link>
-                    {exam.tipe_ujian === "internal" && (
-                      <Link href={`${basePath}/${exam.id}/questions`}>
-                        <Button variant="ghost" size="sm">Soal</Button>
-                      </Link>
-                    )}
-                    <Link href={`${basePath}/${exam.id}/edit`}>
-                      <Button variant="secondary" size="sm">Edit</Button>
-                    </Link>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      className="!text-red-400 hover:!bg-red-500/10"
-                      onClick={() => handleDelete(exam.id)}
-                      disabled={isDeleting === exam.id}
-                      loading={isDeleting === exam.id}
-                    >
-                      Hapus
-                    </Button>
-                  </div>
-                </TableCell>
-              </TableRow>
+                  <RowActions exam={exam} basePath={basePath} onRequestDelete={setPendingDelete} isDeleting={isDeleting === exam.id} />
+                </div>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <ExamCode label="Masuk" value={exam.token} />
+                  <ExamCode label="Pengawas" value={exam.proctor_pin || ""} tone="amber" />
+                </div>
+                <p className="mt-3 text-xs text-[var(--color-text-muted)]">
+                  {formatDateTime(exam.waktu_mulai)} — {formatDateTime(exam.waktu_selesai)}
+                </p>
+              </div>
             ))}
-          </TableBody>
-        </Table>
+          </div>
+
+          {/* ── Desktop: table ── */}
+          <div className="hidden md:block">
+            <Table>
+              <TableHead>
+                <TableCell header>Mapel</TableCell>
+                <TableCell header>Tipe & Token</TableCell>
+                <TableCell header>Waktu Pelaksanaan</TableCell>
+                <TableCell header className="text-right">Aksi</TableCell>
+              </TableHead>
+              <TableBody>
+                {filteredExams.map((exam) => (
+                  <TableRow key={exam.id}>
+                    <TableCell className="font-medium">{exam.mapel}</TableCell>
+                    <TableCell>
+                      <div className="flex flex-col items-start gap-1.5">
+                        <Badge variant={exam.tipe_ujian === "internal" ? "info" : "purple"}>
+                          {exam.tipe_ujian}
+                        </Badge>
+                        <div className="flex gap-2">
+                          <ExamCode label="Masuk" value={exam.token} />
+                          <ExamCode label="Pengawas" value={exam.proctor_pin || ""} tone="amber" />
+                        </div>
+                      </div>
+                    </TableCell>
+                    <TableCell className="text-[var(--color-text-muted)]">
+                      <div>{formatDateTime(exam.waktu_mulai)}</div>
+                      <div>s/d {formatDateTime(exam.waktu_selesai)}</div>
+                    </TableCell>
+                    <TableCell className="text-right">
+                      <RowActions exam={exam} basePath={basePath} onRequestDelete={setPendingDelete} isDeleting={isDeleting === exam.id} />
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </div>
+        </>
       )}
+
+      <ConfirmDialog
+        open={pendingDelete !== null}
+        title="Hapus ujian ini?"
+        description={
+          pendingDelete
+            ? `Ujian "${pendingDelete.mapel}" beserta seluruh soal dan sesi siswanya akan dihapus permanen. Tindakan ini tidak bisa dibatalkan.`
+            : ""
+        }
+        confirmLabel="Ya, Hapus"
+        tone="danger"
+        loading={isDeleting !== null}
+        onConfirm={confirmDelete}
+        onCancel={() => setPendingDelete(null)}
+      />
     </div>
   );
 }

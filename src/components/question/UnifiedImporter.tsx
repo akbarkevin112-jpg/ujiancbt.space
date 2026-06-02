@@ -93,7 +93,7 @@ export default function UnifiedImporter({ examId, basePath }: UnifiedImporterPro
             onClick={() => { setActiveTab("word"); handleReset(); }}
             className={`px-6 py-3 text-sm font-semibold transition-colors whitespace-nowrap ${
               activeTab === "word" 
-                ? "border-b-2 border-blue-500 text-blue-400" 
+                ? "border-b-2 border-[var(--color-info)]/40 text-[var(--color-info-fg)]" 
                 : "text-[var(--color-text-muted)] hover:bg-[var(--color-surface-light)] hover:text-[var(--color-text)]"
             }`}
           >
@@ -103,12 +103,12 @@ export default function UnifiedImporter({ examId, basePath }: UnifiedImporterPro
             onClick={() => { setActiveTab("pdf"); handleReset(); }}
             className={`px-6 py-3 text-sm font-semibold transition-colors whitespace-nowrap ${
               activeTab === "pdf" 
-                ? "border-b-2 border-red-500 text-red-400" 
+                ? "border-b-2 border-[var(--color-danger)]/40 text-[var(--color-danger-fg)]" 
                 : "text-[var(--color-text-muted)] hover:bg-[var(--color-surface-light)] hover:text-[var(--color-text)]"
             }`}
           >
             Import PDF
-            <span className="ml-2 rounded-full bg-amber-500/10 px-2 py-0.5 text-[10px] font-bold text-amber-400">
+            <span className="ml-2 rounded-full bg-[var(--color-warning-bg)] px-2 py-0.5 text-[10px] font-bold text-[var(--color-warning-fg)]">
               Eksperimental
             </span>
           </button>
@@ -124,7 +124,7 @@ export default function UnifiedImporter({ examId, basePath }: UnifiedImporterPro
           {activeTab === "pdf" && <PdfParser examId={examId} onParsed={handleParsed} onError={handleError} />}
 
           {submitError && (
-            <div className="mt-4 rounded-lg bg-red-500/10 p-3 text-sm text-red-400">
+            <div className="mt-4 rounded-lg bg-[var(--color-danger-bg)] p-3 text-sm text-[var(--color-danger-fg)]">
               {submitError}
             </div>
           )}
@@ -150,8 +150,8 @@ export default function UnifiedImporter({ examId, basePath }: UnifiedImporterPro
           </div>
 
           {validationSummary.errors > 0 && (
-            <div className="mb-4 rounded-lg border border-red-500/30 bg-red-500/10 p-4">
-              <p className="text-sm font-bold text-red-400">
+            <div className="mb-4 rounded-lg border border-[var(--color-danger)]/30 bg-[var(--color-danger-bg)] p-4">
+              <p className="text-sm font-bold text-[var(--color-danger-fg)]">
                 {validationSummary.invalidRows} baris belum bisa diimport.
               </p>
               <div className="mt-2 grid gap-2 sm:grid-cols-2">
@@ -159,7 +159,7 @@ export default function UnifiedImporter({ examId, basePath }: UnifiedImporterPro
                   .filter((row) => row._errors.length > 0)
                   .slice(0, 6)
                   .map((row) => (
-                    <div key={row._index} className="text-xs text-red-300">
+                    <div key={row._index} className="text-xs text-[var(--color-danger-fg)]">
                       Baris {row._index}: {row._errors.join(", ")}
                     </div>
                   ))}
@@ -168,7 +168,7 @@ export default function UnifiedImporter({ examId, basePath }: UnifiedImporterPro
           )}
 
           {validationSummary.errors === 0 && validationSummary.warnings > 0 && (
-            <div className="mb-4 rounded-lg border border-amber-500/30 bg-amber-500/10 p-4 text-sm text-amber-300">
+            <div className="mb-4 rounded-lg border border-[var(--color-warning)]/30 bg-[var(--color-warning-bg)] p-4 text-sm text-[var(--color-warning-fg)]">
               Ada {validationSummary.warnings} catatan. Data tetap bisa diimport, tapi sebaiknya dicek dulu.
             </div>
           )}
@@ -186,7 +186,7 @@ export default function UnifiedImporter({ examId, basePath }: UnifiedImporterPro
               </thead>
               <tbody className="divide-y divide-[var(--color-border)]">
                 {previewData.map((row) => (
-                  <tr key={row._index} className={row._errors.length > 0 ? "bg-red-500/5" : ""}>
+                  <tr key={row._index} className={row._errors.length > 0 ? "bg-[var(--color-danger-bg)]" : ""}>
                     <td className="px-4 py-3">
                       <div className="font-mono">{row.nomor !== null ? row.nomor : "?"}</div>
                       {row.source && (
@@ -209,7 +209,7 @@ export default function UnifiedImporter({ examId, basePath }: UnifiedImporterPro
                             </div>
                           ))
                         ) : (
-                          <span className="italic text-red-400">Tidak ada opsi</span>
+                          <span className="italic text-[var(--color-danger-fg)]">Tidak ada opsi</span>
                         )}
                       </div>
                     </td>
@@ -223,24 +223,24 @@ export default function UnifiedImporter({ examId, basePath }: UnifiedImporterPro
                       {row._errors.length > 0 ? (
                         <div className="flex flex-col gap-1">
                           {row._errors.map((err, i) => (
-                            <span key={i} className="text-xs font-semibold text-red-400">
+                            <span key={i} className="text-xs font-semibold text-[var(--color-danger-fg)]">
                               • {err}
                             </span>
                           ))}
                         </div>
                       ) : row._warnings.length > 0 ? (
                         <div className="flex flex-col gap-1">
-                          <span className="inline-flex w-fit rounded-full bg-amber-500/10 px-2 py-0.5 text-xs font-semibold text-amber-400">
+                          <span className="inline-flex w-fit rounded-full bg-[var(--color-warning-bg)] px-2 py-0.5 text-xs font-semibold text-[var(--color-warning-fg)]">
                             Valid dengan catatan
                           </span>
                           {row._warnings.map((warning, i) => (
-                            <span key={i} className="text-xs text-amber-300">
+                            <span key={i} className="text-xs text-[var(--color-warning-fg)]">
                               {warning}
                             </span>
                           ))}
                         </div>
                       ) : (
-                        <span className="inline-flex rounded-full bg-emerald-500/10 px-2 py-0.5 text-xs font-semibold text-emerald-400">
+                        <span className="inline-flex rounded-full bg-[var(--color-success-bg)] px-2 py-0.5 text-xs font-semibold text-[var(--color-success-fg)]">
                           Valid
                         </span>
                       )}
@@ -283,9 +283,9 @@ function ImportMetric({
 }) {
   const toneClass = {
     neutral: "border-[var(--color-border)] text-[var(--color-text)]",
-    success: "border-emerald-500/30 text-emerald-400",
-    warning: "border-amber-500/30 text-amber-400",
-    danger: "border-red-500/30 text-red-400",
+    success: "border-[var(--color-success)]/30 text-[var(--color-success-fg)]",
+    warning: "border-[var(--color-warning)]/30 text-[var(--color-warning-fg)]",
+    danger: "border-[var(--color-danger)]/30 text-[var(--color-danger-fg)]",
   }[tone];
 
   return (

@@ -71,11 +71,11 @@ export default function ExamTimer({
     <div
       className={`flex items-center gap-2 rounded-lg px-4 py-2 font-mono text-lg font-bold tabular-nums transition-colors ${
         isCritical
-          ? "animate-pulse bg-red-500/20 text-red-400"
+          ? "animate-pulse bg-[var(--color-danger-bg)] text-[var(--color-danger-fg)]"
           : isUrgent
-            ? "bg-amber-500/10 text-amber-400"
+            ? "bg-[var(--color-warning-bg)] text-[var(--color-warning-fg)]"
             : isWarning
-              ? "bg-yellow-500/10 text-yellow-300"
+              ? "bg-[var(--color-warning-bg)] text-[var(--color-warning-fg)]"
             : "bg-[var(--color-surface)] text-[var(--color-text)]"
       }`}
     >

@@ -11,39 +11,39 @@ export const metadata: Metadata = {
 
 export default function LoginPage() {
   return (
-    <main className="flex flex-1 flex-col items-center justify-center px-4">
+    <main className="surface-mesh flex flex-1 flex-col items-center justify-center px-4 py-12">
       <FloatingThemeToggle />
-      <div className="w-full max-w-sm space-y-8">
-        {/* Header */}
-        <div className="text-center flex flex-col items-center">
-          <img src="/logo.png" alt="Sekolah Rakyat" className="mb-6 h-28 sm:h-32 w-auto object-contain drop-shadow-sm transition-all" />
-          <h1 className="text-2xl font-bold tracking-tight">
-            Login Admin / Guru
-          </h1>
-          <p className="mt-2 text-sm text-[var(--color-text-muted)]">
-            Portal Ujian CBT — SRMA 14 Bandung Barat
-          </p>
+      <div className="w-full max-w-sm">
+        <div className="overflow-hidden rounded-[var(--radius-xl)] border border-[var(--color-border)] bg-[var(--color-surface-light)] shadow-token-lg">
+          {/* Gradient header */}
+          <div className="bg-gradient-brand px-8 py-8 text-center text-white">
+            <img
+              src="/logo.png"
+              alt="Sekolah Rakyat"
+              className="mx-auto mb-4 h-20 w-auto object-contain brightness-0 invert transition-all sm:h-24"
+            />
+            <h1 className="text-xl font-bold tracking-tight">Login Admin / Guru</h1>
+            <p className="mt-1 text-sm text-white/80">SRMA 14 Bandung Barat</p>
+          </div>
+
+          {/* Form body */}
+          <div className="space-y-6 p-8">
+            <LoginForm />
+
+            <p className="text-center text-sm text-[var(--color-text-muted)]">
+              Belum punya akun guru?{" "}
+              <Link
+                href="/register"
+                className="font-semibold text-[var(--color-accent-fg)] transition-colors hover:underline"
+              >
+                Daftar sebagai guru
+              </Link>
+            </p>
+          </div>
         </div>
 
-        {/* Form */}
-        <LoginForm />
-
-        <p className="text-center text-sm text-[var(--color-text-muted)]">
-          Belum punya akun guru?{" "}
-          <Link
-            href="/register"
-            className="font-semibold text-[var(--color-primary-light)] transition-colors hover:text-[var(--color-text)]"
-          >
-            Daftar sebagai guru
-          </Link>
-        </p>
-
-        {/* Back link */}
-        <p className="text-center text-sm text-[var(--color-text-muted)]">
-          <Link
-            href="/"
-            className="transition-colors hover:text-[var(--color-text)]"
-          >
+        <p className="mt-6 text-center text-sm text-[var(--color-text-muted)]">
+          <Link href="/" className="transition-colors hover:text-[var(--color-text)]">
             ← Kembali ke beranda
           </Link>
         </p>

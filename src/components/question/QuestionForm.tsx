@@ -483,7 +483,7 @@ function QuestionMainColumn({
   return (
     <div className="min-w-0 space-y-4">
       {errorMsg && (
-        <div className="rounded-lg border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm font-medium text-red-300">
+        <div className="rounded-lg border border-[var(--color-danger)]/30 bg-[var(--color-danger-bg)] px-4 py-3 text-sm font-medium text-[var(--color-danger-fg)]">
           {errorMsg}
         </div>
       )}
@@ -552,7 +552,7 @@ function QuestionFormatSection({
           </h2>
         </div>
         {isEditing && (
-          <span className="w-fit rounded-full border border-amber-500/30 bg-amber-500/10 px-3 py-1 text-xs font-semibold text-amber-300">
+          <span className="w-fit rounded-full border border-[var(--color-warning)]/30 bg-[var(--color-warning-bg)] px-3 py-1 text-xs font-semibold text-[var(--color-warning-fg)]">
             Tipe soal terkunci
           </span>
         )}
@@ -632,7 +632,7 @@ function QuestionContentSection({
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_220px]">
         <label className="space-y-2">
           <span className="block text-sm font-semibold text-[var(--color-text-muted)]">
-            Pertanyaan <span className="text-red-300">*</span>
+            Pertanyaan <span className="text-[var(--color-danger-fg)]">*</span>
           </span>
           <textarea
             required
@@ -656,7 +656,7 @@ function QuestionContentSection({
               <button
                 type="button"
                 onClick={onGambarClear}
-                className="rounded-md border border-red-500/30 px-2 py-1 text-xs font-semibold text-red-300 hover:bg-red-500/10"
+                className="rounded-md border border-[var(--color-danger)]/30 px-2 py-1 text-xs font-semibold text-[var(--color-danger-fg)] hover:bg-[var(--color-danger-bg)]"
               >
                 Hapus
               </button>
@@ -792,18 +792,18 @@ function QuestionAdvancedSection({
       </summary>
 
       <div className="mt-4 grid gap-4 lg:grid-cols-2">
-        <label className="flex cursor-pointer items-start gap-3 rounded-lg border border-amber-500/25 bg-amber-500/10 p-3">
+        <label className="flex cursor-pointer items-start gap-3 rounded-lg border border-[var(--color-warning)]/25 bg-[var(--color-warning-bg)] p-3">
           <input
             type="checkbox"
             checked={terikatSebelumnya}
             onChange={(event) => onTerikatSebelumnyaChange(event.target.checked)}
-            className="mt-1 h-4 w-4 rounded border-amber-300 text-amber-500 focus:ring-amber-400"
+            className="mt-1 h-4 w-4 rounded border-[var(--color-warning)]/40 text-[var(--color-warning-fg)] focus:ring-[var(--color-warning)]"
           />
           <span>
-            <span className="block text-sm font-bold text-amber-200">
+            <span className="block text-sm font-bold text-[var(--color-warning-fg)]">
               Terikat dengan soal sebelumnya
             </span>
-            <span className="mt-1 block text-xs leading-5 text-amber-100/75">
+            <span className="mt-1 block text-xs leading-5 text-[var(--color-warning-fg)]">
               Pakai untuk stimulus berseri agar urutannya tidak terpisah saat soal diacak.
             </span>
           </span>
@@ -839,7 +839,7 @@ function QuestionAdvancedSection({
           {extensionMode === "custom" && (
             <div className="mt-3 border-t border-[var(--color-border)] pt-3">
               {availableQuestionExtensions.length === 0 ? (
-                <p className="text-xs font-medium text-amber-300">
+                <p className="text-xs font-medium text-[var(--color-warning-fg)]">
                   Tidak ada ekstensi yang aktif di pengaturan ujian.
                 </p>
               ) : (
@@ -975,14 +975,14 @@ function ValidationHints({ hints }: { hints: string[] }) {
   return (
     <div className="mt-4 space-y-2">
       {hints.length === 0 ? (
-        <div className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-sm font-semibold text-emerald-300">
+        <div className="rounded-lg border border-[var(--color-success)]/30 bg-[var(--color-success-bg)] px-3 py-2 text-sm font-semibold text-[var(--color-success-fg)]">
           Siap disimpan.
         </div>
       ) : (
         hints.map((hint) => (
           <div
             key={hint}
-            className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs leading-5 text-amber-200"
+            className="rounded-lg border border-[var(--color-warning)]/30 bg-[var(--color-warning-bg)] px-3 py-2 text-xs leading-5 text-[var(--color-warning-fg)]"
           >
             {hint}
           </div>
@@ -1067,7 +1067,7 @@ function QuestionOptionRow({
   if (questionType === "isian_singkat") {
     return (
       <div className="grid gap-2 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] p-2 sm:grid-cols-[44px_minmax(0,1fr)_40px]">
-        <div className="flex h-10 items-center justify-center rounded-md bg-emerald-500/10 text-sm font-bold text-emerald-300">
+        <div className="flex h-10 items-center justify-center rounded-md bg-[var(--color-success-bg)] text-sm font-bold text-[var(--color-success-fg)]">
           {index + 1}
         </div>
         <input
@@ -1076,13 +1076,13 @@ function QuestionOptionRow({
           value={option.teks_pilihan || ""}
           onChange={(event) => onTextChange(index, event.target.value)}
           placeholder={`Alternatif jawaban benar ${index + 1}`}
-          className="h-10 min-w-0 rounded-md border border-emerald-500/30 bg-emerald-500/10 px-3 text-sm text-[var(--color-text)] outline-none focus:border-emerald-300 focus:ring-1 focus:ring-emerald-300"
+          className="h-10 min-w-0 rounded-md border border-[var(--color-success)]/30 bg-[var(--color-success-bg)] px-3 text-sm text-[var(--color-text)] outline-none focus:border-[var(--color-success)]/40 focus:ring-1 focus:ring-[var(--color-success)]"
         />
         <button
           type="button"
           onClick={() => onRemove(index)}
           disabled={!canRemove}
-          className="h-10 rounded-md border border-red-500/30 text-lg font-bold text-red-300 hover:bg-red-500/10 disabled:cursor-not-allowed disabled:opacity-30"
+          className="h-10 rounded-md border border-[var(--color-danger)]/30 text-lg font-bold text-[var(--color-danger-fg)] hover:bg-[var(--color-danger-bg)] disabled:cursor-not-allowed disabled:opacity-30"
           title="Hapus alternatif"
         >
           x
@@ -1112,13 +1112,13 @@ function QuestionOptionRow({
           value={right}
           onChange={(event) => onTextChange(index, `${left}|||${event.target.value}`)}
           placeholder={`Pasangan kanan ${index + 1}`}
-          className="h-10 min-w-0 rounded-md border border-emerald-500/30 bg-emerald-500/10 px-3 text-sm text-[var(--color-text)] outline-none focus:border-emerald-300 focus:ring-1 focus:ring-emerald-300"
+          className="h-10 min-w-0 rounded-md border border-[var(--color-success)]/30 bg-[var(--color-success-bg)] px-3 text-sm text-[var(--color-text)] outline-none focus:border-[var(--color-success)]/40 focus:ring-1 focus:ring-[var(--color-success)]"
         />
         <button
           type="button"
           onClick={() => onRemove(index)}
           disabled={!canRemove}
-          className="h-10 rounded-md border border-red-500/30 text-lg font-bold text-red-300 hover:bg-red-500/10 disabled:cursor-not-allowed disabled:opacity-30"
+          className="h-10 rounded-md border border-[var(--color-danger)]/30 text-lg font-bold text-[var(--color-danger-fg)] hover:bg-[var(--color-danger-bg)] disabled:cursor-not-allowed disabled:opacity-30"
           title="Hapus pasangan"
         >
           x
@@ -1158,7 +1158,7 @@ function QuestionOptionRow({
         type="button"
         onClick={() => onRemove(index)}
         disabled={!canRemove}
-        className="h-10 rounded-md border border-red-500/30 text-lg font-bold text-red-300 hover:bg-red-500/10 disabled:cursor-not-allowed disabled:opacity-30"
+        className="h-10 rounded-md border border-[var(--color-danger)]/30 text-lg font-bold text-[var(--color-danger-fg)] hover:bg-[var(--color-danger-bg)] disabled:cursor-not-allowed disabled:opacity-30"
         title="Hapus opsi"
       >
         x

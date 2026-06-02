@@ -81,13 +81,13 @@ export default function WordParser({ examId, onParsed, onError }: WordParserProp
           disabled={isProcessing}
           className="mt-4 block w-full max-w-xs text-sm text-[var(--color-text-muted)]
             file:mr-4 file:rounded-full file:border-0
-            file:bg-blue-500/10 file:px-4
+            file:bg-[var(--color-info-bg)] file:px-4
             file:py-2 file:text-sm file:font-semibold
-            file:text-blue-500
-            hover:file:bg-blue-500/20 disabled:opacity-50"
+            file:text-[var(--color-info-fg)]
+            hover:file:bg-[var(--color-info-bg)] disabled:opacity-50"
         />
         {isProcessing && (
-          <p className="mt-3 text-xs font-semibold text-blue-400 animate-pulse">
+          <p className="mt-3 text-xs font-semibold text-[var(--color-info-fg)] animate-pulse">
             Sedang membaca dokumen Word...
           </p>
         )}
