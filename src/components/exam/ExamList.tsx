@@ -260,7 +260,12 @@ export default function ExamList({ exams, basePath }: ExamListProps) {
                 <TableCell header>Mapel</TableCell>
                 <TableCell header>Tipe & Token</TableCell>
                 <TableCell header>Waktu Pelaksanaan</TableCell>
-                <TableCell header className="text-right">Aksi</TableCell>
+                <TableCell
+                  header
+                  className="sticky right-0 z-10 bg-[var(--color-surface)] text-right shadow-[-8px_0_12px_-8px_rgba(0,0,0,0.25)]"
+                >
+                  Aksi
+                </TableCell>
               </TableHead>
               <TableBody>
                 {filteredExams.map((exam) => (
@@ -281,7 +286,7 @@ export default function ExamList({ exams, basePath }: ExamListProps) {
                       <div>{formatDateTime(exam.waktu_mulai)}</div>
                       <div>s/d {formatDateTime(exam.waktu_selesai)}</div>
                     </TableCell>
-                    <TableCell className="text-right">
+                    <TableCell className="sticky right-0 z-10 bg-[var(--color-surface-light)] text-right shadow-[-8px_0_12px_-8px_rgba(0,0,0,0.25)]">
                       <RowActions exam={exam} basePath={basePath} onRequestDelete={setPendingDelete} isDeleting={isDeleting === exam.id} />
                     </TableCell>
                   </TableRow>
