@@ -384,378 +384,627 @@ export default function QuestionForm({
 
   return (
     <form onSubmit={handleSubmit} className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_340px]">
-      <div className="min-w-0 space-y-4">
-        {errorMsg && (
-          <div className="rounded-lg border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm font-medium text-red-300">
-            {errorMsg}
-          </div>
+      <QuestionMainColumn
+        errorMsg={errorMsg}
+        isEditing={isEditing}
+        jenisSoal={jenisSoal}
+        bobot={bobot}
+        teksSoal={teksSoal}
+        gambar={gambar}
+        options={options}
+        isUploadingImage={isUploadingImage}
+        terikatSebelumnya={terikatSebelumnya}
+        extensionMode={extensionMode}
+        selectedExtensions={selectedExtensions}
+        availableQuestionExtensions={availableQuestionExtensions}
+        onQuestionTypeChange={changeQuestionType}
+        onBobotChange={setBobot}
+        onTeksSoalChange={setTeksSoal}
+        onGambarClear={() => setGambar(null)}
+        onImageUpload={handleImageUpload}
+        onAddOption={addOption}
+        onOptionTextChange={updateOptionText}
+        onToggleCorrect={toggleCorrectOption}
+        onRemoveOption={removeOption}
+        onTerikatSebelumnyaChange={setTerikatSebelumnya}
+        onExtensionModeChange={setExtensionMode}
+        onSelectedExtensionsChange={setSelectedExtensions}
+      />
+
+      <QuestionSidePanel
+        isEditing={isEditing}
+        currentType={currentType}
+        jenisSoal={jenisSoal}
+        bobot={bobot}
+        filledOptions={filledOptions}
+        extensionSummary={extensionSummary}
+        teksSoal={teksSoal}
+        gambar={gambar}
+        validationHints={validationHints}
+        guide={guide}
+        basePath={basePath}
+        isPending={isPending}
+      />
+    </form>
+  );
+}
+
+function QuestionMainColumn({
+  errorMsg,
+  isEditing,
+  jenisSoal,
+  bobot,
+  teksSoal,
+  gambar,
+  options,
+  isUploadingImage,
+  terikatSebelumnya,
+  extensionMode,
+  selectedExtensions,
+  availableQuestionExtensions,
+  onQuestionTypeChange,
+  onBobotChange,
+  onTeksSoalChange,
+  onGambarClear,
+  onImageUpload,
+  onAddOption,
+  onOptionTextChange,
+  onToggleCorrect,
+  onRemoveOption,
+  onTerikatSebelumnyaChange,
+  onExtensionModeChange,
+  onSelectedExtensionsChange,
+}: {
+  errorMsg: string | null;
+  isEditing: boolean;
+  jenisSoal: QuestionType;
+  bobot: number;
+  teksSoal: string;
+  gambar: string | null;
+  options: OptionDraft[];
+  isUploadingImage: boolean;
+  terikatSebelumnya: boolean;
+  extensionMode: ExtensionMode;
+  selectedExtensions: Set<string>;
+  availableQuestionExtensions: typeof AVAILABLE_EXTENSIONS;
+  onQuestionTypeChange: (type: QuestionType) => void;
+  onBobotChange: (value: number) => void;
+  onTeksSoalChange: (value: string) => void;
+  onGambarClear: () => void;
+  onImageUpload: (event: ChangeEvent<HTMLInputElement>) => void;
+  onAddOption: () => void;
+  onOptionTextChange: (index: number, text: string) => void;
+  onToggleCorrect: (index: number) => void;
+  onRemoveOption: (index: number) => void;
+  onTerikatSebelumnyaChange: (checked: boolean) => void;
+  onExtensionModeChange: (mode: ExtensionMode) => void;
+  onSelectedExtensionsChange: (extensions: Set<string>) => void;
+}) {
+  return (
+    <div className="min-w-0 space-y-4">
+      {errorMsg && (
+        <div className="rounded-lg border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm font-medium text-red-300">
+          {errorMsg}
+        </div>
+      )}
+
+      <QuestionFormatSection
+        isEditing={isEditing}
+        jenisSoal={jenisSoal}
+        bobot={bobot}
+        onQuestionTypeChange={onQuestionTypeChange}
+        onBobotChange={onBobotChange}
+      />
+
+      <QuestionContentSection
+        teksSoal={teksSoal}
+        gambar={gambar}
+        isUploadingImage={isUploadingImage}
+        onTeksSoalChange={onTeksSoalChange}
+        onGambarClear={onGambarClear}
+        onImageUpload={onImageUpload}
+      />
+
+      <AnswerOptionsSection
+        jenisSoal={jenisSoal}
+        options={options}
+        onAddOption={onAddOption}
+        onOptionTextChange={onOptionTextChange}
+        onToggleCorrect={onToggleCorrect}
+        onRemoveOption={onRemoveOption}
+      />
+
+      <QuestionAdvancedSection
+        terikatSebelumnya={terikatSebelumnya}
+        extensionMode={extensionMode}
+        selectedExtensions={selectedExtensions}
+        availableQuestionExtensions={availableQuestionExtensions}
+        onTerikatSebelumnyaChange={onTerikatSebelumnyaChange}
+        onExtensionModeChange={onExtensionModeChange}
+        onSelectedExtensionsChange={onSelectedExtensionsChange}
+      />
+    </div>
+  );
+}
+
+function QuestionFormatSection({
+  isEditing,
+  jenisSoal,
+  bobot,
+  onQuestionTypeChange,
+  onBobotChange,
+}: {
+  isEditing: boolean;
+  jenisSoal: QuestionType;
+  bobot: number;
+  onQuestionTypeChange: (type: QuestionType) => void;
+  onBobotChange: (value: number) => void;
+}) {
+  return (
+    <section className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface-light)] p-4 sm:p-5">
+      <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <p className="text-xs font-semibold uppercase tracking-wider text-[var(--color-primary-light)]">
+            Format Soal
+          </p>
+          <h2 className="mt-1 text-lg font-bold text-[var(--color-text)]">
+            Pilih tipe dan bobot
+          </h2>
+        </div>
+        {isEditing && (
+          <span className="w-fit rounded-full border border-amber-500/30 bg-amber-500/10 px-3 py-1 text-xs font-semibold text-amber-300">
+            Tipe soal terkunci
+          </span>
         )}
-
-        <section className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface-light)] p-4 sm:p-5">
-          <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
-            <div>
-              <p className="text-xs font-semibold uppercase tracking-wider text-[var(--color-primary-light)]">
-                Format Soal
-              </p>
-              <h2 className="mt-1 text-lg font-bold text-[var(--color-text)]">
-                Pilih tipe dan bobot
-              </h2>
-            </div>
-            {isEditing && (
-              <span className="w-fit rounded-full border border-amber-500/30 bg-amber-500/10 px-3 py-1 text-xs font-semibold text-amber-300">
-                Tipe soal terkunci
-              </span>
-            )}
-          </div>
-
-          <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_150px]">
-            <div className="grid gap-2 sm:grid-cols-2 2xl:grid-cols-3">
-              {QUESTION_TYPES.map((type) => {
-                const isSelected = jenisSoal === type.value;
-                return (
-                  <button
-                    key={type.value}
-                    type="button"
-                    onClick={() => changeQuestionType(type.value)}
-                    disabled={isEditing}
-                    className={`min-h-[82px] rounded-lg border p-3 text-left transition ${
-                      isSelected
-                        ? "border-[var(--color-primary)] bg-[var(--color-primary)]/15 text-[var(--color-text)]"
-                        : "border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-text-muted)] hover:border-[var(--color-primary-light)] hover:text-[var(--color-text)]"
-                    } disabled:cursor-not-allowed disabled:opacity-80`}
-                  >
-                    <span className="inline-flex rounded-md bg-white/5 px-2 py-1 text-[11px] font-bold uppercase tracking-wide text-[var(--color-primary-light)]">
-                      {type.shortLabel}
-                    </span>
-                    <span className="mt-2 block text-sm font-bold">{type.label}</span>
-                    <span className="mt-1 block text-xs leading-5">{type.helper}</span>
-                  </button>
-                );
-              })}
-            </div>
-
-            <label className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] p-3">
-              <span className="text-xs font-semibold uppercase tracking-wider text-[var(--color-text-muted)]">
-                Bobot
-              </span>
-              <input
-                type="number"
-                min="1"
-                required
-                value={bobot}
-                onChange={(event) => setBobot(Number(event.target.value))}
-                className="mt-2 h-12 w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-surface-light)] px-3 text-2xl font-bold text-[var(--color-text)] outline-none focus:border-[var(--color-primary-light)] focus:ring-1 focus:ring-[var(--color-primary-light)]"
-              />
-              <span className="mt-2 block text-xs leading-5 text-[var(--color-text-muted)]">
-                Poin maksimal soal ini.
-              </span>
-            </label>
-          </div>
-        </section>
-
-        <section className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface-light)] p-4 sm:p-5">
-          <div className="mb-4 flex flex-col gap-1">
-            <p className="text-xs font-semibold uppercase tracking-wider text-[var(--color-primary-light)]">
-              Materi Soal
-            </p>
-            <h2 className="text-lg font-bold text-[var(--color-text)]">Pertanyaan dan media</h2>
-          </div>
-
-          <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_220px]">
-            <label className="space-y-2">
-              <span className="block text-sm font-semibold text-[var(--color-text-muted)]">
-                Pertanyaan <span className="text-red-300">*</span>
-              </span>
-              <textarea
-                required
-                rows={7}
-                value={teksSoal}
-                onChange={(event) => setTeksSoal(event.target.value)}
-                className="min-h-[180px] w-full resize-y rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-4 py-3 text-sm leading-6 text-[var(--color-text)] outline-none focus:border-[var(--color-primary-light)] focus:ring-1 focus:ring-[var(--color-primary-light)]"
-                placeholder="Tuliskan pertanyaan, stimulus, atau instruksi soal..."
-              />
-            </label>
-
-            <div className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] p-3">
-              <div className="flex items-start justify-between gap-3">
-                <div>
-                  <p className="text-sm font-bold text-[var(--color-text)]">Gambar</p>
-                  <p className="text-xs leading-5 text-[var(--color-text-muted)]">Opsional, maksimal 2MB.</p>
-                </div>
-                {gambar && (
-                  <button
-                    type="button"
-                    onClick={() => setGambar(null)}
-                    className="rounded-md border border-red-500/30 px-2 py-1 text-xs font-semibold text-red-300 hover:bg-red-500/10"
-                  >
-                    Hapus
-                  </button>
-                )}
-              </div>
-
-              <div className="mt-3 overflow-hidden rounded-lg border border-dashed border-[var(--color-border)] bg-[var(--color-surface-light)]">
-                {gambar ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={gambar} alt="Preview Soal" className="h-32 w-full object-contain" />
-                ) : (
-                  <div className="flex h-32 items-center justify-center px-4 text-center text-xs leading-5 text-[var(--color-text-muted)]">
-                    Belum ada gambar pendukung.
-                  </div>
-                )}
-              </div>
-
-              <input
-                type="file"
-                accept="image/*"
-                onChange={handleImageUpload}
-                disabled={isUploadingImage}
-                className="mt-3 block w-full text-xs text-[var(--color-text)] file:mr-3 file:rounded-md file:border-0 file:bg-[var(--color-primary)]/10 file:px-3 file:py-2 file:text-xs file:font-semibold file:text-[var(--color-primary-light)] hover:file:bg-[var(--color-primary)]/20 focus:outline-none"
-              />
-              {isUploadingImage && (
-                <p className="mt-2 text-xs font-medium text-[var(--color-primary-light)]">
-                  Mengunggah gambar...
-                </p>
-              )}
-            </div>
-          </div>
-        </section>
-
-        <section className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface-light)] p-4 sm:p-5">
-          <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
-            <div>
-              <p className="text-xs font-semibold uppercase tracking-wider text-[var(--color-primary-light)]">
-                Kunci Jawaban
-              </p>
-              <h2 className="mt-1 text-lg font-bold text-[var(--color-text)]">
-                {jenisSoal === "essay"
-                  ? "Essay tanpa opsi"
-                  : jenisSoal === "isian_singkat"
-                    ? "Alternatif jawaban benar"
-                    : jenisSoal === "menjodohkan"
-                      ? "Pasangan jawaban"
-                      : "Opsi jawaban"}
-              </h2>
-            </div>
-            {jenisSoal !== "essay" && jenisSoal !== "benar_salah" && (
-              <button
-                type="button"
-                onClick={addOption}
-                disabled={options.length >= getOptionLimit(jenisSoal)}
-                className="rounded-lg border border-[var(--color-primary)]/50 px-3 py-2 text-sm font-semibold text-[var(--color-primary-light)] hover:bg-[var(--color-primary)]/10 disabled:cursor-not-allowed disabled:opacity-40"
-              >
-                Tambah
-              </button>
-            )}
-          </div>
-
-          {jenisSoal === "essay" ? (
-            <div className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] p-4 text-sm leading-6 text-[var(--color-text-muted)]">
-              Essay tidak membutuhkan opsi. Setelah ujian selesai, nilai diberikan manual pada rekap hasil.
-            </div>
-          ) : (
-            <div className="space-y-2">
-              {options.map((option, index) => (
-                <QuestionOptionRow
-                  key={index}
-                  index={index}
-                  option={option}
-                  questionType={jenisSoal}
-                  minimumOptions={getOptionMinimum(jenisSoal)}
-                  optionsLength={options.length}
-                  onTextChange={updateOptionText}
-                  onToggleCorrect={toggleCorrectOption}
-                  onRemove={removeOption}
-                />
-              ))}
-            </div>
-          )}
-        </section>
-
-        <details className="group rounded-lg border border-[var(--color-border)] bg-[var(--color-surface-light)] p-4 sm:p-5">
-          <summary className="flex cursor-pointer list-none items-center justify-between gap-4">
-            <div>
-              <p className="text-xs font-semibold uppercase tracking-wider text-[var(--color-primary-light)]">
-                Pengaturan Lanjutan
-              </p>
-              <h2 className="mt-1 text-lg font-bold text-[var(--color-text)]">
-                Rangkaian dan ekstensi
-              </h2>
-            </div>
-            <span className="rounded-full border border-[var(--color-border)] px-3 py-1 text-xs font-semibold text-[var(--color-text-muted)] group-open:hidden">
-              Buka
-            </span>
-            <span className="hidden rounded-full border border-[var(--color-border)] px-3 py-1 text-xs font-semibold text-[var(--color-text-muted)] group-open:inline">
-              Tutup
-            </span>
-          </summary>
-
-          <div className="mt-4 grid gap-4 lg:grid-cols-2">
-            <label className="flex cursor-pointer items-start gap-3 rounded-lg border border-amber-500/25 bg-amber-500/10 p-3">
-              <input
-                type="checkbox"
-                checked={terikatSebelumnya}
-                onChange={(event) => setTerikatSebelumnya(event.target.checked)}
-                className="mt-1 h-4 w-4 rounded border-amber-300 text-amber-500 focus:ring-amber-400"
-              />
-              <span>
-                <span className="block text-sm font-bold text-amber-200">
-                  Terikat dengan soal sebelumnya
-                </span>
-                <span className="mt-1 block text-xs leading-5 text-amber-100/75">
-                  Gunakan untuk stimulus atau wacana berseri agar tidak terpisah saat soal diacak.
-                </span>
-              </span>
-            </label>
-
-            <div className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] p-3">
-              <p className="text-sm font-bold text-[var(--color-text)]">Alat bantu ekstensi</p>
-              <p className="mt-1 text-xs leading-5 text-[var(--color-text-muted)]">
-                Atur kalkulator, tabel, atau alat bantu lain khusus soal ini.
-              </p>
-              <div className="mt-3 grid gap-2">
-                {[
-                  ["inherit", "Ikut pengaturan ujian"],
-                  ["none", "Sembunyikan semua"],
-                  ["custom", "Pilih tertentu"],
-                ].map(([mode, label]) => (
-                  <label
-                    key={mode}
-                    className="flex cursor-pointer items-center gap-2 rounded-md border border-[var(--color-border)] bg-[var(--color-surface-light)] px-3 py-2 text-sm text-[var(--color-text)]"
-                  >
-                    <input
-                      type="radio"
-                      name="extension_mode"
-                      checked={extensionMode === mode}
-                      onChange={() => setExtensionMode(mode as ExtensionMode)}
-                      className="accent-[var(--color-primary)]"
-                    />
-                    {label}
-                  </label>
-                ))}
-              </div>
-
-              {extensionMode === "custom" && (
-                <div className="mt-3 border-t border-[var(--color-border)] pt-3">
-                  {availableQuestionExtensions.length === 0 ? (
-                    <p className="text-xs font-medium text-amber-300">
-                      Tidak ada ekstensi yang aktif di pengaturan ujian.
-                    </p>
-                  ) : (
-                    <div className="grid gap-2 sm:grid-cols-2">
-                      {availableQuestionExtensions.map((extension) => {
-                        const isSelected = selectedExtensions.has(extension.id);
-                        return (
-                          <label
-                            key={extension.id}
-                            className={`flex cursor-pointer items-center gap-2 rounded-md border px-2 py-2 text-xs ${
-                              isSelected
-                                ? "border-[var(--color-primary)] bg-[var(--color-primary)]/10 text-[var(--color-text)]"
-                                : "border-[var(--color-border)] text-[var(--color-text-muted)]"
-                            }`}
-                          >
-                            <input
-                              type="checkbox"
-                              checked={isSelected}
-                              onChange={(event) => {
-                                const newSet = new Set(selectedExtensions);
-                                if (event.target.checked) newSet.add(extension.id);
-                                else newSet.delete(extension.id);
-                                setSelectedExtensions(newSet);
-                              }}
-                              className="h-4 w-4 rounded border-[var(--color-border)] text-[var(--color-primary)] focus:ring-[var(--color-primary-light)]"
-                            />
-                            <span className="min-w-0 truncate">{extension.label}</span>
-                          </label>
-                        );
-                      })}
-                    </div>
-                  )}
-                </div>
-              )}
-            </div>
-          </div>
-        </details>
       </div>
 
-      <aside className="order-first xl:order-none">
-        <div className="sticky top-6 space-y-4">
-          <section className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface-light)] p-4">
-            <p className="text-xs font-semibold uppercase tracking-wider text-[var(--color-primary-light)]">
-              Ringkasan
-            </p>
-            <h2 className="mt-1 text-xl font-bold text-[var(--color-text)]">
-              {isEditing ? "Edit soal" : "Soal baru"}
-            </h2>
-
-            <div className="mt-4 grid grid-cols-2 gap-2">
-              <SummaryMetric label="Tipe" value={currentType.shortLabel} />
-              <SummaryMetric label="Bobot" value={`${bobot || 0}`} />
-              <SummaryMetric label="Opsi" value={jenisSoal === "essay" ? "-" : `${filledOptions}`} />
-              <SummaryMetric label="Ekstensi" value={extensionSummary} />
-            </div>
-
-            <div className="mt-4 flex flex-col gap-2">
+      <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_150px]">
+        <div className="grid gap-2 sm:grid-cols-2 2xl:grid-cols-3">
+          {QUESTION_TYPES.map((type) => {
+            const isSelected = jenisSoal === type.value;
+            return (
               <button
-                type="submit"
-                disabled={isPending}
-                className="rounded-lg bg-[var(--color-primary)] px-4 py-3 text-sm font-bold text-white transition-colors hover:bg-[var(--color-primary-light)] disabled:cursor-not-allowed disabled:opacity-50"
+                key={type.value}
+                type="button"
+                onClick={() => onQuestionTypeChange(type.value)}
+                disabled={isEditing}
+                className={`min-h-[82px] rounded-lg border p-3 text-left transition ${
+                  isSelected
+                    ? "border-[var(--color-primary)] bg-[var(--color-primary)]/15 text-[var(--color-text)]"
+                    : "border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-text-muted)] hover:border-[var(--color-primary-light)] hover:text-[var(--color-text)]"
+                } disabled:cursor-not-allowed disabled:opacity-80`}
               >
-                {isPending ? "Menyimpan..." : "Simpan Soal"}
+                <span className="inline-flex rounded-md bg-white/5 px-2 py-1 text-[11px] font-bold uppercase tracking-wide text-[var(--color-primary-light)]">
+                  {type.shortLabel}
+                </span>
+                <span className="mt-2 block text-sm font-bold">{type.label}</span>
+                <span className="mt-1 block text-xs leading-5">{type.helper}</span>
               </button>
-              <Link
-                href={`${basePath}/questions`}
-                className="rounded-lg border border-[var(--color-border)] px-4 py-3 text-center text-sm font-semibold text-[var(--color-text-muted)] hover:text-[var(--color-text)]"
-              >
-                Batal
-              </Link>
-            </div>
-
-            <div className="mt-4 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] p-3">
-              <p className="text-xs font-semibold uppercase tracking-wider text-[var(--color-text-muted)]">
-                Preview cepat
-              </p>
-              <p className="mt-2 line-clamp-4 text-sm leading-6 text-[var(--color-text)]">
-                {teksSoal.trim() || "Pertanyaan belum diisi."}
-              </p>
-              {gambar && (
-                <p className="mt-2 text-xs font-medium text-[var(--color-primary-light)]">
-                  Gambar pendukung terpasang.
-                </p>
-              )}
-            </div>
-
-            <div className="mt-4 space-y-2">
-              {validationHints.length === 0 ? (
-                <div className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-sm font-semibold text-emerald-300">
-                  Siap disimpan.
-                </div>
-              ) : (
-                validationHints.map((hint) => (
-                  <div
-                    key={hint}
-                    className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs leading-5 text-amber-200"
-                  >
-                    {hint}
-                  </div>
-                ))
-              )}
-            </div>
-          </section>
-
-          <section className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface-light)] p-4">
-            <p className="text-sm font-bold text-[var(--color-text)]">Panduan: {guide.title}</p>
-            <ul className="mt-3 space-y-2 text-xs leading-5 text-[var(--color-text-muted)]">
-              {guide.items.map((item) => (
-                <li key={item} className="flex gap-2">
-                  <span className="mt-1 h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--color-primary-light)]" />
-                  <span>{item}</span>
-                </li>
-              ))}
-            </ul>
-          </section>
+            );
+          })}
         </div>
-      </aside>
-    </form>
+
+        <label className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] p-3">
+          <span className="text-xs font-semibold uppercase tracking-wider text-[var(--color-text-muted)]">
+            Bobot
+          </span>
+          <input
+            type="number"
+            min="1"
+            required
+            value={bobot}
+            onChange={(event) => onBobotChange(Number(event.target.value))}
+            className="mt-2 h-12 w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-surface-light)] px-3 text-2xl font-bold text-[var(--color-text)] outline-none focus:border-[var(--color-primary-light)] focus:ring-1 focus:ring-[var(--color-primary-light)]"
+          />
+          <span className="mt-2 block text-xs leading-5 text-[var(--color-text-muted)]">
+            Poin maksimal soal ini.
+          </span>
+        </label>
+      </div>
+    </section>
+  );
+}
+
+function QuestionContentSection({
+  teksSoal,
+  gambar,
+  isUploadingImage,
+  onTeksSoalChange,
+  onGambarClear,
+  onImageUpload,
+}: {
+  teksSoal: string;
+  gambar: string | null;
+  isUploadingImage: boolean;
+  onTeksSoalChange: (value: string) => void;
+  onGambarClear: () => void;
+  onImageUpload: (event: ChangeEvent<HTMLInputElement>) => void;
+}) {
+  return (
+    <section className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface-light)] p-4 sm:p-5">
+      <div className="mb-4 flex flex-col gap-1">
+        <p className="text-xs font-semibold uppercase tracking-wider text-[var(--color-primary-light)]">
+          Materi Soal
+        </p>
+        <h2 className="text-lg font-bold text-[var(--color-text)]">Pertanyaan dan media</h2>
+      </div>
+
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_220px]">
+        <label className="space-y-2">
+          <span className="block text-sm font-semibold text-[var(--color-text-muted)]">
+            Pertanyaan <span className="text-red-300">*</span>
+          </span>
+          <textarea
+            required
+            rows={7}
+            value={teksSoal}
+            onChange={(event) => onTeksSoalChange(event.target.value)}
+            className="min-h-[180px] w-full resize-y rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-4 py-3 text-sm leading-6 text-[var(--color-text)] outline-none focus:border-[var(--color-primary-light)] focus:ring-1 focus:ring-[var(--color-primary-light)]"
+            placeholder="Tuliskan pertanyaan, stimulus, atau instruksi soal..."
+          />
+        </label>
+
+        <div className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] p-3">
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <p className="text-sm font-bold text-[var(--color-text)]">Gambar</p>
+              <p className="text-xs leading-5 text-[var(--color-text-muted)]">
+                Opsional, maksimal 2MB.
+              </p>
+            </div>
+            {gambar && (
+              <button
+                type="button"
+                onClick={onGambarClear}
+                className="rounded-md border border-red-500/30 px-2 py-1 text-xs font-semibold text-red-300 hover:bg-red-500/10"
+              >
+                Hapus
+              </button>
+            )}
+          </div>
+
+          <div className="mt-3 overflow-hidden rounded-lg border border-dashed border-[var(--color-border)] bg-[var(--color-surface-light)]">
+            {gambar ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={gambar} alt="Preview Soal" className="h-32 w-full object-contain" />
+            ) : (
+              <div className="flex h-32 items-center justify-center px-4 text-center text-xs leading-5 text-[var(--color-text-muted)]">
+                Belum ada gambar pendukung.
+              </div>
+            )}
+          </div>
+
+          <input
+            type="file"
+            accept="image/*"
+            onChange={onImageUpload}
+            disabled={isUploadingImage}
+            className="mt-3 block w-full text-xs text-[var(--color-text)] file:mr-3 file:rounded-md file:border-0 file:bg-[var(--color-primary)]/10 file:px-3 file:py-2 file:text-xs file:font-semibold file:text-[var(--color-primary-light)] hover:file:bg-[var(--color-primary)]/20 focus:outline-none"
+          />
+          {isUploadingImage && (
+            <p className="mt-2 text-xs font-medium text-[var(--color-primary-light)]">
+              Mengunggah gambar...
+            </p>
+          )}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function AnswerOptionsSection({
+  jenisSoal,
+  options,
+  onAddOption,
+  onOptionTextChange,
+  onToggleCorrect,
+  onRemoveOption,
+}: {
+  jenisSoal: QuestionType;
+  options: OptionDraft[];
+  onAddOption: () => void;
+  onOptionTextChange: (index: number, text: string) => void;
+  onToggleCorrect: (index: number) => void;
+  onRemoveOption: (index: number) => void;
+}) {
+  return (
+    <section className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface-light)] p-4 sm:p-5">
+      <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <p className="text-xs font-semibold uppercase tracking-wider text-[var(--color-primary-light)]">
+            Kunci Jawaban
+          </p>
+          <h2 className="mt-1 text-lg font-bold text-[var(--color-text)]">
+            {getAnswerSectionTitle(jenisSoal)}
+          </h2>
+        </div>
+        {jenisSoal !== "essay" && jenisSoal !== "benar_salah" && (
+          <button
+            type="button"
+            onClick={onAddOption}
+            disabled={options.length >= getOptionLimit(jenisSoal)}
+            className="rounded-lg border border-[var(--color-primary)]/50 px-3 py-2 text-sm font-semibold text-[var(--color-primary-light)] hover:bg-[var(--color-primary)]/10 disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            Tambah
+          </button>
+        )}
+      </div>
+
+      {jenisSoal === "essay" ? (
+        <div className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] p-4 text-sm leading-6 text-[var(--color-text-muted)]">
+          Essay tidak membutuhkan opsi. Nilai diberikan manual pada rekap hasil.
+        </div>
+      ) : (
+        <div className="space-y-2">
+          {options.map((option, index) => (
+            <QuestionOptionRow
+              key={index}
+              index={index}
+              option={option}
+              questionType={jenisSoal}
+              minimumOptions={getOptionMinimum(jenisSoal)}
+              optionsLength={options.length}
+              onTextChange={onOptionTextChange}
+              onToggleCorrect={onToggleCorrect}
+              onRemove={onRemoveOption}
+            />
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}
+
+function QuestionAdvancedSection({
+  terikatSebelumnya,
+  extensionMode,
+  selectedExtensions,
+  availableQuestionExtensions,
+  onTerikatSebelumnyaChange,
+  onExtensionModeChange,
+  onSelectedExtensionsChange,
+}: {
+  terikatSebelumnya: boolean;
+  extensionMode: ExtensionMode;
+  selectedExtensions: Set<string>;
+  availableQuestionExtensions: typeof AVAILABLE_EXTENSIONS;
+  onTerikatSebelumnyaChange: (checked: boolean) => void;
+  onExtensionModeChange: (mode: ExtensionMode) => void;
+  onSelectedExtensionsChange: (extensions: Set<string>) => void;
+}) {
+  return (
+    <details className="group rounded-lg border border-[var(--color-border)] bg-[var(--color-surface-light)] p-4 sm:p-5">
+      <summary className="flex cursor-pointer list-none items-center justify-between gap-4">
+        <div>
+          <p className="text-xs font-semibold uppercase tracking-wider text-[var(--color-primary-light)]">
+            Pengaturan Lanjutan
+          </p>
+          <h2 className="mt-1 text-lg font-bold text-[var(--color-text)]">
+            Rangkaian dan ekstensi
+          </h2>
+        </div>
+        <span className="rounded-full border border-[var(--color-border)] px-3 py-1 text-xs font-semibold text-[var(--color-text-muted)] group-open:hidden">
+          Buka
+        </span>
+        <span className="hidden rounded-full border border-[var(--color-border)] px-3 py-1 text-xs font-semibold text-[var(--color-text-muted)] group-open:inline">
+          Tutup
+        </span>
+      </summary>
+
+      <div className="mt-4 grid gap-4 lg:grid-cols-2">
+        <label className="flex cursor-pointer items-start gap-3 rounded-lg border border-amber-500/25 bg-amber-500/10 p-3">
+          <input
+            type="checkbox"
+            checked={terikatSebelumnya}
+            onChange={(event) => onTerikatSebelumnyaChange(event.target.checked)}
+            className="mt-1 h-4 w-4 rounded border-amber-300 text-amber-500 focus:ring-amber-400"
+          />
+          <span>
+            <span className="block text-sm font-bold text-amber-200">
+              Terikat dengan soal sebelumnya
+            </span>
+            <span className="mt-1 block text-xs leading-5 text-amber-100/75">
+              Pakai untuk stimulus berseri agar urutannya tidak terpisah saat soal diacak.
+            </span>
+          </span>
+        </label>
+
+        <div className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] p-3">
+          <p className="text-sm font-bold text-[var(--color-text)]">Alat bantu ekstensi</p>
+          <p className="mt-1 text-xs leading-5 text-[var(--color-text-muted)]">
+            Atur kalkulator, tabel, atau alat bantu lain khusus soal ini.
+          </p>
+          <div className="mt-3 grid gap-2">
+            {[
+              ["inherit", "Ikut pengaturan ujian"],
+              ["none", "Sembunyikan semua"],
+              ["custom", "Pilih tertentu"],
+            ].map(([mode, label]) => (
+              <label
+                key={mode}
+                className="flex cursor-pointer items-center gap-2 rounded-md border border-[var(--color-border)] bg-[var(--color-surface-light)] px-3 py-2 text-sm text-[var(--color-text)]"
+              >
+                <input
+                  type="radio"
+                  name="extension_mode"
+                  checked={extensionMode === mode}
+                  onChange={() => onExtensionModeChange(mode as ExtensionMode)}
+                  className="accent-[var(--color-primary)]"
+                />
+                {label}
+              </label>
+            ))}
+          </div>
+
+          {extensionMode === "custom" && (
+            <div className="mt-3 border-t border-[var(--color-border)] pt-3">
+              {availableQuestionExtensions.length === 0 ? (
+                <p className="text-xs font-medium text-amber-300">
+                  Tidak ada ekstensi yang aktif di pengaturan ujian.
+                </p>
+              ) : (
+                <div className="grid gap-2 sm:grid-cols-2">
+                  {availableQuestionExtensions.map((extension) => {
+                    const isSelected = selectedExtensions.has(extension.id);
+                    return (
+                      <label
+                        key={extension.id}
+                        className={`flex cursor-pointer items-center gap-2 rounded-md border px-2 py-2 text-xs ${
+                          isSelected
+                            ? "border-[var(--color-primary)] bg-[var(--color-primary)]/10 text-[var(--color-text)]"
+                            : "border-[var(--color-border)] text-[var(--color-text-muted)]"
+                        }`}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={isSelected}
+                          onChange={(event) => {
+                            const next = new Set(selectedExtensions);
+                            if (event.target.checked) next.add(extension.id);
+                            else next.delete(extension.id);
+                            onSelectedExtensionsChange(next);
+                          }}
+                          className="h-4 w-4 rounded border-[var(--color-border)] text-[var(--color-primary)] focus:ring-[var(--color-primary-light)]"
+                        />
+                        <span className="min-w-0 truncate">{extension.label}</span>
+                      </label>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      </div>
+    </details>
+  );
+}
+
+function QuestionSidePanel({
+  isEditing,
+  currentType,
+  jenisSoal,
+  bobot,
+  filledOptions,
+  extensionSummary,
+  teksSoal,
+  gambar,
+  validationHints,
+  guide,
+  basePath,
+  isPending,
+}: {
+  isEditing: boolean;
+  currentType: (typeof QUESTION_TYPES)[number];
+  jenisSoal: QuestionType;
+  bobot: number;
+  filledOptions: number;
+  extensionSummary: string;
+  teksSoal: string;
+  gambar: string | null;
+  validationHints: string[];
+  guide: ReturnType<typeof getGuide>;
+  basePath: string;
+  isPending: boolean;
+}) {
+  return (
+    <aside className="order-first xl:order-none">
+      <div className="sticky top-6 space-y-4">
+        <section className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface-light)] p-4">
+          <p className="text-xs font-semibold uppercase tracking-wider text-[var(--color-primary-light)]">
+            Ringkasan
+          </p>
+          <h2 className="mt-1 text-xl font-bold text-[var(--color-text)]">
+            {isEditing ? "Edit soal" : "Soal baru"}
+          </h2>
+
+          <div className="mt-4 grid grid-cols-2 gap-2">
+            <SummaryMetric label="Tipe" value={currentType.shortLabel} />
+            <SummaryMetric label="Bobot" value={`${bobot || 0}`} />
+            <SummaryMetric label="Opsi" value={jenisSoal === "essay" ? "-" : `${filledOptions}`} />
+            <SummaryMetric label="Ekstensi" value={extensionSummary} />
+          </div>
+
+          <div className="mt-4 flex flex-col gap-2">
+            <button
+              type="submit"
+              disabled={isPending}
+              className="rounded-lg bg-[var(--color-primary)] px-4 py-3 text-sm font-bold text-white transition-colors hover:bg-[var(--color-primary-light)] disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {isPending ? "Menyimpan..." : "Simpan Soal"}
+            </button>
+            <Link
+              href={`${basePath}/questions`}
+              className="rounded-lg border border-[var(--color-border)] px-4 py-3 text-center text-sm font-semibold text-[var(--color-text-muted)] hover:text-[var(--color-text)]"
+            >
+              Batal
+            </Link>
+          </div>
+
+          <div className="mt-4 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] p-3">
+            <p className="text-xs font-semibold uppercase tracking-wider text-[var(--color-text-muted)]">
+              Preview cepat
+            </p>
+            <p className="mt-2 line-clamp-4 text-sm leading-6 text-[var(--color-text)]">
+              {teksSoal.trim() || "Pertanyaan belum diisi."}
+            </p>
+            {gambar && (
+              <p className="mt-2 text-xs font-medium text-[var(--color-primary-light)]">
+                Gambar pendukung terpasang.
+              </p>
+            )}
+          </div>
+
+          <ValidationHints hints={validationHints} />
+        </section>
+
+        <QuestionGuidePanel guide={guide} />
+      </div>
+    </aside>
+  );
+}
+
+function getAnswerSectionTitle(type: QuestionType) {
+  if (type === "essay") return "Essay tanpa opsi";
+  if (type === "isian_singkat") return "Alternatif jawaban benar";
+  if (type === "menjodohkan") return "Pasangan jawaban";
+  return "Opsi jawaban";
+}
+
+function ValidationHints({ hints }: { hints: string[] }) {
+  return (
+    <div className="mt-4 space-y-2">
+      {hints.length === 0 ? (
+        <div className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-sm font-semibold text-emerald-300">
+          Siap disimpan.
+        </div>
+      ) : (
+        hints.map((hint) => (
+          <div
+            key={hint}
+            className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs leading-5 text-amber-200"
+          >
+            {hint}
+          </div>
+        ))
+      )}
+    </div>
+  );
+}
+
+function QuestionGuidePanel({ guide }: { guide: ReturnType<typeof getGuide> }) {
+  return (
+    <section className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface-light)] p-4">
+      <p className="text-sm font-bold text-[var(--color-text)]">Panduan: {guide.title}</p>
+      <ul className="mt-3 space-y-2 text-xs leading-5 text-[var(--color-text-muted)]">
+        {guide.items.map((item) => (
+          <li key={item} className="flex gap-2">
+            <span className="mt-1 h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--color-primary-light)]" />
+            <span>{item}</span>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 

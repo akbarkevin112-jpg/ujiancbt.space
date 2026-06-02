@@ -937,6 +937,15 @@ Tasks:
 | UID.4 | P1 | Samakan teacher/admin route create/edit | Tidak ada perbedaan layout yang tidak disengaja |
 | UID.5 | P2 | Rapikan copywriting label/help text | Ringkas, operasional, tidak menjelaskan berlebihan |
 
+Status eksekusi:
+
+- Selesai pada 02 Jun 2026.
+- `ExamForm` dipecah menjadi subkomponen internal: hidden fields, main column, identity, schedule, security, extensions, dan summary panel.
+- `QuestionForm` dipecah menjadi subkomponen internal: main column, format, content/media, answer options, advanced settings, side panel, validation hints, dan guide.
+- Behavior action, payload, dan field name dipertahankan agar create/edit admin serta teacher tetap kompatibel.
+- Copywriting kecil diringkas di bagian essay dan rangkaian soal.
+- Detail eksekusi dicatat di `docs/exam_authoring_ui_phase_d.md`.
+
 ### QA dan Verifikasi
 
 Perintah wajib:
