@@ -14,6 +14,7 @@ import ExtensionToolbar from "@/components/student/ExtensionToolbar";
 import ExtensionPanel from "@/components/student/ExtensionPanel";
 import AntiCheatGuard from "@/components/student/AntiCheatGuard";
 import WaitingRoom from "@/components/student/WaitingRoom";
+import ReviewModal from "@/components/student/ReviewModal";
 
 interface ExamShellProps {
   payload: ExamPayload;
@@ -119,6 +120,7 @@ export default function ExamShell({ payload }: ExamShellProps) {
   const inFlightSaves = useRef(new Set<Promise<void>>());
   const autoSubmitStarted = useRef(false);
 
+  const [showReview, setShowReview] = useState(false);
   const [openExtensions, setOpenExtensions] = useState<string[]>([]);
   const [activeZIndex, setActiveZIndex] = useState(100);
 
@@ -590,6 +592,7 @@ export default function ExamShell({ payload }: ExamShellProps) {
             onToggleDoubt={handleToggleDoubt}
             onPrev={() => setCurrentIndex((i) => Math.max(0, i - 1))}
             onNext={() => setCurrentIndex((i) => Math.min(questions.length - 1, i + 1))}
+            onOpenReview={() => setShowReview(true)}
             disabled={isLocked}
           />
         ) : (
@@ -675,6 +678,17 @@ export default function ExamShell({ payload }: ExamShellProps) {
             {timeUpMessage}
           </p>
         </div>
+      )}
+
+      {/* Review Modal */}
+      {showReview && !isLocked && (
+        <ReviewModal
+          questions={questions}
+          answers={answers}
+          doubts={doubts}
+          onClose={() => setShowReview(false)}
+          onNavigate={(idx) => setCurrentIndex(idx)}
+        />
       )}
 
       {/* Extension Panels */}
