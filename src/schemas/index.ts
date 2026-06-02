@@ -133,6 +133,7 @@ export type ExamConfigInput = z.infer<typeof examConfigSchema>;
 export const optionSchema = z.object({
   id: z.string().optional(), // Opsional untuk opsi baru
   teks_pilihan: z.string().min(1, "Teks opsi tidak boleh kosong").trim(),
+  gambar: z.string().url("Format URL gambar opsi tidak valid").nullable().optional(),
   is_correct: z.boolean().default(false),
 });
 

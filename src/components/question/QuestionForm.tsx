@@ -279,6 +279,32 @@ export default function QuestionForm({
     setOptions(newOptions);
   };
 
+  const setOptionImage = (index: number, gambar: string | null) => {
+    const newOptions = [...options];
+    newOptions[index] = { ...newOptions[index], gambar };
+    setOptions(newOptions);
+  };
+
+  // Reusable image uploader (dipakai untuk gambar soal & gambar opsi)
+  const uploadImage = async (file: File): Promise<string | null> => {
+    if (file.size > 2 * 1024 * 1024) {
+      setErrorMsg("Ukuran gambar maksimal 2MB");
+      return null;
+    }
+    const formData = new FormData();
+    formData.append("file", file);
+    const response = await fetch("/api/upload/image", {
+      method: "POST",
+      body: formData,
+    });
+    if (!response.ok) {
+      const errorData = (await response.json()) as { error?: string };
+      throw new Error(errorData.error || "Gagal mengunggah gambar");
+    }
+    const data = (await response.json()) as { url: string };
+    return data.url;
+  };
+
   const toggleCorrectOption = (index: number) => {
     if (jenisSoal === "pilihan_ganda" || jenisSoal === "benar_salah") {
       setOptions(
@@ -310,30 +336,11 @@ export default function QuestionForm({
     const file = event.target.files?.[0];
     if (!file) return;
 
-    if (file.size > 2 * 1024 * 1024) {
-      setErrorMsg("Ukuran gambar maksimal 2MB");
-      return;
-    }
-
     setIsUploadingImage(true);
     setErrorMsg(null);
-
     try {
-      const formData = new FormData();
-      formData.append("file", file);
-
-      const response = await fetch("/api/upload/image", {
-        method: "POST",
-        body: formData,
-      });
-
-      if (!response.ok) {
-        const errorData = (await response.json()) as { error?: string };
-        throw new Error(errorData.error || "Gagal mengunggah gambar");
-      }
-
-      const data = (await response.json()) as { url: string };
-      setGambar(data.url);
+      const url = await uploadImage(file);
+      if (url) setGambar(url);
     } catch (error) {
       setErrorMsg(error instanceof Error ? error.message : "Gagal mengunggah gambar");
     } finally {
@@ -351,6 +358,7 @@ export default function QuestionForm({
         ? []
         : options.map((opt) => ({
             teks_pilihan: opt.teks_pilihan,
+            gambar: opt.gambar ?? null,
             is_correct: jenisSoal === "isian_singkat" ? true : Boolean(opt.is_correct),
           }));
 
@@ -404,6 +412,8 @@ export default function QuestionForm({
         onImageUpload={handleImageUpload}
         onAddOption={addOption}
         onOptionTextChange={updateOptionText}
+        onOptionImageChange={setOptionImage}
+        onUploadImage={uploadImage}
         onToggleCorrect={toggleCorrectOption}
         onRemoveOption={removeOption}
         onTerikatSebelumnyaChange={setTerikatSebelumnya}
@@ -449,6 +459,8 @@ function QuestionMainColumn({
   onImageUpload,
   onAddOption,
   onOptionTextChange,
+  onOptionImageChange,
+  onUploadImage,
   onToggleCorrect,
   onRemoveOption,
   onTerikatSebelumnyaChange,
@@ -474,6 +486,8 @@ function QuestionMainColumn({
   onImageUpload: (event: ChangeEvent<HTMLInputElement>) => void;
   onAddOption: () => void;
   onOptionTextChange: (index: number, text: string) => void;
+  onOptionImageChange: (index: number, gambar: string | null) => void;
+  onUploadImage: (file: File) => Promise<string | null>;
   onToggleCorrect: (index: number) => void;
   onRemoveOption: (index: number) => void;
   onTerikatSebelumnyaChange: (checked: boolean) => void;
@@ -510,6 +524,8 @@ function QuestionMainColumn({
         options={options}
         onAddOption={onAddOption}
         onOptionTextChange={onOptionTextChange}
+        onOptionImageChange={onOptionImageChange}
+        onUploadImage={onUploadImage}
         onToggleCorrect={onToggleCorrect}
         onRemoveOption={onRemoveOption}
       />
@@ -697,6 +713,8 @@ function AnswerOptionsSection({
   options,
   onAddOption,
   onOptionTextChange,
+  onOptionImageChange,
+  onUploadImage,
   onToggleCorrect,
   onRemoveOption,
 }: {
@@ -704,6 +722,8 @@ function AnswerOptionsSection({
   options: OptionDraft[];
   onAddOption: () => void;
   onOptionTextChange: (index: number, text: string) => void;
+  onOptionImageChange: (index: number, gambar: string | null) => void;
+  onUploadImage: (file: File) => Promise<string | null>;
   onToggleCorrect: (index: number) => void;
   onRemoveOption: (index: number) => void;
 }) {
@@ -745,6 +765,8 @@ function AnswerOptionsSection({
               minimumOptions={getOptionMinimum(jenisSoal)}
               optionsLength={options.length}
               onTextChange={onOptionTextChange}
+              onImageChange={onOptionImageChange}
+              onUploadImage={onUploadImage}
               onToggleCorrect={onToggleCorrect}
               onRemove={onRemoveOption}
             />
@@ -1026,6 +1048,8 @@ function QuestionOptionRow({
   minimumOptions,
   optionsLength,
   onTextChange,
+  onImageChange,
+  onUploadImage,
   onToggleCorrect,
   onRemove,
 }: {
@@ -1035,11 +1059,36 @@ function QuestionOptionRow({
   minimumOptions: number;
   optionsLength: number;
   onTextChange: (index: number, text: string) => void;
+  onImageChange: (index: number, gambar: string | null) => void;
+  onUploadImage: (file: File) => Promise<string | null>;
   onToggleCorrect: (index: number) => void;
   onRemove: (index: number) => void;
 }) {
   const letter = String.fromCharCode(65 + index);
   const canRemove = optionsLength > minimumOptions;
+  const [isUploading, setIsUploading] = useState(false);
+  const [uploadError, setUploadError] = useState<string | null>(null);
+
+  // Tipe soal yang mendukung gambar di opsi (PG / PG kompleks).
+  // Esai tidak punya opsi; benar/salah, isian singkat, menjodohkan
+  // tidak relevan untuk gambar opsi.
+  const supportsOptionImage = questionType === "pilihan_ganda" || questionType === "ganda_kompleks";
+
+  const handlePickImage = async (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    setUploadError(null);
+    setIsUploading(true);
+    try {
+      const url = await onUploadImage(file);
+      if (url) onImageChange(index, url);
+    } catch (error) {
+      setUploadError(error instanceof Error ? error.message : "Gagal mengunggah gambar");
+    } finally {
+      setIsUploading(false);
+      event.target.value = ""; // reset agar bisa pilih file yang sama lagi
+    }
+  };
 
   if (questionType === "benar_salah") {
     return (
@@ -1127,42 +1176,97 @@ function QuestionOptionRow({
     );
   }
 
+  // Jika sudah ada gambar, teks boleh kosong (sebaliknya juga). Tetap minimal salah satu harus diisi.
+  const hasImage = Boolean(option.gambar);
+
   return (
-    <div className="grid gap-2 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] p-2 sm:grid-cols-[44px_34px_minmax(0,1fr)_40px]">
-      <div className="flex h-10 items-center justify-center rounded-md bg-[var(--color-surface-light)] text-sm font-bold text-[var(--color-text-muted)]">
-        {letter}
-      </div>
-      <label className="flex h-10 items-center justify-center">
+    <div className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] p-2">
+      <div className="grid gap-2 sm:grid-cols-[44px_34px_minmax(0,1fr)_auto_40px]">
+        <div className="flex h-10 items-center justify-center rounded-md bg-[var(--color-surface-light)] text-sm font-bold text-[var(--color-text-muted)]">
+          {letter}
+        </div>
+        <label className="flex h-10 items-center justify-center">
+          <input
+            type={questionType === "pilihan_ganda" ? "radio" : "checkbox"}
+            name={questionType === "pilihan_ganda" ? "correct_option" : `correct_option_${index}`}
+            checked={Boolean(option.is_correct)}
+            onChange={() => onToggleCorrect(index)}
+            className="h-5 w-5 cursor-pointer accent-[var(--color-primary)]"
+            title="Tandai sebagai jawaban benar"
+          />
+        </label>
         <input
-          type={questionType === "pilihan_ganda" ? "radio" : "checkbox"}
-          name={questionType === "pilihan_ganda" ? "correct_option" : `correct_option_${index}`}
-          checked={Boolean(option.is_correct)}
-          onChange={() => onToggleCorrect(index)}
-          className="h-5 w-5 cursor-pointer accent-[var(--color-primary)]"
-          title="Tandai sebagai jawaban benar"
+          type="text"
+          required={!hasImage}
+          value={option.teks_pilihan || ""}
+          onChange={(event) => onTextChange(index, event.target.value)}
+          placeholder={hasImage ? `Caption (opsional) untuk gambar ${letter}` : `Jawaban ${letter}`}
+          className={`h-10 min-w-0 rounded-md border px-3 text-sm outline-none transition focus:ring-1 ${
+            option.is_correct
+              ? "border-[var(--color-primary)] bg-[var(--color-primary)]/10 text-[var(--color-text)] focus:border-[var(--color-primary)] focus:ring-[var(--color-primary)]"
+              : "border-[var(--color-border)] bg-[var(--color-surface-light)] text-[var(--color-text)] focus:border-[var(--color-primary-light)] focus:ring-[var(--color-primary-light)]"
+          }`}
         />
-      </label>
-      <input
-        type="text"
-        required
-        value={option.teks_pilihan || ""}
-        onChange={(event) => onTextChange(index, event.target.value)}
-        placeholder={`Jawaban ${letter}`}
-        className={`h-10 min-w-0 rounded-md border px-3 text-sm outline-none transition focus:ring-1 ${
-          option.is_correct
-            ? "border-[var(--color-primary)] bg-[var(--color-primary)]/10 text-[var(--color-text)] focus:border-[var(--color-primary)] focus:ring-[var(--color-primary)]"
-            : "border-[var(--color-border)] bg-[var(--color-surface-light)] text-[var(--color-text)] focus:border-[var(--color-primary-light)] focus:ring-[var(--color-primary-light)]"
-        }`}
-      />
-      <button
-        type="button"
-        onClick={() => onRemove(index)}
-        disabled={!canRemove}
-        className="h-10 rounded-md border border-[var(--color-danger)]/30 text-lg font-bold text-[var(--color-danger-fg)] hover:bg-[var(--color-danger-bg)] disabled:cursor-not-allowed disabled:opacity-30"
-        title="Hapus opsi"
-      >
-        x
-      </button>
+
+        {/* Tombol upload gambar opsi (PG / PG kompleks) */}
+        {supportsOptionImage ? (
+          <label
+            title={hasImage ? `Ganti gambar opsi ${letter}` : `Tambah gambar untuk opsi ${letter}`}
+            className={`flex h-10 cursor-pointer items-center gap-1.5 rounded-md border px-3 text-xs font-semibold transition ${
+              hasImage
+                ? "border-[var(--color-success)]/40 bg-[var(--color-success-bg)] text-[var(--color-success-fg)]"
+                : "border-[var(--color-border)] text-[var(--color-text-muted)] hover:bg-[var(--color-surface-light)]"
+            } ${isUploading ? "pointer-events-none opacity-60" : ""}`}
+          >
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="h-4 w-4 shrink-0">
+              <path fillRule="evenodd" d="M1 5.25A2.25 2.25 0 013.25 3h13.5A2.25 2.25 0 0119 5.25v9.5A2.25 2.25 0 0116.75 17H3.25A2.25 2.25 0 011 14.75v-9.5zm1.5 5.81v3.69c0 .414.336.75.75.75h13.5a.75.75 0 00.75-.75v-2.69l-2.22-2.219a.75.75 0 00-1.06 0l-1.91 1.909.47.47a.75.75 0 11-1.06 1.06L6.53 8.091a.75.75 0 00-1.06 0L2.5 11.06zM6 6a1 1 0 100 2 1 1 0 000-2z" clipRule="evenodd" />
+            </svg>
+            <span className="hidden sm:inline">{isUploading ? "Upload..." : hasImage ? "Ganti" : "Gambar"}</span>
+            <input type="file" accept="image/*" disabled={isUploading} onChange={handlePickImage} className="hidden" />
+          </label>
+        ) : (
+          <div />
+        )}
+
+        <button
+          type="button"
+          onClick={() => onRemove(index)}
+          disabled={!canRemove}
+          className="h-10 rounded-md border border-[var(--color-danger)]/30 text-lg font-bold text-[var(--color-danger-fg)] hover:bg-[var(--color-danger-bg)] disabled:cursor-not-allowed disabled:opacity-30"
+          title="Hapus opsi"
+        >
+          x
+        </button>
+      </div>
+
+      {/* Preview gambar opsi */}
+      {hasImage && (
+        <div className="mt-2 flex items-start gap-3 rounded-md border border-[var(--color-border)] bg-[var(--color-surface-light)] p-2">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={option.gambar ?? ""}
+            alt={`Gambar opsi ${letter}`}
+            className="h-20 w-28 shrink-0 rounded-md border border-[var(--color-border)] bg-white object-contain"
+          />
+          <div className="min-w-0 flex-1">
+            <p className="text-xs font-semibold text-[var(--color-text-muted)]">Gambar opsi {letter}</p>
+            <p className="mt-0.5 truncate text-xs text-[var(--color-text-muted)]">{option.gambar}</p>
+            <button
+              type="button"
+              onClick={() => onImageChange(index, null)}
+              className="mt-2 rounded-md border border-[var(--color-danger)]/30 px-2.5 py-1 text-xs font-semibold text-[var(--color-danger-fg)] hover:bg-[var(--color-danger-bg)]"
+            >
+              Hapus gambar
+            </button>
+          </div>
+        </div>
+      )}
+
+      {uploadError && (
+        <p className="mt-2 rounded-md bg-[var(--color-danger-bg)] px-3 py-1.5 text-xs font-semibold text-[var(--color-danger-fg)]">
+          {uploadError}
+        </p>
+      )}
     </div>
   );
 }

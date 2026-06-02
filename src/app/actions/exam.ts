@@ -119,6 +119,7 @@ export async function cloneBankSoal(bankExamId: string): Promise<ActionResponse>
         const newOptions = q.options.map((opt: any /* eslint-disable-line @typescript-eslint/no-explicit-any */) => ({
           question_id: newQ.id,
           teks_pilihan: opt.teks_pilihan,
+          gambar: opt.gambar ?? null,
           is_correct: opt.is_correct
         }));
         await supabase.from("options").insert(newOptions);

@@ -79,6 +79,7 @@ export interface Option {
   id: string;
   question_id: string;
   teks_pilihan: string;
+  gambar: string | null;
   is_correct: boolean;
   created_at: string;
 }

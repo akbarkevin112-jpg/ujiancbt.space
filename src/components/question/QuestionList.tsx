@@ -309,7 +309,17 @@ export default function QuestionList({ questions, exam, basePath }: QuestionList
                           }`}
                         >
                           <span className="font-bold">{letter}</span>
-                          <span className="min-w-0 flex-1">{option.teks_pilihan}</span>
+                          <div className="flex min-w-0 flex-1 flex-col gap-2">
+                            {option.gambar && (
+                              /* eslint-disable-next-line @next/next/no-img-element */
+                              <img
+                                src={option.gambar}
+                                alt={`Gambar opsi ${letter}`}
+                                className="max-h-28 w-fit rounded-md border border-[var(--color-border)] bg-white object-contain"
+                              />
+                            )}
+                            {option.teks_pilihan && <span>{option.teks_pilihan}</span>}
+                          </div>
                           {option.is_correct && <span className="shrink-0 text-xs font-bold">Kunci</span>}
                         </div>
                       );

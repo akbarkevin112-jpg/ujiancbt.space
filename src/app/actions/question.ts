@@ -130,6 +130,7 @@ export async function createQuestion(
     const optionsToInsert = parsed.data.options.map((opt) => ({
       question_id: question.id,
       teks_pilihan: opt.teks_pilihan,
+      gambar: opt.gambar ?? null,
       is_correct: opt.is_correct,
     }));
 
@@ -201,6 +202,7 @@ export async function updateQuestion(
     const optionsToInsert = parsed.data.options.map((opt) => ({
       question_id: questionId,
       teks_pilihan: opt.teks_pilihan,
+      gambar: opt.gambar ?? null,
       is_correct: opt.is_correct,
     }));
 

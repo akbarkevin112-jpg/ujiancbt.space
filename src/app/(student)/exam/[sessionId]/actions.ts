@@ -89,7 +89,7 @@ export async function getExamPayload(
     .from("questions")
     .select(`
       id, exam_id, jenis_soal, teks_soal, gambar, bobot, order_num, created_at, allowed_extensions, terikat_sebelumnya,
-      options (id, question_id, teks_pilihan, created_at)
+      options (id, question_id, teks_pilihan, gambar, created_at)
     `)
     .eq("exam_id", exam.id)
     .order("order_num", { ascending: true });
