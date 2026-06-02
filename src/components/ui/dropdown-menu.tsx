@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import Link from "next/link";
 import clsx from "clsx";
 
@@ -13,6 +14,17 @@ interface DropdownMenuProps {
   className?: string;
 }
 
+// Estimasi tinggi menu untuk menentukan flip ke atas saat dekat tepi bawah layar.
+const MENU_HEIGHT_ESTIMATE = 220;
+const GAP = 4;
+
+interface MenuCoords {
+  top?: number;
+  bottom?: number;
+  left?: number;
+  right?: number;
+}
+
 export function DropdownMenu({
   trigger,
   label = "Aksi lainnya",
@@ -21,27 +33,68 @@ export function DropdownMenu({
   className,
 }: DropdownMenuProps) {
   const [open, setOpen] = useState(false);
-  const ref = useRef<HTMLDivElement>(null);
+  const [coords, setCoords] = useState<MenuCoords>({});
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
 
+  const updatePosition = useCallback(() => {
+    const el = triggerRef.current;
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
+
+    // Flip ke atas bila tidak cukup ruang di bawah.
+    const flipUp = rect.bottom + MENU_HEIGHT_ESTIMATE > window.innerHeight;
+
+    const next: MenuCoords = flipUp
+      ? { bottom: window.innerHeight - rect.top + GAP }
+      : { top: rect.bottom + GAP };
+
+    if (align === "right") {
+      next.right = window.innerWidth - rect.right;
+    } else {
+      next.left = rect.left;
+    }
+
+    setCoords(next);
+  }, [align]);
+
+  // Hitung posisi sebelum paint saat menu dibuka (hindari "loncat").
+  useLayoutEffect(() => {
+    if (open) updatePosition();
+  }, [open, updatePosition]);
+
+  // Outside-click, Escape, reposisi saat scroll/resize — hanya ketika terbuka.
   useEffect(() => {
     if (!open) return;
-    function onClick(e: MouseEvent) {
-      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
+
+    function onPointerDown(e: MouseEvent) {
+      const target = e.target as Node;
+      if (triggerRef.current?.contains(target)) return;
+      if (menuRef.current?.contains(target)) return;
+      setOpen(false);
     }
     function onKey(e: KeyboardEvent) {
       if (e.key === "Escape") setOpen(false);
     }
-    document.addEventListener("mousedown", onClick);
+
+    document.addEventListener("mousedown", onPointerDown);
     document.addEventListener("keydown", onKey);
+    // capture: true agar menangkap scroll dari kontainer mana pun (mis. tabel).
+    window.addEventListener("scroll", updatePosition, true);
+    window.addEventListener("resize", updatePosition);
+
     return () => {
-      document.removeEventListener("mousedown", onClick);
+      document.removeEventListener("mousedown", onPointerDown);
       document.removeEventListener("keydown", onKey);
+      window.removeEventListener("scroll", updatePosition, true);
+      window.removeEventListener("resize", updatePosition);
     };
-  }, [open]);
+  }, [open, updatePosition]);
 
   return (
-    <div ref={ref} className={clsx("relative inline-block text-left", className)}>
+    <div className={clsx("inline-block text-left", className)}>
       <button
+        ref={triggerRef}
         type="button"
         aria-haspopup="menu"
         aria-expanded={open}
@@ -56,18 +109,20 @@ export function DropdownMenu({
         )}
       </button>
 
-      {open && (
-        <div
-          role="menu"
-          onClick={() => setOpen(false)}
-          className={clsx(
-            "animate-dialog-in absolute z-50 mt-1 min-w-[10rem] overflow-hidden rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-[var(--color-surface-light)] py-1 shadow-token-lg",
-            align === "right" ? "right-0" : "left-0"
-          )}
-        >
-          {children}
-        </div>
-      )}
+      {open &&
+        typeof document !== "undefined" &&
+        createPortal(
+          <div
+            ref={menuRef}
+            role="menu"
+            onClick={() => setOpen(false)}
+            style={{ position: "fixed", zIndex: 80, ...coords }}
+            className="animate-dialog-in min-w-[10rem] overflow-hidden rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-[var(--color-surface-light)] py-1 shadow-token-lg"
+          >
+            {children}
+          </div>,
+          document.body
+        )}
     </div>
   );
 }
