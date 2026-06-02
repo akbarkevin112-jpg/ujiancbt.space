@@ -55,7 +55,7 @@ export default function FormatGuideModal({ isOpen, onClose, type }: FormatGuideM
               {type === "word" ? (
                 <>
                   <li>Format file wajib <strong>.docx</strong> (Microsoft Word). Format lama (.doc) tidak didukung.</li>
-                  <li>Gunakan format soal sederhana secara berurutan: nomor, teks, opsi, kunci, bobot.</li>
+                  <li>Gunakan format soal sederhana secara berurutan: nomor, teks, opsi, kunci.</li>
                   <li>Jangan menggunakan struktur kompleks seperti Tabel atau <em>Equation Word</em> yang rumit.</li>
                   <li>Jangan membagi dokumen menjadi dua kolom.</li>
                   <li>Jangan menggunakan gambar sebagai teks soal pada MVP ini.</li>
@@ -83,7 +83,6 @@ export default function FormatGuideModal({ isOpen, onClose, type }: FormatGuideM
               <p>C. Surabaya</p>
               <p>D. Nusantara</p>
               <p>Kunci: D</p>
-              <p>Bobot: 10</p>
               <br />
               <p>2. Siapa presiden pertama Indonesia?</p>
               <p>A. Soekarno</p>

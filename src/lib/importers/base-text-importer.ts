@@ -11,7 +11,6 @@ export function parseTextToQuestions(text: string, source: ImportSource): Parsed
   const soalRegex = /^(?:Nomor\s+)?(\d+)(?:\.|\))\s+(.*)/i;
   const opsiRegex = /^([a-e])(?:\.|\))\s+(.*)/i;
   const kunciRegex = /^(?:Kunci|Jawaban|Answer)\s*:\s*([a-e])/i;
-  const bobotRegex = /^(?:Bobot|Skor|Poin)\s*:\s*([\d.]+)/i;
 
   for (let line of lines) {
     line = line.trim();
@@ -41,13 +40,6 @@ export function parseTextToQuestions(text: string, source: ImportSource): Parsed
     const kunciMatch = line.match(kunciRegex);
     if (kunciMatch) {
       currentQuestion.kunci = kunciMatch[1].toUpperCase();
-      currentContext = null;
-      continue;
-    }
-
-    const bobotMatch = line.match(bobotRegex);
-    if (bobotMatch) {
-      currentQuestion.bobot = parseFloat(bobotMatch[1]);
       currentContext = null;
       continue;
     }
