@@ -240,6 +240,76 @@ export async function deleteQuestion(
 }
 
 /**
+ * Menduplikat soal beserta semua opsinya di dalam ujian yang sama.
+ * Soal baru ditempatkan di urutan setelah soal asal.
+ */
+export async function duplicateQuestion(
+  questionId: string,
+  examId: string
+): Promise<ActionResponse> {
+  const session = await getActiveUser();
+  if (!session) return { error: "Akses ditolak" };
+
+  const supabase = await createClient();
+
+  // Ambil soal asal + opsi
+  const { data: source, error: fetchErr } = await supabase
+    .from("questions")
+    .select("*, options(*)")
+    .eq("id", questionId)
+    .single();
+
+  if (fetchErr || !source) return { error: "Soal tidak ditemukan" };
+
+  // Hitung order_num: ambil jumlah soal saat ini lalu taruh di akhir
+  const { count } = await supabase
+    .from("questions")
+    .select("id", { count: "exact", head: true })
+    .eq("exam_id", examId);
+
+  const newOrder = (count ?? 0) + 1;
+
+  // Insert soal baru (tanpa id, tanpa created_at)
+  const { data: newQ, error: insertErr } = await supabase
+    .from("questions")
+    .insert({
+      exam_id: source.exam_id,
+      teks_soal: source.teks_soal,
+      gambar: source.gambar,
+      bobot: source.bobot,
+      jenis_soal: source.jenis_soal,
+      order_num: newOrder,
+      allowed_extensions: source.allowed_extensions,
+      terikat_sebelumnya: source.terikat_sebelumnya,
+    })
+    .select()
+    .single();
+
+  if (insertErr || !newQ) return { error: "Gagal menduplikat soal" };
+
+  // Duplikat opsi kalau ada
+  if (source.options && source.options.length > 0) {
+    const newOptions = source.options.map(
+      (opt: { teks_pilihan: string; gambar: string | null; is_correct: boolean }) => ({
+        question_id: newQ.id,
+        teks_pilihan: opt.teks_pilihan,
+        gambar: opt.gambar ?? null,
+        is_correct: opt.is_correct,
+      })
+    );
+    const { error: optErr } = await supabase.from("options").insert(newOptions);
+    if (optErr) {
+      // rollback soal jika opsi gagal
+      await supabase.from("questions").delete().eq("id", newQ.id);
+      return { error: "Gagal menduplikat opsi jawaban" };
+    }
+  }
+
+  revalidatePath(`/${session.profile.role}/exams/${examId}/questions`);
+  return { success: true };
+}
+
+/**
  * Mengkalkulasi dan membagikan poin 100 secara merata ke seluruh soal.
  */
 export async function autoDistributeScores(examId: string): Promise<ActionResponse> {

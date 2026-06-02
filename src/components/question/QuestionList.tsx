@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import { autoDistributeScores, deleteQuestion } from "@/app/actions/question";
+import { autoDistributeScores, deleteQuestion, duplicateQuestion } from "@/app/actions/question";
 import Badge from "@/components/ui/badge";
 import Button from "@/components/ui/button";
 import EmptyState from "@/components/ui/empty-state";
@@ -117,6 +117,22 @@ export default function QuestionList({ questions, exam, basePath }: QuestionList
     } finally {
       setIsProcessing(null);
       setPendingDeleteId(null);
+    }
+  }
+
+  async function handleDuplicate(id: string) {
+    setIsProcessing(`dup-${id}`);
+    try {
+      const result = await duplicateQuestion(id, exam.id);
+      if (result?.error) {
+        toast.error(result.error);
+      } else {
+        toast.success("Soal berhasil diduplikat dan ditambahkan di bagian bawah.");
+      }
+    } catch {
+      toast.error("Gagal menduplikat soal.");
+    } finally {
+      setIsProcessing(null);
     }
   }
 
@@ -284,6 +300,15 @@ export default function QuestionList({ questions, exam, basePath }: QuestionList
                     >
                       Edit
                     </Link>
+                    <button
+                      type="button"
+                      onClick={() => handleDuplicate(question.id)}
+                      disabled={isProcessing === `dup-${question.id}`}
+                      title="Duplikat soal ini"
+                      className="rounded-lg border border-[var(--color-accent)]/30 bg-[var(--color-accent-bg)] px-3 py-2 text-xs font-semibold text-[var(--color-accent-fg)] transition-colors hover:opacity-80 disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      {isProcessing === `dup-${question.id}` ? "Menduplikat..." : "Duplikat"}
+                    </button>
                     <button
                       type="button"
                       onClick={() => setPendingDeleteId(question.id)}

@@ -3,6 +3,7 @@
 import type { ChangeEvent, FormEvent } from "react";
 import { useMemo, useState } from "react";
 import Link from "next/link";
+import RichTextEditor from "@/components/ui/rich-text-editor";
 import { useRouter } from "next/navigation";
 import { createQuestion, updateQuestion } from "@/app/actions/question";
 import { AVAILABLE_EXTENSIONS } from "@/lib/extensions";
@@ -646,19 +647,17 @@ function QuestionContentSection({
       </div>
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_220px]">
-        <label className="space-y-2">
+        <div className="space-y-2">
           <span className="block text-sm font-semibold text-[var(--color-text-muted)]">
             Pertanyaan <span className="text-[var(--color-danger-fg)]">*</span>
           </span>
-          <textarea
-            required
-            rows={7}
+          <RichTextEditor
             value={teksSoal}
-            onChange={(event) => onTeksSoalChange(event.target.value)}
-            className="min-h-[180px] w-full resize-y rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-4 py-3 text-sm leading-6 text-[var(--color-text)] outline-none focus:border-[var(--color-primary-light)] focus:ring-1 focus:ring-[var(--color-primary-light)]"
+            onChange={onTeksSoalChange}
             placeholder="Tuliskan pertanyaan, stimulus, atau instruksi soal..."
+            minHeight={200}
           />
-        </label>
+        </div>
 
         <div className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] p-3">
           <div className="flex items-start justify-between gap-3">
