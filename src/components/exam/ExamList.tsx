@@ -102,10 +102,10 @@ function RowActions({
         <Button variant="secondary" size="sm">Monitor</Button>
       </Link>
       <DropdownMenu>
-        <DropdownItem href={`${basePath}/${exam.id}/results`}>Rekap Hasil</DropdownItem>
         {exam.tipe_ujian === "internal" && (
           <DropdownItem href={`${basePath}/${exam.id}/questions`}>Kelola Soal</DropdownItem>
         )}
+        <DropdownItem href={`${basePath}/${exam.id}/results`}>Rekap Hasil</DropdownItem>
         <DropdownItem href={`${basePath}/${exam.id}/edit`}>Edit Ujian</DropdownItem>
         <DropdownItem tone="danger" onClick={() => onRequestDelete(exam)} disabled={isDeleting}>
           Hapus Ujian
