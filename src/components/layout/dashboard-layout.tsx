@@ -151,7 +151,7 @@ export default function DashboardLayout({ children, role, userName }: DashboardL
       {/* ── Sidebar ── */}
       <aside
         className={clsx(
-          "fixed inset-y-0 left-0 z-50 flex w-64 flex-col border-r border-[var(--color-border)] bg-[var(--color-surface)] transition-transform duration-200 lg:static lg:translate-x-0",
+          "fixed inset-y-0 left-0 z-50 flex w-64 flex-col border-r border-[var(--color-border)] bg-[var(--color-surface)] transition-transform duration-200 lg:sticky lg:top-0 lg:h-screen lg:self-start lg:translate-x-0",
           sidebarOpen ? "translate-x-0" : "-translate-x-full"
         )}
       >
@@ -159,13 +159,13 @@ export default function DashboardLayout({ children, role, userName }: DashboardL
         <div className="flex h-16 items-center gap-3 border-b border-[var(--color-border)] px-4 sm:px-5">
           <img src="/logo-mark.png" alt="Ujian CBT" className="app-logo h-10 w-auto object-contain drop-shadow-sm transition-all" />
           <div>
-            <p className="text-sm font-bold leading-tight">Portal Ujian</p>
+            <p className="text-sm font-bold leading-tight">Ujian CBT</p>
             <p className="text-[10px] uppercase tracking-widest text-[var(--color-text-muted)]">CBT System</p>
           </div>
         </div>
 
         {/* Navigation */}
-        <nav className="flex-1 space-y-1 px-3 py-4">
+        <nav className="flex-1 space-y-1 overflow-y-auto px-3 py-4">
           {navItems.map((item) => {
             const active = isActive(item.href);
             return (
