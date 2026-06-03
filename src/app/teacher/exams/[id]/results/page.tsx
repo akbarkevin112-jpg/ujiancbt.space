@@ -2,8 +2,9 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import Link from "next/link";
 import { getActiveUser } from "@/lib/auth";
-import { getExamResults } from "@/app/actions/results";
+import { getExamResults, getResultsPublishStatus } from "@/app/actions/results";
 import ResultsTable from "@/components/monitor/ResultsTable";
+import ResultsReleaseControl from "@/components/exam/ResultsReleaseControl";
 import ExamNav from "@/components/exam/ExamNav";
 
 export const metadata: Metadata = {
@@ -41,6 +42,8 @@ export default async function TeacherResultsPage({
   }
 
   const { exam, results } = result.data;
+  const publishStatus =
+    exam.tipe_ujian === "internal" ? await getResultsPublishStatus(exam.id) : null;
 
   return (
     <main className="flex flex-1 flex-col p-6">
@@ -102,7 +105,17 @@ export default async function TeacherResultsPage({
           </p>
         </div>
       ) : (
-        <ResultsTable results={results} />
+        <>
+          {publishStatus && results.length > 0 && (
+            <ResultsReleaseControl
+              examId={exam.id}
+              initialPublished={publishStatus.published}
+              initialPublishedAt={publishStatus.publishedAt}
+              supported={publishStatus.supported}
+            />
+          )}
+          <ResultsTable results={results} />
+        </>
       )}
     </main>
   );
