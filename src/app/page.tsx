@@ -1,100 +1,199 @@
 /* eslint-disable @next/next/no-img-element */
+import type { Metadata } from "next";
 import Link from "next/link";
 import Button from "@/components/ui/button";
-import FloatingThemeToggle from "@/components/ui/floating-theme-toggle";
+import MarketingNav from "@/components/marketing/MarketingNav";
+import PricingSection from "@/components/marketing/PricingSection";
+import FaqSection from "@/components/marketing/FaqSection";
+import { FEATURES, STEPS, CONTACT } from "@/lib/marketing";
 
-const features = [
-  {
-    title: "Aman dengan Safe Exam Browser",
-    description: "Layar terkunci penuh, anti pindah tab, blokir salin–tempel. Soal tidak bisa diintip.",
-    icon: (
-      <path fillRule="evenodd" d="M10 1a4.5 4.5 0 00-4.5 4.5V9H5a2 2 0 00-2 2v6a2 2 0 002 2h10a2 2 0 002-2v-6a2 2 0 00-2-2h-.5V5.5A4.5 4.5 0 0010 1zm3 8V5.5a3 3 0 10-6 0V9h6z" clipRule="evenodd" />
-    ),
-  },
-  {
-    title: "Pemantauan Real-time",
-    description: "Pantau status setiap siswa, progres jawaban, sisa waktu, dan pelanggaran secara langsung.",
-    icon: (
-      <path d="M15.98 1.804a1 1 0 00-1.96 0l-.24 1.192a1 1 0 01-.784.785l-1.192.238a1 1 0 000 1.962l1.192.238a1 1 0 01.785.785l.238 1.192a1 1 0 001.962 0l.238-1.192a1 1 0 01.785-.785l1.192-.238a1 1 0 000-1.962l-1.192-.238a1 1 0 01-.785-.785l-.238-1.192zM6.949 5.684a1 1 0 00-1.898 0l-.683 2.051a1 1 0 01-.633.633l-2.051.683a1 1 0 000 1.898l2.051.684a1 1 0 01.633.632l.683 2.051a1 1 0 001.898 0l.683-2.051a1 1 0 01.633-.633l2.051-.683a1 1 0 000-1.898l-2.051-.683a1 1 0 01-.633-.633L6.95 5.684z" />
-    ),
-  },
-  {
-    title: "Beragam Jenis Soal",
-    description: "Pilihan ganda, kompleks, esai, benar/salah, isian, menjodohkan — plus impor & bank soal.",
-    icon: (
-      <path fillRule="evenodd" d="M4.25 2A2.25 2.25 0 002 4.25v11.5A2.25 2.25 0 004.25 18h11.5A2.25 2.25 0 0018 15.75V4.25A2.25 2.25 0 0015.75 2H4.25zM6 6.75A.75.75 0 016.75 6h6.5a.75.75 0 010 1.5h-6.5A.75.75 0 016 6.75zm0 3A.75.75 0 016.75 9h6.5a.75.75 0 010 1.5h-6.5A.75.75 0 016 9.75zm0 3a.75.75 0 01.75-.75h3.5a.75.75 0 010 1.5h-3.5a.75.75 0 01-.75-.75z" clipRule="evenodd" />
-    ),
-  },
-  {
-    title: "Penilaian Otomatis",
-    description: "Skor dihitung langsung di server. Rekap nilai siap diekspor ke Excel & CSV.",
-    icon: (
-      <path fillRule="evenodd" d="M16.704 4.153a.75.75 0 01.143 1.052l-8 10.5a.75.75 0 01-1.127.075l-4.5-4.5a.75.75 0 011.06-1.06l3.894 3.893 7.48-9.817a.75.75 0 011.05-.143z" clipRule="evenodd" />
-    ),
-  },
-];
+export const metadata: Metadata = {
+  title: "Portal Ujian CBT — Ujian sekolah yang aman & terpercaya",
+  description:
+    "Platform Computer-Based Test untuk sekolah: aman dengan Safe Exam Browser, pemantauan real-time, anti-cheat, beragam jenis soal, dan penilaian otomatis.",
+};
+
+function Icon({ d }: { d: string }) {
+  return (
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="h-5 w-5">
+      <path fillRule="evenodd" d={d} clipRule="evenodd" />
+    </svg>
+  );
+}
 
 export default function HomePage() {
   return (
-    <main className="surface-mesh relative flex flex-1 flex-col items-center px-4 py-16">
-      <FloatingThemeToggle />
+    <div className="flex min-h-screen flex-col">
+      <MarketingNav />
 
-      {/* Hero */}
-      <section className="flex max-w-2xl flex-col items-center text-center">
-        <img
-          src="/logo.png"
-          alt="Sekolah Rakyat"
-          className="mb-6 h-28 w-auto object-contain drop-shadow-sm transition-all sm:h-36"
-        />
-        <span className="mb-4 inline-flex items-center gap-2 rounded-full border border-[var(--color-border)] bg-[var(--color-surface-light)] px-3 py-1 text-xs font-semibold text-[var(--color-text-muted)] shadow-token-sm">
-          <span className="h-1.5 w-1.5 rounded-full bg-[var(--color-success-fg)]" />
-          Portal Ujian CBT — SRMA 14 Bandung Barat
-        </span>
-        <h1 className="text-4xl font-bold tracking-tight sm:text-5xl">
-          Ujian sekolah yang{" "}
-          <span className="text-gradient-brand">aman, rapi, dan terpantau</span>
-        </h1>
-        <p className="mt-4 max-w-xl text-base text-[var(--color-text-muted)] sm:text-lg">
-          Platform Computer-Based Test untuk pelaksanaan SAS, STS, dan ulangan harian — terintegrasi
-          dengan Safe Exam Browser dan pemantauan langsung untuk pengawas.
-        </p>
-
-        <div className="mt-8 flex w-full flex-col items-center gap-3 sm:flex-row sm:justify-center">
-          <Link href="/exam" className="w-full sm:w-auto">
-            <Button size="lg" className="w-full min-w-[200px] sm:w-auto">
-              Masuk Ujian (Siswa)
-            </Button>
-          </Link>
-          <Link href="/login" className="w-full sm:w-auto">
-            <Button variant="secondary" size="lg" className="w-full min-w-[200px] sm:w-auto">
-              Login Admin / Guru
-            </Button>
-          </Link>
-        </div>
-      </section>
-
-      {/* Feature grid */}
-      <section className="mt-16 grid w-full max-w-4xl gap-4 sm:grid-cols-2">
-        {features.map((f) => (
-          <div
-            key={f.title}
-            className="rounded-[var(--radius-xl)] border border-[var(--color-border)] bg-[var(--color-surface-light)] p-5 shadow-token-sm transition-all duration-150 hover:-translate-y-0.5 hover:shadow-token-md"
-          >
-            <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-[var(--radius-lg)] bg-[var(--color-accent-bg)] text-[var(--color-accent-fg)]">
-              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="h-5 w-5">
-                {f.icon}
-              </svg>
+      <main className="flex-1">
+        {/* ── Hero ── */}
+        <section className="surface-mesh relative overflow-hidden">
+          <div className="mx-auto max-w-4xl px-4 py-20 text-center sm:py-28">
+            <img src="/logo.png" alt="" className="mx-auto mb-6 h-20 w-auto object-contain drop-shadow-sm sm:h-24" />
+            <span className="inline-flex items-center gap-2 rounded-full border border-[var(--color-border)] bg-[var(--color-surface-light)] px-3 py-1 text-xs font-semibold text-[var(--color-text-muted)] shadow-token-sm">
+              <span className="h-1.5 w-1.5 rounded-full bg-[var(--color-success-fg)]" />
+              Untuk SMA / SMK / MA & Sekolah Rakyat se-Indonesia
+            </span>
+            <h1 className="mt-5 text-4xl font-bold tracking-tight sm:text-6xl">
+              Ujian sekolah yang{" "}
+              <span className="text-gradient-brand">aman, rapi, dan terpantau</span>
+            </h1>
+            <p className="mx-auto mt-5 max-w-2xl text-base text-[var(--color-text-muted)] sm:text-lg">
+              Platform Computer-Based Test untuk pelaksanaan SAS, STS, dan ulangan harian — terintegrasi
+              Safe Exam Browser, anti-cheat, dan pemantauan langsung untuk pengawas.
+            </p>
+            <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
+              <Link href="/register" className="w-full sm:w-auto">
+                <Button size="lg" className="w-full min-w-[200px] sm:w-auto">Coba Gratis</Button>
+              </Link>
+              <a href="#harga" className="w-full sm:w-auto">
+                <Button variant="secondary" size="lg" className="w-full min-w-[200px] sm:w-auto">Lihat Paket</Button>
+              </a>
             </div>
-            <h3 className="text-sm font-bold">{f.title}</h3>
-            <p className="mt-1 text-sm leading-relaxed text-[var(--color-text-muted)]">{f.description}</p>
+            <p className="mt-4 text-xs text-[var(--color-text-muted)]">Gratis untuk dicoba • Tanpa kartu kredit</p>
           </div>
-        ))}
-      </section>
+        </section>
 
-      {/* Footer note */}
-      <p className="mt-14 text-xs text-[var(--color-text-muted)]">
-        Gunakan Safe Exam Browser untuk mengakses ujian. © {new Date().getFullYear()} SRMA 14 Bandung Barat.
-      </p>
-    </main>
+        {/* ── Features ── */}
+        <section id="fitur" className="mx-auto max-w-6xl px-4 py-20">
+          <div className="text-center">
+            <p className="text-xs font-semibold uppercase tracking-wider text-[var(--color-accent-fg)]">Fitur Unggulan</p>
+            <h2 className="mt-2 text-3xl font-bold tracking-tight sm:text-4xl">Semua yang dibutuhkan untuk ujian digital</h2>
+          </div>
+          <div className="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+            {FEATURES.map((f) => (
+              <div key={f.title} className="rounded-[var(--radius-xl)] border border-[var(--color-border)] bg-[var(--color-surface-light)] p-6 shadow-token-sm transition-all duration-150 hover:-translate-y-0.5 hover:shadow-token-md">
+                <div className="mb-4 flex h-11 w-11 items-center justify-center rounded-[var(--radius-lg)] bg-[var(--color-accent-bg)] text-[var(--color-accent-fg)]">
+                  <Icon d={f.icon} />
+                </div>
+                <h3 className="font-bold">{f.title}</h3>
+                <p className="mt-1.5 text-sm leading-relaxed text-[var(--color-text-muted)]">{f.desc}</p>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        {/* ── Keunggulan / Why ── */}
+        <section className="bg-gradient-brand-soft py-20">
+          <div className="mx-auto max-w-5xl px-4">
+            <div className="grid items-center gap-10 lg:grid-cols-2">
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-wider text-[var(--color-accent-fg)]">Kenapa Kami</p>
+                <h2 className="mt-2 text-3xl font-bold tracking-tight sm:text-4xl">Bukan sekadar Google Form</h2>
+                <p className="mt-4 text-[var(--color-text-muted)]">
+                  Dibangun khusus untuk ujian sekolah yang menuntut keamanan dan kontrol penuh — sesuatu yang tidak diberikan form biasa.
+                </p>
+                <ul className="mt-6 space-y-3">
+                  {[
+                    "Lockdown Safe Exam Browser — siswa tidak bisa keluar atau menyontek.",
+                    "Isolasi data per sekolah di level database, bukan sekadar aplikasi.",
+                    "Pemantauan pelanggaran real-time langsung ke layar pengawas.",
+                    "Skor & analisis otomatis, dukungan lokal berbahasa Indonesia.",
+                  ].map((t) => (
+                    <li key={t} className="flex items-start gap-3">
+                      <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[var(--color-success-bg)] text-[var(--color-success-fg)]">
+                        <Icon d="M16.704 4.153a.75.75 0 01.143 1.052l-8 10.5a.75.75 0 01-1.127.075l-4.5-4.5a.75.75 0 011.06-1.06l3.894 3.893 7.48-9.817a.75.75 0 011.05-.143z" />
+                      </span>
+                      <span className="text-sm text-[var(--color-text)]">{t}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+              <div className="rounded-[var(--radius-xl)] border border-[var(--color-border)] bg-[var(--color-surface-light)] p-8 shadow-token-md">
+                <div className="grid grid-cols-2 gap-6 text-center">
+                  {[
+                    { n: "6", l: "Jenis soal" },
+                    { n: "27", l: "Alat bantu ujian" },
+                    { n: "100%", l: "Skor di server" },
+                    { n: "Real-time", l: "Monitoring" },
+                  ].map((s) => (
+                    <div key={s.l}>
+                      <p className="font-display text-3xl font-bold text-gradient-brand">{s.n}</p>
+                      <p className="mt-1 text-xs text-[var(--color-text-muted)]">{s.l}</p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* ── How it works ── */}
+        <section id="cara-kerja" className="mx-auto max-w-6xl px-4 py-20">
+          <div className="text-center">
+            <p className="text-xs font-semibold uppercase tracking-wider text-[var(--color-accent-fg)]">Cara Kerja</p>
+            <h2 className="mt-2 text-3xl font-bold tracking-tight sm:text-4xl">Dari setup ke hasil, dalam 6 langkah</h2>
+          </div>
+          <div className="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+            {STEPS.map((s) => (
+              <div key={s.n} className="rounded-[var(--radius-xl)] border border-[var(--color-border)] bg-[var(--color-surface-light)] p-6 shadow-token-sm">
+                <div className="flex h-10 w-10 items-center justify-center rounded-full bg-gradient-brand font-display text-lg font-bold text-white shadow-token-sm">
+                  {s.n}
+                </div>
+                <h3 className="mt-4 font-bold">{s.title}</h3>
+                <p className="mt-1.5 text-sm leading-relaxed text-[var(--color-text-muted)]">{s.desc}</p>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        {/* ── Pricing ── */}
+        <PricingSection />
+
+        {/* ── About ── */}
+        <section id="tentang" className="mx-auto max-w-3xl px-4 py-20 text-center">
+          <p className="text-xs font-semibold uppercase tracking-wider text-[var(--color-accent-fg)]">Tentang Kami</p>
+          <h2 className="mt-2 text-3xl font-bold tracking-tight sm:text-4xl">Lahir dari kebutuhan nyata sekolah</h2>
+          <p className="mt-5 text-[var(--color-text-muted)]">
+            Portal Ujian CBT bermula dari kebutuhan Sekolah Rakyat SRMA 14 Bandung Barat akan ujian digital yang aman dan
+            mudah dipakai guru. Kami membangunnya dengan obsesi pada keamanan data, kemudahan pemakaian, dan dukungan lokal —
+            lalu membukanya agar sekolah lain di seluruh Indonesia bisa ikut merasakannya.
+          </p>
+        </section>
+
+        {/* ── FAQ ── */}
+        <FaqSection />
+
+        {/* ── Contact / CTA ── */}
+        <section id="kontak" className="mx-auto max-w-5xl px-4 py-16">
+          <div className="overflow-hidden rounded-[var(--radius-xl)] bg-gradient-brand p-10 text-center text-white shadow-token-lg">
+            <h2 className="text-3xl font-bold tracking-tight sm:text-4xl">Siap memulai ujian yang lebih aman?</h2>
+            <p className="mx-auto mt-3 max-w-xl text-white/85">
+              Coba gratis sekarang, atau hubungi kami untuk demo dan paket Institusi.
+            </p>
+            <div className="mt-7 flex flex-col items-center justify-center gap-3 sm:flex-row">
+              <Link href="/register">
+                <Button size="lg" variant="secondary" className="min-w-[180px] !bg-white !text-[var(--color-primary)] hover:!bg-white/90">
+                  Coba Gratis
+                </Button>
+              </Link>
+              <a href={`mailto:${CONTACT.email}`}>
+                <Button size="lg" className="min-w-[180px] border border-white/40 !bg-white/10 text-white hover:!bg-white/20">
+                  Email: {CONTACT.email}
+                </Button>
+              </a>
+            </div>
+          </div>
+        </section>
+      </main>
+
+      {/* ── Footer ── */}
+      <footer className="border-t border-[var(--color-border)] bg-[var(--color-surface)]">
+        <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 px-4 py-8 sm:flex-row">
+          <div className="flex items-center gap-2">
+            <img src="/logo.png" alt="" className="h-8 w-auto object-contain" />
+            <span className="text-sm font-semibold">Portal Ujian CBT</span>
+          </div>
+          <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-sm text-[var(--color-text-muted)]">
+            <a href="#harga" className="hover:text-[var(--color-text)]">Harga</a>
+            <a href="#faq" className="hover:text-[var(--color-text)]">FAQ</a>
+            <a href={`mailto:${CONTACT.email}`} className="hover:text-[var(--color-text)]">{CONTACT.email}</a>
+            <Link href="/login" className="hover:text-[var(--color-text)]">Masuk</Link>
+          </div>
+          <p className="text-xs text-[var(--color-text-muted)]">© {new Date().getFullYear()} SRMA 14 Bandung Barat</p>
+        </div>
+      </footer>
+    </div>
   );
 }

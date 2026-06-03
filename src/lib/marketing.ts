@@ -1,0 +1,175 @@
+// Konten marketing landing page. Angka harga masih DRAFT — sesuaikan nanti.
+// Sumber: plan_saas.md §3.
+
+export interface PlanTier {
+  id: string;
+  name: string;
+  tagline: string;
+  /** Harga dasar per bulan (paket 1 bulan), dalam Rupiah. 0 = gratis. null = custom. */
+  monthly: number | null;
+  highlight?: boolean;
+  badge?: string;
+  cta: string;
+  features: string[];
+}
+
+export const PLANS: PlanTier[] = [
+  {
+    id: "gratis",
+    name: "Gratis",
+    tagline: "Coba tanpa biaya, cocok untuk mengenal sistem.",
+    monthly: 0,
+    cta: "Mulai Gratis",
+    features: [
+      "1 ujian aktif",
+      "20 peserta bersamaan",
+      "50 soal di bank soal",
+      "1 akun guru",
+      "Ujian internal & eksternal",
+      "Monitoring real-time (≤20)",
+    ],
+  },
+  {
+    id: "basic",
+    name: "Basic",
+    tagline: "Untuk sekolah kecil–menengah.",
+    monthly: 149000,
+    cta: "Pilih Basic",
+    features: [
+      "100 peserta bersamaan",
+      "Ujian tak terbatas",
+      "1.000 soal di bank soal",
+      "5 akun guru",
+      "Import Word/PDF/CSV",
+      "Anti-cheat & SEB lockdown",
+      "Randomisasi soal & opsi",
+      "Ekspor Excel/CSV",
+    ],
+  },
+  {
+    id: "pro",
+    name: "Pro",
+    tagline: "Paling lengkap untuk pelaksanaan ujian serentak.",
+    monthly: 399000,
+    highlight: true,
+    badge: "Paling Populer",
+    cta: "Pilih Pro",
+    features: [
+      "300 peserta bersamaan",
+      "Bank soal tak terbatas",
+      "Akun guru tak terbatas",
+      "Anti-cheat & SEB penuh",
+      "Analisis butir soal",
+      "27 ekstensi alat bantu",
+      "Logo sekolah (white-label)",
+      "Dukungan prioritas (WA)",
+    ],
+  },
+  {
+    id: "institusi",
+    name: "Institusi",
+    tagline: "Skala besar, dinas, atau yayasan.",
+    monthly: null,
+    cta: "Hubungi Kami",
+    features: [
+      "1.000+ peserta bersamaan",
+      "White-label penuh + subdomain",
+      "SSO / SAML",
+      "Dukungan dedicated + SLA",
+      "Retensi data custom",
+      "Onboarding dibantu tim",
+    ],
+  },
+];
+
+export interface DurationOption {
+  months: number;
+  label: string;
+  discount: number; // 0–1
+  note?: string;
+}
+
+export const DURATIONS: DurationOption[] = [
+  { months: 1, label: "1 Bulan", discount: 0 },
+  { months: 3, label: "3 Bulan", discount: 0.05 },
+  { months: 6, label: "6 Bulan", discount: 0.12 },
+  { months: 12, label: "12 Bulan", discount: 0.2, note: "Paling Hemat" },
+];
+
+export const FEATURES = [
+  {
+    title: "Aman dengan Safe Exam Browser",
+    desc: "Layar terkunci penuh, anti pindah tab, blokir salin–tempel. Soal tidak bisa diintip.",
+    icon: "M10 1a4.5 4.5 0 00-4.5 4.5V9H5a2 2 0 00-2 2v6a2 2 0 002 2h10a2 2 0 002-2v-6a2 2 0 00-2-2h-.5V5.5A4.5 4.5 0 0010 1zm3 8V5.5a3 3 0 10-6 0V9h6z",
+  },
+  {
+    title: "Pemantauan Real-time",
+    desc: "Pantau status tiap siswa, progres jawaban, sisa waktu, dan pelanggaran secara langsung.",
+    icon: "M15.98 1.804a1 1 0 00-1.96 0l-.24 1.192a1 1 0 01-.784.785l-1.192.238a1 1 0 000 1.962l1.192.238a1 1 0 01.785.785l.238 1.192a1 1 0 001.962 0l.238-1.192a1 1 0 01.785-.785l1.192-.238a1 1 0 000-1.962l-1.192-.238a1 1 0 01-.785-.785l-.238-1.192zM6.949 5.684a1 1 0 00-1.898 0l-.683 2.051a1 1 0 01-.633.633l-2.051.683a1 1 0 000 1.898l2.051.684a1 1 0 01.633.632l.683 2.051a1 1 0 001.898 0l.683-2.051a1 1 0 01.633-.633l2.051-.683a1 1 0 000-1.898l-2.051-.683a1 1 0 01-.633-.633L6.95 5.684z",
+  },
+  {
+    title: "Beragam Jenis Soal",
+    desc: "Pilihan ganda, kompleks, esai, benar/salah, isian, menjodohkan — plus gambar, rich text, & import.",
+    icon: "M4.25 2A2.25 2.25 0 002 4.25v11.5A2.25 2.25 0 004.25 18h11.5A2.25 2.25 0 0018 15.75V4.25A2.25 2.25 0 0015.75 2H4.25zM6 6.75A.75.75 0 016.75 6h6.5a.75.75 0 010 1.5h-6.5A.75.75 0 016 6.75zm0 3A.75.75 0 016.75 9h6.5a.75.75 0 010 1.5h-6.5A.75.75 0 016 9.75zm0 3a.75.75 0 01.75-.75h3.5a.75.75 0 010 1.5h-3.5a.75.75 0 01-.75-.75z",
+  },
+  {
+    title: "Penilaian Otomatis",
+    desc: "Skor dihitung di server (anti-bocor), rekap nilai & analisis butir soal siap diekspor.",
+    icon: "M16.704 4.153a.75.75 0 01.143 1.052l-8 10.5a.75.75 0 01-1.127.075l-4.5-4.5a.75.75 0 011.06-1.06l3.894 3.893 7.48-9.817a.75.75 0 011.05-.143z",
+  },
+  {
+    title: "Ujian Internal & Eksternal",
+    desc: "Buat soal sendiri (CBT internal) atau benamkan Google Form/Wordwall (eksternal) — tetap terpantau & terkunci.",
+    icon: "M12.232 4.232a2.5 2.5 0 013.536 3.536l-1.225 1.224a.75.75 0 001.061 1.06l1.224-1.224a4 4 0 00-5.656-5.656l-3 3a4 4 0 00.225 5.865.75.75 0 00.977-1.138 2.5 2.5 0 01-.142-3.667l3-3z",
+  },
+  {
+    title: "Isolasi Data per Sekolah",
+    desc: "Setiap sekolah punya ruang data terpisah total. Data sekolah lain mustahil bocor.",
+    icon: "M10 2a.75.75 0 01.75.75v.508a8.001 8.001 0 015.357 5.357h.508a.75.75 0 010 1.5h-.508a8.001 8.001 0 01-5.357 5.357v.508a.75.75 0 01-1.5 0v-.508a8.001 8.001 0 01-5.357-5.357H3.18a.75.75 0 010-1.5h.508A8.001 8.001 0 019.25 3.258V2.75A.75.75 0 0110 2zM5.234 8.115a.75.75 0 10.787 1.277 6.5 6.5 0 012.4-.892.75.75 0 10-.242-1.48 8 8 0 00-2.945 1.095z",
+  },
+];
+
+export const STEPS = [
+  { n: 1, title: "Daftar & buat sekolah", desc: "Registrasi gratis, buat ruang sekolah Anda dalam hitungan menit." },
+  { n: 2, title: "Buat ujian / import soal", desc: "Susun soal manual, atau import dari Word/PDF/CSV. Bisa pakai bank soal." },
+  { n: 3, title: "Bagikan token & kode SEB", desc: "Siswa masuk pakai token; pengawas pegang kode keluar SEB." },
+  { n: 4, title: "Siswa ujian terkunci", desc: "Mode Safe Exam Browser — fokus, anti-curang, sinkron waktu server." },
+  { n: 5, title: "Pantau real-time", desc: "Lihat siapa online, progres jawaban, dan pelanggaran secara langsung." },
+  { n: 6, title: "Lihat & ekspor hasil", desc: "Skor otomatis, rekap nilai, analisis butir soal — ekspor Excel/CSV." },
+];
+
+export const FAQS = [
+  {
+    q: "Apakah data ujian & siswa kami aman?",
+    a: "Ya. Setiap sekolah punya isolasi data total di level database (Row Level Security). Kunci jawaban, token, dan kode keluar tidak pernah dikirim ke perangkat siswa.",
+  },
+  {
+    q: "Apakah wajib pakai Safe Exam Browser (SEB)?",
+    a: "Untuk keamanan maksimal sangat disarankan. Tapi sistem tetap punya lapisan anti-cheat sendiri (kunci fullscreen, blokir pindah tab) walau tanpa SEB.",
+  },
+  {
+    q: "Bisa ujian dengan Google Form / Wordwall?",
+    a: "Bisa. Pilih tipe ujian Eksternal, tempel link-nya — soal tampil di dalam portal kami yang tetap terpantau dan terkunci.",
+  },
+  {
+    q: "Bagaimana cara pembayarannya?",
+    a: "Berlangganan prabayar (1, 3, 6, atau 12 bulan) lewat transfer/VA, QRIS, atau e-wallet. Semakin panjang durasi, semakin hemat per bulan.",
+  },
+  {
+    q: "Berapa siswa yang bisa ujian bersamaan?",
+    a: "Tergantung paket — mulai 20 (Gratis) hingga 1.000+ (Institusi). Ada fitur Ruang Tunggu untuk meratakan beban login serentak.",
+  },
+  {
+    q: "Apakah ada uji coba gratis?",
+    a: "Ada paket Gratis selamanya (terbatas) dan masa uji coba fitur Pro saat pertama daftar. Coba dulu, bayar kalau cocok.",
+  },
+];
+
+export const CONTACT = {
+  email: "halo@ujiancbt.space",
+  whatsapp: "", // isi nomor WA nanti, mis. "6281234567890"
+};
+
+export function formatRupiah(n: number): string {
+  return "Rp " + n.toLocaleString("id-ID");
+}
