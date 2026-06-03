@@ -78,6 +78,49 @@ export const teacherRegistrationSchema = z
 
 export type TeacherRegistrationInput = z.infer<typeof teacherRegistrationSchema>;
 
+// === SKEMA: DAFTAR SEKOLAH MANDIRI (self-serve, admin baru) ===
+export const schoolRegistrationSchema = z
+  .object({
+    school_name: z
+      .string()
+      .min(3, "Nama sekolah minimal 3 karakter")
+      .max(120, "Nama sekolah maksimal 120 karakter")
+      .trim(),
+    full_name: z
+      .string()
+      .min(2, "Nama lengkap minimal 2 karakter")
+      .max(100, "Nama lengkap maksimal 100 karakter")
+      .trim(),
+    email: z.string().email("Format email tidak valid").max(254).trim().toLowerCase(),
+    password: z.string().min(8, "Password minimal 8 karakter").max(72, "Password maksimal 72 karakter"),
+    confirm_password: z.string(),
+    agreement: z.literal("on", { error: "Persetujuan wajib dicentang" }),
+  })
+  .refine((d) => d.password === d.confirm_password, {
+    message: "Konfirmasi password tidak sama",
+    path: ["confirm_password"],
+  });
+
+export type SchoolRegistrationInput = z.infer<typeof schoolRegistrationSchema>;
+
+// === SKEMA: GURU GABUNG VIA UNDANGAN ===
+export const teacherJoinSchema = z
+  .object({
+    token: z.string().min(10, "Token undangan tidak valid"),
+    full_name: z.string().min(2, "Nama lengkap minimal 2 karakter").max(100).trim(),
+    email: z.string().email("Format email tidak valid").max(254).trim().toLowerCase(),
+    subject: z.string().max(80).trim().optional().or(z.literal("")),
+    password: z.string().min(8, "Password minimal 8 karakter").max(72),
+    confirm_password: z.string(),
+    agreement: z.literal("on", { error: "Persetujuan wajib dicentang" }),
+  })
+  .refine((d) => d.password === d.confirm_password, {
+    message: "Konfirmasi password tidak sama",
+    path: ["confirm_password"],
+  });
+
+export type TeacherJoinInput = z.infer<typeof teacherJoinSchema>;
+
 // === SKEMA VALIDASI: KONFIGURASI UJIAN ===
 
 export const examConfigSchema = z

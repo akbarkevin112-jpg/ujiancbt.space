@@ -31,12 +31,12 @@ export default function LoginPage() {
             <LoginForm />
 
             <p className="text-center text-sm text-[var(--color-text-muted)]">
-              Belum punya akun guru?{" "}
+              Sekolah belum terdaftar?{" "}
               <Link
                 href="/register"
                 className="font-semibold text-[var(--color-accent-fg)] transition-colors hover:underline"
               >
-                Daftar sebagai guru
+                Daftarkan sekolah
               </Link>
             </p>
           </div>

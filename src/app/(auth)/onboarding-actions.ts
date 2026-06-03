@@ -1,0 +1,186 @@
+"use server";
+
+import { headers } from "next/headers";
+import { createClient, createServiceClient } from "@/lib/supabase/server";
+import { recordAuditEvent } from "@/lib/security/audit-log";
+import { consumeRateLimit, getClientIpFromHeaders } from "@/lib/security/rate-limit";
+import { schoolRegistrationSchema, teacherJoinSchema } from "@/schemas";
+import type { AuthActionResult } from "./actions";
+
+const TRIAL_DAYS = 3;
+const FREE_STUDENT_CAP = 50;
+
+function slugify(s: string): string {
+  return s
+    .toLowerCase()
+    .normalize("NFKD")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 40);
+}
+
+function randomSuffix(): string {
+  return Math.random().toString(36).slice(2, 6);
+}
+
+async function getOrigin(): Promise<string> {
+  const h = await headers();
+  const proto = h.get("x-forwarded-proto") ?? "https";
+  const host = h.get("x-forwarded-host") ?? h.get("host") ?? "localhost:3000";
+  return `${proto}://${host}`;
+}
+
+/** Daftar sekolah mandiri: admin baru membuat institusi (trial 3 hari Pro -> gratis). */
+export async function registerSchoolAction(
+  _prev: AuthActionResult,
+  formData: FormData
+): Promise<AuthActionResult> {
+  const parsed = schoolRegistrationSchema.safeParse({
+    school_name: formData.get("school_name"),
+    full_name: formData.get("full_name"),
+    email: formData.get("email"),
+    password: formData.get("password"),
+    confirm_password: formData.get("confirm_password"),
+    agreement: formData.get("agreement"),
+  });
+  if (!parsed.success) {
+    return { error: parsed.error.issues[0]?.message ?? "Input tidak valid" };
+  }
+  const { school_name, full_name, email, password } = parsed.data;
+
+  const ip = getClientIpFromHeaders(await headers());
+  const lim = await consumeRateLimit({ scope: "school_register_ip", identifier: ip, maxAttempts: 8, windowSeconds: 3600, blockSeconds: 3600 });
+  if (!lim.allowed) return { error: `Terlalu banyak percobaan. Coba lagi ~${lim.retryAfterSeconds ?? 3600} detik.` };
+
+  const origin = await getOrigin();
+  const supabase = await createClient();
+  const { data: signUp, error: signErr } = await supabase.auth.signUp({
+    email,
+    password,
+    options: { emailRedirectTo: `${origin}/login`, data: { full_name } },
+  });
+  if (signErr || !signUp.user) {
+    return { error: "Pendaftaran gagal. Pastikan email valid dan belum terdaftar." };
+  }
+  // Supabase mengembalikan user dgn identities kosong bila email sudah terdaftar
+  if (signUp.user.identities && signUp.user.identities.length === 0) {
+    return { error: "Email sudah terdaftar. Silakan login atau gunakan email lain." };
+  }
+
+  const svc = createServiceClient();
+  const trialEnds = new Date(Date.now() + TRIAL_DAYS * 86400000).toISOString();
+  const slug = `${slugify(school_name)}-${randomSuffix()}`;
+
+  const { data: inst, error: instErr } = await svc
+    .from("institutions")
+    .insert({ nama: school_name, slug, status: "trial", plan: "pro", trial_ends_at: trialEnds, max_concurrent_students: FREE_STUDENT_CAP, founding: false })
+    .select("id")
+    .single();
+  if (instErr || !inst) {
+    await svc.auth.admin.deleteUser(signUp.user.id);
+    return { error: "Gagal membuat data sekolah. Coba lagi." };
+  }
+
+  const { error: profErr } = await svc.from("profiles").insert({
+    id: signUp.user.id,
+    role: "admin",
+    status: "active",
+    full_name,
+    institution_id: inst.id,
+  });
+  if (profErr) {
+    await svc.from("institutions").delete().eq("id", inst.id);
+    await svc.auth.admin.deleteUser(signUp.user.id);
+    return { error: "Gagal menyiapkan akun admin. Coba lagi." };
+  }
+
+  await recordAuditEvent({
+    eventType: "school_registered",
+    actorUserId: signUp.user.id,
+    metadata: { institution_id: inst.id, slug },
+  });
+
+  // Bila konfirmasi email OFF -> ada session -> langsung masuk. Bila ON -> verifikasi dulu.
+  if (signUp.session) {
+    return { redirectUrl: "/admin" };
+  }
+  return { success: "Sekolah berhasil didaftarkan! Cek email Anda untuk verifikasi, lalu login." };
+}
+
+/** Guru bergabung ke sekolah lewat token undangan. */
+export async function joinTeacherAction(
+  _prev: AuthActionResult,
+  formData: FormData
+): Promise<AuthActionResult> {
+  const parsed = teacherJoinSchema.safeParse({
+    token: formData.get("token"),
+    full_name: formData.get("full_name"),
+    email: formData.get("email"),
+    subject: formData.get("subject") ?? "",
+    password: formData.get("password"),
+    confirm_password: formData.get("confirm_password"),
+    agreement: formData.get("agreement"),
+  });
+  if (!parsed.success) {
+    return { error: parsed.error.issues[0]?.message ?? "Input tidak valid" };
+  }
+  const { token, full_name, email, subject, password } = parsed.data;
+
+  const ip = getClientIpFromHeaders(await headers());
+  const lim = await consumeRateLimit({ scope: "teacher_join_ip", identifier: ip, maxAttempts: 10, windowSeconds: 3600, blockSeconds: 3600 });
+  if (!lim.allowed) return { error: `Terlalu banyak percobaan. Coba lagi ~${lim.retryAfterSeconds ?? 3600} detik.` };
+
+  const svc = createServiceClient();
+  const { data: invite } = await svc
+    .from("teacher_invites")
+    .select("id, institution_id, expires_at, used_at")
+    .eq("token", token)
+    .maybeSingle();
+
+  if (!invite) return { error: "Undangan tidak ditemukan atau sudah tidak berlaku." };
+  if (invite.used_at) return { error: "Undangan ini sudah digunakan." };
+  if (new Date(invite.expires_at).getTime() < Date.now()) return { error: "Undangan sudah kedaluwarsa. Minta link baru ke admin." };
+
+  const origin = await getOrigin();
+  const supabase = await createClient();
+  const { data: signUp, error: signErr } = await supabase.auth.signUp({
+    email,
+    password,
+    options: { emailRedirectTo: `${origin}/login`, data: { full_name } },
+  });
+  if (signErr || !signUp.user) {
+    return { error: "Pendaftaran gagal. Pastikan email valid dan belum terdaftar." };
+  }
+  if (signUp.user.identities && signUp.user.identities.length === 0) {
+    return { error: "Email sudah terdaftar. Silakan login atau gunakan email lain." };
+  }
+
+  const { error: profErr } = await svc.from("profiles").insert({
+    id: signUp.user.id,
+    role: "teacher",
+    status: "active",
+    full_name,
+    subject: subject || null,
+    institution_id: invite.institution_id,
+  });
+  if (profErr) {
+    await svc.auth.admin.deleteUser(signUp.user.id);
+    return { error: "Gagal menyiapkan akun guru. Coba lagi." };
+  }
+
+  await svc
+    .from("teacher_invites")
+    .update({ used_at: new Date().toISOString(), used_by: signUp.user.id })
+    .eq("id", invite.id);
+
+  await recordAuditEvent({
+    eventType: "teacher_joined_via_invite",
+    actorUserId: signUp.user.id,
+    metadata: { institution_id: invite.institution_id },
+  });
+
+  if (signUp.session) {
+    return { redirectUrl: "/teacher" };
+  }
+  return { success: "Berhasil bergabung! Cek email Anda untuk verifikasi, lalu login." };
+}

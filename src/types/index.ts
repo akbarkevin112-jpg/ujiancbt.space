@@ -37,12 +37,17 @@ export type QuestionType = "pilihan_ganda" | "ganda_kompleks" | "essay" | "benar
 // === ENTITAS DATABASE ===
 
 /** Sekolah / tenant pada arsitektur multi-tenant SaaS. */
+export type InstitutionPlan = "gratis" | "basic" | "pro" | "institusi";
+
 export interface Institution {
   id: string;
   nama: string;
   slug: string | null;
   logo_url: string | null;
   status: InstitutionStatus;
+  plan: InstitutionPlan;
+  trial_ends_at: string | null;
+  max_concurrent_students: number;
   founding: boolean;
   created_at: string;
   updated_at: string;

@@ -5,8 +5,10 @@ import {
   type TeacherStatusFilter,
 } from "@/app/actions/teachers";
 import TeacherApprovalTable from "@/components/admin/TeacherApprovalTable";
+import InviteManager from "@/components/admin/InviteManager";
 import DashboardLayout from "@/components/layout/dashboard-layout";
 import { getActiveUser, isProfileActive } from "@/lib/auth";
+import { listTeacherInvites } from "@/app/actions/invites";
 
 export const metadata: Metadata = {
   title: "Approval Guru - Admin",
@@ -50,6 +52,7 @@ export default async function AdminTeachersPage({
     status: activeStatus,
     q: query,
   });
+  const invites = await listTeacherInvites();
 
   return (
     <DashboardLayout role="admin" userName={session.profile.full_name}>
@@ -59,11 +62,12 @@ export default async function AdminTeachersPage({
         </p>
         <h1 className="text-2xl font-bold">Kelola Registrasi Guru</h1>
         <p className="max-w-3xl text-sm leading-6 text-[var(--color-text-muted)]">
-          Tinjau pengajuan guru, aktifkan akun yang valid, atau tahan akses
-          untuk akun yang belum sesuai. Guru non-active tidak bisa membuka
-          dashboard operasional.
+          Undang guru lewat link, atau kelola akun guru yang sudah ada. Guru
+          non-active tidak bisa membuka dashboard operasional.
         </p>
       </div>
+
+      <InviteManager initial={invites} />
 
       <TeacherApprovalTable
         directory={directory}

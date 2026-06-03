@@ -1,0 +1,148 @@
+⚠ Warning: Next.js inferred your workspace root, but it may not be correct.
+ We detected multiple lockfiles and selected the directory of C:\Users\akbar\package-lock.json as the root directory.
+ To silence this warning, set `turbopack.root` in your Next.js config, or consider removing one of the lockfiles if it's not needed.
+   See https://nextjs.org/docs/app/api-reference/config/next-config-js/turbopack#root-directory for more information.
+ Detected additional lockfiles: 
+   * C:\Users\akbar\OneDrive\Dokumen\project\CBT\portal-ujian\package-lock.json
+
+⚠ The "middleware" file convention is deprecated. Please use "proxy" instead. Learn more: https://nextjs.org/docs/messages/middleware-to-proxy
+⨯ ./OneDrive/Dokumen/project/CBT/portal-ujian/src/app/layout.tsx:28:1
+Module not found: Can't resolve '@/components/ui/toast'
+  [90m26 |[0m };
+  [90m27 |[0m [36mimport[0m [33mThemeProvider[0m [36mfrom[0m [32m"@/components/providers/theme-provider"[0m;
+[31m[1m>[0m [90m28 |[0m [36mimport[0m { [33mToastProvider[0m } [36mfrom[0m [32m"@/components/ui/toast"[0m;
+  [90m   |[0m [31m[1m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+  [90m29 |[0m
+  [90m30 |[0m [36mexport[0m [36mdefault[0m [36mfunction[0m [33mRootLayout[0m({
+  [90m31 |[0m   children,
+
+Import map: aliased to relative './src/components/ui/toast' inside of [project]/OneDrive/Dokumen/project/CBT/portal-ujian
+
+
+https://nextjs.org/docs/messages/module-not-found
+
+
+⨯ ./OneDrive/Dokumen/project/CBT/portal-ujian/src/app/layout.tsx:28:1
+Module not found: Can't resolve '@/components/ui/toast'
+  [90m26 |[0m };
+  [90m27 |[0m [36mimport[0m [33mThemeProvider[0m [36mfrom[0m [32m"@/components/providers/theme-provider"[0m;
+[31m[1m>[0m [90m28 |[0m [36mimport[0m { [33mToastProvider[0m } [36mfrom[0m [32m"@/components/ui/toast"[0m;
+  [90m   |[0m [31m[1m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+  [90m29 |[0m
+  [90m30 |[0m [36mexport[0m [36mdefault[0m [36mfunction[0m [33mRootLayout[0m({
+  [90m31 |[0m   children,
+
+Import map: aliased to relative './src/components/ui/toast' inside of [project]/OneDrive/Dokumen/project/CBT/portal-ujian
+
+
+https://nextjs.org/docs/messages/module-not-found
+
+
+⨯ ./OneDrive/Dokumen/project/CBT/portal-ujian/src/app/layout.tsx:28:1
+Module not found: Can't resolve '@/components/ui/toast'
+  [90m26 |[0m };
+  [90m27 |[0m [36mimport[0m [33mThemeProvider[0m [36mfrom[0m [32m"@/components/providers/theme-provider"[0m;
+[31m[1m>[0m [90m28 |[0m [36mimport[0m { [33mToastProvider[0m } [36mfrom[0m [32m"@/components/ui/toast"[0m;
+  [90m   |[0m [31m[1m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+  [90m29 |[0m
+  [90m30 |[0m [36mexport[0m [36mdefault[0m [36mfunction[0m [33mRootLayout[0m({
+  [90m31 |[0m   children,
+
+Import map: aliased to relative './src/components/ui/toast' inside of [project]/OneDrive/Dokumen/project/CBT/portal-ujian
+
+
+https://nextjs.org/docs/messages/module-not-found
+
+
+⨯ ./OneDrive/Dokumen/project/CBT/portal-ujian/src/app/layout.tsx:28:1
+Module not found: Can't resolve '@/components/ui/toast'
+  [90m26 |[0m };
+  [90m27 |[0m [36mimport[0m [33mThemeProvider[0m [36mfrom[0m [32m"@/components/providers/theme-provider"[0m;
+[31m[1m>[0m [90m28 |[0m [36mimport[0m { [33mToastProvider[0m } [36mfrom[0m [32m"@/components/ui/toast"[0m;
+  [90m   |[0m [31m[1m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+  [90m29 |[0m
+  [90m30 |[0m [36mexport[0m [36mdefault[0m [36mfunction[0m [33mRootLayout[0m({
+  [90m31 |[0m   children,
+
+Import map: aliased to relative './src/components/ui/toast' inside of [project]/OneDrive/Dokumen/project/CBT/portal-ujian
+
+
+https://nextjs.org/docs/messages/module-not-found
+
+
+⨯ ./OneDrive/Dokumen/project/CBT/portal-ujian/src/app/layout.tsx:28:1
+Module not found: Can't resolve '@/components/ui/toast'
+  [90m26 |[0m };
+  [90m27 |[0m [36mimport[0m [33mThemeProvider[0m [36mfrom[0m [32m"@/components/providers/theme-provider"[0m;
+[31m[1m>[0m [90m28 |[0m [36mimport[0m { [33mToastProvider[0m } [36mfrom[0m [32m"@/components/ui/toast"[0m;
+  [90m   |[0m [31m[1m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+  [90m29 |[0m
+  [90m30 |[0m [36mexport[0m [36mdefault[0m [36mfunction[0m [33mRootLayout[0m({
+  [90m31 |[0m   children,
+
+Import map: aliased to relative './src/components/ui/toast' inside of [project]/OneDrive/Dokumen/project/CBT/portal-ujian
+
+
+https://nextjs.org/docs/messages/module-not-found
+
+
+⨯ ./OneDrive/Dokumen/project/CBT/portal-ujian/src/app/layout.tsx:28:1
+Module not found: Can't resolve '@/components/ui/toast'
+  [90m26 |[0m };
+  [90m27 |[0m [36mimport[0m [33mThemeProvider[0m [36mfrom[0m [32m"@/components/providers/theme-provider"[0m;
+[31m[1m>[0m [90m28 |[0m [36mimport[0m { [33mToastProvider[0m } [36mfrom[0m [32m"@/components/ui/toast"[0m;
+  [90m   |[0m [31m[1m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+  [90m29 |[0m
+  [90m30 |[0m [36mexport[0m [36mdefault[0m [36mfunction[0m [33mRootLayout[0m({
+  [90m31 |[0m   children,
+
+Import map: aliased to relative './src/components/ui/toast' inside of [project]/OneDrive/Dokumen/project/CBT/portal-ujian
+
+
+https://nextjs.org/docs/messages/module-not-found
+
+
+⨯ ./OneDrive/Dokumen/project/CBT/portal-ujian/src/app/layout.tsx:28:1
+Module not found: Can't resolve '@/components/ui/toast'
+  [90m26 |[0m };
+  [90m27 |[0m [36mimport[0m [33mThemeProvider[0m [36mfrom[0m [32m"@/components/providers/theme-provider"[0m;
+[31m[1m>[0m [90m28 |[0m [36mimport[0m { [33mToastProvider[0m } [36mfrom[0m [32m"@/components/ui/toast"[0m;
+  [90m   |[0m [31m[1m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+  [90m29 |[0m
+  [90m30 |[0m [36mexport[0m [36mdefault[0m [36mfunction[0m [33mRootLayout[0m({
+  [90m31 |[0m   children,
+
+Import map: aliased to relative './src/components/ui/toast' inside of [project]/OneDrive/Dokumen/project/CBT/portal-ujian
+
+
+https://nextjs.org/docs/messages/module-not-found
+
+
+⨯ ./OneDrive/Dokumen/project/CBT/portal-ujian/src/app/layout.tsx:28:1
+Module not found: Can't resolve '@/components/ui/toast'
+  [90m26 |[0m };
+  [90m27 |[0m [36mimport[0m [33mThemeProvider[0m [36mfrom[0m [32m"@/components/providers/theme-provider"[0m;
+[31m[1m>[0m [90m28 |[0m [36mimport[0m { [33mToastProvider[0m } [36mfrom[0m [32m"@/components/ui/toast"[0m;
+  [90m   |[0m [31m[1m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+  [90m29 |[0m
+  [90m30 |[0m [36mexport[0m [36mdefault[0m [36mfunction[0m [33mRootLayout[0m({
+  [90m31 |[0m   children,
+
+Import map: aliased to relative './src/components/ui/toast' inside of [project]/OneDrive/Dokumen/project/CBT/portal-ujian
+
+
+https://nextjs.org/docs/messages/module-not-found
+
+
+AuthApiError: Invalid Refresh Token: Refresh Token Not Found
+    at ignore-listed frames {
+  __isAuthError: true,
+  status: 400,
+  code: 'refresh_token_not_found'
+}
+AuthApiError: Invalid Refresh Token: Refresh Token Not Found
+    at ignore-listed frames {
+  __isAuthError: true,
+  status: 400,
+  code: 'refresh_token_not_found'
+}

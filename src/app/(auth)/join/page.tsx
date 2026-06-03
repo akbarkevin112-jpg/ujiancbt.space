@@ -1,0 +1,68 @@
+/* eslint-disable @next/next/no-img-element */
+import type { Metadata } from "next";
+import Link from "next/link";
+import { createServiceClient } from "@/lib/supabase/server";
+import FloatingThemeToggle from "@/components/ui/floating-theme-toggle";
+import JoinForm from "./join-form";
+
+export const metadata: Metadata = {
+  title: "Gabung ke Sekolah — Portal Ujian CBT",
+};
+
+async function resolveInvite(token?: string): Promise<{ schoolName: string | null; invalidReason: string | null }> {
+  if (!token) {
+    return { schoolName: null, invalidReason: "Link undangan tidak lengkap. Minta link baru ke admin sekolah Anda." };
+  }
+  const svc = createServiceClient();
+  const { data: invite } = await svc
+    .from("teacher_invites")
+    .select("institution_id, expires_at, used_at")
+    .eq("token", token)
+    .maybeSingle();
+
+  if (!invite) return { schoolName: null, invalidReason: "Undangan tidak ditemukan." };
+  if (invite.used_at) return { schoolName: null, invalidReason: "Undangan ini sudah digunakan." };
+  if (new Date(invite.expires_at).getTime() < Date.now()) {
+    return { schoolName: null, invalidReason: "Undangan sudah kedaluwarsa. Minta link baru ke admin." };
+  }
+  const { data: inst } = await svc.from("institutions").select("nama").eq("id", invite.institution_id).single();
+  return { schoolName: inst?.nama ?? "sekolah Anda", invalidReason: null };
+}
+
+export default async function JoinPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ token?: string }>;
+}) {
+  const { token } = await searchParams;
+  const { schoolName, invalidReason } = await resolveInvite(token);
+
+  return (
+    <main className="surface-mesh flex min-h-screen flex-col items-center justify-center px-4 py-10">
+      <FloatingThemeToggle />
+      <div className="w-full max-w-md">
+        <div className="overflow-hidden rounded-[var(--radius-xl)] border border-[var(--color-border)] bg-[var(--color-surface-light)] shadow-token-lg">
+          <div className="bg-gradient-brand px-8 py-7 text-center text-white">
+            <img src="/logo.png" alt="" className="mx-auto mb-3 h-14 w-auto object-contain brightness-0 invert" />
+            <h1 className="text-xl font-bold">Undangan Guru</h1>
+            {schoolName && <p className="mt-1 text-sm text-white/85">Bergabung ke {schoolName}</p>}
+          </div>
+          <div className="p-7">
+            {invalidReason ? (
+              <div className="text-center">
+                <p className="rounded-lg border border-[var(--color-danger)]/30 bg-[var(--color-danger-bg)] px-4 py-3 text-sm text-[var(--color-danger-fg)]">
+                  {invalidReason}
+                </p>
+                <Link href="/" className="mt-5 inline-block text-sm font-semibold text-[var(--color-accent-fg)] hover:underline">
+                  ← Ke beranda
+                </Link>
+              </div>
+            ) : (
+              <JoinForm token={token!} />
+            )}
+          </div>
+        </div>
+      </div>
+    </main>
+  );
+}

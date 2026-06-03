@@ -1,0 +1,45 @@
+
+> portal-ujian@0.1.0 dev
+> next dev -p 3000
+
+▲ Next.js 16.2.6 (Turbopack)
+- Local:         http://localhost:3000
+- Network:       http://10.17.4.139:3000
+- Environments: .env.local
+✓ Ready in 1015ms
+
+ GET /login 200 in 2.1s (next.js: 880ms, proxy.ts: 240ms, application-code: 999ms)
+ POST /login 200 in 1203ms (next.js: 17ms, proxy.ts: 24ms, application-code: 1163ms)
+  └─ ƒ loginAction({}, {}) in 972ms src/app/(auth)/actions.ts
+ GET /teacher 200 in 1819ms (next.js: 197ms, proxy.ts: 425ms, application-code: 1197ms)
+ GET /teacher/exams/create 200 in 5.2s (next.js: 2.3s, proxy.ts: 788ms, application-code: 2.1s)
+ GET /teacher/exams/7cf26731-2c0b-422c-96a7-7113af6e8c14/questions/create 200 in 2.7s (next.js: 1025ms, proxy.ts: 427ms, application-code: 1226ms)
+ GET /teacher/exams/7cf26731-2c0b-422c-96a7-7113af6e8c14/questions/create 200 in 1359ms (next.js: 55ms, proxy.ts: 381ms, application-code: 922ms)
+✓ Compiled in 1086ms
+✓ Compiled in 390ms
+✓ Compiled in 1029ms
+✓ Compiled in 480ms
+✓ Compiled in 437ms
+✓ Compiled in 222ms
+✓ Compiled in 386ms
+✓ Compiled in 251ms
+✓ Compiled in 415ms
+✓ Compiled in 375ms
+✓ Compiled in 460ms
+✓ Compiled in 418ms
+ GET / 200 in 1817ms (next.js: 299ms, proxy.ts: 1042ms, application-code: 476ms)
+ GET /login 200 in 808ms (next.js: 568ms, proxy.ts: 11ms, application-code: 229ms)
+ POST /login 200 in 1941ms (next.js: 26ms, proxy.ts: 19ms, application-code: 1896ms)
+  └─ ƒ loginAction({}, {}) in 1703ms src/app/(auth)/actions.ts
+ GET /admin 200 in 3.7s (next.js: 2.3s, proxy.ts: 301ms, application-code: 1065ms)
+ GET /admin/teachers 200 in 3.5s (next.js: 1653ms, proxy.ts: 609ms, application-code: 1229ms)
+ GET /admin/exams 200 in 3.4s (next.js: 1869ms, proxy.ts: 649ms, application-code: 882ms)
+ GET /admin/exams/a1c652b0-78cd-4d2a-bda7-6315100eb359/monitor 200 in 6.7s (next.js: 3.4s, proxy.ts: 623ms, application-code: 2.7s)
+ GET /admin/seb-codes 200 in 4.3s (next.js: 1935ms, proxy.ts: 1079ms, application-code: 1238ms)
+ POST /admin/seb-codes 200 in 1475ms (next.js: 22ms, proxy.ts: 630ms, application-code: 823ms)
+  └─ ƒ getSebCodesOverview() in 793ms src/app/actions/seb.ts
+ POST /admin/seb-codes 200 in 1150ms (next.js: 13ms, proxy.ts: 314ms, application-code: 823ms)
+  └─ ƒ getSebCodesOverview() in 800ms src/app/actions/seb.ts
+ POST /admin/seb-codes 200 in 1416ms (next.js: 10ms, proxy.ts: 492ms, application-code: 914ms)
+  └─ ƒ getSebCodesOverview() in 892ms src/app/actions/seb.ts
+[?25h
