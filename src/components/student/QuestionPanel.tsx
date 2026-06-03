@@ -61,7 +61,11 @@ export default function QuestionPanel({
   const isLastQuestion = questionIndex === totalQuestions - 1;
   const qType = question.jenis_soal || "pilihan_ganda";
   const textAnswer = typeof currentAnswer === "string" ? currentAnswer : "";
-  const split = splitStimulusQuestion(question.teks_soal);
+  // Tampilan khusus "cerita di atas, pertanyaan di bawah" HANYA untuk soal
+  // yang saling berkaitan (punya linkedBlock). Soal lain dirender normal.
+  const split = linkedBlock
+    ? splitStimulusQuestion(question.teks_soal)
+    : { stimulus: null as string | null, question: question.teks_soal };
 
   // Ukuran teks soal & opsi yang bisa diatur peserta (A- / A+).
   const [fontScale, setFontScale] = useState(1);
