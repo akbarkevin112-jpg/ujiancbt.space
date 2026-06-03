@@ -1,6 +1,7 @@
 /* eslint-disable @next/next/no-img-element */
 import type { Metadata } from "next";
 import StudentLoginForm from "./student-login-form";
+import RefreshButton from "./refresh-button";
 import FloatingThemeToggle from "@/components/ui/floating-theme-toggle";
 
 export const metadata: Metadata = {
@@ -22,6 +23,7 @@ export default function ExamLoginPage() {
         </div>
         <div className="p-8">
           <StudentLoginForm />
+          <RefreshButton />
         </div>
       </div>
     </main>
