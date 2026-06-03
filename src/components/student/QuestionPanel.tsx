@@ -122,9 +122,9 @@ export default function QuestionPanel({
       <div style={{ fontSize: `${fontScale}em` }}>
       {/* Question Text */}
       <div className="mb-6 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface-light)] p-6 shadow-sm">
-        <div 
-          className="whitespace-pre-wrap text-[var(--color-text)] leading-relaxed"
-          dangerouslySetInnerHTML={{ __html: question.teks_soal.replace(/(?<!<br\/>)<br\/>(?!<br\/>)/g, ' ') }} 
+        <div
+          className="whitespace-pre-wrap text-[1.0625em] font-normal leading-relaxed text-[var(--color-text)] [&_*]:!text-[color:inherit]"
+          dangerouslySetInnerHTML={{ __html: question.teks_soal.replace(/(?<!<br\/>)<br\/>(?!<br\/>)/g, ' ') }}
         />
         {question.gambar && (
           <img
@@ -149,14 +149,14 @@ export default function QuestionPanel({
               className={`flex w-full items-start gap-4 rounded-xl border p-4 text-left transition-all shadow-sm ${
                 isSelected
                   ? "border-[var(--color-primary)] bg-[var(--color-primary)]/10 text-white ring-1 ring-[var(--color-primary)]"
-                  : "border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-text-muted)] hover:border-[var(--color-primary-light)]/50 hover:bg-[var(--color-surface-light)]"
+                  : "border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-text)] hover:border-[var(--color-primary-light)]/50 hover:bg-[var(--color-surface-light)]"
               }`}
             >
               <span
                 className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-sm font-bold transition-colors ${
                   isSelected
                     ? "bg-[var(--color-primary)] text-white"
-                    : "bg-[var(--color-surface-light)] text-[var(--color-text-muted)]"
+                    : "bg-[var(--color-surface-light)] text-[var(--color-text)]"
                 }`}
               >
                 {letter}
@@ -200,7 +200,7 @@ export default function QuestionPanel({
                   className={`flex w-full items-start gap-4 rounded-xl border p-4 text-left transition-all shadow-sm ${
                     isSelected
                       ? "border-[var(--color-primary)] bg-[var(--color-primary)]/10 text-white ring-1 ring-[var(--color-primary)]"
-                      : "border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-text-muted)] hover:border-[var(--color-primary-light)]/50 hover:bg-[var(--color-surface-light)]"
+                      : "border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-text)] hover:border-[var(--color-primary-light)]/50 hover:bg-[var(--color-surface-light)]"
                   }`}
                 >
                   <span
