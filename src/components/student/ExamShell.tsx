@@ -139,6 +139,43 @@ export default function ExamShell({ payload }: ExamShellProps) {
     </>
   );
 
+  // Validasi pra-submit, lalu buka modal konfirmasi.
+  const requestSubmit = () => {
+    if (isLocked) return;
+    if (saveStatus === "saving") {
+      setAlertMessage("Tunggu sebentar. Jawaban terakhir masih disimpan.");
+      return;
+    }
+    if (!isOnline) {
+      setAlertMessage("Koneksi perangkat sedang terputus. Sambungkan kembali internet sebelum mengumpulkan ujian.");
+      return;
+    }
+    if (saveStatus === "error") {
+      setAlertMessage("Jawaban terakhir gagal disimpan. Periksa koneksi lalu ubah jawaban tersebut untuk mencoba menyimpan ulang.");
+      return;
+    }
+    if (exam.tipe_ujian === "internal" && answeredSet.size < questions.length) {
+      setAlertMessage(`Peringatan: Anda baru menjawab ${answeredSet.size} dari ${questions.length} soal. Wajib mengisi seluruh soal sebelum mengumpulkan ujian.`);
+      return;
+    }
+    setShowConfirm(true);
+  };
+
+  // Tombol Kumpulkan besar + animasi, ditempatkan di bawah navigasi soal.
+  const kumpulkanButton = canSubmit ? (
+    <button
+      type="button"
+      onClick={requestSubmit}
+      disabled={isLocked || saveStatus === "saving"}
+      className="animate-submit-glow flex w-full items-center justify-center gap-2 rounded-[var(--radius-xl)] bg-emerald-600 px-4 py-3.5 text-base font-bold text-white shadow-lg transition-transform duration-150 hover:scale-[1.03] hover:bg-emerald-500 active:scale-100 disabled:scale-100 disabled:cursor-not-allowed disabled:opacity-60 disabled:animate-none"
+    >
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="h-5 w-5">
+        <path fillRule="evenodd" d="M10 18a8 8 0 1 0 0-16 8 8 0 0 0 0 16Zm3.857-9.809a.75.75 0 0 0-1.214-.882l-3.483 4.79-1.88-1.88a.75.75 0 1 0-1.06 1.061l2.5 2.5a.75.75 0 0 0 1.137-.089l4-5.5Z" clipRule="evenodd" />
+      </svg>
+      Kumpulkan Ujian
+    </button>
+  ) : null;
+
   useEffect(() => {
     const handleOnline = () => setIsOnline(true);
     const handleOffline = () => {
@@ -521,41 +558,7 @@ export default function ExamShell({ payload }: ExamShellProps) {
             onCanSubmit={handleCanSubmitChange}
           />
         }
-        submitButton={
-          canSubmit ? (
-            <div className="flex items-center gap-2">
-              {autosaveIndicator}
-              <Button
-                variant="primary"
-                size="sm"
-                onClick={() => {
-                  if (isLocked) return;
-                  if (saveStatus === "saving") {
-                    setAlertMessage("Tunggu sebentar. Jawaban terakhir masih disimpan.");
-                    return;
-                  }
-                  if (!isOnline) {
-                    setAlertMessage("Koneksi perangkat sedang terputus. Sambungkan kembali internet sebelum mengumpulkan ujian.");
-                    return;
-                  }
-                  if (saveStatus === "error") {
-                    setAlertMessage("Jawaban terakhir gagal disimpan. Periksa koneksi lalu ubah jawaban tersebut untuk mencoba menyimpan ulang.");
-                    return;
-                  }
-                  if (exam.tipe_ujian === "internal" && answeredSet.size < questions.length) {
-                    setAlertMessage(`Peringatan: Anda baru menjawab ${answeredSet.size} dari ${questions.length} soal. Wajib mengisi seluruh soal sebelum mengumpulkan ujian.`);
-                    return;
-                  }
-                  setShowConfirm(true);
-                }}
-                disabled={isLocked || saveStatus === "saving"}
-                className="!bg-emerald-600 hover:!bg-emerald-500"
-              >
-                Kumpulkan
-              </Button>
-            </div>
-          ) : null
-        }
+        submitButton={autosaveIndicator}
         navigation={
           <div className="flex flex-col gap-4">
             <div className="rounded-[var(--radius-xl)] border border-[var(--color-border)] bg-[var(--color-surface-light)] p-3 lg:p-4">
@@ -570,6 +573,9 @@ export default function ExamShell({ payload }: ExamShellProps) {
                 disabled={isLocked}
               />
             </div>
+
+            {/* Tombol Kumpulkan — di bawah navigasi, besar + animasi */}
+            {kumpulkanButton}
 
             {currentQuestionExts.length > 0 && (
               <ExtensionToolbar
