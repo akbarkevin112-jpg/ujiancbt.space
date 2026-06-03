@@ -110,6 +110,30 @@ describe("validateParsedQuestions — per jenis", () => {
     expect(rows[0]._warnings.join(" ")).not.toContain("otomatis");
   });
 
+  it("PG dgn opsi <2 (mis. opsi rumus/gambar tak terbaca) -> fallback Essay tanpa error", () => {
+    const [row] = validateParsedQuestions([
+      base({ jenis: "pilihan_ganda", kunci: null, options: [{ key: "A", teks: "0" }] }),
+    ]);
+    expect(row.jenis).toBe("essay");
+    expect(row._errors).toHaveLength(0);
+    expect(row.options).toEqual([]);
+  });
+
+  it("PG dgn opsi gambar (tanpa teks) tetap PG, bukan essay", () => {
+    const [row] = validateParsedQuestions([
+      base({
+        jenis: "pilihan_ganda",
+        kunci: "A",
+        options: [
+          { key: "A", teks: "", gambar: "https://x/a.png", is_correct: true },
+          { key: "B", teks: "", gambar: "https://x/b.png" },
+        ],
+      }),
+    ]);
+    expect(row.jenis).toBe("pilihan_ganda");
+    expect(row._errors).toHaveLength(0);
+  });
+
   it("integrasi: dokumen campuran lewat parser semuanya valid", () => {
     const text = `1. Ibukota Indonesia?
 A. Jakarta

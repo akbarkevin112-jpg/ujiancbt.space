@@ -131,7 +131,21 @@ export function validateParsedQuestions(questions: ParsedQuestion[]): PreviewRow
   questions.forEach((q, idx) => {
     const errors: string[] = [];
     const warnings: string[] = [];
-    const jenis: ParsedJenis = q.jenis ?? "pilihan_ganda";
+    let jenis: ParsedJenis = q.jenis ?? "pilihan_ganda";
+
+    // Fallback: soal berbasis opsi (PG/GK/benar-salah) yang opsinya tak cukup
+    // (mis. opsi berupa gambar/rumus yang tak terbaca) -> impor sebagai Essay
+    // agar tetap bisa masuk tanpa error; guru melengkapi opsi saat Edit.
+    const filledCount = (q.options ?? []).filter(optionFilled).length;
+    if (
+      (jenis === "pilihan_ganda" || jenis === "ganda_kompleks" || jenis === "benar_salah") &&
+      (filledCount < 2 || filledCount > MAX_OPTIONS)
+    ) {
+      // opsi tak cukup (mis. berupa gambar) ATAU kebanyakan (nyerap konten lain)
+      // -> impor sebagai Essay agar tetap masuk tanpa error; dirapikan saat Edit.
+      jenis = "essay";
+      warnings.push("Opsi tidak rapi (mungkin berupa gambar/menyerap konten lain) — diimpor sebagai Essay; lengkapi opsi & kunci saat Edit.");
+    }
 
     // Nomor
     if (q.nomor === null || isNaN(q.nomor) || !Number.isInteger(q.nomor) || q.nomor <= 0) {
@@ -170,14 +184,17 @@ export function validateParsedQuestions(questions: ParsedQuestion[]): PreviewRow
       teks_soal: q.teks_soal,
       gambar: q.gambar ?? null,
       gambarRef: q.gambarRef,
-      options: (q.options ?? []).map((opt) => ({
-        key: opt.key?.toUpperCase() || "",
-        teks: opt.teks?.trim() || "",
-        gambar: opt.gambar ?? null,
-        gambarRef: opt.gambarRef,
-        is_correct: opt.is_correct,
-        pasangan: opt.pasangan ?? null,
-      })),
+      options:
+        jenis === "essay"
+          ? []
+          : (q.options ?? []).map((opt) => ({
+              key: opt.key?.toUpperCase() || "",
+              teks: opt.teks?.trim() || "",
+              gambar: opt.gambar ?? null,
+              gambarRef: opt.gambarRef,
+              is_correct: opt.is_correct,
+              pasangan: opt.pasangan ?? null,
+            })),
       kunci: q.kunci ? q.kunci.toUpperCase() : null,
       kunci_list: q.kunci_list?.map((k) => k.toUpperCase()),
       jawaban: q.jawaban,
