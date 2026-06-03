@@ -63,6 +63,9 @@ export default function StudentLoginForm() {
               }
             }}
             autoFocus
+            autoCapitalize="characters"
+            autoCorrect="off"
+            spellCheck={false}
             placeholder="Masukkan token"
             className="!py-3 text-center font-mono text-lg font-bold uppercase tracking-[0.3em] placeholder:font-sans placeholder:text-base placeholder:font-normal placeholder:normal-case placeholder:tracking-normal"
           />

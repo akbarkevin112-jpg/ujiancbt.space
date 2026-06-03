@@ -53,7 +53,7 @@ export async function studentLoginAction(
   const { data: exam, error: examError } = await supabase
     .from("exams")
     .select("id, waktu_mulai, waktu_selesai, institution_id")
-    .eq("token", token)
+    .ilike("token", token) // cocok tanpa peduli huruf besar/kecil (token alfanumerik tanpa wildcard)
     .single();
 
   if (examError || !exam) {
@@ -224,7 +224,7 @@ export async function lookupExamToken(token: string): Promise<ExamLookupResult> 
   const { data: exam, error: examError } = await supabase
     .from("exams")
     .select("id, mapel, waktu_mulai, waktu_selesai, institution_id")
-    .eq("token", t)
+    .ilike("token", t) // cocok tanpa peduli huruf besar/kecil
     .maybeSingle();
 
   if (examError || !exam) {
