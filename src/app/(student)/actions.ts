@@ -5,6 +5,7 @@ import { headers } from "next/headers";
 import { createServiceClient } from "@/lib/supabase/server";
 import { consumeRateLimit, getClientIpFromHeaders } from "@/lib/security/rate-limit";
 import { studentLoginSchema } from "@/schemas";
+import { getEffectivePlan } from "@/lib/plan";
 
 export interface StudentActionResponse {
   error?: string;
@@ -92,6 +93,33 @@ export async function studentLoginAction(
     }
     // Jika masih login/in_progress, lanjut gunakan ID lama
   } else {
+    // 4a-bis. Penegakan kuota peserta bersamaan sesuai paket institusi.
+    // FAIL-OPEN: error apa pun -> lewati cek (jangan sampai blokir ujian nyata).
+    try {
+      if (exam.institution_id) {
+        const { data: inst } = await supabase
+          .from("institutions")
+          .select("plan, status, trial_ends_at, founding, max_concurrent_students")
+          .eq("id", exam.institution_id)
+          .single();
+        if (inst) {
+          const cap = getEffectivePlan(inst).limits.maxConcurrentStudents;
+          const { count } = await supabase
+            .from("student_sessions")
+            .select("id", { count: "exact", head: true })
+            .eq("institution_id", exam.institution_id)
+            .in("status", ["login", "in_progress"]);
+          if ((count ?? 0) >= cap) {
+            return {
+              error: `Kuota peserta bersamaan sekolah ini sudah penuh (maks ${cap}). Hubungi pengelola sekolah untuk meningkatkan paket.`,
+            };
+          }
+        }
+      }
+    } catch (quotaErr) {
+      console.error("Cek kuota dilewati (fail-open):", quotaErr);
+    }
+
     // 4b. Buat Session Baru
     const { data: newSession, error: insertError } = await supabase
       .from("student_sessions")

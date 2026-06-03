@@ -1,0 +1,78 @@
+// Entitlement / batas paket per institusi. Dihitung on-the-fly (tanpa cron):
+// trial yang lewat otomatis dianggap turun ke "gratis".
+
+import type { Institution, InstitutionPlan } from "@/types";
+
+export interface PlanLimits {
+  maxConcurrentStudents: number;
+  canImport: boolean;
+  canRandomize: boolean;
+  canAnalytics: boolean;
+  canAllExtensions: boolean;
+  bankSoalLimit: number | null; // null = tak terbatas
+  teacherLimit: number | null;
+}
+
+export const PLAN_LIMITS: Record<InstitutionPlan, PlanLimits> = {
+  gratis: { maxConcurrentStudents: 50, canImport: false, canRandomize: false, canAnalytics: false, canAllExtensions: false, bankSoalLimit: 50, teacherLimit: 1 },
+  basic: { maxConcurrentStudents: 100, canImport: true, canRandomize: true, canAnalytics: false, canAllExtensions: false, bankSoalLimit: 1000, teacherLimit: 5 },
+  pro: { maxConcurrentStudents: 300, canImport: true, canRandomize: true, canAnalytics: true, canAllExtensions: true, bankSoalLimit: null, teacherLimit: null },
+  institusi: { maxConcurrentStudents: 1000, canImport: true, canRandomize: true, canAnalytics: true, canAllExtensions: true, bankSoalLimit: null, teacherLimit: null },
+};
+
+export interface EffectivePlan {
+  plan: InstitutionPlan;
+  /** true bila sedang dalam masa trial Pro */
+  isTrial: boolean;
+  /** sisa hari trial (0 jika bukan/sudah habis) */
+  trialDaysLeft: number;
+  limits: PlanLimits;
+  /** label ramah untuk UI */
+  label: string;
+}
+
+type InstitutionLike = Pick<
+  Institution,
+  "plan" | "status" | "trial_ends_at" | "founding" | "max_concurrent_students"
+>;
+
+/**
+ * Menentukan entitlement efektif sebuah institusi.
+ * - founding → Institusi (unlimited), cap dari kolom (mis. 100000).
+ * - status 'active' (berbayar) → pakai plan tersimpan.
+ * - status 'trial' & belum lewat → Pro (trial).
+ * - trial lewat / status lain → Gratis.
+ */
+export function getEffectivePlan(inst: InstitutionLike): EffectivePlan {
+  const now = Date.now();
+
+  if (inst.founding) {
+    return {
+      plan: "institusi",
+      isTrial: false,
+      trialDaysLeft: 0,
+      limits: { ...PLAN_LIMITS.institusi, maxConcurrentStudents: inst.max_concurrent_students || PLAN_LIMITS.institusi.maxConcurrentStudents },
+      label: "Founding (Unlimited)",
+    };
+  }
+
+  const trialEnd = inst.trial_ends_at ? new Date(inst.trial_ends_at).getTime() : 0;
+  const trialActive = inst.status === "trial" && trialEnd > now;
+
+  if (inst.status === "active") {
+    // Berbayar (F4): hormati plan tersimpan.
+    return { plan: inst.plan, isTrial: false, trialDaysLeft: 0, limits: PLAN_LIMITS[inst.plan] ?? PLAN_LIMITS.gratis, label: planLabel(inst.plan) };
+  }
+
+  if (trialActive) {
+    const daysLeft = Math.max(0, Math.ceil((trialEnd - now) / 86400000));
+    return { plan: "pro", isTrial: true, trialDaysLeft: daysLeft, limits: PLAN_LIMITS.pro, label: `Trial Pro (${daysLeft} hari lagi)` };
+  }
+
+  // Trial habis atau status non-aktif → Gratis.
+  return { plan: "gratis", isTrial: false, trialDaysLeft: 0, limits: PLAN_LIMITS.gratis, label: "Gratis" };
+}
+
+function planLabel(p: InstitutionPlan): string {
+  return { gratis: "Gratis", basic: "Basic", pro: "Pro", institusi: "Institusi" }[p] ?? "Gratis";
+}

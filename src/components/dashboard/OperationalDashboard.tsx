@@ -5,11 +5,36 @@ import EmptyState from "@/components/ui/empty-state";
 import PageHeader from "@/components/ui/page-header";
 import { formatDateTime } from "@/lib/utils";
 import type { DashboardSummary } from "@/app/actions/dashboard";
+import type { EffectivePlan } from "@/lib/plan";
 
 interface OperationalDashboardProps {
   role: "admin" | "teacher";
   userName: string;
   summary: DashboardSummary;
+  plan?: EffectivePlan | null;
+}
+
+function PlanBanner({ plan, role }: { plan: EffectivePlan; role: "admin" | "teacher" }) {
+  const isFounding = plan.label.startsWith("Founding");
+  const tone = plan.isTrial
+    ? "border-[var(--color-warning)]/30 bg-[var(--color-warning-bg)] text-[var(--color-warning-fg)]"
+    : plan.plan === "gratis"
+      ? "border-[var(--color-border)] bg-[var(--color-surface-light)] text-[var(--color-text)]"
+      : "border-[var(--color-success)]/30 bg-[var(--color-success-bg)] text-[var(--color-success-fg)]";
+  return (
+    <div className={`flex flex-col gap-2 rounded-[var(--radius-lg)] border px-4 py-3 text-sm sm:flex-row sm:items-center sm:justify-between ${tone}`}>
+      <div className="flex items-center gap-2">
+        <span className="rounded-full bg-black/10 px-2 py-0.5 text-xs font-bold uppercase tracking-wide">Paket</span>
+        <span className="font-semibold">{plan.label}</span>
+        <span className="text-xs opacity-80">· maks {plan.limits.maxConcurrentStudents.toLocaleString("id-ID")} peserta bersamaan</span>
+      </div>
+      {role === "admin" && !isFounding && (plan.isTrial || plan.plan === "gratis") && (
+        <Link href="/#harga" className="text-xs font-bold underline-offset-2 hover:underline">
+          {plan.isTrial ? "Lihat paket sebelum trial habis →" : "Tingkatkan paket →"}
+        </Link>
+      )}
+    </div>
+  );
 }
 
 function Icon({ children }: { children: React.ReactNode }) {
@@ -26,6 +51,7 @@ export default function OperationalDashboard({
   role,
   userName,
   summary,
+  plan,
 }: OperationalDashboardProps) {
   const basePath = `/${role}`;
   const label = role === "admin" ? "Admin" : "Guru";
@@ -89,6 +115,8 @@ export default function OperationalDashboard({
           </>
         }
       />
+
+      {plan && <PlanBanner plan={plan} role={role} />}
 
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard

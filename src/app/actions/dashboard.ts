@@ -1,6 +1,22 @@
 "use server";
 
 import { createClient, createServiceClient } from "@/lib/supabase/server";
+import { getActiveUser } from "@/lib/auth";
+import { getEffectivePlan, type EffectivePlan } from "@/lib/plan";
+
+/** Entitlement efektif institusi user yang sedang login (untuk badge paket). */
+export async function getMyEffectivePlan(): Promise<EffectivePlan | null> {
+  const session = await getActiveUser();
+  if (!session?.profile.institution_id) return null;
+  const supabase = await createClient();
+  const { data: inst } = await supabase
+    .from("institutions")
+    .select("plan, status, trial_ends_at, founding, max_concurrent_students")
+    .eq("id", session.profile.institution_id)
+    .single();
+  if (!inst) return null;
+  return getEffectivePlan(inst);
+}
 
 type ExamSummaryRow = {
   id: string;

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { getActiveUser, isProfileActive } from "@/lib/auth";
-import { getDashboardSummary } from "@/app/actions/dashboard";
+import { getDashboardSummary, getMyEffectivePlan } from "@/app/actions/dashboard";
 import DashboardLayout from "@/components/layout/dashboard-layout";
 import OperationalDashboard from "@/components/dashboard/OperationalDashboard";
 
@@ -17,6 +17,7 @@ export default async function AdminDashboardPage() {
   if (session.profile.role !== "admin") redirect("/unauthorized");
 
   const summary = await getDashboardSummary();
+  const plan = await getMyEffectivePlan();
 
   return (
     <DashboardLayout role="admin" userName={session.profile.full_name}>
@@ -24,6 +25,7 @@ export default async function AdminDashboardPage() {
         role="admin"
         userName={session.profile.full_name}
         summary={summary}
+        plan={plan}
       />
     </DashboardLayout>
   );
