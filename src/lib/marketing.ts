@@ -17,16 +17,17 @@ export const PLANS: PlanTier[] = [
   {
     id: "gratis",
     name: "Gratis",
-    tagline: "Coba tanpa biaya, cocok untuk mengenal sistem.",
+    tagline: "Gratis selamanya. Mulai dengan trial Pro 3 hari.",
     monthly: 0,
     cta: "Mulai Gratis",
     features: [
+      "Trial fitur Pro 3 hari saat daftar",
+      "50 peserta bersamaan",
       "1 ujian aktif",
-      "20 peserta bersamaan",
       "50 soal di bank soal",
       "1 akun guru",
       "Ujian internal & eksternal",
-      "Monitoring real-time (≤20)",
+      "Monitoring real-time",
     ],
   },
   {
@@ -161,7 +162,7 @@ export const FAQS = [
   },
   {
     q: "Apakah ada uji coba gratis?",
-    a: "Ada paket Gratis selamanya (terbatas) dan masa uji coba fitur Pro saat pertama daftar. Coba dulu, bayar kalau cocok.",
+    a: "Ada. Saat mendaftar, sekolah otomatis mendapat trial fitur Pro selama 3 hari. Setelah trial habis, akun tetap aktif di paket Gratis selamanya (maksimal 50 peserta) — upgrade kapan saja.",
   },
 ];
 
