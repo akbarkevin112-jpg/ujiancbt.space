@@ -290,6 +290,8 @@ function ExamMainColumn({
         onAcakOpsiChange={onAcakOpsiChange}
       />
 
+      <PesertaModeSection initialValue={initialData?.peserta_mode ?? "bebas"} />
+
       <ExamExtensionsSection
         extensionsOpen={extensionsOpen}
         selectedExtensions={selectedExtensions}
@@ -492,6 +494,73 @@ function ExamSecuritySection({
             onChange={onAcakOpsiChange}
           />
         </div>
+      )}
+    </section>
+  );
+}
+
+function PesertaModeSection({ initialValue }: { initialValue: "bebas" | "roster" }) {
+  const [mode, setMode] = useState<"bebas" | "roster">(initialValue);
+
+  const options: { value: "bebas" | "roster"; title: string; description: string }[] = [
+    {
+      value: "bebas",
+      title: "Bebas",
+      description: "Siswa mengetik nama & kelas sendiri (seperti biasa).",
+    },
+    {
+      value: "roster",
+      title: "Dari roster",
+      description: "Nama wajib cocok dengan daftar kelas di menu Roster. Rekap bebas typo.",
+    },
+  ];
+
+  return (
+    <section className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface-light)] p-5">
+      <input type="hidden" name="peserta_mode" value={mode} />
+      <div className="mb-4 border-b border-[var(--color-border)] pb-4">
+        <SectionTitle eyebrow="Peserta" title="Mode Identitas Peserta" />
+      </div>
+
+      <div className="grid gap-3 sm:grid-cols-2">
+        {options.map((option) => {
+          const active = mode === option.value;
+          return (
+            <button
+              key={option.value}
+              type="button"
+              onClick={() => setMode(option.value)}
+              className={`rounded-lg border p-4 text-left transition-colors ${
+                active
+                  ? "border-[var(--color-primary-light)] bg-[var(--color-accent-bg)]"
+                  : "border-[var(--color-border)] bg-[var(--color-surface)] hover:border-[var(--color-primary-light)]/50"
+              }`}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-sm font-bold">{option.title}</span>
+                <span
+                  className={`flex h-4 w-4 items-center justify-center rounded-full border ${
+                    active
+                      ? "border-[var(--color-primary-light)] bg-[var(--color-primary-light)]"
+                      : "border-[var(--color-border)]"
+                  }`}
+                >
+                  {active && <span className="h-1.5 w-1.5 rounded-full bg-white" />}
+                </span>
+              </div>
+              <p className="mt-1 text-xs leading-relaxed text-[var(--color-text-muted)]">
+                {option.description}
+              </p>
+            </button>
+          );
+        })}
+      </div>
+
+      {mode === "roster" && (
+        <p className="mt-3 text-xs text-[var(--color-text-muted)]">
+          Pastikan roster kelas sudah diisi lewat menu <span className="font-semibold">Roster</span> di sidebar.
+          Nama yang tidak terdaftar tidak bisa masuk ujian ini.
+        </p>
       )}
     </section>
   );

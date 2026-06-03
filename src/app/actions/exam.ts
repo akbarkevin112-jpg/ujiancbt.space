@@ -13,6 +13,24 @@ export interface ActionResponse {
 }
 
 /**
+ * E2 — simpan mode peserta secara defensif (terpisah dari insert/update inti)
+ * agar create/edit ujian tidak rusak bila kolom `peserta_mode` belum ada
+ * (migrasi migration_e2_roster.sql belum dijalankan).
+ */
+async function applyPesertaMode(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  examId: string,
+  raw: FormDataEntryValue | null
+) {
+  const mode = String(raw ?? "") === "roster" ? "roster" : "bebas";
+  const { error } = await supabase.from("exams").update({ peserta_mode: mode }).eq("id", examId);
+  // 42703 = undefined_column (kolom belum ada) → diam-diam dilewati.
+  if (error && error.code !== "42703") {
+    console.error("Gagal menyimpan mode peserta:", error);
+  }
+}
+
+/**
  * Mengambil daftar semua ujian.
  * RLS memfilter otomatis (Admin -> semua, Guru -> miliknya).
  */
@@ -197,12 +215,16 @@ export async function createExam(
   }
 
   const supabase = await createClient();
-  const { error } = await supabase.from("exams").insert({
-    ...parsed.data,
-    token: rawData.token,
-    created_by: session.user.id,
-    institution_id: session.profile.institution_id,
-  });
+  const { data: created, error } = await supabase
+    .from("exams")
+    .insert({
+      ...parsed.data,
+      token: rawData.token,
+      created_by: session.user.id,
+      institution_id: session.profile.institution_id,
+    })
+    .select("id")
+    .single();
 
   if (error) {
     console.error("Error creating exam:", error);
@@ -210,6 +232,10 @@ export async function createExam(
       return { error: "Token ini sudah digunakan. Silakan buat yang lain." };
     }
     return { error: "Gagal membuat ujian" };
+  }
+
+  if (created?.id) {
+    await applyPesertaMode(supabase, created.id, formData.get("peserta_mode"));
   }
 
   revalidatePath(`/${session.profile.role}/exams`);
@@ -272,6 +298,8 @@ export async function updateExam(
     }
     return { error: "Gagal menyimpan perubahan" };
   }
+
+  await applyPesertaMode(supabase, id, formData.get("peserta_mode"));
 
   revalidatePath(`/${session.profile.role}/exams`);
   redirect(`/${session.profile.role}/exams`);

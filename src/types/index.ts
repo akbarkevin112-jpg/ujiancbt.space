@@ -87,6 +87,7 @@ export interface Exam {
   allowed_extensions?: string[]; // Array of extension IDs
   acak_soal: boolean;
   acak_opsi: boolean;
+  peserta_mode?: "bebas" | "roster"; // E2: 'bebas' (default) atau wajib cocok roster
   created_at: string;
   updated_at: string;
 }

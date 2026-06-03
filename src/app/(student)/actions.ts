@@ -6,6 +6,7 @@ import { createServiceClient } from "@/lib/supabase/server";
 import { consumeRateLimit, getClientIpFromHeaders } from "@/lib/security/rate-limit";
 import { studentLoginSchema } from "@/schemas";
 import { getEffectivePlan } from "@/lib/plan";
+import { normalizeRosterName } from "@/lib/roster";
 
 export interface StudentActionResponse {
   error?: string;
@@ -73,14 +74,56 @@ export async function studentLoginAction(
     return { error: "Waktu ujian telah berakhir" };
   }
 
+  // 2b. Mode peserta (E2). Dibaca terpisah & defensif: bila kolom/tabel belum
+  // ada (migrasi belum jalan) → perlakukan sebagai 'bebas'. Bila mode 'roster'
+  // dan kelas punya daftar nama, nama wajib cocok; nama kanonik dari roster
+  // disimpan agar rekap bersih. Kelas roster kosong → fail-open (jangan blokir).
+  let resolvedNama = nama;
+  let resolvedKelas = kelas;
+  try {
+    const { data: modeRow } = await supabase
+      .from("exams")
+      .select("peserta_mode")
+      .eq("id", exam.id)
+      .maybeSingle();
+    const pesertaMode = (modeRow?.peserta_mode as string | undefined) ?? "bebas";
+
+    if (pesertaMode === "roster" && exam.institution_id) {
+      const { data: rosterRows, error: rosterErr } = await supabase
+        .from("student_roster")
+        .select("nama, kelas")
+        .eq("institution_id", exam.institution_id)
+        .ilike("kelas", kelas.trim());
+
+      if (rosterErr) {
+        // Tabel belum ada / error transien → fail-open (jangan sampai blokir ujian).
+        console.error("Lookup roster dilewati (fail-open):", rosterErr);
+      } else if ((rosterRows ?? []).length > 0) {
+        const match = (rosterRows ?? []).find(
+          (r) => normalizeRosterName(r.nama) === normalizeRosterName(nama)
+        );
+        if (!match) {
+          return {
+            error: `Nama "${nama}" tidak terdaftar di kelas "${kelas}" untuk ujian ini. Periksa ejaan atau hubungi pengawas.`,
+          };
+        }
+        resolvedNama = match.nama; // nama kanonik (rapi) → rekap tanpa typo
+        resolvedKelas = match.kelas; // kelas kanonik
+      }
+      // rosterRows kosong → kelas belum diisi: biarkan login bebas (fail-open).
+    }
+  } catch (rosterCatch) {
+    console.error("Validasi roster fail-open:", rosterCatch);
+  }
+
   // 3. Cek apakah sesi sudah ada
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const { data: existingSession, error: sessionError } = await supabase
     .from("student_sessions")
     .select("id, status")
     .eq("exam_id", exam.id)
-    .eq("nama", nama)
-    .eq("kelas", kelas)
+    .eq("nama", resolvedNama)
+    .eq("kelas", resolvedKelas)
     .single();
 
   let sessionId = existingSession?.id;
@@ -125,8 +168,8 @@ export async function studentLoginAction(
       .from("student_sessions")
       .insert({
         exam_id: exam.id,
-        nama,
-        kelas,
+        nama: resolvedNama,
+        kelas: resolvedKelas,
         status: "login",
         institution_id: exam.institution_id,
       })

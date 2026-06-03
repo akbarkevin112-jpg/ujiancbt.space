@@ -50,6 +50,15 @@ const adminNav: NavItem[] = [
     ),
   },
   {
+    label: "Roster",
+    href: "/admin/roster",
+    icon: (
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="h-5 w-5">
+        <path fillRule="evenodd" d="M1 6a3 3 0 0 1 3-3h12a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3H4a3 3 0 0 1-3-3V6Zm4 1.5a2 2 0 1 0 0 4 2 2 0 0 0 0-4Zm-.5 5a2.5 2.5 0 0 0-2.45 2.005A.5.5 0 0 0 2.5 16h4a.5.5 0 0 0 .45-.495A2.5 2.5 0 0 0 4.5 12.5Zm6-3a.75.75 0 0 0 0 1.5h4a.75.75 0 0 0 0-1.5h-4Zm0 2.5a.75.75 0 0 0 0 1.5h4a.75.75 0 0 0 0-1.5h-4Z" clipRule="evenodd" />
+      </svg>
+    ),
+  },
+  {
     label: "Bank Soal",
     href: "/admin/bank-soal",
     icon: (
@@ -86,6 +95,15 @@ const teacherNav: NavItem[] = [
     icon: (
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="h-5 w-5">
         <path fillRule="evenodd" d="M3 3.5A1.5 1.5 0 0 1 4.5 2h6.879a1.5 1.5 0 0 1 1.06.44l4.122 4.12A1.5 1.5 0 0 1 17 7.622V16.5a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 3 16.5v-13Z" clipRule="evenodd" />
+      </svg>
+    ),
+  },
+  {
+    label: "Roster",
+    href: "/teacher/roster",
+    icon: (
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="h-5 w-5">
+        <path fillRule="evenodd" d="M1 6a3 3 0 0 1 3-3h12a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3H4a3 3 0 0 1-3-3V6Zm4 1.5a2 2 0 1 0 0 4 2 2 0 0 0 0-4Zm-.5 5a2.5 2.5 0 0 0-2.45 2.005A.5.5 0 0 0 2.5 16h4a.5.5 0 0 0 .45-.495A2.5 2.5 0 0 0 4.5 12.5Zm6-3a.75.75 0 0 0 0 1.5h4a.75.75 0 0 0 0-1.5h-4Zm0 2.5a.75.75 0 0 0 0 1.5h4a.75.75 0 0 0 0-1.5h-4Z" clipRule="evenodd" />
       </svg>
     ),
   },
