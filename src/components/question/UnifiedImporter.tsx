@@ -149,7 +149,9 @@ export default function UnifiedImporter({ examId, basePath }: UnifiedImporterPro
 
         <div className="p-6">
           <div className="mb-5 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] p-4 text-sm text-[var(--color-text-muted)]">
-            Maksimal {MAX_IMPORT_QUESTIONS} soal per import. Data akan masuk database hanya jika semua baris valid.
+            Mendukung semua jenis soal (PG, ganda kompleks, essay, benar/salah, isian, menjodohkan) — jenis terdeteksi otomatis.
+            Gambar didukung untuk <strong>Word (.docx)</strong>. Maksimal {MAX_IMPORT_QUESTIONS} soal per import; data masuk hanya jika semua baris valid.
+            Klik <strong>panduan format</strong> di tiap tab untuk contoh.
           </div>
 
           {activeTab === "csv" && <CsvParser onParsed={handleParsed} onError={handleError} />}
