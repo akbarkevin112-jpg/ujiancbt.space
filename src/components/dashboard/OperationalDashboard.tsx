@@ -14,8 +14,10 @@ interface OperationalDashboardProps {
   plan?: EffectivePlan | null;
 }
 
-function PlanBanner({ plan, role }: { plan: EffectivePlan; role: "admin" | "teacher" }) {
+function PlanBanner({ plan, role, activeNow }: { plan: EffectivePlan; role: "admin" | "teacher"; activeNow: number }) {
   const isFounding = plan.label.startsWith("Founding");
+  const limit = plan.limits.maxConcurrentStudents;
+  const nearLimit = activeNow > 0 && activeNow >= limit * 0.8;
   const tone = plan.isTrial
     ? "border-[var(--color-warning)]/30 bg-[var(--color-warning-bg)] text-[var(--color-warning-fg)]"
     : plan.plan === "gratis"
@@ -23,10 +25,20 @@ function PlanBanner({ plan, role }: { plan: EffectivePlan; role: "admin" | "teac
       : "border-[var(--color-success)]/30 bg-[var(--color-success-bg)] text-[var(--color-success-fg)]";
   return (
     <div className={`flex flex-col gap-2 rounded-[var(--radius-lg)] border px-4 py-3 text-sm sm:flex-row sm:items-center sm:justify-between ${tone}`}>
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
         <span className="rounded-full bg-black/10 px-2 py-0.5 text-xs font-bold uppercase tracking-wide">Paket</span>
         <span className="font-semibold">{plan.label}</span>
-        <span className="text-xs opacity-80">· maks {plan.limits.maxConcurrentStudents.toLocaleString("id-ID")} peserta bersamaan</span>
+        <span className="text-xs opacity-80">· maks {limit.toLocaleString("id-ID")} peserta bersamaan</span>
+        {activeNow > 0 && (
+          <span
+            className={`rounded-full px-2 py-0.5 text-xs font-bold ${
+              nearLimit ? "bg-[var(--color-warning)]/20 text-[var(--color-warning-fg)]" : "bg-black/10"
+            }`}
+            title="Peserta yang sedang online/mengerjakan saat ini"
+          >
+            {activeNow.toLocaleString("id-ID")} aktif sekarang
+          </span>
+        )}
       </div>
       {role === "admin" && !isFounding && (plan.isTrial || plan.plan === "gratis") && (
         <Link href="/#harga" className="text-xs font-bold underline-offset-2 hover:underline">
@@ -45,6 +57,76 @@ function statusClass(status: string) {
   if (status === "Aktif") return "border-[var(--color-success)]/25 bg-[var(--color-success-bg)] text-[var(--color-success-fg)]";
   if (status === "Belum mulai") return "border-[var(--color-info)]/25 bg-[var(--color-info-bg)] text-[var(--color-info-fg)]";
   return "border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-text-muted)]";
+}
+
+/** Kartu "perlu tindakan" — hanya tampil bila ada antrean kerja nyata. */
+function ActionNeeded({
+  role,
+  basePath,
+  summary,
+}: {
+  role: "admin" | "teacher";
+  basePath: string;
+  summary: DashboardSummary;
+}) {
+  const items: {
+    key: string;
+    count: number;
+    title: string;
+    description: string;
+    href: string;
+    cta: string;
+    tone: string;
+  }[] = [];
+
+  if (summary.stats.pendingGrading > 0) {
+    items.push({
+      key: "grading",
+      count: summary.stats.pendingGrading,
+      title: `${summary.stats.pendingGrading} jawaban perlu dinilai`,
+      description: "Ada essay yang belum dikoreksi. Buka rekap ujian untuk memberi nilai akhir.",
+      href: `${basePath}/exams`,
+      cta: "Koreksi sekarang",
+      tone: "border-[var(--color-warning)]/30 bg-[var(--color-warning-bg)] text-[var(--color-warning-fg)]",
+    });
+  }
+
+  if (role === "admin" && summary.stats.pendingTeachers > 0) {
+    items.push({
+      key: "approval",
+      count: summary.stats.pendingTeachers,
+      title: `${summary.stats.pendingTeachers} guru menunggu approval`,
+      description: "Tinjau registrasi guru baru agar mereka bisa membuka dashboard.",
+      href: "/admin/teachers?status=pending",
+      cta: "Tinjau guru",
+      tone: "border-[var(--color-info)]/30 bg-[var(--color-info-bg)] text-[var(--color-info-fg)]",
+    });
+  }
+
+  if (items.length === 0) return null;
+
+  return (
+    <section className="space-y-3">
+      <h2 className="text-lg font-bold">Perlu Tindakan</h2>
+      <div className="grid gap-3 sm:grid-cols-2">
+        {items.map((item) => (
+          <Link
+            key={item.key}
+            href={item.href}
+            className={`group flex items-center justify-between gap-3 rounded-[var(--radius-xl)] border px-4 py-3 shadow-token-sm transition-all duration-150 hover:-translate-y-0.5 hover:shadow-token-md ${item.tone}`}
+          >
+            <div className="min-w-0">
+              <p className="text-sm font-bold">{item.title}</p>
+              <p className="mt-0.5 text-xs leading-relaxed opacity-90">{item.description}</p>
+            </div>
+            <span className="shrink-0 text-xs font-bold underline-offset-2 group-hover:underline">
+              {item.cta} →
+            </span>
+          </Link>
+        ))}
+      </div>
+    </section>
+  );
 }
 
 export default function OperationalDashboard({
@@ -116,7 +198,9 @@ export default function OperationalDashboard({
         }
       />
 
-      {plan && <PlanBanner plan={plan} role={role} />}
+      {plan && <PlanBanner plan={plan} role={role} activeNow={summary.stats.activeNow} />}
+
+      <ActionNeeded role={role} basePath={basePath} summary={summary} />
 
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard

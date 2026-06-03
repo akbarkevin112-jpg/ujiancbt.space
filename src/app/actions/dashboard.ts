@@ -68,6 +68,12 @@ export interface DashboardSummary {
     studentsToday: number;
     totalExams: number;
     bankExams: number;
+    /** Jawaban (internal) selesai tapi belum bernilai → butuh koreksi manual essay. */
+    pendingGrading: number;
+    /** Guru menunggu approval (khusus admin). */
+    pendingTeachers: number;
+    /** Peserta yang sedang online/mengerjakan saat ini. */
+    activeNow: number;
   };
   activeOrUpcoming: DashboardExamItem[];
   latestResults: DashboardResultItem[];
@@ -83,6 +89,7 @@ function getExamStatus(exam: Pick<ExamSummaryRow, "waktu_mulai" | "waktu_selesai
 }
 
 export async function getDashboardSummary(): Promise<DashboardSummary> {
+  const session = await getActiveUser();
   const supabase = await createClient();
   const serviceClient = createServiceClient();
   const now = new Date();
@@ -162,6 +169,36 @@ export async function getDashboardSummary(): Promise<DashboardSummary> {
       };
     });
 
+  // Sinyal "perlu tindakan":
+  // - Koreksi essay: sesi internal yang sudah selesai tapi skor masih null
+  //   (calculateScore mengembalikan score=null bila ada essay belum dinilai).
+  // - Peserta aktif sekarang: status login/in_progress (untuk kuota live).
+  const FINISHED_STATES = ["submitted", "time_expired", "exit_verified"];
+  const internalExamIds = new Set(
+    regularExams.filter((exam) => exam.tipe_ujian === "internal").map((exam) => exam.id)
+  );
+  const pendingGrading = sessions.filter(
+    (s) => internalExamIds.has(s.exam_id) && FINISHED_STATES.includes(s.status) && s.score === null
+  ).length;
+  const activeNow = sessions.filter(
+    (s) => s.status === "login" || s.status === "in_progress"
+  ).length;
+
+  // Guru menunggu approval — khusus admin (RLS membatasi ke institusi admin).
+  let pendingTeachers = 0;
+  if (session?.profile.role === "admin") {
+    const { count, error: pendingError } = await supabase
+      .from("profiles")
+      .select("id", { count: "exact", head: true })
+      .eq("role", "teacher")
+      .eq("status", "pending");
+    if (pendingError) {
+      console.error("Gagal menghitung guru pending:", pendingError);
+    } else {
+      pendingTeachers = count ?? 0;
+    }
+  }
+
   return {
     stats: {
       activeExams: examItems.filter((exam) => exam.status === "Aktif").length,
@@ -170,6 +207,9 @@ export async function getDashboardSummary(): Promise<DashboardSummary> {
       studentsToday: sessions.filter((session) => new Date(session.waktu_login) >= todayStart).length,
       totalExams: regularExams.length,
       bankExams: bankExams.length,
+      pendingGrading,
+      pendingTeachers,
+      activeNow,
     },
     activeOrUpcoming: examItems
       .filter((exam) => exam.status !== "Selesai")
