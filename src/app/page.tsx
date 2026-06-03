@@ -21,9 +21,32 @@ function Icon({ d }: { d: string }) {
   );
 }
 
+const jsonLd = {
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "Organization",
+      name: "Ujian CBT",
+      url: "https://ujiancbt.space",
+      logo: "https://ujiancbt.space/logo.png",
+      description: "Platform ujian berbasis komputer (CBT) untuk sekolah.",
+    },
+    {
+      "@type": "WebSite",
+      name: "Ujian CBT",
+      url: "https://ujiancbt.space",
+      inLanguage: "id-ID",
+    },
+  ],
+};
+
 export default function HomePage() {
   return (
     <div className="flex min-h-screen flex-col">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+      />
       <MarketingNav />
 
       <main className="flex-1">
