@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import LoginForm from "./login-form";
 import FloatingThemeToggle from "@/components/ui/floating-theme-toggle";
+import GoogleAuthButton from "@/components/auth/GoogleAuthButton";
 
 export const metadata: Metadata = {
   title: "Login — Portal Ujian CBT",
@@ -29,6 +30,14 @@ export default function LoginPage() {
           {/* Form body */}
           <div className="space-y-6 p-8">
             <LoginForm />
+
+            <div className="flex items-center gap-3">
+              <span className="h-px flex-1 bg-[var(--color-border)]" />
+              <span className="text-xs font-medium text-[var(--color-text-muted)]">atau</span>
+              <span className="h-px flex-1 bg-[var(--color-border)]" />
+            </div>
+
+            <GoogleAuthButton label="Masuk dengan Google" />
 
             <p className="text-center text-sm text-[var(--color-text-muted)]">
               Sekolah belum terdaftar?{" "}

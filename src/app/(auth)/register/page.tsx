@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import FloatingThemeToggle from "@/components/ui/floating-theme-toggle";
 import RegisterSchoolForm from "./register-form";
+import GoogleAuthButton from "@/components/auth/GoogleAuthButton";
 
 export const metadata: Metadata = {
   title: "Daftarkan Sekolah — Portal Ujian CBT",
@@ -53,6 +54,14 @@ export default function RegisterSchoolPage() {
             <p className="mt-1 text-sm leading-6 text-[var(--color-text-muted)]">
               Sudah punya akun? <Link href="/login" className="font-semibold text-[var(--color-accent-fg)] hover:underline">Masuk di sini</Link>. Guru bergabung lewat undangan dari admin sekolahnya.
             </p>
+          </div>
+          <div className="mb-5">
+            <GoogleAuthButton label="Daftar dengan Google" />
+            <div className="mt-5 flex items-center gap-3">
+              <span className="h-px flex-1 bg-[var(--color-border)]" />
+              <span className="text-xs font-medium text-[var(--color-text-muted)]">atau isi formulir</span>
+              <span className="h-px flex-1 bg-[var(--color-border)]" />
+            </div>
           </div>
           <RegisterSchoolForm />
         </section>
