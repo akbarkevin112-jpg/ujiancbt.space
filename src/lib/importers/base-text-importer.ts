@@ -1,10 +1,5 @@
-import type { ParsedQuestion, ParsedOption, ImportSource } from "./types";
-import {
-  detectJenis,
-  letterAt,
-  parseKeyList,
-  parseAnswerList,
-} from "./detect-type";
+import type { ParsedQuestion, ImportSource } from "./types";
+import { buildQuestion } from "./build-question";
 
 const soalRegex = /^(?:nomor\s+|no\.?\s+)?(\d+)[.)]\s*(.*)$/i;
 const opsiRegex = /^([A-Ja-j])[.)]\s*(.*)$/;
@@ -51,89 +46,19 @@ function extractImageRef(text: string): { text: string; ref: number | null } {
   return { text: cleaned.replace(/\s+/g, " ").trim(), ref };
 }
 
-function resolveBenarSalahKey(kunciRaw: string | null, options: ParsedOption[]): string | null {
-  if (!kunciRaw) return null;
-  const raw = kunciRaw.trim().toLowerCase();
-
-  // Kunci berupa huruf langsung (A/B).
-  const asLetter = raw.toUpperCase();
-  if (/^[A-J]$/.test(asLetter) && options.some((o) => o.key === asLetter)) {
-    return asLetter;
-  }
-
-  const truthy = new Set(["benar", "true", "ya"]);
-  const falsy = new Set(["salah", "false", "tidak"]);
-  const wanted = truthy.has(raw) ? truthy : falsy.has(raw) ? falsy : null;
-  if (!wanted) return null;
-
-  const match = options.find((o) => wanted.has(o.teks.trim().toLowerCase()));
-  return match?.key ?? null;
-}
-
 function finalizeQuestion(b: Building): ParsedQuestion {
-  const optionTexts = b.options.map((o) => o.teks.trim());
-  const keyList = parseKeyList(b.kunciRaw);
-
-  const jenis = detectJenis({
-    tipeRaw: b.tipeRaw,
-    optionTexts,
-    keyList,
-    pairCount: b.pairs.length,
-    hasAnswerLabel: b.hasAnswerLabel,
-  });
-
-  let options: ParsedOption[] = [];
-  let kunci: string | null = null;
-  let kunci_list: string[] | undefined;
-  let jawaban: string[] | undefined;
-
-  if (jenis === "menjodohkan") {
-    options = b.pairs.map((p, i) => ({
-      key: letterAt(i),
-      teks: p.left,
-      pasangan: p.right,
-      is_correct: true,
-    }));
-  } else if (jenis === "isian_singkat") {
-    jawaban = parseAnswerList(b.kunciRaw);
-    options = jawaban.map((a, i) => ({ key: letterAt(i), teks: a, is_correct: true }));
-  } else if (jenis === "essay") {
-    options = [];
-  } else if (jenis === "benar_salah") {
-    options = b.options.map((o) => ({ key: o.key, teks: o.teks, gambarRef: o.gambarRef }));
-    kunci = resolveBenarSalahKey(b.kunciRaw, options);
-    options.forEach((o) => (o.is_correct = o.key === kunci));
-  } else if (jenis === "ganda_kompleks") {
-    kunci_list = keyList;
-    options = b.options.map((o) => ({
-      key: o.key,
-      teks: o.teks,
-      gambarRef: o.gambarRef,
-      is_correct: keyList.includes(o.key),
-    }));
-  } else {
-    // pilihan_ganda
-    kunci = keyList[0] ?? null;
-    options = b.options.map((o) => ({
-      key: o.key,
-      teks: o.teks,
-      gambarRef: o.gambarRef,
-      is_correct: o.key === kunci,
-    }));
-  }
-
-  return {
+  return buildQuestion({
     nomor: b.nomor,
-    jenis,
+    source: b.source,
     teks_soal: b.teksParts.join("\n").trim(),
     gambarRef: b.gambarRef,
-    options,
-    kunci,
-    kunci_list,
-    jawaban,
+    tipeRaw: b.tipeRaw,
     bobot: b.bobot,
-    source: b.source,
-  };
+    options: b.options.map((o) => ({ key: o.key, teks: o.teks, gambarRef: o.gambarRef })),
+    kunciRaw: b.kunciRaw,
+    hasAnswerLabel: b.hasAnswerLabel,
+    pairs: b.pairs,
+  });
 }
 
 export function parseTextToQuestions(text: string, source: ImportSource): ParsedQuestion[] {

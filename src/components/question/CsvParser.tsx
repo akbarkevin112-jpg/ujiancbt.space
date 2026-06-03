@@ -12,9 +12,13 @@ interface CsvParserProps {
   onError: (error: string) => void;
 }
 
-const TEMPLATE_CSV = `nomor,teks_soal,opsi_a,opsi_b,opsi_c,opsi_d,opsi_e,kunci,bobot
-1,Siapakah penemu bola lampu?,Thomas Edison,Nikola Tesla,Albert Einstein,Isaac Newton,,A,20
-2,Berapakah 5 + 5?,8,9,10,11,12,C,20`;
+const TEMPLATE_CSV = `nomor,tipe,teks_soal,gambar_url,opsi_a,opsi_b,opsi_c,opsi_d,opsi_e,kunci,jawaban,bobot
+1,pg,Siapakah penemu bola lampu?,,Thomas Edison,Nikola Tesla,Albert Einstein,Isaac Newton,,A,,20
+2,gk,Pilih bilangan genap,,2,3,4,5,,A;C,,20
+3,bs,Matahari terbit dari timur,,Benar,Salah,,,,A,,20
+4,isian,Ibukota Jawa Barat adalah ___,,,,,,,,Bandung|Kota Bandung,20
+5,essay,Jelaskan proses fotosintesis,,,,,,,,,20
+6,menjodohkan,Jodohkan negara dan ibukotanya,,Indonesia=Jakarta,Jepang=Tokyo,,,,,,20`;
 
 export default function CsvParser({ onParsed, onError }: CsvParserProps) {
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -79,7 +83,8 @@ export default function CsvParser({ onParsed, onError }: CsvParserProps) {
     <div className="flex flex-col gap-4">
       <div className="flex items-center justify-between">
         <p className="text-sm text-[var(--color-text-muted)]">
-          Unggah file CSV yang berisi data soal. Pastikan menggunakan format template yang disediakan.
+          Unggah CSV sesuai template. Kolom <code>tipe</code> opsional (pg, gk, bs, essay, isian, menjodohkan).
+          Kunci jamak pakai <code>;</code> (mis. A;C), alternatif jawaban isian pakai <code>|</code>. Gambar lewat URL.
         </p>
         <button
           onClick={handleDownloadTemplate}
