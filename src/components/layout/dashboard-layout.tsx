@@ -159,7 +159,7 @@ export default function DashboardLayout({ children, role, userName }: DashboardL
         <div className="flex h-16 items-center gap-3 border-b border-[var(--color-border)] px-4 sm:px-5">
           <img src="/logo-mark.png" alt="Ujian CBT" className="app-logo h-10 w-auto object-contain drop-shadow-sm transition-all" />
           <div>
-            <p className="text-sm font-bold leading-tight">Ujian CBT</p>
+            <p className="text-sm font-bold leading-tight">Portal Ujian</p>
             <p className="text-[10px] uppercase tracking-widest text-[var(--color-text-muted)]">CBT System</p>
           </div>
         </div>
