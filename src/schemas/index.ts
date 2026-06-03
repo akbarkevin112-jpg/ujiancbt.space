@@ -103,6 +103,14 @@ export const schoolRegistrationSchema = z
 
 export type SchoolRegistrationInput = z.infer<typeof schoolRegistrationSchema>;
 
+// === SKEMA: LENGKAPI SEKOLAH (user OAuth/Google yang belum punya profil) ===
+export const completeSchoolSchema = z.object({
+  school_name: z.string().min(3, "Nama sekolah minimal 3 karakter").max(120).trim(),
+  full_name: z.string().min(2, "Nama lengkap minimal 2 karakter").max(100).trim(),
+});
+
+export type CompleteSchoolInput = z.infer<typeof completeSchoolSchema>;
+
 // === SKEMA: GURU GABUNG VIA UNDANGAN ===
 export const teacherJoinSchema = z
   .object({

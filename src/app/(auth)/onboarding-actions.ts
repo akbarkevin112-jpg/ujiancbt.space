@@ -4,7 +4,8 @@ import { headers } from "next/headers";
 import { createClient, createServiceClient } from "@/lib/supabase/server";
 import { recordAuditEvent } from "@/lib/security/audit-log";
 import { consumeRateLimit, getClientIpFromHeaders } from "@/lib/security/rate-limit";
-import { schoolRegistrationSchema, teacherJoinSchema } from "@/schemas";
+import { schoolRegistrationSchema, teacherJoinSchema, completeSchoolSchema } from "@/schemas";
+import { getAuthUser, getCurrentProfile, getDashboardPath } from "@/lib/auth";
 import type { AuthActionResult } from "./actions";
 
 const TRIAL_DAYS = 3;
@@ -105,6 +106,55 @@ export async function registerSchoolAction(
     return { redirectUrl: "/admin" };
   }
   return { success: "Sekolah berhasil didaftarkan! Cek email Anda untuk verifikasi, lalu login." };
+}
+
+/**
+ * Lengkapi sekolah untuk user yang sudah login via Google tapi belum punya
+ * profil (Google signup baru). Membuat institusi + profil admin.
+ */
+export async function completeSchoolSetupAction(
+  _prev: AuthActionResult,
+  formData: FormData
+): Promise<AuthActionResult> {
+  const user = await getAuthUser();
+  if (!user) return { error: "Sesi tidak ditemukan. Silakan login ulang." };
+
+  // Jika sudah punya profil, jangan buat lagi.
+  const existing = await getCurrentProfile(user.id);
+  if (existing) return { redirectUrl: getDashboardPath(existing.role) };
+
+  const parsed = completeSchoolSchema.safeParse({
+    school_name: formData.get("school_name"),
+    full_name: formData.get("full_name"),
+  });
+  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Input tidak valid" };
+  const { school_name, full_name } = parsed.data;
+
+  const svc = createServiceClient();
+  const trialEnds = new Date(Date.now() + TRIAL_DAYS * 86400000).toISOString();
+  const slug = `${slugify(school_name)}-${randomSuffix()}`;
+
+  const { data: inst, error: instErr } = await svc
+    .from("institutions")
+    .insert({ nama: school_name, slug, status: "trial", plan: "pro", trial_ends_at: trialEnds, max_concurrent_students: FREE_STUDENT_CAP, founding: false })
+    .select("id")
+    .single();
+  if (instErr || !inst) return { error: "Gagal membuat data sekolah. Coba lagi." };
+
+  const { error: profErr } = await svc.from("profiles").insert({
+    id: user.id,
+    role: "admin",
+    status: "active",
+    full_name,
+    institution_id: inst.id,
+  });
+  if (profErr) {
+    await svc.from("institutions").delete().eq("id", inst.id);
+    return { error: "Gagal menyiapkan akun admin. Coba lagi." };
+  }
+
+  await recordAuditEvent({ eventType: "school_registered_oauth", actorUserId: user.id, metadata: { institution_id: inst.id, slug } });
+  return { redirectUrl: "/admin" };
 }
 
 /** Guru bergabung ke sekolah lewat token undangan. */
