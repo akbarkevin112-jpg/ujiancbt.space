@@ -177,6 +177,9 @@ function isStem(text: string): boolean {
   if (/(\.{2,}|…+\.*)$/.test(t)) return true; // ".." "..." "…" "…." "……"
   if (/:$/.test(t)) return true; // ":" bukan lead-in -> stem (mis. opsi langsung di bawah)
   if (t.length >= 24 && STEM_TAIL.test(t)) return true; // "... tersebut adalah" tanpa elipsis
+  // Soal rumpang (cloze): elipsis di TENGAH kalimat lalu masih ada teks lanjutan,
+  // mis. "...data memenuhi aspek… dalam proses verifikasi." -> tetap stem.
+  if (t.length >= 24 && /(\.{2,}|…)\s*\S/.test(t)) return true;
   return false;
 }
 
@@ -199,7 +202,7 @@ function splitLetterOptions(text: string): string[] | null {
 }
 
 /** Baris kop/judul dokumen (bukan bagian soal). */
-const HEADER_NOISE = /^(petunjuk|bagian\s|soal\s+(pilihan|essay|uraian|isian)|[a-z]\.\s+soal\b|selamat\s+mengerjakan|mata\s+pelajaran|tahun\s+(ajaran|pelajaran)|nama\b|kelas\b|hari\s*\/?\s*tanggal|waktu\b|asesmen|penilaian\s+(sumatif|akhir|tengah)|ulangan|ujian\s+(akhir|tengah|sekolah|nasional)|sumatif|carilah\s+solusi)/i;
+const HEADER_NOISE = /^(petunjuk|bagian\s|jumlah\s+soal|cara\s+(menjawab|mengerjakan|pengisian)|penting\s*:|soal\s+(pilihan|essay|uraian|isian)|[a-z]\.\s+soal\b|selamat\s+mengerjakan|mata\s+pelajaran|tahun\s+(ajaran|pelajaran)|nama\b|kelas\b|hari\s*\/?\s*tanggal|waktu\b|asesmen|penilaian\s+(sumatif|akhir|tengah)|ulangan|ujian\s+(akhir|tengah|sekolah|nasional)|sumatif|carilah\s+solusi)/i;
 function isHeaderNoise(text: string): boolean {
   return HEADER_NOISE.test(text.trim());
 }
