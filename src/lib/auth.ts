@@ -84,6 +84,8 @@ export function getDashboardPath(role: UserRole): string {
       return "/admin";
     case "teacher":
       return "/teacher";
+    case "super_admin":
+      return "/super-admin";
     default:
       return "/unauthorized";
   }

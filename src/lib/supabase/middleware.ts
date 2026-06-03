@@ -2,7 +2,7 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
 /** Route yang membutuhkan login Supabase Auth */
-const PROTECTED_ROUTES = ["/admin", "/teacher"];
+const PROTECTED_ROUTES = ["/admin", "/teacher", "/super-admin"];
 
 /** Route yang hanya boleh diakses tanpa login (redirect jika sudah login) */
 const AUTH_ROUTES = ["/login", "/register"];
@@ -12,6 +12,7 @@ const PENDING_APPROVAL_ROUTE = "/pending-approval";
 function getDashboardPath(role: string) {
   if (role === "admin") return "/admin";
   if (role === "teacher") return "/teacher";
+  if (role === "super_admin") return "/super-admin";
   return "/unauthorized";
 }
 
@@ -80,6 +81,10 @@ export async function updateSession(request: NextRequest) {
     }
 
     if (pathname.startsWith("/teacher") && profile.role !== "teacher") {
+      return NextResponse.redirect(new URL("/unauthorized", request.url));
+    }
+
+    if (pathname.startsWith("/super-admin") && profile.role !== "super_admin") {
       return NextResponse.redirect(new URL("/unauthorized", request.url));
     }
   }
