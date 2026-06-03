@@ -176,21 +176,6 @@ export default function DashboardLayout({ children, role, userName }: DashboardL
           })}
         </nav>
 
-        {/* User Footer */}
-        <div className="border-t border-[var(--color-border)] p-4">
-          <div className="mb-3 flex items-center gap-3">
-            <div className="flex h-9 w-9 items-center justify-center rounded-full bg-gradient-brand text-xs font-bold uppercase text-white shadow-token-sm">
-              {userName.charAt(0)}
-            </div>
-            <div className="min-w-0 flex-1">
-              <p className="truncate text-sm font-medium">{userName}</p>
-              <Badge variant={role === "admin" ? "danger" : "success"} className="mt-0.5">
-                {role === "admin" ? "Admin" : "Guru"}
-              </Badge>
-            </div>
-          </div>
-          <LogoutButton />
-        </div>
       </aside>
 
       {/* ── Main ── */}
@@ -246,9 +231,21 @@ export default function DashboardLayout({ children, role, userName }: DashboardL
             })}
           </nav>
 
-          {/* Spacer + Theme Toggle */}
-          <div className="ml-auto">
+          {/* Profil + Tema + Keluar (kanan atas, selaras) */}
+          <div className="ml-auto flex items-center gap-3">
+            <div className="hidden items-center gap-2.5 sm:flex">
+              <div className="flex h-9 w-9 items-center justify-center rounded-full bg-gradient-brand text-xs font-bold uppercase text-white shadow-token-sm">
+                {userName.charAt(0)}
+              </div>
+              <div className="min-w-0">
+                <p className="max-w-[160px] truncate text-sm font-medium leading-tight">{userName}</p>
+                <Badge variant={role === "admin" ? "danger" : "success"} className="mt-0.5">
+                  {role === "admin" ? "Admin" : "Guru"}
+                </Badge>
+              </div>
+            </div>
             <ThemeToggle />
+            <LogoutButton />
           </div>
         </header>
 
