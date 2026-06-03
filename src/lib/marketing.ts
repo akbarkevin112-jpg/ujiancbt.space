@@ -37,7 +37,7 @@ export const PLANS: PlanTier[] = [
     monthly: 149000,
     cta: "Pilih Basic",
     features: [
-      "100 peserta bersamaan",
+      "250 peserta bersamaan",
       "Ujian tak terbatas",
       "1.000 soal di bank soal",
       "5 akun guru",
@@ -56,7 +56,7 @@ export const PLANS: PlanTier[] = [
     badge: "Paling Populer",
     cta: "Pilih Pro",
     features: [
-      "300 peserta bersamaan",
+      "500 peserta bersamaan",
       "Bank soal tak terbatas",
       "Akun guru tak terbatas",
       "Anti-cheat & SEB penuh",

@@ -24,7 +24,7 @@ describe("getEffectivePlan", () => {
     expect(p.plan).toBe("pro");
     expect(p.isTrial).toBe(true);
     expect(p.trialDaysLeft).toBeGreaterThan(0);
-    expect(p.limits.maxConcurrentStudents).toBe(300);
+    expect(p.limits.maxConcurrentStudents).toBe(500);
   });
 
   it("trial habis → Gratis (cap 50)", () => {
@@ -38,7 +38,7 @@ describe("getEffectivePlan", () => {
   it("berbayar (status active) → hormati plan tersimpan", () => {
     const p = getEffectivePlan({ ...base, status: "active", plan: "basic" });
     expect(p.plan).toBe("basic");
-    expect(p.limits.maxConcurrentStudents).toBe(100);
+    expect(p.limits.maxConcurrentStudents).toBe(250);
     expect(p.limits.canImport).toBe(true);
   });
 
