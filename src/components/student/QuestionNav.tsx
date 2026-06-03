@@ -48,7 +48,8 @@ export default function QuestionNav({
           const isAnswered = answeredSet.has(qId);
           const isDoubted = doubtSet.has(qId);
 
-          let bgClass = "bg-[var(--color-surface)] text-[var(--color-text-muted)] border-[var(--color-border)]";
+          // Belum dijawab -> merah; dijawab -> hijau; ragu -> kuning.
+          let bgClass = "bg-[var(--color-danger-bg)] text-[var(--color-danger-fg)] border-[var(--color-danger)]/40";
           if (isDoubted) {
             bgClass = "bg-[var(--color-warning-bg)] text-[var(--color-warning-fg)] border-[var(--color-warning)]/40";
           } else if (isAnswered) {

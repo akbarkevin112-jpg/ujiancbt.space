@@ -1,6 +1,7 @@
 /* eslint-disable @next/next/no-img-element */
 "use client";
 
+import { useState } from "react";
 import type { ExamQuestion, SafeOption } from "@/types";
 
 interface QuestionPanelProps {
@@ -34,6 +35,11 @@ export default function QuestionPanel({
   const qType = question.jenis_soal || "pilihan_ganda";
   const textAnswer = typeof currentAnswer === "string" ? currentAnswer : "";
 
+  // Ukuran teks soal & opsi yang bisa diatur peserta (A- / A+).
+  const [fontScale, setFontScale] = useState(1);
+  const decFont = () => setFontScale((s) => Math.max(0.8, Math.round((s - 0.1) * 10) / 10));
+  const incFont = () => setFontScale((s) => Math.min(1.8, Math.round((s + 0.1) * 10) / 10));
+
   return (
     <div className="flex flex-1 flex-col">
       {/* Question Header */}
@@ -62,6 +68,36 @@ export default function QuestionPanel({
         </button>
       </div>
 
+      {/* Kontrol ukuran teks */}
+      <div className="mb-3 flex items-center gap-2">
+        <span className="text-xs font-semibold text-[var(--color-text-muted)]">Ukuran teks</span>
+        <div className="flex items-center overflow-hidden rounded-lg border border-[var(--color-border)]">
+          <button
+            type="button"
+            onClick={decFont}
+            disabled={fontScale <= 0.8}
+            aria-label="Perkecil teks"
+            className="px-2.5 py-1 text-xs font-bold text-[var(--color-text-muted)] transition-colors hover:bg-[var(--color-surface)] disabled:opacity-40"
+          >
+            A−
+          </button>
+          <span className="border-x border-[var(--color-border)] px-2 py-1 font-mono text-xs text-[var(--color-text-muted)]">
+            {Math.round(fontScale * 100)}%
+          </span>
+          <button
+            type="button"
+            onClick={incFont}
+            disabled={fontScale >= 1.8}
+            aria-label="Perbesar teks"
+            className="px-2.5 py-1 text-base font-bold text-[var(--color-text-muted)] transition-colors hover:bg-[var(--color-surface)] disabled:opacity-40"
+          >
+            A+
+          </button>
+        </div>
+      </div>
+
+      {/* Konten soal — ukuran font mengikuti kontrol di atas */}
+      <div style={{ fontSize: `${fontScale}em` }}>
       {/* Question Text */}
       <div className="mb-6 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface-light)] p-6 shadow-sm">
         <div 
@@ -112,7 +148,7 @@ export default function QuestionPanel({
                   />
                 )}
                 {opt.teks_pilihan && (
-                  <span className="text-sm leading-relaxed">{opt.teks_pilihan}</span>
+                  <span className="text-[0.875em] leading-relaxed">{opt.teks_pilihan}</span>
                 )}
               </span>
             </button>
@@ -165,7 +201,7 @@ export default function QuestionPanel({
                       />
                     )}
                     {opt.teks_pilihan && (
-                      <span className="text-sm leading-relaxed">{opt.teks_pilihan}</span>
+                      <span className="text-[0.875em] leading-relaxed">{opt.teks_pilihan}</span>
                     )}
                   </span>
                 </button>
@@ -179,7 +215,7 @@ export default function QuestionPanel({
             <p className="text-xs text-[var(--color-text-muted)] mb-2 uppercase tracking-wider font-semibold">Jawaban Singkat:</p>
             <input 
                type="text"
-               className="w-full bg-[var(--color-surface)] border border-[var(--color-border)] rounded-xl p-4 text-[var(--color-text)] text-sm leading-relaxed focus:outline-none focus:border-[var(--color-primary)] focus:ring-1 focus:ring-[var(--color-primary)] transition-all shadow-sm"
+               className="w-full bg-[var(--color-surface)] border border-[var(--color-border)] rounded-xl p-4 text-[var(--color-text)] text-[0.875em] leading-relaxed focus:outline-none focus:border-[var(--color-primary)] focus:ring-1 focus:ring-[var(--color-primary)] transition-all shadow-sm"
                placeholder="Ketik jawaban singkat di sini..."
                value={textAnswer}
                disabled={disabled}
@@ -209,7 +245,7 @@ export default function QuestionPanel({
 
                 return (
                   <div key={opt.id} className="flex flex-col md:flex-row md:items-center gap-3 p-3 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface-light)] shadow-sm">
-                    <div className="flex-1 text-sm text-[var(--color-text)] font-medium">
+                    <div className="flex-1 text-[0.875em] text-[var(--color-text)] font-medium">
                       {left}
                     </div>
                     <div className="text-[var(--color-text-muted)] hidden md:block">→</div>
@@ -227,7 +263,7 @@ export default function QuestionPanel({
                           }
                           onAnswerChange(Object.keys(newPairs).length > 0 ? newPairs : null);
                         }}
-                        className="w-full bg-[var(--color-surface)] border border-[var(--color-border)] rounded-lg p-2.5 text-[var(--color-text)] text-sm focus:outline-none focus:border-[var(--color-primary)] focus:ring-1 focus:ring-[var(--color-primary)] transition-all cursor-pointer"
+                        className="w-full bg-[var(--color-surface)] border border-[var(--color-border)] rounded-lg p-2.5 text-[var(--color-text)] text-[0.875em] focus:outline-none focus:border-[var(--color-primary)] focus:ring-1 focus:ring-[var(--color-primary)] transition-all cursor-pointer"
                       >
                         <option value="">-- Pilih Pasangan --</option>
                         {sortedRightItems.map((r, i) => (
@@ -246,7 +282,7 @@ export default function QuestionPanel({
           <div className="flex flex-col h-full min-h-[200px]">
             <p className="text-xs text-[var(--color-text-muted)] mb-2 uppercase tracking-wider font-semibold">Tuliskan jawaban Anda:</p>
             <textarea 
-               className="w-full flex-1 bg-[var(--color-surface)] border border-[var(--color-border)] rounded-xl p-4 text-[var(--color-text)] text-sm leading-relaxed focus:outline-none focus:border-[var(--color-primary)] focus:ring-1 focus:ring-[var(--color-primary)] transition-all resize-none shadow-sm"
+               className="w-full flex-1 bg-[var(--color-surface)] border border-[var(--color-border)] rounded-xl p-4 text-[var(--color-text)] text-[0.875em] leading-relaxed focus:outline-none focus:border-[var(--color-primary)] focus:ring-1 focus:ring-[var(--color-primary)] transition-all resize-none shadow-sm"
                placeholder="Ketik jawaban di sini..."
                value={textAnswer}
                disabled={disabled}
@@ -254,6 +290,7 @@ export default function QuestionPanel({
             />
           </div>
         )}
+      </div>
       </div>
 
       {/* Navigation Buttons */}
