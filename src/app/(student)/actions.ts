@@ -186,3 +186,99 @@ export async function studentLoginAction(
   // 5. Redirect ke portal CBT (berlaku untuk internal maupun external)
   redirect(`/exam/${sessionId}`);
 }
+
+// ============================================================
+// Cek token lebih dulu (langkah 1 login) → tentukan mode biodata.
+// Tidak membuat sesi; hanya mengembalikan info ujian + daftar roster
+// (bila mode roster) agar UI menampilkan form yang sesuai.
+// ============================================================
+
+export interface ExamLookupResult {
+  ok?: boolean;
+  error?: string;
+  mapel?: string;
+  pesertaMode?: "bebas" | "roster";
+  /** Daftar kelas + nama dari roster. Hanya terisi bila mode roster & roster ada. */
+  classes?: { kelas: string; names: string[] }[];
+}
+
+export async function lookupExamToken(token: string): Promise<ExamLookupResult> {
+  const t = (token ?? "").trim();
+  if (!t) return { error: "Token wajib diisi" };
+
+  // Rate limit ringan untuk mencegah penebakan token massal.
+  const requestHeaders = await headers();
+  const clientIp = getClientIpFromHeaders(requestHeaders);
+  const rl = await consumeRateLimit({
+    scope: "exam_lookup_by_ip",
+    identifier: clientIp,
+    maxAttempts: 60,
+    windowSeconds: 300,
+    blockSeconds: 300,
+  });
+  if (!rl.allowed) {
+    return { error: `Terlalu banyak percobaan. Coba lagi sekitar ${rl.retryAfterSeconds ?? 300} detik.` };
+  }
+
+  const supabase = createServiceClient();
+  const { data: exam, error: examError } = await supabase
+    .from("exams")
+    .select("id, mapel, waktu_mulai, waktu_selesai, institution_id")
+    .eq("token", t)
+    .maybeSingle();
+
+  if (examError || !exam) {
+    return { error: "Token ujian tidak ditemukan atau tidak valid" };
+  }
+
+  // Validasi waktu (sama dengan studentLoginAction) untuk umpan balik lebih awal.
+  const now = new Date();
+  const startTime = new Date(exam.waktu_mulai);
+  const endTime = new Date(exam.waktu_selesai);
+  const earlyLoginBufferMs = 15 * 60 * 1000;
+  if (now.getTime() < startTime.getTime() - earlyLoginBufferMs) {
+    return { error: "Ujian belum dimulai (tunggu hingga 15 menit sebelum ujian)." };
+  }
+  if (now > endTime) {
+    return { error: "Waktu ujian telah berakhir." };
+  }
+
+  // Mode peserta (defensif: kolom belum ada → 'bebas').
+  let pesertaMode: "bebas" | "roster" = "bebas";
+  try {
+    const { data: modeRow } = await supabase
+      .from("exams")
+      .select("peserta_mode")
+      .eq("id", exam.id)
+      .maybeSingle();
+    if ((modeRow?.peserta_mode as string | undefined) === "roster") pesertaMode = "roster";
+  } catch (e) {
+    console.error("Baca peserta_mode dilewati:", e);
+  }
+
+  let classes: { kelas: string; names: string[] }[] | undefined;
+  if (pesertaMode === "roster" && exam.institution_id) {
+    try {
+      const { data: rosterRows, error: rErr } = await supabase
+        .from("student_roster")
+        .select("kelas, nama")
+        .eq("institution_id", exam.institution_id)
+        .order("kelas", { ascending: true })
+        .order("nama", { ascending: true });
+      if (!rErr && rosterRows && rosterRows.length > 0) {
+        const byClass = new Map<string, string[]>();
+        for (const r of rosterRows) {
+          const list = byClass.get(r.kelas) ?? [];
+          list.push(r.nama);
+          byClass.set(r.kelas, list);
+        }
+        classes = Array.from(byClass.entries()).map(([kelas, names]) => ({ kelas, names }));
+      }
+      // roster kosong/gagal → classes undefined → form jatuh ke input bebas (fail-open).
+    } catch (e) {
+      console.error("Lookup roster dilewati:", e);
+    }
+  }
+
+  return { ok: true, mapel: exam.mapel, pesertaMode, classes };
+}

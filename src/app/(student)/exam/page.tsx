@@ -18,7 +18,7 @@ export default function ExamLoginPage() {
           <img src="/logo-mark.png" alt="Ujian CBT" className="mb-3 h-20 sm:h-24 w-auto object-contain brightness-0 invert transition-all" />
           <h1 className="text-2xl font-bold tracking-tight">Ujian CBT</h1>
           <p className="mt-2 text-sm text-white/85">
-            Pastikan nama dan token Anda sesuai
+            Masukkan token ujian untuk mulai
           </p>
         </div>
         <div className="p-8">
