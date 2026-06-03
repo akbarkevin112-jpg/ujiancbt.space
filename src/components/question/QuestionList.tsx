@@ -354,6 +354,16 @@ export default function QuestionList({ questions, exam, basePath }: QuestionList
               </article>
             );
           })}
+
+          <Link
+            href={`${basePath}/questions/create`}
+            className="group flex items-center justify-center gap-2 rounded-lg border border-dashed border-[var(--color-border)] bg-[var(--color-surface-light)] px-4 py-4 text-sm font-semibold text-[var(--color-text-muted)] transition-colors hover:border-[var(--color-primary-light)] hover:text-[var(--color-text)]"
+          >
+            <span className="flex h-6 w-6 items-center justify-center rounded-full bg-gradient-brand text-base leading-none text-white transition-transform group-hover:scale-110">
+              +
+            </span>
+            Tambah Soal
+          </Link>
         </section>
       )}
 
