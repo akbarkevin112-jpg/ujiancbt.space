@@ -54,7 +54,7 @@ function SebQuitContent() {
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-[#0a0a0a] p-4 text-white">
+    <div className="flex min-h-screen items-center justify-center bg-[var(--color-background)] p-4 text-[var(--color-text)]">
       <SebEmergencyExit sessionId={sessionId} />
       <div className="w-full max-w-md rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] p-8 shadow-2xl">
         <div className="mb-8 text-center">
@@ -88,7 +88,7 @@ function SebQuitContent() {
               type="text"
               value={code}
               onChange={(e) => setCode(e.target.value.toUpperCase().replace(/\s+/g, ""))}
-              className="w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-surface-light)] px-4 py-3 text-center text-xl font-bold tracking-widest text-white outline-none transition-colors focus:border-[var(--color-info)]/40 focus:ring-1 focus:ring-[var(--color-info)]"
+              className="w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-surface-light)] px-4 py-3 text-center text-xl font-bold tracking-widest text-[var(--color-text)] outline-none transition-colors focus:border-[var(--color-info)]/40 focus:ring-1 focus:ring-[var(--color-info)]"
               placeholder="XXXXXXXX"
               maxLength={12}
               disabled={isLoading || !sessionId}
@@ -115,7 +115,7 @@ function SebQuitContent() {
           <button
             type="button"
             onClick={() => router.back()}
-            className="text-sm text-[var(--color-text-muted)] hover:text-white"
+            className="text-sm text-[var(--color-text-muted)] hover:text-[var(--color-text)]"
           >
             &larr; Kembali
           </button>
@@ -127,7 +127,7 @@ function SebQuitContent() {
 
 function SebQuitFallback() {
   return (
-    <div className="flex min-h-screen items-center justify-center bg-[#0a0a0a] p-4 text-white">
+    <div className="flex min-h-screen items-center justify-center bg-[var(--color-background)] p-4 text-[var(--color-text)]">
       <div className="w-full max-w-md rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] p-8 text-center shadow-2xl">
         <p className="text-sm text-[var(--color-text-muted)]">Memuat halaman keluar SEB...</p>
       </div>

@@ -382,3 +382,31 @@ export async function updateQuestionBobot(
   revalidatePath(`/${session.profile.role}/exams/${examId}/questions`);
   return { success: true };
 }
+
+/**
+ * Ubah status "terikat dengan soal sebelumnya" langsung dari daftar (tanpa form).
+ * Dipakai untuk stimulus berseri agar urutan blok tidak terpisah saat soal diacak.
+ * RLS membatasi ke pemilik/admin institusi.
+ */
+export async function updateQuestionTerikat(
+  questionId: string,
+  value: boolean,
+  examId: string
+): Promise<ActionResponse> {
+  const session = await getActiveUser();
+  if (!session) return { error: "Akses ditolak" };
+
+  const supabase = await createClient();
+  const { error } = await supabase
+    .from("questions")
+    .update({ terikat_sebelumnya: value })
+    .eq("id", questionId);
+
+  if (error) {
+    console.error("Gagal memperbarui status terikat:", error);
+    return { error: "Gagal memperbarui status terikat" };
+  }
+
+  revalidatePath(`/${session.profile.role}/exams/${examId}/questions`);
+  return { success: true };
+}

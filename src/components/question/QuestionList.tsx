@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useMemo, useState, useTransition } from "react";
-import { autoDistributeScores, deleteQuestion, duplicateQuestion, updateQuestionBobot } from "@/app/actions/question";
+import { autoDistributeScores, deleteQuestion, duplicateQuestion, updateQuestionBobot, updateQuestionTerikat } from "@/app/actions/question";
 import Badge from "@/components/ui/badge";
 import Button from "@/components/ui/button";
 import EmptyState from "@/components/ui/empty-state";
@@ -120,6 +120,50 @@ function BobotEditor({
       poin
       {ok && <span className="text-[var(--color-success-fg)]">✓</span>}
     </span>
+  );
+}
+
+/** Toggle "terikat dengan soal sebelumnya" inline di kartu (tanpa buka form Edit). */
+function TerikatToggle({
+  questionId,
+  examId,
+  initial,
+}: {
+  questionId: string;
+  examId: string;
+  initial: boolean;
+}) {
+  const toast = useToast();
+  const [pending, startTransition] = useTransition();
+
+  const toggle = () => {
+    const next = !initial;
+    startTransition(async () => {
+      const res = await updateQuestionTerikat(questionId, next, examId);
+      if (res?.error) {
+        toast.error(res.error);
+        return;
+      }
+      toast.success(
+        next ? "Soal ditandai terikat dengan soal sebelumnya." : "Tanda terikat dilepas."
+      );
+    });
+  };
+
+  return (
+    <button
+      type="button"
+      onClick={toggle}
+      disabled={pending}
+      title="Ikat ke soal sebelumnya agar tetap satu rangkaian saat soal diacak (stimulus berseri)."
+      className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-semibold transition-colors disabled:opacity-50 ${
+        initial
+          ? "border-[var(--color-info)]/30 bg-[var(--color-info-bg)] text-[var(--color-info-fg)]"
+          : "border-dashed border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-text-muted)] hover:border-[var(--color-info)]/40 hover:text-[var(--color-info-fg)]"
+      }`}
+    >
+      {initial ? "🔗 Terikat" : "+ Terikat"}
+    </button>
   );
 }
 
@@ -368,10 +412,13 @@ export default function QuestionList({ questions, exam, basePath }: QuestionList
                       <span className={`rounded-full border px-2.5 py-1 text-xs font-semibold ${keyStatus.tone}`}>
                         {keyStatus.label}
                       </span>
-                      {question.terikat_sebelumnya && (
-                        <span className="rounded-full border border-[var(--color-info)]/30 bg-[var(--color-info-bg)] px-2.5 py-1 text-xs font-semibold text-[var(--color-info-fg)]">
-                          Terikat
-                        </span>
+                      {originalIndex > 0 && (
+                        <TerikatToggle
+                          key={`terikat-${question.id}-${question.terikat_sebelumnya ? 1 : 0}`}
+                          questionId={question.id}
+                          examId={exam.id}
+                          initial={Boolean(question.terikat_sebelumnya)}
+                        />
                       )}
                     </div>
 

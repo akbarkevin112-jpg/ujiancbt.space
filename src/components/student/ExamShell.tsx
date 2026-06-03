@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useCallback, useEffect, useRef } from "react";
+import { useState, useCallback, useEffect, useMemo, useRef } from "react";
 import { useRouter } from "next/navigation";
 import type { ExamPayload } from "@/types";
 import { saveAnswer, toggleDoubt, submitExam, reportInfraction } from "@/app/(student)/exam/[sessionId]/actions";
@@ -129,6 +129,25 @@ export default function ExamShell({ payload }: ExamShellProps) {
   const currentQuestion = questions[currentIndex];
   const answeredSet = new Set(Object.keys(answers));
   const isLocked = isSubmitting || isTimeUp;
+
+  // Blok soal "terikat" (stimulus berseri): pemimpin diikuti soal-soal
+  // ber-terikat_sebelumnya. Hitung rentang per indeks (1-based) untuk diberi
+  // tahu ke siswa. Urutan `questions` sudah final (post-acak; blok dijaga utuh).
+  const linkedBlocks = useMemo(() => {
+    const map = new Map<number, { start: number; end: number; isFirst: boolean }>();
+    let i = 0;
+    while (i < questions.length) {
+      let j = i + 1;
+      while (j < questions.length && questions[j].terikat_sebelumnya) j++;
+      if (j - i >= 2) {
+        for (let k = i; k < j; k++) {
+          map.set(k, { start: i + 1, end: j, isFirst: k === i });
+        }
+      }
+      i = j;
+    }
+    return map;
+  }, [questions]);
 
   const currentQuestionExts = currentQuestion?.allowed_extensions === null || currentQuestion?.allowed_extensions === undefined
     ? exam.allowed_extensions || []
@@ -611,6 +630,7 @@ export default function ExamShell({ payload }: ExamShellProps) {
             question={currentQuestion}
             questionIndex={currentIndex}
             totalQuestions={questions.length}
+            linkedBlock={linkedBlocks.get(currentIndex)}
             currentAnswer={answers[currentQuestion.id] ?? null}
             isDoubted={doubts.has(currentQuestion.id)}
             onAnswerChange={handleAnswerChange}

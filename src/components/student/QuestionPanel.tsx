@@ -8,6 +8,7 @@ interface QuestionPanelProps {
   question: ExamQuestion;
   questionIndex: number;
   totalQuestions: number;
+  linkedBlock?: { start: number; end: number; isFirst: boolean };
   currentAnswer: any /* eslint-disable-line @typescript-eslint/no-explicit-any */;
   isDoubted: boolean;
   onAnswerChange: (value: any /* eslint-disable-line @typescript-eslint/no-explicit-any */) => void;
@@ -22,6 +23,7 @@ export default function QuestionPanel({
   question,
   questionIndex,
   totalQuestions,
+  linkedBlock,
   currentAnswer,
   isDoubted,
   onAnswerChange,
@@ -95,6 +97,26 @@ export default function QuestionPanel({
           </button>
         </div>
       </div>
+
+      {/* Pemberitahuan soal berkaitan (stimulus berseri) */}
+      {linkedBlock?.isFirst && (
+        <div className="mb-4 rounded-xl border border-[var(--color-info)]/30 bg-[var(--color-info-bg)] p-4 text-[var(--color-info-fg)]">
+          <p className="flex items-center gap-2 text-sm font-bold">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="h-4 w-4 shrink-0">
+              <path fillRule="evenodd" d="M15.621 4.379a3 3 0 0 0-4.242 0l-7 7a3 3 0 0 0 4.241 4.243h.001l.497-.5a.75.75 0 0 1 1.064 1.057l-.498.501-.002.002a4.5 4.5 0 0 1-6.364-6.364l7-7a4.5 4.5 0 0 1 6.368 6.36l-3.455 3.553A2.625 2.625 0 1 1 9.52 9.52l3.45-3.451a.75.75 0 1 1 1.061 1.06l-3.45 3.451a1.125 1.125 0 0 0 1.587 1.595l3.454-3.553a3 3 0 0 0 0-4.242Z" clipRule="evenodd" />
+            </svg>
+            Soal {linkedBlock.start}–{linkedBlock.end} saling berkaitan
+          </p>
+          <p className="mt-1 text-xs leading-relaxed">
+            Bacalah informasi/teks pada soal ini untuk menjawab soal {linkedBlock.start} sampai {linkedBlock.end}.
+          </p>
+        </div>
+      )}
+      {linkedBlock && !linkedBlock.isFirst && (
+        <div className="mb-4 inline-flex items-center gap-1.5 rounded-full border border-[var(--color-info)]/30 bg-[var(--color-info-bg)] px-3 py-1 text-xs font-semibold text-[var(--color-info-fg)]">
+          Bagian dari rangkaian soal {linkedBlock.start}–{linkedBlock.end}
+        </div>
+      )}
 
       {/* Konten soal — ukuran font mengikuti kontrol di atas */}
       <div style={{ fontSize: `${fontScale}em` }}>
