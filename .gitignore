@@ -40,3 +40,6 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 staging_bootstrap.sql
+
+# Dev server logs
+.codex-dev-server*.log
