@@ -6,6 +6,7 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { getActiveUser } from "@/lib/auth";
 import { questionSchema } from "@/schemas";
+import { distributePoints } from "@/lib/utils";
 import type { FullExamQuestion } from "@/types";
 
 export interface ActionResponse {
@@ -334,16 +335,15 @@ export async function autoDistributeScores(examId: string): Promise<ActionRespon
     return { error: "Ujian belum memiliki soal" };
   }
 
-  const baseScore = Math.floor(100 / count);
-  const remainder = 100 % count;
+  // Bagi 100 poin desimal seserata mungkin (total tepat 100).
+  // mis. 40 soal → semua 2.5; 30 soal → 10×3.34 + 20×3.33.
+  const points = distributePoints(count);
 
   // Lakukan update secara berurutan (atau bisa diganti RPC bulk update)
   for (let i = 0; i < count; i++) {
-    // Tambahkan 1 poin ekstra untuk (remainder) soal pertama
-    const newBobot = i < remainder ? baseScore + 1 : baseScore;
     await supabase
       .from("questions")
-      .update({ bobot: newBobot })
+      .update({ bobot: points[i] })
       .eq("id", questions[i].id);
   }
 

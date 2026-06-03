@@ -7,6 +7,7 @@ import RichTextEditor from "@/components/ui/rich-text-editor";
 import { useRouter } from "next/navigation";
 import { createQuestion, updateQuestion } from "@/app/actions/question";
 import { AVAILABLE_EXTENSIONS } from "@/lib/extensions";
+import { formatPoin } from "@/lib/utils";
 import type { FullExamQuestion, Option, QuestionType } from "@/types";
 
 interface QuestionFormProps {
@@ -218,7 +219,7 @@ export default function QuestionForm({
     const hints: string[] = [];
 
     if (!teksSoal.trim()) hints.push("Pertanyaan belum diisi.");
-    if (!bobot || Number(bobot) < 1) hints.push("Bobot minimal 1 poin.");
+    if (!bobot || Number(bobot) <= 0) hints.push("Bobot harus lebih dari 0.");
 
     if (jenisSoal !== "essay") {
       if (filledOptions < getOptionMinimum(jenisSoal)) {
@@ -607,14 +608,15 @@ function QuestionFormatSection({
           </span>
           <input
             type="number"
-            min="1"
+            min="0.01"
+            step="0.01"
             required
             value={bobot}
             onChange={(event) => onBobotChange(Number(event.target.value))}
             className="mt-2 h-12 w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-surface-light)] px-3 text-2xl font-bold text-[var(--color-text)] outline-none focus:border-[var(--color-primary-light)] focus:ring-1 focus:ring-[var(--color-primary-light)]"
           />
           <span className="mt-2 block text-xs leading-5 text-[var(--color-text-muted)]">
-            Poin maksimal soal ini.
+            Poin maksimal soal ini. Boleh desimal (mis. 2.5).
           </span>
         </label>
       </div>
@@ -941,7 +943,7 @@ function QuestionSidePanel({
 
           <div className="mt-4 grid grid-cols-2 gap-2">
             <SummaryMetric label="Tipe" value={currentType.shortLabel} />
-            <SummaryMetric label="Bobot" value={`${bobot || 0}`} />
+            <SummaryMetric label="Bobot" value={formatPoin(bobot || 0)} />
             <SummaryMetric label="Opsi" value={jenisSoal === "essay" ? "-" : `${filledOptions}`} />
             <SummaryMetric label="Ekstensi" value={extensionSummary} />
           </div>

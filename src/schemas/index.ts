@@ -194,7 +194,11 @@ export const questionSchema = z
   .object({
     teks_soal: z.string().min(1, "Teks soal tidak boleh kosong").trim(),
     gambar: z.string().url("Format URL gambar tidak valid").nullable().optional(),
-    bobot: z.number().int().min(1, "Bobot minimal 1"),
+    bobot: z
+      .number()
+      .positive("Bobot harus lebih dari 0")
+      .max(100, "Bobot maksimal 100 per soal")
+      .transform((v) => Math.round(v * 100) / 100), // rapikan ke maks 2 desimal
     jenis_soal: z.enum(["pilihan_ganda", "ganda_kompleks", "essay", "benar_salah", "isian_singkat", "menjodohkan"]).default("pilihan_ganda"),
     allowed_extensions: z.array(z.string()).nullable().optional().default(null),
     terikat_sebelumnya: z.boolean().default(false),

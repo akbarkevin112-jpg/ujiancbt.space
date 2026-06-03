@@ -8,6 +8,7 @@ import Button from "@/components/ui/button";
 import EmptyState from "@/components/ui/empty-state";
 import ConfirmDialog from "@/components/ui/confirm-dialog";
 import { useToast } from "@/components/ui/toast";
+import { formatPoin } from "@/lib/utils";
 import type { Exam, FullExamQuestion, QuestionType } from "@/types";
 
 interface QuestionListProps {
@@ -50,8 +51,9 @@ const TONE_WARNING = "border-[var(--color-warning)]/30 bg-[var(--color-warning-b
 const TONE_DANGER = "border-[var(--color-danger)]/30 bg-[var(--color-danger-bg)] text-[var(--color-danger-fg)]";
 
 function getScoreTone(totalBobot: number) {
-  if (totalBobot === 100) return TONE_SUCCESS;
-  if (totalBobot < 100) return TONE_WARNING;
+  const rounded = Math.round(totalBobot * 100) / 100;
+  if (Math.abs(rounded - 100) < 0.01) return TONE_SUCCESS;
+  if (rounded < 100) return TONE_WARNING;
   return TONE_DANGER;
 }
 
@@ -190,7 +192,7 @@ export default function QuestionList({ questions, exam, basePath }: QuestionList
     <div className="space-y-5">
       <section className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
         <MetricCard label="Total Soal" value={questions.length} />
-        <MetricCard label="Total Bobot" value={totalBobot} tone={getScoreTone(totalBobot)} />
+        <MetricCard label="Total Bobot" value={formatPoin(totalBobot)} tone={getScoreTone(totalBobot)} />
         <MetricCard label="Kunci Siap" value={`${keyedCount}/${questions.length}`} />
         <MetricCard label="Perlu Manual" value={manualCount} />
       </section>
@@ -297,7 +299,7 @@ export default function QuestionList({ questions, exam, basePath }: QuestionList
                       </span>
                       <Badge variant={meta.tone}>{meta.short}</Badge>
                       <span className="rounded-full border border-[var(--color-border)] bg-[var(--color-surface)] px-2.5 py-1 text-xs font-semibold text-[var(--color-text-muted)]">
-                        {question.bobot} poin
+                        {formatPoin(question.bobot)} poin
                       </span>
                       <span className={`rounded-full border px-2.5 py-1 text-xs font-semibold ${keyStatus.tone}`}>
                         {keyStatus.label}
