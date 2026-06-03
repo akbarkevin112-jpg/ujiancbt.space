@@ -46,6 +46,9 @@ export async function loginAction(
   });
 
   if (error) {
+    if (error.code === "email_not_confirmed" || /not confirmed/i.test(error.message)) {
+      return { error: "Email belum dikonfirmasi. Buka email Anda dan klik link konfirmasi terlebih dahulu." };
+    }
     return { error: "Email atau password salah" };
   }
 
