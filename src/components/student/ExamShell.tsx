@@ -50,18 +50,18 @@ function AutosaveStatusBadge({
   const config = {
     saving: {
       label: "Menyimpan",
-      className: "border-amber-500/30 bg-amber-500/10 text-amber-300",
-      dot: "bg-amber-300 animate-pulse",
+      className: "border-[var(--color-warning)]/30 bg-[var(--color-warning-bg)] text-[var(--color-warning-fg)]",
+      dot: "bg-[var(--color-warning-fg)] animate-pulse",
     },
     saved: {
       label: "Tersimpan",
-      className: "border-emerald-500/30 bg-emerald-500/10 text-emerald-300",
-      dot: "bg-emerald-300",
+      className: "border-[var(--color-success)]/30 bg-[var(--color-success-bg)] text-[var(--color-success-fg)]",
+      dot: "bg-[var(--color-success-fg)]",
     },
     error: {
       label: "Gagal menyimpan",
-      className: "border-red-500/30 bg-red-500/10 text-red-300",
-      dot: "bg-red-300 animate-pulse",
+      className: "border-[var(--color-danger)]/30 bg-[var(--color-danger-bg)] text-[var(--color-danger-fg)]",
+      dot: "bg-[var(--color-danger-fg)] animate-pulse",
     },
   }[status];
 
@@ -82,9 +82,9 @@ function ConnectionStatusBadge({ isOnline }: { isOnline: boolean }) {
   return (
     <span
       title="Koneksi perangkat sedang terputus. Jawaban terakhir mungkin belum tersimpan."
-      className="hidden h-9 shrink-0 items-center gap-2 rounded-lg border border-red-500/30 bg-red-500/10 px-3 text-xs font-semibold text-red-300 sm:inline-flex"
+      className="hidden h-9 shrink-0 items-center gap-2 rounded-lg border border-[var(--color-danger)]/30 bg-[var(--color-danger-bg)] px-3 text-xs font-semibold text-[var(--color-danger-fg)] sm:inline-flex"
     >
-      <span className="h-2 w-2 animate-pulse rounded-full bg-red-300" />
+      <span className="h-2 w-2 animate-pulse rounded-full bg-[var(--color-danger-fg)]" />
       Offline
     </span>
   );
@@ -119,6 +119,7 @@ export default function ExamShell({ payload }: ExamShellProps) {
   const pendingSavePayloads = useRef(new Map<string, AnswerPayload>());
   const inFlightSaves = useRef(new Set<Promise<void>>());
   const autoSubmitStarted = useRef(false);
+  const blockUnloadRef = useRef(false);
 
   const [showReview, setShowReview] = useState(false);
   const [openExtensions, setOpenExtensions] = useState<string[]>([]);
@@ -191,6 +192,24 @@ export default function ExamShell({ payload }: ExamShellProps) {
       window.removeEventListener("online", handleOnline);
       window.removeEventListener("offline", handleOffline);
     };
+  }, []);
+
+  // Cegah reload/tutup tab tak sengaja saat ujian internal sedang berlangsung,
+  // supaya siswa tidak kehilangan progres karena salah pencet. Submit & waktu
+  // habis memakai router.push (navigasi klien) yang TIDAK memicu beforeunload,
+  // jadi alur normal tidak terganggu.
+  useEffect(() => {
+    blockUnloadRef.current = !isWaiting && !isLocked && exam.tipe_ujian === "internal";
+  }, [isWaiting, isLocked, exam.tipe_ujian]);
+
+  useEffect(() => {
+    const handleBeforeUnload = (event: BeforeUnloadEvent) => {
+      if (!blockUnloadRef.current) return;
+      event.preventDefault();
+      event.returnValue = "";
+    };
+    window.addEventListener("beforeunload", handleBeforeUnload);
+    return () => window.removeEventListener("beforeunload", handleBeforeUnload);
   }, []);
 
   useEffect(() => {
