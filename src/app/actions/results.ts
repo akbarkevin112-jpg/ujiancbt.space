@@ -1,9 +1,7 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
 import { createClient, createServiceClient } from "@/lib/supabase/server";
 import { getActiveUser } from "@/lib/auth";
-import { recordAuditEvent } from "@/lib/security/audit-log";
 import { calculateScore, type ScoringQuestion, type ScoringOption, type ScoringAnswer } from "@/lib/scoring";
 import { STUDENT_STATUS_VALUES, type StudentStatus } from "@/types";
 
@@ -228,102 +226,4 @@ export async function getExamResults(examId: string): Promise<{ data?: ExamResul
       results,
     },
   };
-}
-
-// ============================================================
-// E3 — Rilis nilai ke siswa (terkontrol guru)
-// ============================================================
-
-export interface ResultsPublishStatus {
-  /** Apakah nilai sudah dirilis ke siswa. */
-  published: boolean;
-  /** Waktu terakhir dirilis (ISO), bila ada. */
-  publishedAt: string | null;
-  /** false bila kolom DB belum ada (migrasi E3 belum dijalankan). */
-  supported: boolean;
-}
-
-const MISSING_COLUMN_CODE = "42703"; // undefined_column
-
-/**
- * Status rilis nilai sebuah ujian. Defensif: bila migrasi E3 belum
- * dijalankan (kolom belum ada), mengembalikan published=false, supported=false
- * sehingga aplikasi tetap aman (skor disembunyikan dari siswa).
- */
-export async function getResultsPublishStatus(examId: string): Promise<ResultsPublishStatus> {
-  const serviceClient = createServiceClient();
-  const { data, error } = await serviceClient
-    .from("exams")
-    .select("results_published, results_published_at")
-    .eq("id", examId)
-    .maybeSingle();
-
-  if (error || !data) {
-    return { published: false, publishedAt: null, supported: false };
-  }
-
-  return {
-    published: Boolean(data.results_published),
-    publishedAt: (data.results_published_at as string | null) ?? null,
-    supported: true,
-  };
-}
-
-/**
- * Rilis / tarik nilai ujian ke siswa. Hanya guru pemilik atau admin
- * (RLS membatasi ke institusi). Hanya berlaku untuk ujian internal.
- */
-export async function setResultsPublished(
-  formData: FormData
-): Promise<{ ok?: boolean; error?: string }> {
-  const session = await getActiveUser();
-  if (!session) return { error: "Akses ditolak" };
-
-  const examId = String(formData.get("exam_id") ?? "").trim();
-  const publish = String(formData.get("publish") ?? "") === "true";
-  if (!examId) return { error: "Ujian tidak valid" };
-
-  const supabase = await createClient();
-  const { data: exam, error: examErr } = await supabase
-    .from("exams")
-    .select("id, tipe_ujian, created_by")
-    .eq("id", examId)
-    .single();
-
-  if (examErr || !exam) return { error: "Ujian tidak ditemukan" };
-
-  if (session.profile.role === "teacher" && exam.created_by !== session.user.id) {
-    return { error: "Anda tidak memiliki akses ke ujian ini" };
-  }
-  if (exam.tipe_ujian !== "internal") {
-    return { error: "Rilis nilai hanya untuk ujian internal" };
-  }
-
-  const patch: Record<string, unknown> = {
-    results_published: publish,
-    results_published_at: publish ? new Date().toISOString() : null,
-  };
-
-  const { error: updateErr } = await supabase.from("exams").update(patch).eq("id", examId);
-
-  if (updateErr) {
-    if (updateErr.code === MISSING_COLUMN_CODE) {
-      return {
-        error:
-          "Fitur rilis nilai belum aktif di database. Jalankan migrasi migration_e3_results_release.sql di Supabase terlebih dahulu.",
-      };
-    }
-    console.error("Gagal mengubah status rilis nilai:", updateErr);
-    return { error: "Gagal menyimpan pengaturan rilis nilai" };
-  }
-
-  await recordAuditEvent({
-    eventType: publish ? "results_published" : "results_unpublished",
-    actorUserId: session.user.id,
-    examId,
-  });
-
-  revalidatePath(`/teacher/exams/${examId}/results`);
-  revalidatePath(`/admin/exams/${examId}/results`);
-  return { ok: true };
 }

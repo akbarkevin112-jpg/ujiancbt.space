@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { createServiceClient } from "@/lib/supabase/server";
-import { getResultsPublishStatus } from "@/app/actions/results";
 import FloatingThemeToggle from "@/components/ui/floating-theme-toggle";
 import SebEmergencyExit from "@/components/student/SebEmergencyExit";
 
@@ -39,20 +38,6 @@ export default async function ExamFinishPage({
     .eq("id", session.exam_id)
     .single();
 
-  // E3 — skor hanya tampil ke siswa bila guru sudah merilis nilai.
-  const isInternal = exam?.tipe_ujian === "internal";
-  const publishStatus = isInternal ? await getResultsPublishStatus(session.exam_id) : null;
-  const released = Boolean(publishStatus?.published);
-  const hasScore = session.score !== null && session.score !== undefined;
-  const showScore = isInternal && released && hasScore;
-  const scoreNote = !isInternal
-    ? null
-    : !released
-      ? "Hasil belum diumumkan. Nilai akan tampil di sini setelah guru merilisnya."
-      : !hasScore
-        ? "Jawaban Anda sedang dinilai. Nilai akan tampil setelah penilaian guru selesai."
-        : null;
-
   return (
     <main className="flex min-h-screen items-center justify-center bg-[var(--color-background)] p-4">
       <FloatingThemeToggle />
@@ -81,13 +66,13 @@ export default async function ExamFinishPage({
               : "Jawaban Anda telah berhasil dikumpulkan."}
           </p>
 
-          {showScore && (
+          {session.score !== null && session.score !== undefined && exam?.tipe_ujian !== "external" && (
             <div className="mt-4 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-4 text-center">
               <p className="text-xs font-semibold uppercase text-[var(--color-text-muted)]">Skor Anda</p>
               <p className={`mt-1 font-display text-4xl font-bold ${
-                session.score! >= 75
+                session.score >= 75
                   ? "text-[var(--color-success-fg)]"
-                  : session.score! >= 50
+                  : session.score >= 50
                     ? "text-[var(--color-warning-fg)]"
                     : "text-[var(--color-danger-fg)]"
               }`}>
@@ -96,13 +81,6 @@ export default async function ExamFinishPage({
               <p className="text-xs text-[var(--color-text-muted)]">dari 100</p>
             </div>
           )}
-
-          {scoreNote && (
-            <div className="mt-4 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-4 text-center">
-              <p className="text-xs leading-relaxed text-[var(--color-text-muted)]">{scoreNote}</p>
-            </div>
-          )}
-
 
           <div className="mt-6 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-4">
             <p className="text-xs font-semibold uppercase text-[var(--color-text-muted)]">
