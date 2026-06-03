@@ -56,7 +56,8 @@ export default function FormatGuideModal({ isOpen, onClose, type }: FormatGuideM
                 <>
                   <li>Format file wajib <strong>.docx</strong> (Microsoft Word). Format lama (.doc) tidak didukung.</li>
                   <li>Tulis berurutan: nomor, teks soal, opsi, lalu kunci. Satu kolom saja (jangan dua kolom).</li>
-                  <li>Penomoran: <code>1.</code>, <code>1)</code>, atau <code>Nomor 1</code>. Opsi: <code>A.</code>, <code>B.</code>, dst.</li>
+                  <li>Penomoran: ketik <code>1.</code>/<code>A.</code> manual <strong>atau pakai penomoran otomatis Word</strong> (bullet/numbering) — keduanya terbaca.</li>
+                  <li><strong>Kunci jawaban fleksибel</strong>: tulis <code>Kunci: B</code> di bawah opsi, <strong>cetak tebal (bold)</strong> opsi yang benar, atau buat blok <strong>KUNCI JAWABAN</strong> di akhir dokumen (mis. <code>1. b</code>, <code>2. e</code>).</li>
                   <li><strong>Jenis soal terdeteksi otomatis</strong>. Untuk memaksa, tambahkan baris <code>Tipe: ...</code> di bawah soal.</li>
                   <li><strong>Gambar didukung!</strong> Tempel langsung gambar di dokumen (lihat bagian Gambar di bawah).</li>
                   <li>Hindari tabel/equation rumit. Kunci diletakkan persis di bawah opsi, bukan halaman terpisah.</li>

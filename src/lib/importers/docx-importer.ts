@@ -1,8 +1,14 @@
 import * as mammoth from "mammoth";
 import { parseTextToQuestions } from "./base-text-importer";
+import { parseDocxStructured } from "./docx-structured";
 import { htmlToTextWithMarkers } from "./html-to-text";
 import { uploadImportImage } from "./upload-image";
 import type { ParsedQuestion } from "./types";
+
+/** Jumlah soal yang "berbentuk benar" (MC punya >=2 opsi, atau essay). */
+function wellFormedScore(qs: ParsedQuestion[]): number {
+  return qs.filter((q) => (q.jenis ?? "pilihan_ganda") === "essay" || (q.options?.length ?? 0) >= 2).length;
+}
 
 interface RawImage {
   buffer: Buffer;
@@ -54,13 +60,20 @@ export async function parseDocxBuffer(buffer: Buffer): Promise<{ data?: ParsedQu
     });
 
     const result = await mammoth.convertToHtml({ buffer }, { convertImage });
-    const text = htmlToTextWithMarkers(result.value);
+    const html = result.value;
+    const text = htmlToTextWithMarkers(html);
 
     if (!text || text.trim() === "") {
       return { error: "Dokumen Word kosong atau tidak dapat dibaca teksnya." };
     }
 
-    const questions = parseTextToQuestions(text, "docx");
+    // Dua strategi: (1) literal — penomoran/opsi diketik manual (1., A., Kunci:);
+    // (2) struktural — penomoran otomatis Word (auto-list) + kunci bold/di akhir.
+    // Pilih yang menghasilkan lebih banyak soal berbentuk benar.
+    const literalQs = parseTextToQuestions(text, "docx");
+    const structuralQs = parseDocxStructured(html);
+    const questions =
+      wellFormedScore(structuralQs) > wellFormedScore(literalQs) ? structuralQs : literalQs;
 
     if (questions.length === 0) {
       return { error: "Tidak ada soal terdeteksi. Pastikan format penomoran sesuai (misal: 1. Teks Soal)." };
