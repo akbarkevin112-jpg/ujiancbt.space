@@ -68,6 +68,44 @@ function getKeyStatus(question: FullExamQuestion) {
   return { label: "Belum ada kunci", tone: TONE_DANGER };
 }
 
+/** Ringkasan kunci jawaban untuk ditampilkan langsung di kartu soal. */
+function getAnswerKeyDisplay(question: FullExamQuestion): { label: string; value: string; muted?: boolean } {
+  const opts = question.options ?? [];
+
+  if (question.jenis_soal === "essay") {
+    return { label: "Kunci", value: "Dinilai manual", muted: true };
+  }
+
+  if (question.jenis_soal === "isian_singkat") {
+    const answers = opts.map((o) => o.teks_pilihan?.trim()).filter(Boolean) as string[];
+    return answers.length
+      ? { label: "Jawaban", value: answers.join("  /  ") }
+      : { label: "Kunci", value: "Belum ada", muted: true };
+  }
+
+  if (question.jenis_soal === "menjodohkan") {
+    const pairs = opts
+      .map((o) => {
+        const [l, r] = (o.teks_pilihan ?? "").split("|||");
+        return l && r ? `${l.trim()} → ${r.trim()}` : null;
+      })
+      .filter(Boolean) as string[];
+    return pairs.length
+      ? { label: "Pasangan", value: pairs.join("   •   ") }
+      : { label: "Kunci", value: "Belum ada", muted: true };
+  }
+
+  // pilihan_ganda / ganda_kompleks / benar_salah
+  const correct = opts
+    .map((o, i) => ({ ...o, letter: String.fromCharCode(65 + i) }))
+    .filter((o) => o.is_correct);
+  if (correct.length === 0) return { label: "Kunci", value: "Belum ada", muted: true };
+  return {
+    label: "Kunci",
+    value: correct.map((o) => `${o.letter}. ${o.teks_pilihan?.trim() || "(gambar)"}`).join("    "),
+  };
+}
+
 function countByType(questions: FullExamQuestion[], type: QuestionType) {
   return questions.filter((question) => question.jenis_soal === type).length;
 }
@@ -242,6 +280,7 @@ export default function QuestionList({ questions, exam, basePath }: QuestionList
             const originalIndex = questions.findIndex((item) => item.id === question.id);
             const meta = questionTypeMeta[question.jenis_soal] ?? questionTypeMeta.pilihan_ganda;
             const keyStatus = getKeyStatus(question);
+            const answerKey = getAnswerKeyDisplay(question);
             const isExpanded = expandedQuestionId === question.id;
             const plainText = stripText(question.teks_soal);
 
@@ -282,6 +321,24 @@ export default function QuestionList({ questions, exam, basePath }: QuestionList
                         Ada gambar pendukung
                       </div>
                     )}
+
+                    {/* Kunci jawaban (preview langsung) */}
+                    <div className="mt-3 flex flex-wrap items-baseline gap-1.5 text-sm">
+                      <span
+                        className={`shrink-0 font-semibold ${
+                          answerKey.muted ? "text-[var(--color-text-muted)]" : "text-[var(--color-success-fg)]"
+                        }`}
+                      >
+                        {answerKey.label}:
+                      </span>
+                      <span
+                        className={`line-clamp-2 ${
+                          answerKey.muted ? "italic text-[var(--color-text-muted)]" : "text-[var(--color-text)]"
+                        }`}
+                      >
+                        {answerKey.value}
+                      </span>
+                    </div>
                   </div>
 
                   <div className="flex flex-wrap items-start gap-2 lg:justify-end">
