@@ -5,9 +5,14 @@ import { htmlToTextWithMarkers } from "./html-to-text";
 import { uploadImportImage } from "./upload-image";
 import type { ParsedQuestion } from "./types";
 
-/** Jumlah soal yang "berbentuk benar" (MC punya >=2 opsi, atau essay). */
+/**
+ * Skor strategi = jumlah soal yang punya >=2 opsi (MC asli). Essay TIDAK
+ * dihitung: dokumen auto-numbering yang salah-baca literal menghasilkan banyak
+ * "essay" sampah (blok kunci & angka tabel), itu tak boleh mengalahkan parser
+ * struktural yang menghasilkan pilihan ganda sungguhan.
+ */
 function wellFormedScore(qs: ParsedQuestion[]): number {
-  return qs.filter((q) => (q.jenis ?? "pilihan_ganda") === "essay" || (q.options?.length ?? 0) >= 2).length;
+  return qs.filter((q) => (q.options?.length ?? 0) >= 2).length;
 }
 
 interface RawImage {
