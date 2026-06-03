@@ -43,3 +43,5 @@ staging_bootstrap.sql
 
 # Dev server logs
 .codex-dev-server*.log
+
+screenshots-phase-preview/
