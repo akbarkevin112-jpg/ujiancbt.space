@@ -15,7 +15,7 @@ export interface PlanLimits {
 
 export const PLAN_LIMITS: Record<InstitutionPlan, PlanLimits> = {
   gratis: { maxConcurrentStudents: 50, canImport: false, canRandomize: false, canAnalytics: false, canAllExtensions: false, bankSoalLimit: 50, teacherLimit: 1 },
-  basic: { maxConcurrentStudents: 250, canImport: true, canRandomize: true, canAnalytics: false, canAllExtensions: false, bankSoalLimit: 1000, teacherLimit: 5 },
+  basic: { maxConcurrentStudents: 150, canImport: true, canRandomize: true, canAnalytics: false, canAllExtensions: false, bankSoalLimit: 1000, teacherLimit: 5 },
   pro: { maxConcurrentStudents: 500, canImport: true, canRandomize: true, canAnalytics: true, canAllExtensions: true, bankSoalLimit: null, teacherLimit: null },
   institusi: { maxConcurrentStudents: 1000, canImport: true, canRandomize: true, canAnalytics: true, canAllExtensions: true, bankSoalLimit: null, teacherLimit: null },
 };

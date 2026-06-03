@@ -37,7 +37,7 @@ export const PLANS: PlanTier[] = [
     monthly: 149000,
     cta: "Pilih Basic",
     features: [
-      "250 peserta bersamaan",
+      "150 peserta bersamaan",
       "Ujian tak terbatas",
       "1.000 soal di bank soal",
       "5 akun guru",

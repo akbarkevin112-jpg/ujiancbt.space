@@ -107,10 +107,6 @@ export default function PricingSection() {
           );
         })}
       </div>
-
-      <p className="mt-8 text-center text-xs text-[var(--color-text-muted)]">
-        Sekolah Rakyat / mitra pendiri bisa mendapatkan akses founding gratis. Hubungi kami untuk detail.
-      </p>
     </section>
   );
 }

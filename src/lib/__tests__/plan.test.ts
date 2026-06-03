@@ -38,7 +38,7 @@ describe("getEffectivePlan", () => {
   it("berbayar (status active) → hormati plan tersimpan", () => {
     const p = getEffectivePlan({ ...base, status: "active", plan: "basic" });
     expect(p.plan).toBe("basic");
-    expect(p.limits.maxConcurrentStudents).toBe(250);
+    expect(p.limits.maxConcurrentStudents).toBe(150);
     expect(p.limits.canImport).toBe(true);
   });
 
