@@ -4,7 +4,7 @@ import Link from "next/link";
 import { formatDateTime } from "@/lib/utils";
 import type { Exam } from "@/types";
 import { deleteExam } from "@/app/actions/exam";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Table, TableHead, TableBody, TableRow, TableCell } from "@/components/ui/table";
 import Badge from "@/components/ui/badge";
 import Button from "@/components/ui/button";
@@ -20,6 +20,46 @@ interface ExamListProps {
 }
 
 type ExamFilter = "all" | "active" | "upcoming" | "finished";
+
+type SortKey =
+  | "created_desc"
+  | "created_asc"
+  | "start_desc"
+  | "start_asc"
+  | "mapel_asc"
+  | "mapel_desc";
+
+const SORT_OPTIONS: Array<{ key: SortKey; label: string }> = [
+  { key: "created_desc", label: "Terbaru dibuat" },
+  { key: "created_asc", label: "Terlama dibuat" },
+  { key: "start_desc", label: "Waktu mulai: terbaru" },
+  { key: "start_asc", label: "Waktu mulai: terlama" },
+  { key: "mapel_asc", label: "Mapel: A–Z" },
+  { key: "mapel_desc", label: "Mapel: Z–A" },
+];
+
+function ms(value: string): number {
+  const t = new Date(value).getTime();
+  return Number.isNaN(t) ? 0 : t;
+}
+
+function compareExams(a: Exam, b: Exam, sort: SortKey): number {
+  switch (sort) {
+    case "created_asc":
+      return ms(a.created_at) - ms(b.created_at);
+    case "start_desc":
+      return ms(b.waktu_mulai) - ms(a.waktu_mulai);
+    case "start_asc":
+      return ms(a.waktu_mulai) - ms(b.waktu_mulai);
+    case "mapel_asc":
+      return a.mapel.localeCompare(b.mapel, "id", { sensitivity: "base" });
+    case "mapel_desc":
+      return b.mapel.localeCompare(a.mapel, "id", { sensitivity: "base" });
+    case "created_desc":
+    default:
+      return ms(b.created_at) - ms(a.created_at);
+  }
+}
 
 function getExamStatus(exam: Pick<Exam, "waktu_mulai" | "waktu_selesai">): ExamFilter {
   const now = Date.now();
@@ -121,6 +161,7 @@ export default function ExamList({ exams, basePath }: ExamListProps) {
   const [pendingDelete, setPendingDelete] = useState<Exam | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [filter, setFilter] = useState<ExamFilter>("all");
+  const [sort, setSort] = useState<SortKey>("created_desc");
 
   async function confirmDelete() {
     if (!pendingDelete) return;
@@ -137,17 +178,18 @@ export default function ExamList({ exams, basePath }: ExamListProps) {
     }
   }
 
-  const filteredExams = exams.filter((exam) => {
+  const visibleExams = useMemo(() => {
     const q = searchQuery.toLowerCase();
-    const matchesQuery = (
-      exam.mapel.toLowerCase().includes(q) ||
-      exam.token.toLowerCase().includes(q) ||
-      (exam.tipe_ujian && exam.tipe_ujian.toLowerCase().includes(q))
-    );
-
-    const matchesFilter = filter === "all" || getExamStatus(exam) === filter;
-    return matchesQuery && matchesFilter;
-  });
+    const filtered = exams.filter((exam) => {
+      const matchesQuery =
+        exam.mapel.toLowerCase().includes(q) ||
+        exam.token.toLowerCase().includes(q) ||
+        (exam.tipe_ujian && exam.tipe_ujian.toLowerCase().includes(q));
+      const matchesFilter = filter === "all" || getExamStatus(exam) === filter;
+      return matchesQuery && matchesFilter;
+    });
+    return filtered.sort((a, b) => compareExams(a, b, sort));
+  }, [exams, searchQuery, filter, sort]);
 
   const filterItems: Array<{ key: ExamFilter; label: string }> = [
     { key: "all", label: "Semua" },
@@ -178,6 +220,32 @@ export default function ExamList({ exams, basePath }: ExamListProps) {
               </button>
             ))}
           </div>
+
+          {/* Sort */}
+          <label className="relative inline-flex items-center">
+            <span className="pointer-events-none absolute left-3 text-[var(--color-text-muted)]">
+              <svg className="h-4 w-4" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+                <path fillRule="evenodd" d="M2.24 6.8a.75.75 0 0 0 1.06-.04l1.95-2.1v8.59a.75.75 0 0 0 1.5 0V4.66l1.95 2.1a.75.75 0 1 0 1.1-1.02l-3.25-3.5a.75.75 0 0 0-1.1 0L2.2 5.74a.75.75 0 0 0 .04 1.06ZM17.76 13.2a.75.75 0 0 0-1.06.04l-1.95 2.1V6.75a.75.75 0 0 0-1.5 0v8.59l-1.95-2.1a.75.75 0 1 0-1.1 1.02l3.25 3.5a.75.75 0 0 0 1.1 0l3.25-3.5a.75.75 0 0 0-.04-1.06Z" clipRule="evenodd" />
+              </svg>
+            </span>
+            <select
+              value={sort}
+              onChange={(e) => setSort(e.target.value as SortKey)}
+              aria-label="Urutkan ujian"
+              className="appearance-none rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-[var(--color-surface)] py-2 pl-9 pr-8 text-xs font-semibold text-[var(--color-text)] outline-none transition-colors hover:border-[var(--color-border-light)] focus:border-[var(--color-primary-light)] focus:ring-1 focus:ring-[var(--color-primary-light)]"
+            >
+              {SORT_OPTIONS.map((opt) => (
+                <option key={opt.key} value={opt.key}>
+                  {opt.label}
+                </option>
+              ))}
+            </select>
+            <span className="pointer-events-none absolute right-2.5 text-[var(--color-text-muted)]">
+              <svg className="h-4 w-4" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+                <path fillRule="evenodd" d="M5.23 7.21a.75.75 0 0 1 1.06.02L10 11.17l3.71-3.94a.75.75 0 1 1 1.08 1.04l-4.25 4.5a.75.75 0 0 1-1.08 0L5.21 8.27a.75.75 0 0 1 .02-1.06Z" clipRule="evenodd" />
+              </svg>
+            </span>
+          </label>
 
           {/* Search Input */}
           <div className="relative">
@@ -220,7 +288,7 @@ export default function ExamList({ exams, basePath }: ExamListProps) {
             </Link>
           }
         />
-      ) : filteredExams.length === 0 ? (
+      ) : visibleExams.length === 0 ? (
         <div className="py-12 text-center text-[var(--color-text-muted)]">
           Tidak ada ujian yang cocok dengan filter atau pencarian saat ini.
         </div>
@@ -228,7 +296,7 @@ export default function ExamList({ exams, basePath }: ExamListProps) {
         <>
           {/* ── Mobile: card list ── */}
           <div className="space-y-3 md:hidden">
-            {filteredExams.map((exam) => (
+            {visibleExams.map((exam) => (
               <div
                 key={exam.id}
                 className="rounded-[var(--radius-xl)] border border-[var(--color-border)] bg-[var(--color-surface-light)] p-4 shadow-token-sm"
@@ -268,7 +336,7 @@ export default function ExamList({ exams, basePath }: ExamListProps) {
                 </TableCell>
               </TableHead>
               <TableBody>
-                {filteredExams.map((exam) => (
+                {visibleExams.map((exam) => (
                   <TableRow key={exam.id}>
                     <TableCell className="font-medium">{exam.mapel}</TableCell>
                     <TableCell>
