@@ -223,6 +223,68 @@ CREATE POLICY "institutions_member_read"
   USING (id = public.current_institution_id() OR public.is_super_admin());
 
 
+-- ----------------------------------------------------------------------------
+-- 11) DROP policy LEGACY era-MVP yang membocorkan isolasi.
+--     Policy lama ini memberi admin akses global (tanpa filter institusi) dan
+--     membuat profil bisa dibaca semua user. Di multi-tenant WAJIB dibuang;
+--     yang dipakai adalah policy ter-scope (*_admin_all_teacher_own_exam, dst).
+-- ----------------------------------------------------------------------------
+DROP POLICY IF EXISTS "Admins have full access to exams" ON public.exams;
+DROP POLICY IF EXISTS "Teachers can fully manage own exams" ON public.exams;
+DROP POLICY IF EXISTS "Teachers can view bank exams" ON public.exams;
+
+DROP POLICY IF EXISTS "Admins have full access to questions" ON public.questions;
+DROP POLICY IF EXISTS "Teachers can manage own questions" ON public.questions;
+DROP POLICY IF EXISTS "Teachers can view bank questions" ON public.questions;
+
+DROP POLICY IF EXISTS "Admins have full access to options" ON public.options;
+DROP POLICY IF EXISTS "Teachers can manage own options" ON public.options;
+DROP POLICY IF EXISTS "Teachers can view bank options" ON public.options;
+
+DROP POLICY IF EXISTS "Profiles viewable by authenticated users" ON public.profiles;
+DROP POLICY IF EXISTS "Profiles updateable by admins" ON public.profiles;
+
+DROP POLICY IF EXISTS "Admins can view all sessions" ON public.student_sessions;
+DROP POLICY IF EXISTS "Teachers can view sessions of own exams" ON public.student_sessions;
+
+DROP POLICY IF EXISTS "Admins can view all answers" ON public.student_answers;
+DROP POLICY IF EXISTS "Teachers can view answers of own exams" ON public.student_answers;
+
+
+-- ----------------------------------------------------------------------------
+-- 12) Bank Soal tetap bisa dilihat/dikloning, TAPI hanya dalam institusi yang
+--     sama (SELECT-only). Menggantikan policy "view bank" legacy yang global.
+-- ----------------------------------------------------------------------------
+DROP POLICY IF EXISTS "exams_view_bank_in_institution" ON public.exams;
+CREATE POLICY "exams_view_bank_in_institution"
+  ON public.exams FOR SELECT TO authenticated
+  USING (
+    tipe_ujian = 'bank'
+    AND (public.is_super_admin() OR institution_id = public.current_institution_id())
+  );
+
+DROP POLICY IF EXISTS "questions_view_bank_in_institution" ON public.questions;
+CREATE POLICY "questions_view_bank_in_institution"
+  ON public.questions FOR SELECT TO authenticated
+  USING (EXISTS (
+    SELECT 1 FROM public.exams e
+    WHERE e.id = questions.exam_id
+      AND e.tipe_ujian = 'bank'
+      AND (public.is_super_admin() OR e.institution_id = public.current_institution_id())
+  ));
+
+DROP POLICY IF EXISTS "options_view_bank_in_institution" ON public.options;
+CREATE POLICY "options_view_bank_in_institution"
+  ON public.options FOR SELECT TO authenticated
+  USING (EXISTS (
+    SELECT 1 FROM public.questions q
+    JOIN public.exams e ON e.id = q.exam_id
+    WHERE q.id = options.question_id
+      AND e.tipe_ujian = 'bank'
+      AND (public.is_super_admin() OR e.institution_id = public.current_institution_id())
+  ));
+
+
 -- ============================================================================
 -- SELESAI.
 -- Tabel turunan (questions, options, student_sessions, student_answers,
