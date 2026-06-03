@@ -48,10 +48,13 @@ function validateLetterOptions(options: ParsedOption[], errors: string[]) {
   }
 }
 
+const KEY_MISSING_NOTE = "Kunci belum terbaca — atur saat edit soal sebelum ujian";
+
 function validateByJenis(
   jenis: ParsedJenis,
   q: ParsedQuestion,
-  errors: string[]
+  errors: string[],
+  warnings: string[]
 ) {
   const options = q.options ?? [];
   const filledOptions = options.filter(optionFilled);
@@ -95,11 +98,12 @@ function validateByJenis(
   }
   if (options.length > MAX_OPTIONS) errors.push(`Maksimal ${MAX_OPTIONS} opsi jawaban`);
 
-  // Validasi kunci
+  // Validasi kunci. Kunci yang TIDAK terbaca -> peringatan (tetap bisa diimport,
+  // guru set manual saat edit). Kunci yang ADA tapi salah arah -> error.
   if (jenis === "ganda_kompleks") {
     const keys = q.kunci_list ?? [];
     if (keys.length < 1) {
-      errors.push("Ganda kompleks butuh minimal 1 kunci (Kunci: A, C)");
+      warnings.push(KEY_MISSING_NOTE);
     } else {
       for (const k of keys) {
         const ku = k.toUpperCase();
@@ -110,7 +114,7 @@ function validateByJenis(
   } else {
     // pilihan_ganda & benar_salah: tepat satu kunci
     if (!q.kunci) {
-      errors.push("Kunci jawaban tidak ditemukan");
+      warnings.push(KEY_MISSING_NOTE);
     } else {
       const ku = q.kunci.toUpperCase();
       if (!KEY_RE.test(ku)) errors.push(`Kunci '${ku}' tidak dikenali`);
@@ -143,7 +147,7 @@ export function validateParsedQuestions(questions: ParsedQuestion[]): PreviewRow
     }
 
     // Validasi spesifik jenis
-    validateByJenis(jenis, q, errors);
+    validateByJenis(jenis, q, errors, warnings);
 
     // Bobot: pakai dari file bila ada (>0); jika tidak, biarkan 0 — atur nanti
     // lewat "Set Total 100" atau edit manual. Tidak dibagi otomatis.

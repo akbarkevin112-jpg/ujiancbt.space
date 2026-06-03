@@ -25,13 +25,14 @@ describe("validateParsedQuestions — per jenis", () => {
     expect(row._errors).toEqual([]);
   });
 
-  it("PG tanpa kunci -> error pesan lama", () => {
+  it("PG tanpa kunci -> peringatan (boleh import, set manual)", () => {
     const [row] = validateParsedQuestions([
       base({ jenis: "pilihan_ganda", kunci: null, options: [
         { key: "A", teks: "x" }, { key: "B", teks: "y" },
       ] }),
     ]);
-    expect(row._errors).toContain("Kunci jawaban tidak ditemukan");
+    expect(row._errors).toHaveLength(0);
+    expect(row._warnings.join(" ")).toContain("Kunci belum terbaca");
   });
 
   it("ganda kompleks valid; kunci ke opsi tak ada -> error", () => {

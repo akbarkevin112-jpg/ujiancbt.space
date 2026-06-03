@@ -74,6 +74,7 @@ export default function UnifiedImporter({ examId, basePath }: UnifiedImporterPro
   const validationSummary = getImportValidationSummary(previewData);
   const validRows = previewData.length - validationSummary.invalidRows;
   const totalBobot = previewData.reduce((sum, row) => sum + (row.bobot || 0), 0);
+  const noKeyCount = previewData.filter((r) => r._warnings.some((w) => w.includes("Kunci belum"))).length;
 
   const handleImportFinal = async () => {
     if (validationSummary.errors > 0 || previewData.length === 0) return;
@@ -211,6 +212,12 @@ export default function UnifiedImporter({ examId, basePath }: UnifiedImporterPro
           {validationSummary.errors === 0 && totalBobot === 0 && (
             <div className="mb-4 rounded-lg border border-[var(--color-info)]/30 bg-[var(--color-info-bg)] p-4 text-sm text-[var(--color-info-fg)]">
               Bobot semua soal 0 (tidak tercantum di file). Setelah import, atur lewat tombol <strong>Set Total 100</strong> atau edit bobot manual di Kelola Soal sebelum ujian dibuka.
+            </div>
+          )}
+
+          {validationSummary.errors === 0 && noKeyCount > 0 && (
+            <div className="mb-4 rounded-lg border border-[var(--color-info)]/30 bg-[var(--color-info-bg)] p-4 text-sm text-[var(--color-info-fg)]">
+              {noKeyCount} soal belum punya kunci jawaban (tidak tercantum di file). Soal tetap bisa diimport — tandai kunci yang benar lewat <strong>Edit</strong> di Kelola Soal sebelum ujian.
             </div>
           )}
 

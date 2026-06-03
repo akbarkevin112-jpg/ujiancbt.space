@@ -100,14 +100,16 @@ Kunci: B`;
     expect(res.error).toContain("gambar/scan");
   });
 
-  it("4. Import Word tanpa kunci ditolak", () => {
+  it("4. Import Word tanpa kunci -> peringatan, tetap bisa diimport", () => {
     const rawText = `1. Tanpa Kunci
 A. Opsi A
 B. Opsi B`;
     const parsed = parseTextToQuestions(rawText, "docx");
     const validated = validateParsedQuestions(parsed);
-    
-    expect(validated[0]._errors).toContain("Kunci jawaban tidak ditemukan");
+
+    // Kunci tidak ditemukan kini hanya peringatan (guru set manual saat edit).
+    expect(validated[0]._errors).toHaveLength(0);
+    expect(validated[0]._warnings.join(" ")).toContain("Kunci belum terbaca");
   });
 
   it("4b. Preview menolak kunci yang tidak punya opsi", () => {
