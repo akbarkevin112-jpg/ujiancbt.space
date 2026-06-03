@@ -6,7 +6,7 @@ import { getCurrentProfile, getDashboardPath } from "@/lib/auth";
 import FloatingThemeToggle from "@/components/ui/floating-theme-toggle";
 import CompleteSchoolForm from "./complete-form";
 
-export const metadata: Metadata = { title: "Lengkapi Sekolah — Portal Ujian CBT" };
+export const metadata: Metadata = { title: "Lengkapi Sekolah — Ujian CBT" };
 
 export default async function CompleteSchoolPage() {
   const supabase = await createClient();

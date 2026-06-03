@@ -6,7 +6,7 @@ import RegisterSchoolForm from "./register-form";
 import GoogleAuthButton from "@/components/auth/GoogleAuthButton";
 
 export const metadata: Metadata = {
-  title: "Daftarkan Sekolah — Portal Ujian CBT",
+  title: "Daftarkan Sekolah — Ujian CBT",
   description: "Daftarkan sekolah Anda dan mulai ujian CBT gratis. Trial Pro 3 hari.",
 };
 

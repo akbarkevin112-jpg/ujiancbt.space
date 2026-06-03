@@ -20,7 +20,7 @@ const displayFont = Plus_Jakarta_Sans({
 });
 
 export const metadata: Metadata = {
-  title: "Portal Ujian CBT — SRMA 14 Bandung Barat",
+  title: "Ujian CBT — Platform Ujian Online",
   description:
     "Portal ujian berbasis Computer Based Test untuk pelaksanaan SAS, STS, dan ulangan harian.",
 };

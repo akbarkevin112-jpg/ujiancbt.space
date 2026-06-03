@@ -238,7 +238,7 @@ function addKpiCard(
 }
 
 function setWorkbookDefaults(workbook: ExcelJS.Workbook) {
-  workbook.creator = "Portal Ujian CBT";
+  workbook.creator = "Ujian CBT";
   workbook.subject = "Rekap hasil ujian";
   workbook.created = new Date();
   workbook.modified = new Date();

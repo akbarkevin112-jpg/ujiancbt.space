@@ -5,7 +5,7 @@ import LogoutButton from "@/components/ui/logout-button";
 import FloatingThemeToggle from "@/components/ui/floating-theme-toggle";
 
 export const metadata: Metadata = {
-  title: "Akses Ditolak — Portal Ujian CBT",
+  title: "Akses Ditolak — Ujian CBT",
 };
 
 export default async function UnauthorizedPage() {

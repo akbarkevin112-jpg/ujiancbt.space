@@ -8,7 +8,7 @@ import FaqSection from "@/components/marketing/FaqSection";
 import { FEATURES, STEPS, CONTACT } from "@/lib/marketing";
 
 export const metadata: Metadata = {
-  title: "Portal Ujian CBT — Ujian sekolah yang aman & terpercaya",
+  title: "Ujian CBT — Ujian sekolah yang aman & terpercaya",
   description:
     "Platform Computer-Based Test untuk sekolah: aman dengan Safe Exam Browser, pemantauan real-time, anti-cheat, beragam jenis soal, dan penilaian otomatis.",
 };
@@ -146,7 +146,7 @@ export default function HomePage() {
           <p className="text-xs font-semibold uppercase tracking-wider text-[var(--color-accent-fg)]">Tentang Kami</p>
           <h2 className="mt-2 text-3xl font-bold tracking-tight sm:text-4xl">Lahir dari kebutuhan nyata sekolah</h2>
           <p className="mt-5 text-[var(--color-text-muted)]">
-            Portal Ujian CBT bermula dari kebutuhan Sekolah Rakyat SRMA 14 Bandung Barat akan ujian digital yang aman dan
+            Ujian CBT bermula dari kebutuhan Sekolah Rakyat SRMA 14 Bandung Barat akan ujian digital yang aman dan
             mudah dipakai guru. Kami membangunnya dengan obsesi pada keamanan data, kemudahan pemakaian, dan dukungan lokal —
             lalu membukanya agar sekolah lain di seluruh Indonesia bisa ikut merasakannya.
           </p>
@@ -183,7 +183,7 @@ export default function HomePage() {
         <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 px-4 py-8 sm:flex-row">
           <div className="flex items-center gap-2">
             <img src="/logo-mark.png" alt="Ujian CBT" className="app-logo h-8 w-auto object-contain" />
-            <span className="text-sm font-semibold">Portal Ujian CBT</span>
+            <span className="text-sm font-semibold">Ujian CBT</span>
           </div>
           <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-sm text-[var(--color-text-muted)]">
             <a href="#harga" className="hover:text-[var(--color-text)]">Harga</a>
@@ -191,7 +191,7 @@ export default function HomePage() {
             <a href={`mailto:${CONTACT.email}`} className="hover:text-[var(--color-text)]">{CONTACT.email}</a>
             <Link href="/login" className="hover:text-[var(--color-text)]">Masuk</Link>
           </div>
-          <p className="text-xs text-[var(--color-text-muted)]">© {new Date().getFullYear()} SRMA 14 Bandung Barat</p>
+          <p className="text-xs text-[var(--color-text-muted)]">© {new Date().getFullYear()} ujiancbt.space</p>
         </div>
       </footer>
     </div>

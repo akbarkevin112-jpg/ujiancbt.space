@@ -1,4 +1,4 @@
-// Tipe data inti untuk Portal Ujian CBT
+// Tipe data inti untuk Ujian CBT
 // Disesuaikan dengan enum PostgreSQL di Supabase schema
 
 // === ENUMS ===

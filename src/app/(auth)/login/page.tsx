@@ -6,8 +6,8 @@ import FloatingThemeToggle from "@/components/ui/floating-theme-toggle";
 import GoogleAuthButton from "@/components/auth/GoogleAuthButton";
 
 export const metadata: Metadata = {
-  title: "Login — Portal Ujian CBT",
-  description: "Halaman login untuk admin dan guru Portal Ujian CBT SRMA 14 Bandung Barat.",
+  title: "Login — Ujian CBT",
+  description: "Halaman login untuk admin dan guru Ujian CBT.",
 };
 
 export default function LoginPage() {
@@ -20,11 +20,11 @@ export default function LoginPage() {
           <div className="bg-gradient-brand px-8 py-8 text-center text-white">
             <img
               src="/logo.png"
-              alt="Sekolah Rakyat"
+              alt="Ujian CBT"
               className="mx-auto mb-4 h-20 w-auto object-contain brightness-0 invert transition-all sm:h-24"
             />
             <h1 className="text-xl font-bold tracking-tight">Login Admin / Guru</h1>
-            <p className="mt-1 text-sm text-white/80">SRMA 14 Bandung Barat</p>
+            <p className="mt-1 text-sm text-white/80">Ujian CBT</p>
           </div>
 
           {/* Form body */}

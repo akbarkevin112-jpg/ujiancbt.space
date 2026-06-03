@@ -6,7 +6,7 @@ import FloatingThemeToggle from "@/components/ui/floating-theme-toggle";
 import JoinForm from "./join-form";
 
 export const metadata: Metadata = {
-  title: "Gabung ke Sekolah — Portal Ujian CBT",
+  title: "Gabung ke Sekolah — Ujian CBT",
 };
 
 async function resolveInvite(token?: string): Promise<{ schoolName: string | null; invalidReason: string | null }> {

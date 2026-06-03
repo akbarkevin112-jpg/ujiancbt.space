@@ -10,8 +10,8 @@ import {
 } from "@/lib/auth";
 
 export const metadata: Metadata = {
-  title: "Menunggu Approval - Portal Ujian CBT",
-  description: "Status pengajuan akun guru Portal Ujian CBT.",
+  title: "Menunggu Approval - Ujian CBT",
+  description: "Status pengajuan akun guru Ujian CBT.",
 };
 
 export default async function PendingApprovalPage() {

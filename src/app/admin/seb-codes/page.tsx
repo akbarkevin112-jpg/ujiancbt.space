@@ -5,7 +5,7 @@ import DashboardLayout from "@/components/layout/dashboard-layout";
 import SebCodesManager from "@/components/admin/SebCodesManager";
 
 export const metadata: Metadata = {
-  title: "Kelola Kode SEB — Portal Ujian CBT",
+  title: "Kelola Kode SEB — Ujian CBT",
 };
 
 export default async function AdminSebCodesPage() {

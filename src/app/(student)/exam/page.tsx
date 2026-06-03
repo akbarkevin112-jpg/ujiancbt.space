@@ -14,8 +14,8 @@ export default function ExamLoginPage() {
       <FloatingThemeToggle />
       <div className="w-full max-w-md overflow-hidden rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface-light)] shadow-2xl">
         <div className="bg-[var(--color-primary)] p-8 text-center text-white flex flex-col items-center">
-          <img src="/logo.png" alt="Sekolah Rakyat" className="mb-4 h-24 sm:h-28 w-auto object-contain brightness-0 invert transition-all" />
-          <h1 className="text-2xl font-bold tracking-tight">Portal Ujian</h1>
+          <img src="/logo.png" alt="Ujian CBT" className="mb-4 h-24 sm:h-28 w-auto object-contain brightness-0 invert transition-all" />
+          <h1 className="text-2xl font-bold tracking-tight">Ujian CBT</h1>
           <p className="mt-2 text-sm text-[var(--color-primary-light)]">
             Pastikan nama dan token Anda sesuai
           </p>

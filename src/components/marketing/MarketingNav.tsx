@@ -21,7 +21,7 @@ export default function MarketingNav() {
       <nav className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3">
         <Link href="/" className="flex items-center gap-2">
           <img src="/logo-mark.png" alt="Ujian CBT" className="app-logo h-9 w-auto object-contain" />
-          <span className="font-display text-sm font-bold">Portal Ujian CBT</span>
+          <span className="font-display text-sm font-bold">Ujian CBT</span>
         </Link>
 
         <div className="hidden items-center gap-6 md:flex">

@@ -9,7 +9,7 @@ import ThemeToggle from "@/components/ui/theme-toggle";
 import ErrorState from "@/components/ui/error-state";
 import PlatformTable from "@/components/superadmin/PlatformTable";
 
-export const metadata: Metadata = { title: "Super Admin — Portal Ujian CBT" };
+export const metadata: Metadata = { title: "Super Admin — Ujian CBT" };
 
 export default async function SuperAdminPage() {
   const session = await getActiveUser();

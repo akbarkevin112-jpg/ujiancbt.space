@@ -6,7 +6,7 @@ import DashboardLayout from "@/components/layout/dashboard-layout";
 import OperationalDashboard from "@/components/dashboard/OperationalDashboard";
 
 export const metadata: Metadata = {
-  title: "Dashboard Admin — Portal Ujian CBT",
+  title: "Dashboard Admin — Ujian CBT",
 };
 
 export default async function AdminDashboardPage() {
