@@ -55,53 +55,93 @@ export default function FormatGuideModal({ isOpen, onClose, type }: FormatGuideM
               {type === "word" ? (
                 <>
                   <li>Format file wajib <strong>.docx</strong> (Microsoft Word). Format lama (.doc) tidak didukung.</li>
-                  <li>Gunakan format soal sederhana secara berurutan: nomor, teks, opsi, kunci.</li>
-                  <li>Jangan menggunakan struktur kompleks seperti Tabel atau <em>Equation Word</em> yang rumit.</li>
-                  <li>Jangan membagi dokumen menjadi dua kolom.</li>
-                  <li>Jangan menggunakan gambar sebagai teks soal pada MVP ini.</li>
-                  <li>Kunci jawaban tidak boleh ditaruh di halaman terpisah; letakkan persis di bawah opsi.</li>
+                  <li>Tulis berurutan: nomor, teks soal, opsi, lalu kunci. Satu kolom saja (jangan dua kolom).</li>
+                  <li>Penomoran: <code>1.</code>, <code>1)</code>, atau <code>Nomor 1</code>. Opsi: <code>A.</code>, <code>B.</code>, dst.</li>
+                  <li><strong>Jenis soal terdeteksi otomatis</strong>. Untuk memaksa, tambahkan baris <code>Tipe: ...</code> di bawah soal.</li>
+                  <li><strong>Gambar didukung!</strong> Tempel langsung gambar di dokumen (lihat bagian Gambar di bawah).</li>
+                  <li>Hindari tabel/equation rumit. Kunci diletakkan persis di bawah opsi, bukan halaman terpisah.</li>
                 </>
               ) : (
                 <>
-                  <li>PDF harus berupa <strong>teks digital</strong> (hasil export), bukan hasil scan kertas/foto.</li>
-                  <li>Format soal harus sederhana dan menggunakan <strong>satu kolom</strong> saja (dilarang layout dua kolom).</li>
-                  <li>Jangan menggunakan tabel kompleks, gambar sebagai teks soal, atau equation rumit.</li>
-                  <li>Kunci jawaban harus ditulis jelas persis setelah kumpulan opsi.</li>
-                  <li>Bobot poin boleh ditulis atau dikosongkan (sistem akan membagi sisa skor otomatis).</li>
-                  <li><strong>Saran Penting:</strong> Jika PDF terus gagal terbaca rapi karena perbedaan cara *render* tiap aplikasi, sangat disarankan menggunakan format <strong>Word atau CSV</strong>.</li>
+                  <li>PDF harus berupa <strong>teks digital</strong> (hasil export), bukan hasil scan/foto.</li>
+                  <li>Gunakan <strong>satu kolom</strong> saja. Penomoran <code>1.</code>/<code>1)</code>, opsi <code>A.</code>, <code>B.</code>, dst.</li>
+                  <li><strong>Jenis soal terdeteksi otomatis</strong>; bisa dipaksa dengan baris <code>Tipe: ...</code>.</li>
+                  <li><strong>Gambar tidak didukung di PDF.</strong> Jika butuh gambar, gunakan <strong>Word (.docx)</strong>.</li>
+                  <li>Bobot boleh ditulis (<code>Bobot: 20</code>) atau dikosongkan (dibagi rata otomatis).</li>
                 </>
               )}
             </ul>
           </section>
 
           <section>
-            <h3 className="mb-3 font-bold text-lg text-[var(--color-primary-light)]">2. Contoh Format Benar</h3>
-            <div className="rounded-xl border border-[var(--color-success)]/30 bg-[var(--color-success-bg)] p-4 font-mono text-sm">
-              <p>1. Apa ibukota negara Indonesia?</p>
-              <p>A. Jakarta</p>
-              <p>B. Bandung</p>
-              <p>C. Surabaya</p>
-              <p>D. Nusantara</p>
-              <p>Kunci: D</p>
-              <br />
-              <p>2. Siapa presiden pertama Indonesia?</p>
-              <p>A. Soekarno</p>
-              <p>B. Soeharto</p>
-              <p>C. Habibie</p>
-              <p>Kunci: A</p>
-            </div>
+            <h3 className="mb-3 font-bold text-lg text-[var(--color-primary-light)]">2. Penanda Opsional</h3>
+            <ul className="list-disc pl-5 space-y-1.5 text-sm text-[var(--color-text-muted)]">
+              <li><code>Tipe:</code> pg / ganda kompleks / essay / benar salah / isian / menjodohkan</li>
+              <li><code>Kunci:</code> satu huruf (PG/BS) atau jamak untuk ganda kompleks, mis. <code>Kunci: A, C</code></li>
+              <li><code>Jawaban:</code> untuk isian singkat, alternatif dipisah <code>|</code>, mis. <code>Jawaban: Bandung | Kota Bandung</code></li>
+              <li><code>Pasangan:</code> untuk menjodohkan, tiap baris <code>Kiri = Kanan</code></li>
+              <li><code>Bobot:</code> poin soal (opsional)</li>
+            </ul>
           </section>
 
           <section>
-            <h3 className="mb-3 font-bold text-lg text-[var(--color-primary-light)]">3. Contoh Format Salah ❌</h3>
+            <h3 className="mb-3 font-bold text-lg text-[var(--color-primary-light)]">3. Contoh Tiap Jenis</h3>
+            <div className="rounded-xl border border-[var(--color-success)]/30 bg-[var(--color-success-bg)] p-4 font-mono text-xs leading-5 space-y-3">
+              <div>
+                <p>1. Ibukota Indonesia?</p>
+                <p>A. Jakarta</p>
+                <p>B. Bandung</p>
+                <p>Kunci: A</p>
+              </div>
+              <div>
+                <p>2. Pilih bilangan genap.</p>
+                <p>A. 2 &nbsp; B. 3 &nbsp; C. 4</p>
+                <p>Kunci: A, C &nbsp;<span className="opacity-70">(otomatis ganda kompleks)</span></p>
+              </div>
+              <div>
+                <p>3. Bumi berbentuk bulat.</p>
+                <p>A. Benar</p>
+                <p>B. Salah</p>
+                <p>Kunci: Benar &nbsp;<span className="opacity-70">(otomatis benar/salah)</span></p>
+              </div>
+              <div>
+                <p>4. Jelaskan proses fotosintesis.</p>
+                <p>Tipe: essay</p>
+              </div>
+              <div>
+                <p>5. Ibukota Jawa Barat adalah ___</p>
+                <p>Jawaban: Bandung | Kota Bandung &nbsp;<span className="opacity-70">(isian singkat)</span></p>
+              </div>
+              <div>
+                <p>6. Jodohkan negara dan ibukotanya.</p>
+                <p>Pasangan:</p>
+                <p>Indonesia = Jakarta</p>
+                <p>Jepang = Tokyo</p>
+              </div>
+            </div>
+          </section>
+
+          {type === "word" && (
+            <section>
+              <h3 className="mb-3 font-bold text-lg text-[var(--color-primary-light)]">4. Menyisipkan Gambar</h3>
+              <ul className="list-disc pl-5 space-y-1.5 text-sm text-[var(--color-text-muted)]">
+                <li>Tempel gambar <strong>langsung di dokumen Word</strong> (Insert → Picture), maksimal 5 MB per gambar.</li>
+                <li>Gambar di bawah teks soal → jadi <strong>gambar soal</strong>.</li>
+                <li>Gambar tepat setelah huruf opsi (mis. baris <code>A.</code> lalu gambar) → jadi <strong>gambar opsi</strong> itu.</li>
+                <li>Opsi boleh hanya gambar (tanpa teks). Periksa hasilnya di tabel Preview sebelum menyimpan.</li>
+              </ul>
+            </section>
+          )}
+
+          <section>
+            <h3 className="mb-3 font-bold text-lg text-[var(--color-primary-light)]">{type === "word" ? "5" : "4"}. Contoh Format Salah ❌</h3>
             <div className="rounded-xl border border-[var(--color-danger)]/30 bg-[var(--color-danger-bg)] p-4 font-mono text-sm opacity-80">
-              <p>No 1. (Penomoran harus `1.`, `1)`, atau `Nomor 1`)</p>
-              <p>Apa ibukota negara Indonesia?</p>
+              <p>Apa ibukota negara Indonesia? <span className="opacity-70">(tidak ada nomor soal)</span></p>
               <br />
-              <p>- Jakarta (Opsi harus A., B., C., dll)</p>
+              <p>- Jakarta <span className="opacity-70">(opsi harus A., B., C., dll)</span></p>
               <p>- Bandung</p>
               <br />
-              <p>(Tidak ada Kunci Jawaban di bawah soal, dilarang dipisah di akhir file)</p>
+              <p><span className="opacity-70">(kunci jawaban dipisah di akhir file — harus di bawah opsi tiap soal)</span></p>
             </div>
           </section>
 

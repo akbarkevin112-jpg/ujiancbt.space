@@ -19,6 +19,34 @@ interface UnifiedImporterProps {
   basePath: string; // e.g. /admin/exams/[id]/questions
 }
 
+const JENIS_META: Record<string, { label: string; cls: string }> = {
+  pilihan_ganda: { label: "Pilihan Ganda", cls: "bg-[var(--color-info-bg)] text-[var(--color-info-fg)]" },
+  ganda_kompleks: { label: "Ganda Kompleks", cls: "bg-[var(--color-accent-bg)] text-[var(--color-accent-fg)]" },
+  essay: { label: "Essay", cls: "bg-[var(--color-warning-bg)] text-[var(--color-warning-fg)]" },
+  benar_salah: { label: "Benar/Salah", cls: "bg-[var(--color-surface)] text-[var(--color-text-muted)]" },
+  isian_singkat: { label: "Isian Singkat", cls: "bg-[var(--color-success-bg)] text-[var(--color-success-fg)]" },
+  menjodohkan: { label: "Menjodohkan", cls: "bg-[var(--color-accent-bg)] text-[var(--color-accent-fg)]" },
+};
+
+function jenisMeta(j?: string) {
+  return JENIS_META[j ?? "pilihan_ganda"] ?? JENIS_META.pilihan_ganda;
+}
+
+function kunciDisplay(row: PreviewRow): string {
+  switch (row.jenis) {
+    case "essay":
+      return "Manual";
+    case "isian_singkat":
+      return "Cek teks";
+    case "menjodohkan":
+      return "Pasangan";
+    case "ganda_kompleks":
+      return (row.kunci_list ?? []).join(", ") || "?";
+    default:
+      return row.kunci || "?";
+  }
+}
+
 export default function UnifiedImporter({ examId, basePath }: UnifiedImporterProps) {
   const router = useRouter();
 
@@ -53,13 +81,18 @@ export default function UnifiedImporter({ examId, basePath }: UnifiedImporterPro
     setIsSubmitting(true);
     setSubmitError(null);
 
-    // Filter preview rows back to ParsedQuestion format for payload
+    // Bawa seluruh field (jenis, gambar, kunci jamak, jawaban, opsi lengkap)
     const payload: ParsedQuestion[] = previewData.map((r) => ({
       nomor: r.nomor,
+      jenis: r.jenis,
       teks_soal: r.teks_soal,
+      gambar: r.gambar,
       options: r.options,
       kunci: r.kunci,
+      kunci_list: r.kunci_list,
+      jawaban: r.jawaban,
       bobot: r.bobot,
+      source: r.source,
     }));
 
     const result = await importQuestionsFinal(examId, payload);
@@ -116,7 +149,9 @@ export default function UnifiedImporter({ examId, basePath }: UnifiedImporterPro
 
         <div className="p-6">
           <div className="mb-5 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] p-4 text-sm text-[var(--color-text-muted)]">
-            Maksimal {MAX_IMPORT_QUESTIONS} soal per import. Data akan masuk database hanya jika semua baris valid.
+            Mendukung semua jenis soal (PG, ganda kompleks, essay, benar/salah, isian, menjodohkan) — jenis terdeteksi otomatis.
+            Gambar didukung untuk <strong>Word (.docx)</strong>. Maksimal {MAX_IMPORT_QUESTIONS} soal per import; data masuk hanya jika semua baris valid.
+            Klik <strong>panduan format</strong> di tiap tab untuk contoh.
           </div>
 
           {activeTab === "csv" && <CsvParser onParsed={handleParsed} onError={handleError} />}
@@ -187,34 +222,56 @@ export default function UnifiedImporter({ examId, basePath }: UnifiedImporterPro
               <tbody className="divide-y divide-[var(--color-border)]">
                 {previewData.map((row) => (
                   <tr key={row._index} className={row._errors.length > 0 ? "bg-[var(--color-danger-bg)]" : ""}>
-                    <td className="px-4 py-3">
+                    <td className="px-4 py-3 align-top">
                       <div className="font-mono">{row.nomor !== null ? row.nomor : "?"}</div>
-                      {row.source && (
-                        <div className="mt-1">
-                          <span className="inline-flex rounded-md bg-[var(--color-surface)] px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[var(--color-text-muted)] border border-[var(--color-border)]">
+                      <div className="mt-1 flex flex-col gap-1">
+                        <span className={`inline-flex w-fit rounded-md px-1.5 py-0.5 text-[10px] font-bold ${jenisMeta(row.jenis).cls}`}>
+                          {jenisMeta(row.jenis).label}
+                        </span>
+                        {row.source && (
+                          <span className="inline-flex w-fit rounded-md border border-[var(--color-border)] bg-[var(--color-surface)] px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[var(--color-text-muted)]">
                             {row.source}
                           </span>
-                        </div>
-                      )}
-                    </td>
-                    <td className="px-4 py-3">
-                      <div className="mb-2 max-w-md whitespace-pre-wrap font-medium">
-                        {row.teks_soal || "—"}
+                        )}
                       </div>
-                      <div className="flex flex-col gap-1 text-xs text-[var(--color-text-muted)]">
+                    </td>
+                    <td className="px-4 py-3 align-top">
+                      <div className="mb-2 max-w-md whitespace-pre-wrap font-medium">
+                        {row.teks_soal || (row.gambar ? "(soal berupa gambar)" : "—")}
+                      </div>
+                      {row.gambar && (
+                        /* eslint-disable-next-line @next/next/no-img-element */
+                        <img src={row.gambar} alt="" className="mb-2 max-h-28 w-fit rounded-md border border-[var(--color-border)] bg-white object-contain" />
+                      )}
+                      <div className="flex flex-col gap-1.5 text-xs text-[var(--color-text-muted)]">
                         {row.options.length > 0 ? (
-                          row.options.map(opt => (
-                            <div key={opt.key} className={opt.key === row.kunci ? "text-[var(--color-text)] font-semibold" : ""}>
-                              {opt.key}. {opt.teks}
+                          row.options.map((opt) => (
+                            <div key={opt.key} className={opt.is_correct ? "text-[var(--color-text)] font-semibold" : ""}>
+                              {row.jenis === "menjodohkan" ? (
+                                <span>{opt.teks} → {opt.pasangan}</span>
+                              ) : row.jenis === "isian_singkat" ? (
+                                <span>✓ {opt.teks}</span>
+                              ) : (
+                                <span>
+                                  {opt.key}. {opt.teks}
+                                  {opt.is_correct ? " ✓" : ""}
+                                </span>
+                              )}
+                              {opt.gambar && (
+                                /* eslint-disable-next-line @next/next/no-img-element */
+                                <img src={opt.gambar} alt="" className="mt-1 max-h-20 w-fit rounded border border-[var(--color-border)] bg-white object-contain" />
+                              )}
                             </div>
                           ))
+                        ) : row.jenis === "essay" ? (
+                          <span className="italic">Essay — dinilai manual</span>
                         ) : (
                           <span className="italic text-[var(--color-danger-fg)]">Tidak ada opsi</span>
                         )}
                       </div>
                     </td>
-                    <td className="px-4 py-3 text-center font-bold text-[var(--color-primary-light)]">
-                      {row.kunci || "?"}
+                    <td className="px-4 py-3 text-center align-top font-bold text-[var(--color-primary-light)]">
+                      {kunciDisplay(row)}
                     </td>
                     <td className="px-4 py-3 text-center text-[var(--color-text-muted)]">
                       {row.bobot !== null ? row.bobot : 0}

@@ -1,0 +1,131 @@
+import { describe, it, expect } from "vitest";
+import { validateParsedQuestions, getImportValidationSummary } from "../validate-import";
+import { parseTextToQuestions } from "../base-text-importer";
+import type { ParsedQuestion } from "../types";
+
+function base(partial: Partial<ParsedQuestion>): ParsedQuestion {
+  return {
+    nomor: 1,
+    teks_soal: "Soal",
+    options: [],
+    kunci: null,
+    bobot: 10,
+    ...partial,
+  };
+}
+
+describe("validateParsedQuestions — per jenis", () => {
+  it("PG valid tanpa error", () => {
+    const [row] = validateParsedQuestions([
+      base({ jenis: "pilihan_ganda", kunci: "A", options: [
+        { key: "A", teks: "x", is_correct: true },
+        { key: "B", teks: "y", is_correct: false },
+      ] }),
+    ]);
+    expect(row._errors).toEqual([]);
+  });
+
+  it("PG tanpa kunci -> error pesan lama", () => {
+    const [row] = validateParsedQuestions([
+      base({ jenis: "pilihan_ganda", kunci: null, options: [
+        { key: "A", teks: "x" }, { key: "B", teks: "y" },
+      ] }),
+    ]);
+    expect(row._errors).toContain("Kunci jawaban tidak ditemukan");
+  });
+
+  it("ganda kompleks valid; kunci ke opsi tak ada -> error", () => {
+    const ok = validateParsedQuestions([
+      base({ jenis: "ganda_kompleks", kunci_list: ["A", "C"], options: [
+        { key: "A", teks: "1", is_correct: true },
+        { key: "B", teks: "2" },
+        { key: "C", teks: "3", is_correct: true },
+      ] }),
+    ])[0];
+    expect(ok._errors).toEqual([]);
+
+    const bad = validateParsedQuestions([
+      base({ jenis: "ganda_kompleks", kunci_list: ["A", "E"], options: [
+        { key: "A", teks: "1" }, { key: "B", teks: "2" },
+      ] }),
+    ])[0];
+    expect(bad._errors).toContain("Kunci 'E' menunjuk ke opsi yang tidak ada");
+  });
+
+  it("benar/salah harus 2 opsi", () => {
+    const bad = validateParsedQuestions([
+      base({ jenis: "benar_salah", kunci: "A", options: [
+        { key: "A", teks: "Benar" }, { key: "B", teks: "Salah" }, { key: "C", teks: "Ragu" },
+      ] }),
+    ])[0];
+    expect(bad._errors).toContain("Benar/Salah harus punya tepat 2 opsi");
+  });
+
+  it("essay cukup teks soal", () => {
+    const [row] = validateParsedQuestions([base({ jenis: "essay", options: [] })]);
+    expect(row._errors).toEqual([]);
+  });
+
+  it("isian singkat butuh jawaban", () => {
+    const ok = validateParsedQuestions([
+      base({ jenis: "isian_singkat", jawaban: ["bandung"], options: [{ key: "A", teks: "bandung", is_correct: true }] }),
+    ])[0];
+    expect(ok._errors).toEqual([]);
+
+    const bad = validateParsedQuestions([base({ jenis: "isian_singkat", jawaban: [], options: [] })])[0];
+    expect(bad._errors.some((e) => e.includes("alternatif jawaban"))).toBe(true);
+  });
+
+  it("menjodohkan butuh >= 2 pasangan lengkap", () => {
+    const bad = validateParsedQuestions([
+      base({ jenis: "menjodohkan", options: [{ key: "A", teks: "Indonesia", pasangan: "Jakarta", is_correct: true }] }),
+    ])[0];
+    expect(bad._errors.some((e) => e.includes("2 pasangan"))).toBe(true);
+  });
+
+  it("opsi & soal boleh hanya gambar (tanpa teks)", () => {
+    const [row] = validateParsedQuestions([
+      base({
+        jenis: "pilihan_ganda",
+        teks_soal: "",
+        gambarRef: 0,
+        kunci: "A",
+        options: [
+          { key: "A", teks: "", gambarRef: 1, is_correct: true },
+          { key: "B", teks: "teks biasa" },
+        ],
+      }),
+    ]);
+    expect(row._errors).toEqual([]);
+  });
+
+  it("integrasi: dokumen campuran lewat parser semuanya valid", () => {
+    const text = `1. Ibukota Indonesia?
+A. Jakarta
+B. Bandung
+Kunci: A
+
+2. Pilih genap.
+A. 2
+B. 3
+C. 4
+Kunci: A, C
+
+3. Jelaskan fotosintesis.
+Tipe: essay
+
+4. Ibukota Jabar ___
+Jawaban: Bandung | Kota Bandung
+
+5. Jodohkan.
+Pasangan:
+Indonesia = Jakarta
+Jepang = Tokyo`;
+    const rows = validateParsedQuestions(parseTextToQuestions(text, "docx"));
+    const summary = getImportValidationSummary(rows);
+    expect(rows.map((r) => r.jenis)).toEqual([
+      "pilihan_ganda", "ganda_kompleks", "essay", "isian_singkat", "menjodohkan",
+    ]);
+    expect(summary.errors).toBe(0);
+  });
+});
