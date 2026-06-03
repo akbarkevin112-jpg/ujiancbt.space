@@ -30,7 +30,7 @@ export default function HomePage() {
         {/* ── Hero ── */}
         <section className="surface-mesh relative overflow-hidden">
           <div className="mx-auto max-w-4xl px-4 py-20 text-center sm:py-28">
-            <img src="/logo.png" alt="" className="mx-auto mb-6 h-20 w-auto object-contain drop-shadow-sm sm:h-24" />
+            <img src="/logo.png" alt="Ujian CBT" className="app-logo mx-auto mb-6 h-20 w-auto object-contain drop-shadow-sm sm:h-24" />
             <span className="inline-flex items-center gap-2 rounded-full border border-[var(--color-border)] bg-[var(--color-surface-light)] px-3 py-1 text-xs font-semibold text-[var(--color-text-muted)] shadow-token-sm">
               <span className="h-1.5 w-1.5 rounded-full bg-[var(--color-success-fg)]" />
               Untuk SMA / SMK / MA & Sekolah Rakyat se-Indonesia
@@ -182,7 +182,7 @@ export default function HomePage() {
       <footer className="border-t border-[var(--color-border)] bg-[var(--color-surface)]">
         <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 px-4 py-8 sm:flex-row">
           <div className="flex items-center gap-2">
-            <img src="/logo.png" alt="" className="h-8 w-auto object-contain" />
+            <img src="/logo-mark.png" alt="Ujian CBT" className="app-logo h-8 w-auto object-contain" />
             <span className="text-sm font-semibold">Portal Ujian CBT</span>
           </div>
           <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-sm text-[var(--color-text-muted)]">

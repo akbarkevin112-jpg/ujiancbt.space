@@ -20,7 +20,7 @@ export default function MarketingNav() {
     <header className="sticky top-0 z-40 border-b border-[var(--color-border)] bg-[var(--color-background)]/80 backdrop-blur-md">
       <nav className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3">
         <Link href="/" className="flex items-center gap-2">
-          <img src="/logo.png" alt="Portal Ujian CBT" className="h-9 w-auto object-contain" />
+          <img src="/logo-mark.png" alt="Ujian CBT" className="app-logo h-9 w-auto object-contain" />
           <span className="font-display text-sm font-bold">Portal Ujian CBT</span>
         </Link>
 

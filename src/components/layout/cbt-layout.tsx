@@ -22,7 +22,7 @@ export default function CbtLayout({
       {/* ── Sticky Header ── */}
       <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-[var(--color-border)] bg-[var(--color-surface)]/95 px-4 backdrop-blur-sm lg:px-6">
         <div className="flex items-center gap-3 min-w-0">
-          <img src="/logo.png" alt="Sekolah Rakyat" className="h-8 sm:h-9 w-auto object-contain drop-shadow-sm transition-all" />
+          <img src="/logo-mark.png" alt="Ujian CBT" className="app-logo h-8 sm:h-9 w-auto object-contain drop-shadow-sm transition-all" />
           <h1 className="truncate text-sm font-bold">{subjectName}</h1>
         </div>
 

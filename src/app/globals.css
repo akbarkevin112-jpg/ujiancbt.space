@@ -125,6 +125,15 @@ body {
   color: var(--color-text);
 }
 
+/* Logo berwarna (navy/gradient) di permukaan: jadikan putih saat tema gelap
+   agar tetap terbaca. Header gradient memakai utilitas brightness-0 invert. */
+.app-logo {
+  transition: filter 0.2s ease;
+}
+[data-theme="dark"] .app-logo {
+  filter: brightness(0) invert(1);
+}
+
 h1, h2, h3, h4, .font-display {
   font-family: var(--font-display), var(--font-geist-sans), system-ui, sans-serif;
 }

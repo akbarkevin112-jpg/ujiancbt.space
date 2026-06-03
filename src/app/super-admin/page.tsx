@@ -22,7 +22,7 @@ export default async function SuperAdminPage() {
     <div className="min-h-screen">
       <header className="sticky top-0 z-30 flex h-16 items-center justify-between border-b border-[var(--color-border)] bg-[var(--color-surface)]/85 px-4 backdrop-blur-sm lg:px-8">
         <div className="flex items-center gap-3">
-          <img src="/logo.png" alt="" className="h-9 w-auto object-contain" />
+          <img src="/logo-mark.png" alt="Ujian CBT" className="app-logo h-9 w-auto object-contain" />
           <div>
             <p className="text-sm font-bold leading-tight">Super Admin</p>
             <p className="text-[10px] uppercase tracking-widest text-[var(--color-text-muted)]">Platform Console</p>

@@ -27,7 +27,7 @@ export default function RegisterSchoolPage() {
               ← Kembali ke beranda
             </Link>
             <div className="mt-8">
-              <img src="/logo.png" alt="" className="h-16 w-auto object-contain" />
+              <img src="/logo.png" alt="Ujian CBT" className="app-logo h-16 w-auto object-contain" />
               <p className="mt-6 text-xs font-semibold uppercase tracking-wider text-[var(--color-accent-fg)]">Daftar Sekolah</p>
               <h1 className="mt-2 text-3xl font-bold tracking-tight sm:text-4xl">Mulai ujian CBT untuk sekolah Anda</h1>
               <p className="mt-4 max-w-xl text-sm leading-6 text-[var(--color-text-muted)]">
