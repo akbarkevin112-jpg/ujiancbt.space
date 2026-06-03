@@ -99,6 +99,16 @@ describe("validateParsedQuestions — per jenis", () => {
     expect(row._errors).toEqual([]);
   });
 
+  it("bobot: pakai dari file bila ada, selain itu 0 (tidak auto-bagi)", () => {
+    const rows = validateParsedQuestions([
+      base({ bobot: null, kunci: "A", options: [{ key: "A", teks: "x" }, { key: "B", teks: "y" }] }),
+      base({ nomor: 2, bobot: 25, kunci: "A", options: [{ key: "A", teks: "x" }, { key: "B", teks: "y" }] }),
+    ]);
+    expect(rows[0].bobot).toBe(0);
+    expect(rows[1].bobot).toBe(25);
+    expect(rows[0]._warnings.join(" ")).not.toContain("otomatis");
+  });
+
   it("integrasi: dokumen campuran lewat parser semuanya valid", () => {
     const text = `1. Ibukota Indonesia?
 A. Jakarta

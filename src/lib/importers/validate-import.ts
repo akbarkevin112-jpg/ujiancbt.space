@@ -124,15 +124,6 @@ export function validateParsedQuestions(questions: ParsedQuestion[]): PreviewRow
   const usedNomor = new Set<number>();
   const shouldWarnLimit = questions.length > MAX_IMPORT_QUESTIONS;
 
-  let emptyBobotCount = 0;
-  questions.forEach((q) => {
-    if (q.bobot === null || q.bobot === undefined || q.bobot <= 0) emptyBobotCount++;
-  });
-  const defaultBobot =
-    emptyBobotCount > 0 && questions.length > 0
-      ? Math.round((100 / questions.length) * 100) / 100
-      : 0;
-
   questions.forEach((q, idx) => {
     const errors: string[] = [];
     const warnings: string[] = [];
@@ -154,12 +145,10 @@ export function validateParsedQuestions(questions: ParsedQuestion[]): PreviewRow
     // Validasi spesifik jenis
     validateByJenis(jenis, q, errors);
 
-    // Bobot
-    let finalBobot = q.bobot;
-    if (finalBobot === null || finalBobot === undefined || isNaN(finalBobot) || finalBobot <= 0) {
-      finalBobot = defaultBobot;
-      warnings.push(`Bobot kosong, otomatis diisi ${defaultBobot}`);
-    }
+    // Bobot: pakai dari file bila ada (>0); jika tidak, biarkan 0 — atur nanti
+    // lewat "Set Total 100" atau edit manual. Tidak dibagi otomatis.
+    const b = q.bobot;
+    const finalBobot = typeof b === "number" && !isNaN(b) && b > 0 ? b : 0;
 
     if (shouldWarnLimit) {
       errors.push(`Jumlah soal melebihi batas ${MAX_IMPORT_QUESTIONS} soal per import`);

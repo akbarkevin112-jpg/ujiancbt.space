@@ -208,6 +208,12 @@ export default function UnifiedImporter({ examId, basePath }: UnifiedImporterPro
             </div>
           )}
 
+          {validationSummary.errors === 0 && totalBobot === 0 && (
+            <div className="mb-4 rounded-lg border border-[var(--color-info)]/30 bg-[var(--color-info-bg)] p-4 text-sm text-[var(--color-info-fg)]">
+              Bobot semua soal 0 (tidak tercantum di file). Setelah import, atur lewat tombol <strong>Set Total 100</strong> atau edit bobot manual di Kelola Soal sebelum ujian dibuka.
+            </div>
+          )}
+
           <div className="overflow-x-auto rounded-lg border border-[var(--color-border)]">
             <table className="w-full text-left text-sm text-[var(--color-text)]">
               <thead className="bg-[var(--color-surface)] text-xs uppercase text-[var(--color-text-muted)]">
