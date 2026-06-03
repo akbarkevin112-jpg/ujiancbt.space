@@ -317,9 +317,12 @@ export default function QuestionList({ questions, exam, basePath }: QuestionList
                     </p>
 
                     {question.gambar && (
-                      <div className="mt-3 inline-flex rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-2.5 py-1 text-xs font-semibold text-[var(--color-text-muted)]">
-                        Ada gambar pendukung
-                      </div>
+                      /* eslint-disable-next-line @next/next/no-img-element */
+                      <img
+                        src={question.gambar}
+                        alt="Gambar pendukung soal"
+                        className="mt-3 max-h-44 w-fit rounded-lg border border-[var(--color-border)] bg-white object-contain"
+                      />
                     )}
 
                     {/* Kunci jawaban (preview langsung) */}
