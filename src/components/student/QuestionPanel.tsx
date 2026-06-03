@@ -19,6 +19,31 @@ interface QuestionPanelProps {
   disabled?: boolean;
 }
 
+/**
+ * Pisahkan stimulus (cerita/pengantar) dari kalimat pertanyaan untuk tampilan
+ * yang lebih rapi. Hanya untuk teks polos (soal impor); soal rich-text dari
+ * editor dibiarkan apa adanya. Bila tak ada cerita / soal pendek → tidak dipisah.
+ */
+function splitStimulusQuestion(raw: string): { stimulus: string | null; question: string } {
+  // Konten kaya format (editor manual) -> jangan diutak-atik.
+  if (/<(p|strong|em|b|i|u|ul|ol|li|h[1-6]|span|a|div|img)\b/i.test(raw)) {
+    return { stimulus: null, question: raw };
+  }
+  const text = raw.replace(/<br\s*\/?>/gi, " ").replace(/\s+/g, " ").trim();
+  if (text.length < 120) return { stimulus: null, question: text };
+  if (!/[?…]\s*$|\.{3}\s*$/.test(text)) return { stimulus: null, question: text };
+
+  const boundaries = [...text.matchAll(/[.!?…]["'”’)\]]?\s+/g)];
+  if (boundaries.length === 0) return { stimulus: null, question: text };
+
+  const last = boundaries[boundaries.length - 1];
+  const splitAt = (last.index ?? 0) + last[0].length;
+  const stimulus = text.slice(0, splitAt).trim();
+  const question = text.slice(splitAt).trim();
+  if (!stimulus || !question || question.length > 320) return { stimulus: null, question: text };
+  return { stimulus, question };
+}
+
 export default function QuestionPanel({
   question,
   questionIndex,
@@ -36,6 +61,7 @@ export default function QuestionPanel({
   const isLastQuestion = questionIndex === totalQuestions - 1;
   const qType = question.jenis_soal || "pilihan_ganda";
   const textAnswer = typeof currentAnswer === "string" ? currentAnswer : "";
+  const split = splitStimulusQuestion(question.teks_soal);
 
   // Ukuran teks soal & opsi yang bisa diatur peserta (A- / A+).
   const [fontScale, setFontScale] = useState(1);
@@ -122,16 +148,43 @@ export default function QuestionPanel({
       <div style={{ fontSize: `${fontScale}em` }}>
       {/* Question Text */}
       <div className="mb-6 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface-light)] p-6 shadow-sm">
-        <div
-          className="whitespace-pre-wrap text-[1.0625em] font-normal leading-relaxed text-[var(--color-text)] [&_*]:!text-[color:inherit]"
-          dangerouslySetInnerHTML={{ __html: question.teks_soal.replace(/(?<!<br\/>)<br\/>(?!<br\/>)/g, ' ') }}
-        />
-        {question.gambar && (
-          <img
-            src={question.gambar}
-            alt="Gambar soal"
-            className="mt-4 max-h-64 rounded-lg object-contain shadow-sm border border-[var(--color-border)]"
-          />
+        {split.stimulus ? (
+          <>
+            {/* Stimulus / cerita */}
+            <div className="whitespace-pre-wrap text-[1.0625em] leading-relaxed text-[var(--color-text)]">
+              {split.stimulus}
+            </div>
+            {question.gambar && (
+              <img
+                src={question.gambar}
+                alt="Gambar soal"
+                className="mt-4 max-h-64 rounded-lg object-contain shadow-sm border border-[var(--color-border)]"
+              />
+            )}
+            {/* Pertanyaan */}
+            <div className="mt-5 border-t border-[var(--color-border)] pt-4">
+              <p className="text-[0.7em] font-bold uppercase tracking-wider text-[var(--color-primary-light)]">
+                Pertanyaan
+              </p>
+              <div className="mt-1.5 whitespace-pre-wrap text-[1.0625em] font-semibold leading-relaxed text-[var(--color-text)]">
+                {split.question}
+              </div>
+            </div>
+          </>
+        ) : (
+          <>
+            <div
+              className="whitespace-pre-wrap text-[1.0625em] font-normal leading-relaxed text-[var(--color-text)] [&_*]:!text-[color:inherit]"
+              dangerouslySetInnerHTML={{ __html: question.teks_soal.replace(/(?<!<br\/>)<br\/>(?!<br\/>)/g, ' ') }}
+            />
+            {question.gambar && (
+              <img
+                src={question.gambar}
+                alt="Gambar soal"
+                className="mt-4 max-h-64 rounded-lg object-contain shadow-sm border border-[var(--color-border)]"
+              />
+            )}
+          </>
         )}
       </div>
 
