@@ -350,3 +350,35 @@ export async function autoDistributeScores(examId: string): Promise<ActionRespon
   revalidatePath(`/${session.profile.role}/exams/${examId}/questions`);
   return { success: true };
 }
+
+/**
+ * Ubah bobot satu soal langsung dari daftar (tanpa buka form edit).
+ * RLS membatasi ke pemilik/admin institusi. Bobot boleh desimal (0 < b <= 100).
+ */
+export async function updateQuestionBobot(
+  questionId: string,
+  bobot: number,
+  examId: string
+): Promise<ActionResponse> {
+  const session = await getActiveUser();
+  if (!session) return { error: "Akses ditolak" };
+
+  if (!Number.isFinite(bobot) || bobot <= 0 || bobot > 100) {
+    return { error: "Bobot harus antara 0 dan 100" };
+  }
+  const rounded = Math.round(bobot * 100) / 100;
+
+  const supabase = await createClient();
+  const { error } = await supabase
+    .from("questions")
+    .update({ bobot: rounded })
+    .eq("id", questionId);
+
+  if (error) {
+    console.error("Gagal memperbarui bobot soal:", error);
+    return { error: "Gagal memperbarui bobot" };
+  }
+
+  revalidatePath(`/${session.profile.role}/exams/${examId}/questions`);
+  return { success: true };
+}

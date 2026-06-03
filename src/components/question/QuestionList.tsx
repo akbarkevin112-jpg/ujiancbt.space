@@ -1,8 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
-import { autoDistributeScores, deleteQuestion, duplicateQuestion } from "@/app/actions/question";
+import { useMemo, useState, useTransition } from "react";
+import { autoDistributeScores, deleteQuestion, duplicateQuestion, updateQuestionBobot } from "@/app/actions/question";
 import Badge from "@/components/ui/badge";
 import Button from "@/components/ui/button";
 import EmptyState from "@/components/ui/empty-state";
@@ -55,6 +55,72 @@ function getScoreTone(totalBobot: number) {
   if (Math.abs(rounded - 100) < 0.01) return TONE_SUCCESS;
   if (rounded < 100) return TONE_WARNING;
   return TONE_DANGER;
+}
+
+/** Editor bobot inline di kartu soal — ubah cepat tanpa buka form Edit. */
+function BobotEditor({
+  questionId,
+  examId,
+  initial,
+}: {
+  questionId: string;
+  examId: string;
+  initial: number;
+}) {
+  const toast = useToast();
+  const [value, setValue] = useState(formatPoin(initial));
+  const [pending, startTransition] = useTransition();
+  const [ok, setOk] = useState(false);
+  // Catatan: komponen di-remount lewat `key` (mengandung bobot) saat data server
+  // berubah, jadi nilai awal selalu segar tanpa perlu useEffect.
+
+  const commit = () => {
+    const n = Number(value);
+    if (!Number.isFinite(n) || n <= 0 || n > 100) {
+      toast.error("Bobot harus antara 0 dan 100.");
+      setValue(formatPoin(initial));
+      return;
+    }
+    const rounded = Math.round(n * 100) / 100;
+    if (rounded === initial) {
+      setValue(formatPoin(initial));
+      return;
+    }
+    startTransition(async () => {
+      const res = await updateQuestionBobot(questionId, rounded, examId);
+      if (res?.error) {
+        toast.error(res.error);
+        setValue(formatPoin(initial));
+        return;
+      }
+      setOk(true);
+      setTimeout(() => setOk(false), 1200);
+    });
+  };
+
+  return (
+    <span
+      className="inline-flex items-center gap-1 rounded-full border border-[var(--color-border)] bg-[var(--color-surface)] py-1 pl-1.5 pr-2.5 text-xs font-semibold text-[var(--color-text-muted)]"
+      title="Ubah bobot soal langsung di sini"
+    >
+      <input
+        type="number"
+        min="0.01"
+        step="0.01"
+        value={value}
+        onChange={(e) => setValue(e.target.value)}
+        onBlur={commit}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") (e.target as HTMLInputElement).blur();
+        }}
+        disabled={pending}
+        aria-label="Bobot soal"
+        className="w-12 rounded bg-transparent text-center text-sm font-bold text-[var(--color-text)] outline-none focus:bg-[var(--color-surface-light)] disabled:opacity-50 [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+      />
+      poin
+      {ok && <span className="text-[var(--color-success-fg)]">✓</span>}
+    </span>
+  );
 }
 
 function getKeyStatus(question: FullExamQuestion) {
@@ -298,9 +364,7 @@ export default function QuestionList({ questions, exam, basePath }: QuestionList
                         {originalIndex + 1}
                       </span>
                       <Badge variant={meta.tone}>{meta.short}</Badge>
-                      <span className="rounded-full border border-[var(--color-border)] bg-[var(--color-surface)] px-2.5 py-1 text-xs font-semibold text-[var(--color-text-muted)]">
-                        {formatPoin(question.bobot)} poin
-                      </span>
+                      <BobotEditor key={`bobot-${question.id}-${question.bobot}`} questionId={question.id} examId={exam.id} initial={question.bobot} />
                       <span className={`rounded-full border px-2.5 py-1 text-xs font-semibold ${keyStatus.tone}`}>
                         {keyStatus.label}
                       </span>
