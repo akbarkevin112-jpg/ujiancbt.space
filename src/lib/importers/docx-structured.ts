@@ -24,6 +24,8 @@ interface Block {
   bold: boolean;
   depth: number;
   imgRef: number | null;
+  /** Untuk <li>: true bila berasal dari <ol> (opsi), false bila <ul> (stimulus). */
+  ordered: boolean;
 }
 
 const ENTITIES: Record<string, string> = {
@@ -39,6 +41,7 @@ function decode(s: string): string {
 function tokenizeBlocks(html: string): Block[] {
   const blocks: Block[] = [];
   const liStack: Ctx[] = [];
+  const listStack: string[] = []; // jenis daftar terkini: "ol" | "ul"
   let para: Ctx | null = null;
   let boldDepth = 0;
 
@@ -48,7 +51,8 @@ function tokenizeBlocks(html: string): Block[] {
   const emit = (kind: "li" | "p", c: Ctx, depth: number) => {
     const text = decode(c.parts.join("")).replace(/\s+/g, " ").trim();
     if (!text && c.imgRef === null) return;
-    blocks.push({ kind, text, bold: c.allLen > 0 && c.boldLen / c.allLen >= 0.6, depth, imgRef: c.imgRef });
+    const ordered = listStack.length ? listStack[listStack.length - 1] === "ol" : true;
+    blocks.push({ kind, text, bold: c.allLen > 0 && c.boldLen / c.allLen >= 0.6, depth, imgRef: c.imgRef, ordered });
   };
 
   const addText = (t: string) => {
@@ -95,15 +99,20 @@ function tokenizeBlocks(html: string): Block[] {
       continue;
     }
     if (name === "ol" || name === "ul") {
-      // Daftar bersarang: emit dulu teks induk (stem) sebelum anak-anaknya.
-      if (!isClose && liStack.length > 0) {
-        const parent = liStack[liStack.length - 1];
-        emit("li", parent, liStack.length - 1);
-        parent.emitted = true;
-        parent.parts = [];
-        parent.allLen = 0;
-        parent.boldLen = 0;
-        parent.imgRef = null;
+      if (!isClose) {
+        // Daftar bersarang: emit dulu teks induk (stem) sebelum anak-anaknya.
+        if (liStack.length > 0) {
+          const parent = liStack[liStack.length - 1];
+          emit("li", parent, liStack.length - 1);
+          parent.emitted = true;
+          parent.parts = [];
+          parent.allLen = 0;
+          parent.boldLen = 0;
+          parent.imgRef = null;
+        }
+        listStack.push(name);
+      } else {
+        listStack.pop();
       }
       continue;
     }
@@ -131,10 +140,52 @@ const INLINE_KEY = /^(?:kunci|jawaban|answer)\s*[:.\-]?\s*([A-Ja-j])(?![a-z])/i;
 const TIPE_LINE = /^tipe\s*[:.]?\s*(.+)$/i;
 const ANSWER_PAIR = /(\d{1,3})\s*[.):]\s*([A-Ea-e])(?![a-z])/g;
 
+const LEADIN_WORDS = /\b(perhatikan|cermati|bacalah|amatilah|amati|simak|jodohkan|pasangkan|lengkapi|isilah|berikut ini)\b/i;
+
+/** Baris instruksi pengantar (mis. "Perhatikan gambar berikut!" / "Perhatikan karya berikut:") -> milik soal berikutnya. */
+function isLeadIn(text: string): boolean {
+  const t = text.trim();
+  if (t.length > 180) return false;
+  if (/!$/.test(t)) return true; // pengantar selalu diakhiri "!"
+  if (/:$/.test(t) && LEADIN_WORDS.test(t)) return true; // "Perhatikan ... berikut:"
+  return false;
+}
+
 function isStem(text: string): boolean {
   const t = text.trim();
   if (t.length < 8) return false;
-  return /[?:]$/.test(t) || /\.{2,}$/.test(t) || /…$/.test(t);
+  if (isLeadIn(t)) return false; // pengantar bukan stem
+  // diakhiri "?" / ":" atau elipsis: ".." "..." "…" "…." "……"
+  return /[?:]$/.test(t) || /(\.{2,}|…+\.*)$/.test(t);
+}
+
+/** Opsi berhuruf eksplisit ("A. teks" / "B) teks"); satu blok bisa berisi banyak opsi (dipisah <br/>). */
+const OPT_START = /^[A-J][.)]\s+\S/;
+function splitLetterOptions(text: string): string[] | null {
+  if (!OPT_START.test(text)) return null;
+  const re = /(?:^|\s)([A-J])[.)]\s+/g;
+  const marks: { at: number; from: number }[] = [];
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(text))) marks.push({ at: m.index, from: m.index + m[0].length });
+  if (!marks.length) return null;
+  const out: string[] = [];
+  for (let i = 0; i < marks.length; i++) {
+    const end = i + 1 < marks.length ? marks[i + 1].at : text.length;
+    const t = text.slice(marks[i].from, end).trim();
+    if (t) out.push(t);
+  }
+  return out.length ? out : null;
+}
+
+/** Baris kop/judul dokumen (bukan bagian soal). */
+const HEADER_NOISE = /^(petunjuk|bagian\s|soal\s+(pilihan|essay|uraian|isian)|[a-z]\.\s+soal\b|selamat\s+mengerjakan|mata\s+pelajaran|tahun\s+(ajaran|pelajaran)|nama\b|kelas\b|hari\s*\/?\s*tanggal|waktu\b|asesmen|penilaian\s+(sumatif|akhir|tengah)|ulangan|ujian\s+(akhir|tengah|sekolah|nasional)|sumatif|carilah\s+solusi)/i;
+function isHeaderNoise(text: string): boolean {
+  return HEADER_NOISE.test(text.trim());
+}
+
+/** Normalisasi teks untuk membandingkan opsi vs jawaban (deteksi duplikat). */
+function normText(s: string): string {
+  return s.toLowerCase().replace(/[^a-z0-9]+/g, "").slice(0, 48);
 }
 
 /** Baris yang kemungkinan besar potongan tabel/angka (bukan kalimat preamble). */
@@ -166,6 +217,7 @@ export function parseDocxStructured(html: string): ParsedQuestion[] {
   let counter = 0;
   let inAnswerKey = false;
   let preamble: string[] = []; // teks paragraf antar-soal -> diawalan ke stem berikutnya
+  let pendingImg: number | null = null; // gambar antar-soal -> milik stem berikutnya
 
   const push = () => {
     if (cur && cur.stem) raws.push(cur);
@@ -185,14 +237,19 @@ export function parseDocxStructured(html: string): ParsedQuestion[] {
       continue;
     }
 
-    // Gambar tanpa teks -> milik soal/opsi berjalan.
+    // Gambar tanpa teks.
     if (!b.text) {
-      if (b.imgRef !== null && cur) {
-        if (cur.options.length > 0) {
-          const last = cur.options[cur.options.length - 1];
-          if (last.imgRef === null) last.imgRef = b.imgRef;
-        } else if (cur.gambarRef === null) {
-          cur.gambarRef = b.imgRef;
+      if (b.imgRef !== null) {
+        if (preamble.length > 0) {
+          // sedang menunggu stem berikutnya -> gambar milik soal berikutnya
+          if (pendingImg === null) pendingImg = b.imgRef;
+        } else if (cur) {
+          if (cur.options.length > 0) {
+            const last = cur.options[cur.options.length - 1];
+            if (last.imgRef === null) last.imgRef = b.imgRef;
+          } else if (cur.gambarRef === null) {
+            cur.gambarRef = b.imgRef;
+          }
         }
       }
       continue;
@@ -214,28 +271,50 @@ export function parseDocxStructured(html: string): ParsedQuestion[] {
     if (isStem(b.text)) {
       push();
       const stem = preamble.length ? `${preamble.join(" ")} ${b.text}`.trim() : b.text;
+      const gRef = pendingImg !== null ? pendingImg : b.imgRef;
       preamble = [];
-      cur = { nomor: ++counter, stem, gambarRef: b.imgRef, tipeRaw: null, inlineKey: null, options: [] };
+      pendingImg = null;
+      cur = { nomor: ++counter, stem, gambarRef: gRef, tipeRaw: null, inlineKey: null, options: [] };
       continue;
     }
 
-    if (!cur) continue; // sebelum soal pertama (judul/petunjuk) -> abaikan
+    // Opsi berhuruf eksplisit ("A. ..."), baik di <p> maupun <li>.
+    const letterOpts = cur ? splitLetterOptions(b.text) : null;
+    if (letterOpts && cur) {
+      for (const t of letterOpts) {
+        const n = normText(t);
+        const dup = n.length > 3 ? cur.options.findIndex((o) => normText(o.teks) === n) : -1;
+        if (dup >= 0 && cur.options.length >= 2) {
+          // teks identik dgn opsi yang ada -> ini kolom "Jawaban" (kunci), bukan opsi baru
+          cur.inlineKey = letterAt(dup);
+        } else {
+          cur.options.push({ teks: t, bold: b.bold, imgRef: null });
+        }
+      }
+      continue;
+    }
 
-    if (b.kind === "li") {
-      // Opsi jawaban (item daftar). Tapi bila sudah ada >=5 opsi dan datang
-      // item panjang, kemungkinan itu preamble soal berikutnya yang ikut
-      // ternomori (mis. kalimat "Perhatikan data tabel ...").
+    // Pengantar "...!" -> simpan utk soal berikutnya (jangan jadi opsi soal sebelumnya).
+    if (isLeadIn(b.text)) {
+      if (!isHeaderNoise(b.text)) preamble.push(b.text);
+      continue;
+    }
+
+    if (b.kind === "li" && b.ordered) {
+      if (!cur) continue; // bullet sebelum soal pertama -> abaikan
+      // >=5 opsi + item panjang: kemungkinan preamble soal berikutnya yang ikut ternomori.
       if (cur.options.length >= 5 && b.text.length > 40) {
         if (!isTableJunk(b.text)) preamble.push(b.text);
       } else {
         cur.options.push({ teks: b.text, bold: b.bold, imgRef: b.imgRef });
       }
-    } else if (cur.options.length === 0) {
+    } else if (cur && cur.options.length === 0) {
       // Paragraf sebelum opsi -> lanjutan teks soal.
       cur.stem = `${cur.stem} ${b.text}`.trim();
       if (cur.gambarRef === null && b.imgRef !== null) cur.gambarRef = b.imgRef;
-    } else if (!isTableJunk(b.text)) {
-      // Paragraf setelah opsi -> preamble untuk soal berikutnya.
+    } else if (!isTableJunk(b.text) && !isHeaderNoise(b.text) && !(!cur && b.bold && b.text.length < 70)) {
+      // Paragraf prosa (cur null sebelum soal pertama, atau setelah opsi) -> preamble.
+      // Lewati kop/judul dokumen & judul tebal sebelum soal pertama.
       preamble.push(b.text);
     }
   }

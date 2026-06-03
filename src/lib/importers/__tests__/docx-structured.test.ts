@@ -67,6 +67,64 @@ describe("parseDocxStructured — Word auto-numbering", () => {
     expect(q2.kunci).toBe("A");
   });
 
+  it("stem elipsis '….' / '……' terdeteksi", () => {
+    const html = "<ol><li>Kandungan gas terbanyak di atmosfer adalah….</li><li>Oksigen</li><li>Nitrogen</li></ol>";
+    const [q] = parseDocxStructured(html);
+    expect(q.jenis).toBe("pilihan_ganda");
+    expect(q.options).toHaveLength(2);
+  });
+
+  it("lead-in '!' tidak jadi opsi soal sebelumnya, melebur ke soal berikut", () => {
+    const html =
+      "<ol><li>Soal pertama yang biasa adalah …</li><li>opa</li><li>opb</li>" +
+      "<li>Perhatikan gambar berikut!</li></ol>" +
+      "<p>Soal kedua dari gambar adalah …</p><ol><li>opc</li><li>opd</li></ol>";
+    const qs = parseDocxStructured(html);
+    expect(qs).toHaveLength(2);
+    expect(qs[0].options).toHaveLength(2);
+    expect(qs[1].teks_soal).toContain("Perhatikan gambar berikut!");
+  });
+
+  it("opsi <p> berhuruf 'A.' (stem & opsi di paragraf, nomor dari list)", () => {
+    const html =
+      "<ol><li>Perhatikan contoh berikut!</li></ol>" +
+      "<p>Berdasarkan hal tersebut, jawaban yang tepat adalah ....</p>" +
+      "<p>A. alfa</p><p>B. beta</p><p>C. gama</p>";
+    const [q] = parseDocxStructured(html);
+    expect(q.options.map((o) => o.teks)).toEqual(["alfa", "beta", "gama"]);
+    expect(q.teks_soal).toContain("Perhatikan contoh berikut!");
+  });
+
+  it("<ul> = stimulus (masuk stem), <ol> = opsi", () => {
+    const html =
+      "<p>Perhatikan daftar karya berikut:</p>" +
+      "<ul><li>Patung abstrak di galeri</li><li>Meja ukir ruang tamu</li></ul>" +
+      "<p>Manakah yang termasuk seni murni ....</p>" +
+      "<ol><li>Pilihan nomor satu</li><li>Pilihan nomor dua</li></ol>";
+    const [q] = parseDocxStructured(html);
+    expect(q.teks_soal).toContain("Patung abstrak");
+    expect(q.options.map((o) => o.teks)).toEqual(["Pilihan nomor satu", "Pilihan nomor dua"]);
+  });
+
+  it("tabel: opsi <br/> + kolom Jawaban jadi kunci (bukan opsi duplikat)", () => {
+    const html =
+      "<table><tr><td><p>Karya ini tergolong ....</p>" +
+      "<p>A. seni murni asli<br/>B. seni terapan pakai<br/>C. seni kontemporer baru</p></td>" +
+      "<td><p>B. seni terapan pakai</p></td><td><p>C4</p></td></tr></table>";
+    const [q] = parseDocxStructured(html);
+    expect(q.options.map((o) => o.teks)).toEqual(["seni murni asli", "seni terapan pakai", "seni kontemporer baru"]);
+    expect(q.kunci).toBe("B");
+  });
+
+  it("kop/judul dokumen tidak masuk ke stem soal pertama", () => {
+    const html =
+      "<p><strong>MATA PELAJARAN GEOGRAFI</strong></p>" +
+      "<p><strong>SRMA 14 KAB BANDUNG BARAT</strong></p>" +
+      "<ol><li>Kandungan gas terbanyak di atmosfer adalah….</li><li>Oksigen</li><li>Nitrogen</li></ol>";
+    const [q] = parseDocxStructured(html);
+    expect(q.teks_soal.startsWith("Kandungan gas")).toBe(true);
+  });
+
   it("baris paragraf/tabel setelah opsi tidak jadi opsi", () => {
     const html =
       "<ol><li>Soal pertama tentang pasar?</li><li>a1</li><li>a2</li><li>a3</li><li>a4</li><li>a5</li>" +
