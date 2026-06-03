@@ -4,13 +4,19 @@ import Link from "next/link";
 import LoginForm from "./login-form";
 import FloatingThemeToggle from "@/components/ui/floating-theme-toggle";
 import GoogleAuthButton from "@/components/auth/GoogleAuthButton";
+import { Alert } from "@/components/ui/error-state";
 
 export const metadata: Metadata = {
   title: "Login — Ujian CBT",
   description: "Halaman login untuk admin dan guru Ujian CBT.",
 };
 
-export default function LoginPage() {
+export default async function LoginPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ reset?: string }>;
+}) {
+  const { reset } = await searchParams;
   return (
     <main className="surface-mesh flex flex-1 flex-col items-center justify-center px-4 py-12">
       <FloatingThemeToggle />
@@ -29,7 +35,20 @@ export default function LoginPage() {
 
           {/* Form body */}
           <div className="space-y-6 p-8">
+            {reset === "success" && (
+              <Alert variant="success">Password berhasil diubah. Silakan masuk dengan password baru Anda.</Alert>
+            )}
+
             <LoginForm />
+
+            <div className="text-right">
+              <Link
+                href="/forgot-password"
+                className="text-sm font-semibold text-[var(--color-accent-fg)] transition-colors hover:underline"
+              >
+                Lupa password?
+              </Link>
+            </div>
 
             <div className="flex items-center gap-3">
               <span className="h-px flex-1 bg-[var(--color-border)]" />

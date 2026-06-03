@@ -83,6 +83,75 @@ export async function logoutAction(): Promise<void> {
   redirect("/login");
 }
 
+async function getOrigin(): Promise<string> {
+  const h = await headers();
+  const proto = h.get("x-forwarded-proto") ?? "https";
+  const host = h.get("x-forwarded-host") ?? h.get("host") ?? "localhost:3000";
+  return `${proto}://${host}`;
+}
+
+/**
+ * Server Action: Minta tautan reset password (lupa password).
+ * Selalu membalas sukses agar tidak membocorkan apakah email terdaftar.
+ */
+export async function requestPasswordReset(
+  _prev: AuthActionResult,
+  formData: FormData
+): Promise<AuthActionResult> {
+  const email = String(formData.get("email") ?? "").trim().toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    return { error: "Format email tidak valid." };
+  }
+
+  const requestHeaders = await headers();
+  const ip = getClientIpFromHeaders(requestHeaders);
+  const ipLimit = await consumeRateLimit({ scope: "pwreset_ip", identifier: ip, maxAttempts: 6, windowSeconds: 3600, blockSeconds: 3600 });
+  if (!ipLimit.allowed) {
+    return { error: `Terlalu banyak permintaan reset. Coba lagi sekitar ${ipLimit.retryAfterSeconds ?? 3600} detik lagi.` };
+  }
+  const emailLimit = await consumeRateLimit({ scope: "pwreset_email", identifier: email, maxAttempts: 4, windowSeconds: 3600, blockSeconds: 3600 });
+  if (!emailLimit.allowed) {
+    return { success: "Jika email terdaftar, tautan reset sudah dikirim. Cek inbox & folder spam." };
+  }
+
+  const origin = await getOrigin();
+  const supabase = await createClient();
+  await supabase.auth.resetPasswordForEmail(email, { redirectTo: `${origin}/auth/reset` });
+
+  await recordAuditEvent({ eventType: "password_reset_requested", metadata: { email_domain: getEmailDomain(email) } });
+  return { success: "Jika email terdaftar, tautan reset password sudah dikirim. Cek inbox & folder spam, lalu buka tautannya." };
+}
+
+/**
+ * Server Action: Simpan password baru (dipanggil dari halaman reset setelah
+ * sesi recovery aktif via /auth/reset).
+ */
+export async function updatePassword(
+  _prev: AuthActionResult,
+  formData: FormData
+): Promise<AuthActionResult> {
+  const password = String(formData.get("password") ?? "");
+  const confirm = String(formData.get("confirm_password") ?? "");
+  if (password.length < 8) return { error: "Password minimal 8 karakter." };
+  if (password.length > 72) return { error: "Password maksimal 72 karakter." };
+  if (password !== confirm) return { error: "Konfirmasi password tidak sama." };
+
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) {
+    return { error: "Sesi reset tidak valid atau sudah kedaluwarsa. Minta tautan reset baru." };
+  }
+
+  const { error } = await supabase.auth.updateUser({ password });
+  if (error) {
+    return { error: "Gagal memperbarui password. Minta tautan reset baru lalu coba lagi." };
+  }
+
+  await recordAuditEvent({ eventType: "password_reset_completed", actorUserId: user.id });
+  await supabase.auth.signOut();
+  return { redirectUrl: "/login?reset=success" };
+}
+
 /**
  * Server Action: Registrasi guru public.
  * Role dan status dipaksa di server: teacher + pending.
