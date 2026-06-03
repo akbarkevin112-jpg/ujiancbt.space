@@ -17,6 +17,7 @@ import {
   type TeacherStatusFilter,
 } from "@/app/actions/teachers";
 import { formatDateTime } from "@/lib/utils";
+import DeleteTeacherButton from "@/components/admin/DeleteTeacherButton";
 import type { ProfileStatus } from "@/types";
 
 interface TeacherApprovalTableProps {
@@ -52,23 +53,22 @@ function statusHref(status: TeacherStatusFilter, query: string) {
 }
 
 function TeacherActions({ teacher }: { teacher: TeacherListItem }) {
-  if (teacher.status === "pending") {
-    return (
-      <>
-        <TeacherActionForm teacherId={teacher.id} action="approve" label="Approve" />
-        <TeacherActionForm teacherId={teacher.id} action="reject" label="Reject" variant="danger" />
-      </>
-    );
-  }
-
-  if (teacher.status === "active") {
-    return (
-      <TeacherActionForm teacherId={teacher.id} action="suspend" label="Suspend" variant="secondary" />
-    );
-  }
-
   return (
-    <TeacherActionForm teacherId={teacher.id} action="reactivate" label="Aktifkan" />
+    <>
+      {teacher.status === "pending" && (
+        <>
+          <TeacherActionForm teacherId={teacher.id} action="approve" label="Approve" />
+          <TeacherActionForm teacherId={teacher.id} action="reject" label="Reject" variant="danger" />
+        </>
+      )}
+      {teacher.status === "active" && (
+        <TeacherActionForm teacherId={teacher.id} action="suspend" label="Suspend" variant="secondary" />
+      )}
+      {(teacher.status === "rejected" || teacher.status === "suspended") && (
+        <TeacherActionForm teacherId={teacher.id} action="reactivate" label="Aktifkan" />
+      )}
+      <DeleteTeacherButton teacherId={teacher.id} teacherName={teacher.full_name} />
+    </>
   );
 }
 

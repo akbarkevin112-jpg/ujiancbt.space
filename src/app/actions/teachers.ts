@@ -255,3 +255,59 @@ export async function updateTeacherStatus(formData: FormData) {
   revalidatePath("/admin/teachers");
   revalidatePath("/admin");
 }
+
+/** Hapus akun guru secara permanen (profil + akun auth). Hanya admin di institusi yang sama. */
+export async function deleteTeacher(formData: FormData): Promise<{ error?: string }> {
+  const session = await requireActiveAdmin();
+  if (!session) return { error: "Akses ditolak." };
+
+  const teacherId = formData.get("teacher_id");
+  if (typeof teacherId !== "string" || !teacherId) return { error: "Data guru tidak valid." };
+  if (teacherId === session.user.id) return { error: "Tidak bisa menghapus akun sendiri." };
+
+  // RLS pada session client memastikan admin hanya bisa melihat guru di institusinya.
+  const supabase = await createClient();
+  const { data: target, error: targetError } = await supabase
+    .from("profiles")
+    .select("id, role, status, full_name")
+    .eq("id", teacherId)
+    .single();
+
+  if (targetError || !target || target.role !== "teacher") {
+    return { error: "Guru tidak ditemukan atau bukan akun guru." };
+  }
+
+  const svc = createServiceClient();
+
+  // Hapus profil dulu (akan gagal bila masih ada relasi yang membatasi, mis. ujian).
+  const { error: delProfileErr } = await svc
+    .from("profiles")
+    .delete()
+    .eq("id", teacherId)
+    .eq("role", "teacher");
+
+  if (delProfileErr) {
+    console.error("Gagal hapus profil guru:", delProfileErr);
+    if (delProfileErr.code === "23503") {
+      return { error: "Guru ini masih memiliki data terkait (mis. ujian). Hapus/alihkan data tersebut dulu." };
+    }
+    return { error: "Gagal menghapus akun guru. Coba lagi." };
+  }
+
+  // Hapus akun auth-nya.
+  const { error: delAuthErr } = await svc.auth.admin.deleteUser(teacherId);
+  if (delAuthErr) {
+    console.error("Gagal hapus akun auth guru:", delAuthErr);
+    // Profil sudah terhapus; akun auth menyusul. Tidak menggagalkan operasi.
+  }
+
+  await recordAuditEvent({
+    eventType: "teacher_deleted",
+    actorUserId: session.user.id,
+    metadata: { teacher_id: teacherId, previous_status: target.status, full_name: target.full_name },
+  });
+
+  revalidatePath("/admin/teachers");
+  revalidatePath("/admin");
+  return {};
+}
