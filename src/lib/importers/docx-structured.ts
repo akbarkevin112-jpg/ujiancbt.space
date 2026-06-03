@@ -135,28 +135,49 @@ function tokenizeBlocks(html: string): Block[] {
   return blocks;
 }
 
-const KUNCI_HEADER = /kunci\s*jawaban/i;
+const KUNCI_HEADER = /^kunci\s*jawaban\s*:?\s*$/i; // heading penuh "KUNCI JAWABAN"
+const ANSWER_ONLY = /^(jawaban|kunci)\s*:?\s*$/i; // standalone "Jawaban"/"Kunci" -> kunci bila sudah banyak soal
 const INLINE_KEY = /^(?:kunci|jawaban|answer)\s*[:.\-]?\s*([A-Ja-j])(?![a-z])/i;
 const TIPE_LINE = /^tipe\s*[:.]?\s*(.+)$/i;
 const ANSWER_PAIR = /(\d{1,3})\s*[.):]\s*([A-Ea-e])(?![a-z])/g;
 
 const LEADIN_WORDS = /\b(perhatikan|cermati|bacalah|amatilah|amati|simak|jodohkan|pasangkan|lengkapi|isilah|berikut ini)\b/i;
+function wordCount(t: string): number {
+  return t.trim().split(/\s+/).filter(Boolean).length;
+}
 
-/** Baris instruksi pengantar (mis. "Perhatikan gambar berikut!" / "Perhatikan karya berikut:") -> milik soal berikutnya. */
+/** Baris pengantar/label stimulus (mis. "Perhatikan gambar berikut!" / "Ciri-ciri awan:") -> milik soal berikutnya. */
 function isLeadIn(text: string): boolean {
   const t = text.trim();
   if (t.length > 180) return false;
+  if (/\?$/.test(t)) return false; // pertanyaan = stem
   if (/!$/.test(t)) return true; // pengantar selalu diakhiri "!"
-  if (/:$/.test(t) && LEADIN_WORDS.test(t)) return true; // "Perhatikan ... berikut:"
+  // label/intro pendek diakhiri ":" (mis. "Ciri-ciri awan:", "Perhatikan karya berikut:")
+  if (/:$/.test(t) && (LEADIN_WORDS.test(t) || wordCount(t) <= 4)) return true;
+  // kalimat instruksi yang DIAWALI kata pengantar (mis. "Perhatikan gambar di bawah."),
+  // selama pendek dan tidak diakhiri elipsis (yang menandakan stem).
+  if (
+    wordCount(t) <= 12 &&
+    /^(perhatikan|cermati|bacalah|amatilah|amati|simak|pelajari)\b/i.test(t) &&
+    !/(\.{2,}|…)\s*$/.test(t)
+  ) {
+    return true;
+  }
   return false;
 }
+
+/** Kata penutup khas kalimat soal (stem) walau tanpa tanda elipsis. */
+const STEM_TAIL = /\b(adalah|ialah|yaitu|yakni|disebut|dimaksud|kecuali)\s*[.…:)]*\s*$/i;
 
 function isStem(text: string): boolean {
   const t = text.trim();
   if (t.length < 8) return false;
   if (isLeadIn(t)) return false; // pengantar bukan stem
-  // diakhiri "?" / ":" atau elipsis: ".." "..." "…" "…." "……"
-  return /[?:]$/.test(t) || /(\.{2,}|…+\.*)$/.test(t);
+  if (/[?]$/.test(t)) return true;
+  if (/(\.{2,}|…+\.*)$/.test(t)) return true; // ".." "..." "…" "…." "……"
+  if (/:$/.test(t)) return true; // ":" bukan lead-in -> stem (mis. opsi langsung di bawah)
+  if (t.length >= 24 && STEM_TAIL.test(t)) return true; // "... tersebut adalah" tanpa elipsis
+  return false;
 }
 
 /** Opsi berhuruf eksplisit ("A. teks" / "B) teks"); satu blok bisa berisi banyak opsi (dipisah <br/>). */
@@ -190,9 +211,8 @@ function normText(s: string): string {
 
 /** Baris yang kemungkinan besar potongan tabel/angka (bukan kalimat preamble). */
 function isTableJunk(text: string): boolean {
-  const t = text.trim();
-  if (/^[\d.,\sRp%–\-=+()]+$/i.test(t)) return true;
-  return t.split(/\s+/).length <= 3;
+  // hanya baris murni angka/simbol (mis. sel tabel "10.000") yang dibuang.
+  return /^[\d.,\sRp%–\-=+()]+$/i.test(text.trim());
 }
 
 interface RawOpt {
@@ -218,6 +238,7 @@ export function parseDocxStructured(html: string): ParsedQuestion[] {
   let inAnswerKey = false;
   let preamble: string[] = []; // teks paragraf antar-soal -> diawalan ke stem berikutnya
   let pendingImg: number | null = null; // gambar antar-soal -> milik stem berikutnya
+  let awaitingStem = false; // setelah pengantar/intro: blok berikut = stimulus stem, bukan opsi
 
   const push = () => {
     if (cur && cur.stem) raws.push(cur);
@@ -225,7 +246,11 @@ export function parseDocxStructured(html: string): ParsedQuestion[] {
   };
 
   for (const b of blocks) {
-    if (KUNCI_HEADER.test(b.text) && b.text.length < 40) {
+    if (
+      (KUNCI_HEADER.test(b.text) && b.text.length < 40) ||
+      (ANSWER_ONLY.test(b.text) && counter >= 10)
+    ) {
+      // Blok kunci/jawaban (di akhir dokumen) -> berhenti membuat soal.
       push();
       inAnswerKey = true;
       continue;
@@ -240,7 +265,7 @@ export function parseDocxStructured(html: string): ParsedQuestion[] {
     // Gambar tanpa teks.
     if (!b.text) {
       if (b.imgRef !== null) {
-        if (preamble.length > 0) {
+        if (preamble.length > 0 || awaitingStem) {
           // sedang menunggu stem berikutnya -> gambar milik soal berikutnya
           if (pendingImg === null) pendingImg = b.imgRef;
         } else if (cur) {
@@ -274,7 +299,21 @@ export function parseDocxStructured(html: string): ParsedQuestion[] {
       const gRef = pendingImg !== null ? pendingImg : b.imgRef;
       preamble = [];
       pendingImg = null;
+      awaitingStem = false;
       cur = { nomor: ++counter, stem, gambarRef: gRef, tipeRaw: null, inlineKey: null, options: [] };
+      continue;
+    }
+
+    // Pengantar/label ("...!" / "Ciri-ciri:") -> mulai menyusun stem soal berikutnya.
+    if (isLeadIn(b.text)) {
+      if (!isHeaderNoise(b.text)) preamble.push(b.text);
+      awaitingStem = true;
+      continue;
+    }
+
+    // Selagi menunggu stem (setelah pengantar): semua blok = stimulus stem, bukan opsi.
+    if (awaitingStem) {
+      if (!isTableJunk(b.text) && !isHeaderNoise(b.text)) preamble.push(b.text);
       continue;
     }
 
@@ -291,12 +330,6 @@ export function parseDocxStructured(html: string): ParsedQuestion[] {
           cur.options.push({ teks: t, bold: b.bold, imgRef: null });
         }
       }
-      continue;
-    }
-
-    // Pengantar "...!" -> simpan utk soal berikutnya (jangan jadi opsi soal sebelumnya).
-    if (isLeadIn(b.text)) {
-      if (!isHeaderNoise(b.text)) preamble.push(b.text);
       continue;
     }
 

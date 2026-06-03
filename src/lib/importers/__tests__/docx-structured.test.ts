@@ -125,6 +125,50 @@ describe("parseDocxStructured — Word auto-numbering", () => {
     expect(q.teks_soal.startsWith("Kandungan gas")).toBe(true);
   });
 
+  it("stem berakhir 'adalah' tanpa elipsis tetap soal terpisah", () => {
+    const html =
+      "<ol><li>Soal satu yang lengkap adalah…</li><li>a1</li><li>a2</li>" +
+      "<li>Patahan ini terbentuk akibat dua lempeng tersebut adalah</li><li>b1</li><li>b2</li></ol>";
+    const qs = parseDocxStructured(html);
+    expect(qs).toHaveLength(2);
+    expect(qs[1].teks_soal).toContain("Patahan");
+    expect(qs[1].options).toHaveLength(2);
+  });
+
+  it("label ':' pendek + sub-daftar melebur ke stem (bukan soal terpisah)", () => {
+    const html =
+      "<ol><li>Soal pertama biasa adalah…</li><li>a1</li><li>a2</li>" +
+      "<li>Ciri-ciri awan:</li><li>warna kelabu gelap pekat</li><li>berbentuk lonceng besar</li></ol>" +
+      "<p>Awan sesuai ciri tersebut adalah…</p><ol><li>Cumulus</li><li>Stratus</li></ol>";
+    const qs = parseDocxStructured(html);
+    expect(qs).toHaveLength(2);
+    expect(qs[0].options).toHaveLength(2);
+    expect(qs[1].teks_soal).toContain("Ciri-ciri awan");
+    expect(qs[1].teks_soal).toContain("warna kelabu");
+    expect(qs[1].options.map((o) => o.teks)).toEqual(["Cumulus", "Stratus"]);
+  });
+
+  it("blok 'Jawaban' di akhir (>=10 soal) menghentikan opsi", () => {
+    let html = "";
+    for (let n = 1; n <= 11; n++) {
+      html += `<ol><li>Soal nomor ${n} yang benar adalah…</li><li>opa${n}</li><li>opb${n}</li></ol>`;
+    }
+    html += "<p><strong>Jawaban</strong></p><p><strong>A. opa1</strong></p><p><strong>B. opb2</strong></p>";
+    const qs = parseDocxStructured(html);
+    expect(qs).toHaveLength(11);
+    expect(qs[10].options).toHaveLength(2);
+  });
+
+  it("kalimat 'Perhatikan ...' (akhiran '.') tidak jadi opsi soal sebelumnya", () => {
+    const html =
+      "<ol><li>Soal satu yang benar adalah…</li><li>a1</li><li>a2</li><li>a3</li><li>a4</li><li>a5</li>" +
+      "<li>Perhatikan gambar di bawah.</li></ol>" +
+      "<p>Soal dua dari gambar adalah…</p><ol><li>b1</li><li>b2</li></ol>";
+    const qs = parseDocxStructured(html);
+    expect(qs[0].options).toHaveLength(5);
+    expect(qs[1].teks_soal).toContain("Perhatikan gambar di bawah");
+  });
+
   it("baris paragraf/tabel setelah opsi tidak jadi opsi", () => {
     const html =
       "<ol><li>Soal pertama tentang pasar?</li><li>a1</li><li>a2</li><li>a3</li><li>a4</li><li>a5</li>" +
