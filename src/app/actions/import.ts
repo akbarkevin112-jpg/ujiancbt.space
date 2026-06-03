@@ -3,12 +3,60 @@
 import { createClient } from "@/lib/supabase/server";
 import { getActiveUser } from "@/lib/auth";
 import { revalidatePath } from "next/cache";
-import type { ParsedQuestion } from "@/lib/importers/types";
+import type { ParsedQuestion, ParsedJenis, PreviewRow } from "@/lib/importers/types";
 import {
   getImportValidationSummary,
   validateParsedQuestions,
   MAX_IMPORT_QUESTIONS,
 } from "@/lib/importers/validate-import";
+
+interface OptionInsert {
+  teks_pilihan: string;
+  gambar: string | null;
+  is_correct: boolean;
+}
+
+/** Susun opsi DB untuk satu soal sesuai jenisnya (selaras createQuestion + scoring.ts). */
+function buildOptionsForRow(row: PreviewRow): OptionInsert[] {
+  const jenis: ParsedJenis = row.jenis ?? "pilihan_ganda";
+  const options = row.options ?? [];
+
+  if (jenis === "essay") return [];
+
+  if (jenis === "menjodohkan") {
+    return options
+      .filter((o) => o.teks?.trim() && o.pasangan?.trim())
+      .map((o) => ({
+        teks_pilihan: `${o.teks.trim()}|||${o.pasangan!.trim()}`,
+        gambar: null,
+        is_correct: true,
+      }));
+  }
+
+  if (jenis === "isian_singkat") {
+    const answers = (row.jawaban && row.jawaban.length > 0
+      ? row.jawaban
+      : options.map((o) => o.teks)
+    )
+      .map((a) => a.trim())
+      .filter(Boolean);
+    return answers.map((a) => ({ teks_pilihan: a, gambar: null, is_correct: true }));
+  }
+
+  // pilihan_ganda / benar_salah / ganda_kompleks — kunci dihitung ulang dari sumber tervalidasi.
+  const keySet =
+    jenis === "ganda_kompleks"
+      ? new Set((row.kunci_list ?? []).map((k) => k.toUpperCase()))
+      : new Set(row.kunci ? [row.kunci.toUpperCase()] : []);
+
+  return options
+    .filter((o) => (o.teks && o.teks.trim() !== "") || o.gambar)
+    .map((o) => ({
+      teks_pilihan: o.teks?.trim() || "",
+      gambar: o.gambar ?? null,
+      is_correct: keySet.has(o.key.toUpperCase()),
+    }));
+}
 
 export async function importQuestionsFinal(
   examId: string,
@@ -61,20 +109,14 @@ export async function importQuestionsFinal(
     };
   }
 
-  // 2. Persiapkan Data Insert Questions
-  const cleanQuestions = validatedRows.map((q) => ({
-    nomor: q.nomor as number,
-    teks_soal: q.teks_soal.trim(),
-    options: q.options,
-    kunci: q.kunci as string,
-    bobot: q.bobot || 0,
-  }));
-
-  const questionsToInsert = cleanQuestions.map((q) => ({
+  // 2. Persiapkan Data Insert Questions (set jenis_soal + gambar)
+  const questionsToInsert = validatedRows.map((q) => ({
     exam_id: examId,
-    order_num: q.nomor,
-    teks_soal: q.teks_soal,
-    bobot: q.bobot,
+    order_num: q.nomor as number,
+    teks_soal: q.teks_soal.trim(),
+    bobot: q.bobot || 0,
+    jenis_soal: (q.jenis ?? "pilihan_ganda") as ParsedJenis,
+    gambar: q.gambar ?? null,
   }));
 
   // 3. Insert Questions & Kembalikan IDs
@@ -91,40 +133,36 @@ export async function importQuestionsFinal(
     return { error: "Gagal menyimpan soal ke database." };
   }
 
-  // 4. Susun Opsi Berdasarkan ID Soal yang Baru Disimpan
+  // 4. Susun Opsi per jenis berdasarkan ID soal yang baru disimpan
   const optionsToInsert: Array<{
     question_id: string;
     teks_pilihan: string;
+    gambar: string | null;
     is_correct: boolean;
   }> = [];
 
-  for (const q of insertedQuestions) {
-    const originalQ = cleanQuestions.find((rq) => rq.nomor === q.order_num);
-    if (!originalQ) continue;
-
-    for (const opt of originalQ.options) {
-      if (opt.teks && opt.teks.trim() !== "") {
-        optionsToInsert.push({
-          question_id: q.id,
-          teks_pilihan: opt.teks.trim(),
-          is_correct: originalQ.kunci?.toUpperCase() === opt.key.toUpperCase(),
-        });
-      }
+  for (const inserted of insertedQuestions) {
+    const row = validatedRows.find((r) => r.nomor === inserted.order_num);
+    if (!row) continue;
+    for (const opt of buildOptionsForRow(row)) {
+      optionsToInsert.push({ question_id: inserted.id, ...opt });
     }
   }
 
-  // 5. Insert Options
-  const { error: insertOptErr } = await supabase
-    .from("options")
-    .insert(optionsToInsert);
+  // 5. Insert Options (lewati bila tak ada, mis. essay)
+  if (optionsToInsert.length > 0) {
+    const { error: insertOptErr } = await supabase
+      .from("options")
+      .insert(optionsToInsert);
 
-  // 6. Manual Rollback jika Options gagal
-  if (insertOptErr) {
-    console.error("Gagal insert options bulk:", insertOptErr);
-    const insertedIds = insertedQuestions.map((q) => q.id);
-    await supabase.from("questions").delete().in("id", insertedIds);
+    // 6. Manual Rollback jika Options gagal
+    if (insertOptErr) {
+      console.error("Gagal insert options bulk:", insertOptErr);
+      const insertedIds = insertedQuestions.map((q) => q.id);
+      await supabase.from("questions").delete().in("id", insertedIds);
 
-    return { error: "Gagal menyimpan opsi jawaban. Proses di-rollback." };
+      return { error: "Gagal menyimpan opsi jawaban. Proses di-rollback." };
+    }
   }
 
   // 7. Berhasil
