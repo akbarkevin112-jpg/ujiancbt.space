@@ -3,6 +3,8 @@
 
 import { useState } from "react";
 import type { ExamQuestion, SafeOption } from "@/types";
+import MathText from "@/components/ui/MathText";
+import { renderMathToHtml } from "@/lib/render-math";
 
 interface QuestionPanelProps {
   question: ExamQuestion;
@@ -155,9 +157,11 @@ export default function QuestionPanel({
         {split.stimulus ? (
           <>
             {/* Stimulus / cerita */}
-            <div className="whitespace-pre-wrap text-[1.0625em] leading-relaxed text-[var(--color-text)]">
-              {split.stimulus}
-            </div>
+            <MathText
+              as="div"
+              text={split.stimulus}
+              className="whitespace-pre-wrap text-[1.0625em] leading-relaxed text-[var(--color-text)]"
+            />
             {question.gambar && (
               <img
                 src={question.gambar}
@@ -170,16 +174,18 @@ export default function QuestionPanel({
               <p className="text-[0.7em] font-bold uppercase tracking-wider text-[var(--color-primary-light)]">
                 Pertanyaan
               </p>
-              <div className="mt-1.5 whitespace-pre-wrap text-[1.0625em] font-semibold leading-relaxed text-[var(--color-text)]">
-                {split.question}
-              </div>
+              <MathText
+                as="div"
+                text={split.question}
+                className="mt-1.5 whitespace-pre-wrap text-[1.0625em] font-semibold leading-relaxed text-[var(--color-text)]"
+              />
             </div>
           </>
         ) : (
           <>
             <div
               className="whitespace-pre-wrap text-[1.0625em] font-normal leading-relaxed text-[var(--color-text)] [&_*]:!text-[color:inherit]"
-              dangerouslySetInnerHTML={{ __html: question.teks_soal.replace(/(?<!<br\/>)<br\/>(?!<br\/>)/g, ' ') }}
+              dangerouslySetInnerHTML={{ __html: renderMathToHtml(question.teks_soal.replace(/(?<!<br\/>)<br\/>(?!<br\/>)/g, ' '), false) }}
             />
             {question.gambar && (
               <img
@@ -227,7 +233,7 @@ export default function QuestionPanel({
                   />
                 )}
                 {opt.teks_pilihan && (
-                  <span className="text-[0.875em] leading-relaxed">{opt.teks_pilihan}</span>
+                  <MathText text={opt.teks_pilihan} className="text-[0.875em] leading-relaxed" />
                 )}
               </span>
             </button>
@@ -280,7 +286,7 @@ export default function QuestionPanel({
                       />
                     )}
                     {opt.teks_pilihan && (
-                      <span className="text-[0.875em] leading-relaxed">{opt.teks_pilihan}</span>
+                      <MathText text={opt.teks_pilihan} className="text-[0.875em] leading-relaxed" />
                     )}
                   </span>
                 </button>
@@ -324,9 +330,11 @@ export default function QuestionPanel({
 
                 return (
                   <div key={opt.id} className="flex flex-col md:flex-row md:items-center gap-3 p-3 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface-light)] shadow-sm">
-                    <div className="flex-1 text-[0.875em] text-[var(--color-text)] font-medium">
-                      {left}
-                    </div>
+                    <MathText
+                      as="div"
+                      text={left}
+                      className="flex-1 text-[0.875em] text-[var(--color-text)] font-medium"
+                    />
                     <div className="text-[var(--color-text-muted)] hidden md:block">→</div>
                     <div className="flex-1">
                       <select

@@ -3,6 +3,8 @@
 import { useEffect } from "react";
 import { createPortal } from "react-dom";
 import type { ExamQuestion, SafeOption } from "@/types";
+import MathText from "@/components/ui/MathText";
+import { renderMathToHtml } from "@/lib/render-math";
 
 interface ReviewModalProps {
   questions: ExamQuestion[];
@@ -40,7 +42,7 @@ function AnswerSummary({
         <span className="flex h-5 w-5 items-center justify-center rounded bg-[var(--color-success-bg)] text-[10px] font-bold">
           {letter}
         </span>
-        {opt.teks_pilihan || (opt.gambar ? "(gambar)" : "")}
+        {opt.teks_pilihan ? <MathText text={opt.teks_pilihan} /> : opt.gambar ? "(gambar)" : ""}
       </span>
     );
   }
@@ -221,7 +223,7 @@ export default function ReviewModal({
                   <p
                     className="line-clamp-2 text-sm text-[var(--color-text)]"
                     dangerouslySetInnerHTML={{
-                      __html: q.teks_soal.replace(/<[^>]*>/g, " ").trim() || "(tanpa teks)",
+                      __html: renderMathToHtml(q.teks_soal.replace(/<[^>]*>/g, " ").trim(), false) || "(tanpa teks)",
                     }}
                   />
                   <div className="mt-1.5">

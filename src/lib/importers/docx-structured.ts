@@ -204,7 +204,11 @@ function splitLetterOptions(text: string): string[] | null {
 /** Baris kop/judul dokumen (bukan bagian soal). */
 const HEADER_NOISE = /^(petunjuk|bagian\s|jumlah\s+soal|cara\s+(menjawab|mengerjakan|pengisian)|penting\s*:|soal\s+(pilihan|essay|uraian|isian)|[a-z]\.\s+soal\b|selamat\s+mengerjakan|mata\s+pelajaran|tahun\s+(ajaran|pelajaran)|nama\b|kelas\b|hari\s*\/?\s*tanggal|waktu\b|asesmen|penilaian\s+(sumatif|akhir|tengah)|ulangan|ujian\s+(akhir|tengah|sekolah|nasional)|sumatif|carilah\s+solusi)/i;
 function isHeaderNoise(text: string): boolean {
-  return HEADER_NOISE.test(text.trim());
+  // Buang penomoran daftar di awal ("1.", "2)") agar baris petunjuk bernomor
+  // (mis. "1. Jumlah Soal : ...", "2. Waktu : ...") tetap terdeteksi sbg kop.
+  // Hanya berlaku untuk baris NON-stem (stem sudah ditangani lebih dulu).
+  const t = text.trim().replace(/^\d{1,2}[.)]\s+/, "");
+  return HEADER_NOISE.test(t);
 }
 
 /** Normalisasi teks untuk membandingkan opsi vs jawaban (deteksi duplikat). */

@@ -6,6 +6,7 @@ import { Card } from "@/components/ui/card";
 import Button from "@/components/ui/button";
 import { cloneBankSoal } from "@/app/actions/exam";
 import { getQuestionsByExam } from "@/app/actions/question";
+import { renderMathToHtml } from "@/lib/render-math";
 import type { FullExamQuestion } from "@/types";
 
 interface BankSoalListProps {
@@ -204,7 +205,7 @@ export default function BankSoalList({ initialExams }: BankSoalListProps) {
                         <div
                           className="whitespace-pre-wrap leading-relaxed mb-4 text-[var(--color-text)]"
                           dangerouslySetInnerHTML={{
-                            __html: q.teks_soal.replace(/(?<!<br\/>)<br\/>(?!<br\/>)/g, ' ')
+                            __html: renderMathToHtml(q.teks_soal.replace(/(?<!<br\/>)<br\/>(?!<br\/>)/g, ' '), false)
                           }}
                         />
                         {q.gambar && (
@@ -240,7 +241,7 @@ export default function BankSoalList({ initialExams }: BankSoalListProps) {
                               <div
                                 className="flex-1 text-sm leading-relaxed"
                                 dangerouslySetInnerHTML={{
-                                  __html: opt.teks_pilihan.replace(/(?<!<br\/>)<br\/>(?!<br\/>)/g, ' ')
+                                  __html: renderMathToHtml(opt.teks_pilihan.replace(/(?<!<br\/>)<br\/>(?!<br\/>)/g, ' '), false)
                                 }}
                               />
                             </div>

@@ -3,6 +3,7 @@ import { parseTextToQuestions } from "./base-text-importer";
 import { parseDocxStructured } from "./docx-structured";
 import { htmlToTextWithMarkers } from "./html-to-text";
 import { uploadImportImage } from "./upload-image";
+import { docxXmlToHtml } from "./docx-xml";
 import type { ParsedQuestion } from "./types";
 
 /**
@@ -53,8 +54,42 @@ async function resolveImageRefs(questions: ParsedQuestion[], images: RawImage[])
   }
 }
 
+/**
+ * Dari HTML (mammoth ATAU extractor ber-rumus) -> daftar soal.
+ * Dua strategi: (1) literal — penomoran/opsi diketik manual (1., A., Kunci:);
+ * (2) struktural — penomoran otomatis Word (auto-list) + kunci bold/di akhir.
+ * Pilih yang menghasilkan lebih banyak soal berbentuk benar.
+ */
+function htmlToQuestions(html: string): ParsedQuestion[] {
+  const text = htmlToTextWithMarkers(html);
+  if (!text || text.trim() === "") return [];
+  const literalQs = parseTextToQuestions(text, "docx");
+  const structuralQs = parseDocxStructured(html);
+  return wellFormedScore(structuralQs) > wellFormedScore(literalQs) ? structuralQs : literalQs;
+}
+
 export async function parseDocxBuffer(buffer: Buffer): Promise<{ data?: ParsedQuestion[]; error?: string }> {
   try {
+    // (1) Jalur ber-rumus: bila dokumen memuat OMML, baca document.xml langsung
+    // agar rumus (dan opsi rumus yang dibuang mammoth) ikut terbaca sebagai LaTeX.
+    // Aktif hanya untuk dokumen matematika/sains; selain itu kembalikan null.
+    let mathResult: Awaited<ReturnType<typeof docxXmlToHtml>> = null;
+    try {
+      mathResult = await docxXmlToHtml(buffer);
+    } catch (e) {
+      console.error("OMML extractor error (fallback ke mammoth):", e);
+      mathResult = null;
+    }
+    if (mathResult) {
+      const questions = htmlToQuestions(mathResult.html);
+      if (questions.length > 0) {
+        await resolveImageRefs(questions, mathResult.images);
+        return { data: questions };
+      }
+      // 0 soal -> jatuh ke mammoth (jangan gagal lebih dulu).
+    }
+
+    // (2) Jalur mammoth (default untuk semua dokumen lain).
     const images: RawImage[] = [];
 
     // Tanam penanda posisi [[IMG:n]] lewat atribut src tiap gambar.
@@ -66,19 +101,12 @@ export async function parseDocxBuffer(buffer: Buffer): Promise<{ data?: ParsedQu
 
     const result = await mammoth.convertToHtml({ buffer }, { convertImage });
     const html = result.value;
-    const text = htmlToTextWithMarkers(html);
 
-    if (!text || text.trim() === "") {
+    if (!html || htmlToTextWithMarkers(html).trim() === "") {
       return { error: "Dokumen Word kosong atau tidak dapat dibaca teksnya." };
     }
 
-    // Dua strategi: (1) literal — penomoran/opsi diketik manual (1., A., Kunci:);
-    // (2) struktural — penomoran otomatis Word (auto-list) + kunci bold/di akhir.
-    // Pilih yang menghasilkan lebih banyak soal berbentuk benar.
-    const literalQs = parseTextToQuestions(text, "docx");
-    const structuralQs = parseDocxStructured(html);
-    const questions =
-      wellFormedScore(structuralQs) > wellFormedScore(literalQs) ? structuralQs : literalQs;
+    const questions = htmlToQuestions(html);
 
     if (questions.length === 0) {
       return { error: "Tidak ada soal terdeteksi. Pastikan format penomoran sesuai (misal: 1. Teks Soal)." };

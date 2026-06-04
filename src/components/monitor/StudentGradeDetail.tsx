@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { formatPoin } from "@/lib/utils";
+import { renderMathToHtml } from "@/lib/render-math";
 
 interface StudentGradeDetailProps {
   examId: string;
@@ -100,7 +101,7 @@ export default function StudentGradeDetail({ examId, sessionId, questions, answe
                 </h3>
                 <div 
                   className="text-sm whitespace-pre-wrap mb-4 text-[var(--color-text)]"
-                  dangerouslySetInnerHTML={{ __html: q.teks_soal.replace(/(?<!<br\/>)<br\/>(?!<br\/>)/g, ' ') }}
+                  dangerouslySetInnerHTML={{ __html: renderMathToHtml(q.teks_soal.replace(/(?<!<br\/>)<br\/>(?!<br\/>)/g, ' '), false) }}
                 />
                 
                 <div className="bg-[var(--color-surface)] border border-[var(--color-border)] p-4 rounded-lg mt-2">

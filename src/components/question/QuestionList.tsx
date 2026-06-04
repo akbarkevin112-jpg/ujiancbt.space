@@ -8,6 +8,7 @@ import Button from "@/components/ui/button";
 import EmptyState from "@/components/ui/empty-state";
 import ConfirmDialog from "@/components/ui/confirm-dialog";
 import { useToast } from "@/components/ui/toast";
+import MathText from "@/components/ui/MathText";
 import { formatPoin } from "@/lib/utils";
 import type { Exam, FullExamQuestion, QuestionType } from "@/types";
 
@@ -427,7 +428,7 @@ export default function QuestionList({ questions, exam, basePath }: QuestionList
                       {meta.label}
                     </h3>
                     <p className="mt-2 line-clamp-2 text-sm leading-6 text-[var(--color-text-muted)]">
-                      {plainText || "Soal tanpa teks"}
+                      {plainText ? <MathText text={plainText} /> : "Soal tanpa teks"}
                     </p>
 
                     {question.gambar && (
@@ -453,7 +454,7 @@ export default function QuestionList({ questions, exam, basePath }: QuestionList
                           answerKey.muted ? "italic text-[var(--color-text-muted)]" : "text-[var(--color-text)]"
                         }`}
                       >
-                        {answerKey.value}
+                        <MathText text={answerKey.value} />
                       </span>
                     </div>
                   </div>
@@ -517,7 +518,7 @@ export default function QuestionList({ questions, exam, basePath }: QuestionList
                                 className="max-h-28 w-fit rounded-md border border-[var(--color-border)] bg-white object-contain"
                               />
                             )}
-                            {option.teks_pilihan && <span>{option.teks_pilihan}</span>}
+                            {option.teks_pilihan && <MathText text={option.teks_pilihan} />}
                           </div>
                           {option.is_correct && <span className="shrink-0 text-xs font-bold">Kunci</span>}
                         </div>

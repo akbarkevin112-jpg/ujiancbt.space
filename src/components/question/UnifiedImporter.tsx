@@ -9,6 +9,7 @@ import {
   MAX_IMPORT_QUESTIONS,
 } from "@/lib/importers/validate-import";
 import { importQuestionsFinal } from "@/app/actions/import";
+import MathText from "@/components/ui/MathText";
 
 import CsvParser from "./CsvParser";
 import WordParser from "./WordParser";
@@ -250,7 +251,13 @@ export default function UnifiedImporter({ examId, basePath }: UnifiedImporterPro
                     </td>
                     <td className="px-4 py-3 align-top">
                       <div className="mb-2 max-w-md whitespace-pre-wrap font-medium">
-                        {row.teks_soal || (row.gambar ? "(soal berupa gambar)" : "—")}
+                        {row.teks_soal ? (
+                          <MathText text={row.teks_soal} />
+                        ) : row.gambar ? (
+                          "(soal berupa gambar)"
+                        ) : (
+                          "—"
+                        )}
                       </div>
                       {row.gambar && (
                         /* eslint-disable-next-line @next/next/no-img-element */
@@ -261,12 +268,12 @@ export default function UnifiedImporter({ examId, basePath }: UnifiedImporterPro
                           row.options.map((opt) => (
                             <div key={opt.key} className={opt.is_correct ? "text-[var(--color-text)] font-semibold" : ""}>
                               {row.jenis === "menjodohkan" ? (
-                                <span>{opt.teks} → {opt.pasangan}</span>
+                                <span><MathText text={opt.teks} /> → <MathText text={opt.pasangan} /></span>
                               ) : row.jenis === "isian_singkat" ? (
-                                <span>✓ {opt.teks}</span>
+                                <span>✓ <MathText text={opt.teks} /></span>
                               ) : (
                                 <span>
-                                  {opt.key}. {opt.teks}
+                                  {opt.key}. <MathText text={opt.teks} />
                                   {opt.is_correct ? " ✓" : ""}
                                 </span>
                               )}
