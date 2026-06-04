@@ -29,7 +29,7 @@ export const AVAILABLE_EXTENSIONS: ExtensionDef[] = [
   { id: 'periodic_table', label: 'Tabel Periodik', description: 'Sistem periodik unsur', icon: '🧪', category: 'science' },
   { id: 'physics_constants', label: 'Konstanta Fisika', description: 'Daftar konstanta fisika penting', icon: '⚛️', category: 'science' },
   { id: 'unit_converter', label: 'Konverter Satuan', description: 'Konversi suhu, jarak, massa', icon: '⚖️', category: 'science' },
-  { id: 'formula_sheet', label: 'Lembar Rumus', description: 'Kumpulan rumus MIPA', icon: '📋', category: 'science' },
+  { id: 'formula_sheet', label: 'Lembar Rumus', description: 'Rumus Mat, Fisika, Kimia, Statistika, Ekonomi — bisa dicari', icon: '📋', category: 'science' },
   { id: 'molecule_viewer', label: 'Struktur Molekul', description: 'Visualisasi senyawa umum', icon: '🧬', category: 'science' },
 
   // IPS / Ilmu Sosial
