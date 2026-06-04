@@ -47,6 +47,13 @@ type QuestionRow = {
   jenis_soal: string | null;
 };
 
+type OptionRow = {
+  question_id: string;
+  teks_pilihan: string | null;
+  is_correct: boolean;
+  urutan?: string | null;
+};
+
 const THEME = {
   navy: "FF0B1220",
   navy2: "FF111827",
@@ -700,6 +707,7 @@ function buildQuestionAnalysisSheet(
 
     styleBodyRow(row, index % 2 === 0);
     row.getCell("soal").alignment = { vertical: "middle", horizontal: "left", wrapText: true };
+    row.getCell("bobot").numFmt = "0.##";
     row.getCell("persen").numFmt = "0%";
     row.getCell("rataBobot").numFmt = "0.00";
     if (kategori === "Sulit") {
@@ -716,6 +724,88 @@ function buildQuestionAnalysisSheet(
 
   const lastRow = questions.length + 4;
   sheet.autoFilter = `A4:L${Math.max(lastRow, 4)}`;
+}
+
+function letterFromIndex(i: number) {
+  return String.fromCharCode(65 + i);
+}
+
+/** Ringkas kunci/jawaban benar sebuah soal untuk sheet Kunci Jawaban. */
+function formatKunci(jenis: string | null, opts: OptionRow[]): string {
+  const t = jenis || "pilihan_ganda";
+  if (t === "essay") return "Dinilai manual";
+
+  const sorted = [...opts].sort((a, b) =>
+    String(a.urutan ?? "").localeCompare(String(b.urutan ?? ""), "id-ID", { numeric: true })
+  );
+
+  if (t === "isian_singkat") {
+    const answers = sorted.map((o) => o.teks_pilihan?.trim()).filter(Boolean);
+    return answers.length ? answers.join("  /  ") : "Belum ada kunci";
+  }
+
+  if (t === "menjodohkan") {
+    const pairs = sorted
+      .map((o) => {
+        const [left, right] = (o.teks_pilihan || "").split("|||");
+        return left || right ? `${(left || "").trim()} -> ${(right || "").trim()}` : "";
+      })
+      .filter(Boolean);
+    return pairs.length ? pairs.join("\n") : "Belum ada kunci";
+  }
+
+  // pilihan_ganda, benar_salah, ganda_kompleks
+  const correct = sorted
+    .map((o, i) => ({ ...o, letter: t === "benar_salah" ? (i === 0 ? "B" : "S") : letterFromIndex(i) }))
+    .filter((o) => o.is_correct);
+  if (correct.length === 0) return "Belum ada kunci";
+  return correct.map((o) => `${o.letter}. ${o.teks_pilihan?.trim() || "(gambar)"}`).join("\n");
+}
+
+function buildKunciSheet(
+  workbook: ExcelJS.Workbook,
+  questions: QuestionRow[],
+  optionsByQuestion: Map<string, OptionRow[]>
+) {
+  const sheet = workbook.addWorksheet("Kunci Jawaban", {
+    views: [{ state: "frozen", ySplit: 4, showGridLines: false }],
+    pageSetup: { orientation: "landscape", fitToPage: true, fitToWidth: 1 },
+  });
+
+  sheet.columns = [
+    { key: "no", width: 8 },
+    { key: "tipe", width: 18 },
+    { key: "bobot", width: 10 },
+    { key: "soal", width: 70 },
+    { key: "kunci", width: 44 },
+  ];
+
+  sheet.mergeCells("A1:E2");
+  styleTitle(sheet.getCell("A1"), "Kunci Jawaban");
+
+  const headerRow = sheet.getRow(4);
+  headerRow.values = ["No", "Tipe", "Bobot", "Ringkasan Soal", "Jawaban Benar"];
+  styleSectionHeader(headerRow);
+
+  questions.forEach((question, index) => {
+    const opts = optionsByQuestion.get(question.id) ?? [];
+    const row = sheet.addRow({
+      no: question.order_num ?? index + 1,
+      tipe: question.jenis_soal ?? "pilihan_ganda",
+      bobot: question.bobot,
+      soal: truncate(stripHtml(question.teks_soal ?? ""), 160),
+      kunci: formatKunci(question.jenis_soal, opts),
+    });
+    styleBodyRow(row, index % 2 === 0);
+    row.getCell("bobot").numFmt = "0.##";
+    row.getCell("soal").alignment = { vertical: "middle", horizontal: "left", wrapText: true };
+    const kunciCell = row.getCell("kunci");
+    kunciCell.alignment = { vertical: "middle", horizontal: "left", wrapText: true };
+    kunciCell.font = { name: "Arial", size: 10, bold: true, color: { argb: THEME.green } };
+  });
+
+  const lastRow = questions.length + 4;
+  sheet.autoFilter = `A4:E${Math.max(lastRow, 4)}`;
 }
 
 function buildAnswerMatrixSheet(
@@ -937,14 +1027,33 @@ export async function generateExamExcelBuffer(
   setWorkbookDefaults(workbook);
 
   const questionRows = ((questions || []) as QuestionRow[]).sort((a, b) => a.order_num - b.order_num);
+
+  // Kunci jawaban: ambil opsi per soal.
+  const questionIds = questionRows.map((q) => q.id);
+  const optionsByQuestion = new Map<string, OptionRow[]>();
+  if (questionIds.length > 0) {
+    const { data: options } = await supabase
+      .from("options")
+      .select("question_id, teks_pilihan, is_correct, urutan")
+      .in("question_id", questionIds);
+    for (const opt of (options || []) as OptionRow[]) {
+      const list = optionsByQuestion.get(opt.question_id) ?? [];
+      list.push(opt);
+      optionsByQuestion.set(opt.question_id, list);
+    }
+  }
+
   buildSummarySheet(workbook, exam, normalizedResults);
   buildRecapSheet(workbook, normalizedResults, kkm);
   buildQuestionAnalysisSheet(workbook, questionRows, normalizedResults);
+  buildKunciSheet(workbook, questionRows, optionsByQuestion);
   buildAnswerMatrixSheet(workbook, questionRows, normalizedResults, kkm);
   buildRemedialSheet(workbook, normalizedResults, kkm);
   buildReviewSheet(workbook, normalizedResults, kkm);
 
   for (const sheet of workbook.worksheets) {
+    // Footer cetak: brand kiri, nomor halaman kanan.
+    sheet.headerFooter.oddFooter = '&L&"Arial"&8Ujian CBT - ujiancbt.space&R&"Arial"&8Halaman &P dari &N';
     sheet.eachRow((row) => {
       row.eachCell((cell) => {
         cell.font = {
