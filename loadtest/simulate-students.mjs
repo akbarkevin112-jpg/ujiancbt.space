@@ -36,9 +36,13 @@ function arg(name, def) {
   return def;
 }
 
-const URL = process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL;
-const KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
-const EXAM_ID = process.env.EXAM_ID;
+// Bersihkan nilai env dari penanda placeholder yang sering kebawa saat copas:
+// tanda kurung sudut <...>, kutip, dan spasi di tepi.
+const clean = (v) => (v ? String(v).trim().replace(/^[<"'\s]+|[>"'\s]+$/g, "") : v);
+const URL = clean(process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL);
+const KEY = clean(process.env.SUPABASE_SERVICE_ROLE_KEY);
+const EXAM_ID = clean(process.env.EXAM_ID);
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const CONFIRM = process.argv.includes("--confirm");
 const CLEANUP = process.argv.includes("--cleanup");
 const AUTO = process.argv.includes("--auto");
@@ -235,6 +239,10 @@ async function runAuto(questions) {
   }
   if (!EXAM_ID) {
     console.error("ERROR: set EXAM_ID (uuid ujian uji).");
+    process.exit(1);
+  }
+  if (!UUID_RE.test(EXAM_ID)) {
+    console.error(`ERROR: EXAM_ID bukan UUID valid: "${EXAM_ID}". Jangan sertakan tanda < >; contoh benar: 50fe812a-6656-44f5-8120-89c1715499db`);
     process.exit(1);
   }
   const questions = await fetchQuestions();
