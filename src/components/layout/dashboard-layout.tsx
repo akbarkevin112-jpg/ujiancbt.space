@@ -3,7 +3,7 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import clsx from "clsx";
 import LogoutButton from "@/components/ui/logout-button";
 import Badge from "@/components/ui/badge";
@@ -161,6 +161,8 @@ function NavEntry({
   const base = item.href.split("?")[0];
   const active = base === `/${role}` ? pathname === base : pathname.startsWith(base);
   const [open, setOpen] = useState(active);
+  const searchParams = useSearchParams();
+  const currentKategori = searchParams.get("kategori");
 
   const stateClasses = active
     ? "bg-[var(--color-accent-bg)] text-[var(--color-accent-fg)]"
@@ -205,16 +207,25 @@ function NavEntry({
       </div>
       {open && (
         <div className="mt-1 space-y-0.5 pl-9">
-          {item.children.map((child) => (
-            <Link
-              key={child.href}
-              href={child.href}
-              onClick={onNavigate}
-              className="block rounded-[var(--radius-md)] px-3 py-2 text-sm font-medium text-[var(--color-text-muted)] transition-colors hover:bg-[var(--color-surface-light)] hover:text-[var(--color-text)]"
-            >
-              {child.label}
-            </Link>
-          ))}
+          {item.children.map((child) => {
+            const childKategori = new URLSearchParams(child.href.split("?")[1] ?? "").get("kategori");
+            const childActive = pathname.startsWith(base) && currentKategori === childKategori;
+            return (
+              <Link
+                key={child.href}
+                href={child.href}
+                onClick={onNavigate}
+                className={clsx(
+                  "block rounded-[var(--radius-md)] px-3 py-2 text-sm font-medium transition-colors",
+                  childActive
+                    ? "bg-[var(--color-accent-bg)] text-[var(--color-accent-fg)]"
+                    : "text-[var(--color-text-muted)] hover:bg-[var(--color-surface-light)] hover:text-[var(--color-text)]"
+                )}
+              >
+                {child.label}
+              </Link>
+            );
+          })}
         </div>
       )}
     </div>

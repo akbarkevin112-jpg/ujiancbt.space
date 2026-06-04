@@ -197,11 +197,12 @@ export default function ExamList({ exams, basePath, initialCategory }: ExamListP
   const [pendingDelete, setPendingDelete] = useState<Exam | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [filter, setFilter] = useState<ExamFilter>("all");
-  const [categoryFilter, setCategoryFilter] = useState<ExamCategory | "all">(
+  // Kategori ditentukan oleh URL (?kategori=) dari sub-menu sidebar — bukan
+  // filter dalam-laman lagi (laman UH/STS/SAS terpisah).
+  const categoryFilter: ExamCategory | "all" =
     initialCategory === "ulangan_harian" || initialCategory === "sts" || initialCategory === "sas"
       ? initialCategory
-      : "all"
-  );
+      : "all";
   const [sort, setSort] = useState<SortKey>("created_desc");
   // Pilih banyak ujian -> aksi massal (hapus / pindah kategori).
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -366,37 +367,6 @@ export default function ExamList({ exams, basePath, initialCategory }: ExamListP
           </Link>
         </div>
       </div>
-
-      {exams.length > 0 && (
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="text-xs font-semibold uppercase tracking-wider text-[var(--color-text-muted)]">
-            Kategori
-          </span>
-          <div className="flex flex-wrap rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-[var(--color-surface)] p-1">
-            {(
-              [
-                { key: "all", label: "Semua" },
-                { key: "ulangan_harian", label: "Ulangan Harian" },
-                { key: "sts", label: "STS" },
-                { key: "sas", label: "SAS" },
-              ] as const
-            ).map((item) => (
-              <button
-                key={item.key}
-                type="button"
-                onClick={() => setCategoryFilter(item.key)}
-                className={`rounded-[var(--radius-md)] px-3 py-1.5 text-xs font-semibold transition-colors ${
-                  categoryFilter === item.key
-                    ? "bg-gradient-brand text-white shadow-token-sm"
-                    : "text-[var(--color-text-muted)] hover:bg-[var(--color-surface-light)] hover:text-[var(--color-text)]"
-                }`}
-              >
-                {item.label}
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
 
       {selected.size > 0 && (
         <div className="sticky top-16 z-20 flex flex-wrap items-center gap-2 rounded-[var(--radius-lg)] border border-[var(--color-primary)]/40 bg-[var(--color-primary)]/10 px-4 py-2.5 shadow-token-sm backdrop-blur-sm">
