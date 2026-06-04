@@ -119,6 +119,22 @@ describe("validateParsedQuestions — per jenis", () => {
     expect(row.options).toEqual([]);
   });
 
+  it("kunci ada tapi opsi tak terbaca (gambar/persamaan) -> tetap PG + opsi placeholder + kunci ditandai", () => {
+    // Parser sempat menandai essay karena opsi (gambar persamaan matematika) tak
+    // terbaca, TAPI kunci ada -> harus jadi Pilihan Ganda, bukan essay.
+    const [row] = validateParsedQuestions([base({ jenis: "essay", kunci: "D", options: [] })]);
+    expect(row.jenis).toBe("pilihan_ganda");
+    expect(row._errors).toHaveLength(0);
+    expect(row.options.length).toBeGreaterThanOrEqual(4);
+    expect(row.options.find((o) => o.is_correct)?.key).toBe("D");
+    expect(row._warnings.join(" ")).toContain("Pilihan Ganda");
+  });
+
+  it("essay TANPA kunci tetap essay (tidak di-rescue)", () => {
+    const [row] = validateParsedQuestions([base({ jenis: "essay", kunci: null, options: [] })]);
+    expect(row.jenis).toBe("essay");
+  });
+
   it("PG dgn opsi gambar (tanpa teks) tetap PG, bukan essay", () => {
     const [row] = validateParsedQuestions([
       base({

@@ -132,19 +132,45 @@ export function validateParsedQuestions(questions: ParsedQuestion[]): PreviewRow
     const errors: string[] = [];
     const warnings: string[] = [];
     let jenis: ParsedJenis = q.jenis ?? "pilihan_ganda";
+    let workingOptions: ParsedOption[] = q.options ?? [];
 
-    // Fallback: soal berbasis opsi (PG/GK/benar-salah) yang opsinya tak cukup
-    // (mis. opsi berupa gambar/rumus yang tak terbaca) -> impor sebagai Essay
-    // agar tetap bisa masuk tanpa error; guru melengkapi opsi saat Edit.
-    const filledCount = (q.options ?? []).filter(optionFilled).length;
-    if (
-      (jenis === "pilihan_ganda" || jenis === "ganda_kompleks" || jenis === "benar_salah") &&
-      (filledCount < 2 || filledCount > MAX_OPTIONS)
-    ) {
-      // opsi tak cukup (mis. berupa gambar) ATAU kebanyakan (nyerap konten lain)
-      // -> impor sebagai Essay agar tetap masuk tanpa error; dirapikan saat Edit.
+    const isLetterType =
+      jenis === "pilihan_ganda" || jenis === "ganda_kompleks" || jenis === "benar_salah";
+    const filledCount = workingOptions.filter(optionFilled).length;
+
+    // KUNCI huruf yang terbaca = sinyal kuat ini Pilihan Ganda (essay/isian/
+    // menjodohkan tidak punya kunci A–J). Berlaku WALAU parser sempat menandai
+    // jenis sebagai essay karena opsinya (gambar/persamaan matematika) tak terbaca.
+    const gkKunci = (q.kunci_list ?? []).map((k) => k.toUpperCase()).filter((k) => KEY_RE.test(k));
+    const singleKunci = q.kunci && KEY_RE.test(q.kunci.toUpperCase()) ? q.kunci.toUpperCase() : null;
+    const hasLetterKunci = gkKunci.length > 0 || !!singleKunci;
+
+    if ((jenis === "essay" || isLetterType) && filledCount < 2 && hasLetterKunci) {
+      // Opsi belum terbaca TAPI kunci ada -> TETAP Pilihan Ganda (atau GK).
+      // Buat opsi placeholder A.. (min 5, cukup memuat kunci), tandai kunci;
+      // guru melengkapi teks/gambar opsi saat Edit.
+      const keys = gkKunci.length > 0 ? gkKunci : [singleKunci as string];
+      jenis = gkKunci.length > 0 ? "ganda_kompleks" : "pilihan_ganda";
+      const maxIdx = Math.max(...keys.map((k) => k.charCodeAt(0) - 65));
+      const target = Math.min(MAX_OPTIONS, Math.max(5, maxIdx + 1));
+      workingOptions = Array.from({ length: target }, (_, i) => {
+        const letter = String.fromCharCode(65 + i);
+        return {
+          key: letter,
+          teks: `Opsi ${letter}`,
+          gambar: null,
+          is_correct: keys.includes(letter),
+        } as ParsedOption;
+      });
+      warnings.push(
+        "Opsi kemungkinan berupa gambar/persamaan dan belum terbaca otomatis — diimpor sebagai Pilihan Ganda (opsi placeholder, kunci sudah ditandai). Lengkapi teks/gambar opsi saat Edit."
+      );
+    } else if (isLetterType && (filledCount < 2 || filledCount > MAX_OPTIONS)) {
+      // PG/GK/benar-salah dengan opsi tak cukup & TANPA kunci -> Essay (lama).
       jenis = "essay";
-      warnings.push("Opsi tidak rapi (mungkin berupa gambar/menyerap konten lain) — diimpor sebagai Essay; lengkapi opsi & kunci saat Edit.");
+      warnings.push(
+        "Opsi tidak rapi (mungkin berupa gambar/menyerap konten lain) — diimpor sebagai Essay; lengkapi opsi & kunci saat Edit."
+      );
     }
 
     // Nomor
@@ -160,8 +186,8 @@ export function validateParsedQuestions(questions: ParsedQuestion[]): PreviewRow
       errors.push("Teks soal kosong");
     }
 
-    // Validasi spesifik jenis
-    validateByJenis(jenis, q, errors, warnings);
+    // Validasi spesifik jenis (pakai opsi efektif, termasuk placeholder bila dibuat)
+    validateByJenis(jenis, { ...q, options: workingOptions }, errors, warnings);
 
     // Bobot: pakai dari file bila ada (>0); jika tidak, biarkan 0 — atur nanti
     // lewat "Set Total 100" atau edit manual. Tidak dibagi otomatis.
@@ -187,7 +213,7 @@ export function validateParsedQuestions(questions: ParsedQuestion[]): PreviewRow
       options:
         jenis === "essay"
           ? []
-          : (q.options ?? []).map((opt) => ({
+          : workingOptions.map((opt) => ({
               key: opt.key?.toUpperCase() || "",
               teks: opt.teks?.trim() || "",
               gambar: opt.gambar ?? null,
