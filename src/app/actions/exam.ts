@@ -49,6 +49,25 @@ async function applyKkm(
 }
 
 /**
+ * Simpan kategori ujian (Ulangan Harian / STS / SAS) secara defensif — terpisah
+ * dari insert/update inti agar aman bila kolom `kategori` belum ada (migrasi
+ * belum dijalankan). Default 'ulangan_harian'.
+ */
+async function applyKategori(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  examId: string,
+  raw: FormDataEntryValue | null
+) {
+  const allowed = ["ulangan_harian", "sts", "sas"];
+  const val = String(raw ?? "");
+  const kategori = allowed.includes(val) ? val : "ulangan_harian";
+  const { error } = await supabase.from("exams").update({ kategori }).eq("id", examId);
+  if (error && error.code !== "42703") {
+    console.error("Gagal menyimpan kategori ujian:", error);
+  }
+}
+
+/**
  * Mengambil daftar semua ujian.
  * RLS memfilter otomatis (Admin -> semua, Guru -> miliknya).
  */
@@ -255,6 +274,7 @@ export async function createExam(
   if (created?.id) {
     await applyPesertaMode(supabase, created.id, formData.get("peserta_mode"));
     await applyKkm(supabase, created.id, formData.get("kkm"));
+    await applyKategori(supabase, created.id, formData.get("kategori"));
   }
 
   revalidatePath(`/${session.profile.role}/exams`);
@@ -320,6 +340,7 @@ export async function updateExam(
 
   await applyPesertaMode(supabase, id, formData.get("peserta_mode"));
   await applyKkm(supabase, id, formData.get("kkm"));
+  await applyKategori(supabase, id, formData.get("kategori"));
 
   revalidatePath(`/${session.profile.role}/exams`);
   redirect(`/${session.profile.role}/exams`);

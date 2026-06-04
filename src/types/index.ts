@@ -72,6 +72,15 @@ export interface Profile {
   updated_at: string;
 }
 
+/** Kategori/jenis penilaian sebuah ujian. */
+export type ExamCategory = "ulangan_harian" | "sts" | "sas";
+
+export const EXAM_CATEGORY_LABELS: Record<ExamCategory, { short: string; full: string }> = {
+  ulangan_harian: { short: "UH", full: "Ulangan Harian" },
+  sts: { short: "STS", full: "Sumatif Tengah Semester" },
+  sas: { short: "SAS", full: "Sumatif Akhir Semester" },
+};
+
 export interface Exam {
   id: string;
   created_by: string | null;
@@ -89,6 +98,7 @@ export interface Exam {
   acak_opsi: boolean;
   peserta_mode?: "bebas" | "roster"; // E2: 'bebas' (default) atau wajib cocok roster
   kkm?: number; // Kriteria Ketuntasan Minimal (0-100, default 75)
+  kategori?: ExamCategory; // jenis penilaian: Ulangan Harian / STS / SAS (default UH)
   created_at: string;
   updated_at: string;
 }

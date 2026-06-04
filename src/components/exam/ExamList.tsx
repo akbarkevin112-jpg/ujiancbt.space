@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { formatDateTime } from "@/lib/utils";
-import type { Exam } from "@/types";
+import type { Exam, ExamCategory } from "@/types";
+import { EXAM_CATEGORY_LABELS } from "@/types";
 import { deleteExam } from "@/app/actions/exam";
 import { useMemo, useState } from "react";
 import { Table, TableHead, TableBody, TableRow, TableCell } from "@/components/ui/table";
@@ -136,6 +137,24 @@ function RosterBadge() {
   );
 }
 
+/** Kategori efektif sebuah ujian (default Ulangan Harian bila belum diatur). */
+function examCategory(exam: Exam): ExamCategory {
+  return exam.kategori ?? "ulangan_harian";
+}
+
+/* Chip kategori ujian (UH / STS / SAS) — tooltip nama lengkap. */
+function CategoryBadge({ kategori }: { kategori: ExamCategory }) {
+  const { short, full } = EXAM_CATEGORY_LABELS[kategori];
+  return (
+    <span
+      title={full}
+      className="inline-flex items-center rounded-full border border-[var(--color-border)] bg-[var(--color-surface)] px-2.5 py-1 text-xs font-semibold text-[var(--color-text-muted)]"
+    >
+      {short}
+    </span>
+  );
+}
+
 /* Shared row action menu — kebab with secondary actions */
 function RowActions({
   exam,
@@ -173,6 +192,7 @@ export default function ExamList({ exams, basePath }: ExamListProps) {
   const [pendingDelete, setPendingDelete] = useState<Exam | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [filter, setFilter] = useState<ExamFilter>("all");
+  const [categoryFilter, setCategoryFilter] = useState<ExamCategory | "all">("all");
   const [sort, setSort] = useState<SortKey>("created_desc");
 
   async function confirmDelete() {
@@ -198,10 +218,11 @@ export default function ExamList({ exams, basePath }: ExamListProps) {
         exam.token.toLowerCase().includes(q) ||
         (exam.tipe_ujian && exam.tipe_ujian.toLowerCase().includes(q));
       const matchesFilter = filter === "all" || getExamStatus(exam) === filter;
-      return matchesQuery && matchesFilter;
+      const matchesCategory = categoryFilter === "all" || examCategory(exam) === categoryFilter;
+      return matchesQuery && matchesFilter && matchesCategory;
     });
     return filtered.sort((a, b) => compareExams(a, b, sort));
-  }, [exams, searchQuery, filter, sort]);
+  }, [exams, searchQuery, filter, categoryFilter, sort]);
 
   const filterItems: Array<{ key: ExamFilter; label: string }> = [
     { key: "all", label: "Semua" },
@@ -290,6 +311,37 @@ export default function ExamList({ exams, basePath }: ExamListProps) {
         </div>
       </div>
 
+      {exams.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-xs font-semibold uppercase tracking-wider text-[var(--color-text-muted)]">
+            Kategori
+          </span>
+          <div className="flex flex-wrap rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-[var(--color-surface)] p-1">
+            {(
+              [
+                { key: "all", label: "Semua" },
+                { key: "ulangan_harian", label: "Ulangan Harian" },
+                { key: "sts", label: "STS" },
+                { key: "sas", label: "SAS" },
+              ] as const
+            ).map((item) => (
+              <button
+                key={item.key}
+                type="button"
+                onClick={() => setCategoryFilter(item.key)}
+                className={`rounded-[var(--radius-md)] px-3 py-1.5 text-xs font-semibold transition-colors ${
+                  categoryFilter === item.key
+                    ? "bg-gradient-brand text-white shadow-token-sm"
+                    : "text-[var(--color-text-muted)] hover:bg-[var(--color-surface-light)] hover:text-[var(--color-text)]"
+                }`}
+              >
+                {item.label}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
       {exams.length === 0 ? (
         <EmptyState
           title="Belum Ada Ujian"
@@ -320,6 +372,7 @@ export default function ExamList({ exams, basePath }: ExamListProps) {
                       <Badge variant={exam.tipe_ujian === "internal" ? "info" : "purple"}>
                         {exam.tipe_ujian}
                       </Badge>
+                      <CategoryBadge kategori={examCategory(exam)} />
                       {exam.peserta_mode === "roster" && <RosterBadge />}
                     </div>
                   </div>
@@ -360,6 +413,7 @@ export default function ExamList({ exams, basePath }: ExamListProps) {
                           <Badge variant={exam.tipe_ujian === "internal" ? "info" : "purple"}>
                             {exam.tipe_ujian}
                           </Badge>
+                          <CategoryBadge kategori={examCategory(exam)} />
                           {exam.peserta_mode === "roster" && <RosterBadge />}
                         </div>
                         <div className="flex gap-2">

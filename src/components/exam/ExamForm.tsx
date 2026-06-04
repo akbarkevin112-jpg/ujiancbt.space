@@ -3,7 +3,8 @@
 import { useActionState, useMemo, useState } from "react";
 import Link from "next/link";
 import { createExam, updateExam, type ActionResponse } from "@/app/actions/exam";
-import type { Exam, ExamType } from "@/types";
+import type { Exam, ExamType, ExamCategory } from "@/types";
+import { EXAM_CATEGORY_LABELS } from "@/types";
 import { AVAILABLE_EXTENSIONS, EXTENSION_CATEGORIES } from "@/lib/extensions";
 
 const durationPresets = [60, 90, 120, 180];
@@ -290,6 +291,8 @@ function ExamMainColumn({
         onAcakOpsiChange={onAcakOpsiChange}
       />
 
+      <KategoriField initialValue={initialData?.kategori ?? "ulangan_harian"} />
+
       <PesertaModeSection initialValue={initialData?.peserta_mode ?? "bebas"} />
 
       <KkmField initialValue={initialData?.kkm ?? 75} />
@@ -399,6 +402,7 @@ function ExamScheduleSection({
           value={waktuMulai}
           onChange={onWaktuMulaiChange}
           required
+          step={300}
         />
         <DurationField value={durasiUjian} onChange={onDurationChange} />
         <DateTimeField
@@ -590,6 +594,42 @@ function KkmField({ initialValue }: { initialValue: number }) {
           Kriteria Ketuntasan Minimal (0–100). Skor di bawah nilai ini ditandai{" "}
           <span className="font-semibold text-[var(--color-danger-fg)]">Remedial</span> di rekap &amp; export Excel. Default 75.
         </p>
+      </div>
+    </section>
+  );
+}
+
+function KategoriField({ initialValue }: { initialValue: ExamCategory }) {
+  const [kategori, setKategori] = useState<ExamCategory>(initialValue);
+  const order: ExamCategory[] = ["ulangan_harian", "sts", "sas"];
+  return (
+    <section className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface-light)] p-5">
+      <input type="hidden" name="kategori" value={kategori} />
+      <div className="mb-4 border-b border-[var(--color-border)] pb-4">
+        <SectionTitle eyebrow="Jenis Penilaian" title="Kategori Ujian" />
+      </div>
+      <div className="grid gap-3 sm:grid-cols-3">
+        {order.map((value) => {
+          const active = kategori === value;
+          const { short, full } = EXAM_CATEGORY_LABELS[value];
+          return (
+            <button
+              key={value}
+              type="button"
+              onClick={() => setKategori(value)}
+              className={`rounded-lg border p-4 text-left transition-colors ${
+                active
+                  ? "border-[var(--color-primary)] bg-[var(--color-primary)]/10"
+                  : "border-[var(--color-border)] bg-[var(--color-surface)] hover:border-[var(--color-primary-light)]/50"
+              }`}
+            >
+              <span className={`block text-sm font-bold ${active ? "text-[var(--color-primary-light)]" : "text-[var(--color-text)]"}`}>
+                {short}
+              </span>
+              <span className="mt-0.5 block text-xs text-[var(--color-text-muted)]">{full}</span>
+            </button>
+          );
+        })}
       </div>
     </section>
   );
@@ -862,12 +902,15 @@ function DateTimeField({
   value,
   onChange,
   required = false,
+  step,
 }: {
   id: string;
   label: string;
   value: string;
   onChange: (value: string) => void;
   required?: boolean;
+  /** Langkah detik untuk picker (mis. 300 = interval 5 menit). */
+  step?: number;
 }) {
   return (
     <div className="space-y-2">
@@ -880,6 +923,7 @@ function DateTimeField({
         value={value}
         onChange={(event) => onChange(event.target.value)}
         required={required}
+        step={step}
         className="w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2.5 text-sm text-[var(--color-text)] outline-none focus:border-[var(--color-primary-light)] focus:ring-1 focus:ring-[var(--color-primary-light)]"
       />
     </div>

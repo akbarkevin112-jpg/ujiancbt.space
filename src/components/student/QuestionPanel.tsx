@@ -1,9 +1,9 @@
-/* eslint-disable @next/next/no-img-element */
 "use client";
 
 import { useState } from "react";
 import type { ExamQuestion, SafeOption } from "@/types";
 import MathText from "@/components/ui/MathText";
+import ZoomableImage from "@/components/ui/ZoomableImage";
 import { renderMathToHtml } from "@/lib/render-math";
 
 interface QuestionPanelProps {
@@ -163,10 +163,11 @@ export default function QuestionPanel({
               className="whitespace-pre-wrap text-[1.0625em] leading-relaxed text-[var(--color-text)]"
             />
             {question.gambar && (
-              <img
+              <ZoomableImage
                 src={question.gambar}
                 alt="Gambar soal"
-                className="mt-4 max-h-64 rounded-lg object-contain shadow-sm border border-[var(--color-border)]"
+                wrapperClassName="mt-4 block w-fit"
+                className="max-h-64 max-w-full rounded-lg object-contain shadow-sm border border-[var(--color-border)]"
               />
             )}
             {/* Pertanyaan */}
@@ -188,10 +189,11 @@ export default function QuestionPanel({
               dangerouslySetInnerHTML={{ __html: renderMathToHtml(question.teks_soal.replace(/(?<!<br\/>)<br\/>(?!<br\/>)/g, ' '), false) }}
             />
             {question.gambar && (
-              <img
+              <ZoomableImage
                 src={question.gambar}
                 alt="Gambar soal"
-                className="mt-4 max-h-64 rounded-lg object-contain shadow-sm border border-[var(--color-border)]"
+                wrapperClassName="mt-4 block w-fit"
+                className="max-h-64 max-w-full rounded-lg object-contain shadow-sm border border-[var(--color-border)]"
               />
             )}
           </>
@@ -226,9 +228,11 @@ export default function QuestionPanel({
               </span>
               <span className="flex min-w-0 flex-1 flex-col items-start gap-2 pt-1">
                 {opt.gambar && (
-                  <img
+                  <ZoomableImage
                     src={opt.gambar}
                     alt={`Gambar opsi ${letter}`}
+                    trigger="badge"
+                    wrapperClassName="block w-fit max-w-full"
                     className="max-h-48 rounded-md border border-[var(--color-border)] bg-white object-contain"
                   />
                 )}
@@ -279,9 +283,11 @@ export default function QuestionPanel({
                   </span>
                   <span className="flex min-w-0 flex-1 flex-col items-start gap-2 pt-1">
                     {opt.gambar && (
-                      <img
+                      <ZoomableImage
                         src={opt.gambar}
                         alt="Gambar opsi"
+                        trigger="badge"
+                        wrapperClassName="block w-fit max-w-full"
                         className="max-h-48 rounded-md border border-[var(--color-border)] bg-white object-contain"
                       />
                     )}
