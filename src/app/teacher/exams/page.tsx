@@ -10,11 +10,16 @@ export const metadata: Metadata = {
   title: "Daftar Ujian - Guru",
 };
 
-export default async function TeacherExamsPage() {
+export default async function TeacherExamsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ kategori?: string }>;
+}) {
   const session = await getActiveUser();
   if (!session) redirect("/login");
   if (session.profile.role !== "teacher") redirect("/unauthorized");
 
+  const { kategori } = await searchParams;
   const exams = await getExams();
 
   return (
@@ -32,7 +37,7 @@ export default async function TeacherExamsPage() {
         />
       </div>
 
-      <ExamList exams={exams} basePath="/teacher/exams" />
+      <ExamList key={kategori ?? "all"} exams={exams} basePath="/teacher/exams" initialCategory={kategori} />
     </DashboardLayout>
   );
 }

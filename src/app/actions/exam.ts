@@ -372,3 +372,47 @@ export async function deleteExam(id: string) {
   revalidatePath(`/${session.profile.role}/exams`);
   return { success: true };
 }
+
+/** Hapus banyak ujian sekaligus (RLS memastikan hanya milik sendiri/instansi). */
+export async function bulkDeleteExams(ids: string[]) {
+  const session = await getActiveUser();
+  if (!session) return { error: "Akses ditolak" };
+  if (!Array.isArray(ids) || ids.length === 0) return { error: "Tidak ada ujian dipilih" };
+
+  const supabase = await createClient();
+  for (const id of ids) {
+    await recordAuditEvent({ eventType: "exam_deleted", actorUserId: session.user.id, examId: id });
+  }
+
+  const { error } = await supabase.from("exams").delete().in("id", ids);
+  if (error) {
+    console.error("Gagal menghapus ujian (bulk):", error);
+    return { error: "Gagal menghapus sebagian ujian" };
+  }
+
+  revalidatePath(`/${session.profile.role}/exams`);
+  return { success: true };
+}
+
+/** Pindahkan banyak ujian ke satu kategori (UH/STS/SAS) sekaligus. */
+export async function bulkSetExamCategory(ids: string[], rawKategori: string) {
+  const session = await getActiveUser();
+  if (!session) return { error: "Akses ditolak" };
+  if (!Array.isArray(ids) || ids.length === 0) return { error: "Tidak ada ujian dipilih" };
+
+  const allowed = ["ulangan_harian", "sts", "sas"];
+  const kategori = allowed.includes(rawKategori) ? rawKategori : "ulangan_harian";
+
+  const supabase = await createClient();
+  const { error } = await supabase.from("exams").update({ kategori }).in("id", ids);
+  if (error) {
+    if (error.code === "42703") {
+      return { error: "Kolom kategori belum ada — jalankan migration_kategori_ujian.sql di Supabase dulu." };
+    }
+    console.error("Gagal memindah kategori ujian (bulk):", error);
+    return { error: "Gagal memindah kategori ujian" };
+  }
+
+  revalidatePath(`/${session.profile.role}/exams`);
+  return { success: true };
+}

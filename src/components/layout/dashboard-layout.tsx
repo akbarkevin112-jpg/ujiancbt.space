@@ -15,11 +15,23 @@ interface DashboardLayoutProps {
   userName: string;
 }
 
+interface NavChild {
+  label: string;
+  href: string;
+}
+
 interface NavItem {
   label: string;
   href: string;
   icon: React.ReactNode;
+  children?: NavChild[];
 }
+
+const examCategoryChildren = (base: string): NavChild[] => [
+  { label: "Ulangan Harian", href: `${base}?kategori=ulangan_harian` },
+  { label: "Sumatif Tengah Semester", href: `${base}?kategori=sts` },
+  { label: "Sumatif Akhir Semester", href: `${base}?kategori=sas` },
+];
 
 const adminNav: NavItem[] = [
   {
@@ -48,6 +60,7 @@ const adminNav: NavItem[] = [
         <path fillRule="evenodd" d="M3 3.5A1.5 1.5 0 0 1 4.5 2h6.879a1.5 1.5 0 0 1 1.06.44l4.122 4.12A1.5 1.5 0 0 1 17 7.622V16.5a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 3 16.5v-13Z" clipRule="evenodd" />
       </svg>
     ),
+    children: examCategoryChildren("/admin/exams"),
   },
   {
     label: "Roster",
@@ -97,6 +110,7 @@ const teacherNav: NavItem[] = [
         <path fillRule="evenodd" d="M3 3.5A1.5 1.5 0 0 1 4.5 2h6.879a1.5 1.5 0 0 1 1.06.44l4.122 4.12A1.5 1.5 0 0 1 17 7.622V16.5a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 3 16.5v-13Z" clipRule="evenodd" />
       </svg>
     ),
+    children: examCategoryChildren("/teacher/exams"),
   },
   {
     label: "Roster",
@@ -128,15 +142,89 @@ const teacherNav: NavItem[] = [
   },
 ];
 
+const NAV_BASE =
+  "group relative flex items-center gap-3 rounded-[var(--radius-lg)] px-3 py-2.5 text-sm font-medium transition-colors duration-100";
+const ACCENT_BAR =
+  "absolute left-0 top-1/2 h-6 w-1 -translate-y-1/2 rounded-r-full bg-gradient-brand transition-opacity";
+
+function NavEntry({
+  item,
+  role,
+  pathname,
+  onNavigate,
+}: {
+  item: NavItem;
+  role: string;
+  pathname: string;
+  onNavigate: () => void;
+}) {
+  const base = item.href.split("?")[0];
+  const active = base === `/${role}` ? pathname === base : pathname.startsWith(base);
+  const [open, setOpen] = useState(active);
+
+  const stateClasses = active
+    ? "bg-[var(--color-accent-bg)] text-[var(--color-accent-fg)]"
+    : "text-[var(--color-text-muted)] hover:bg-[var(--color-surface-light)] hover:text-[var(--color-text)]";
+
+  if (!item.children?.length) {
+    return (
+      <Link href={item.href} onClick={onNavigate} className={clsx(NAV_BASE, stateClasses)}>
+        <span className={clsx(ACCENT_BAR, active ? "opacity-100" : "opacity-0")} />
+        {item.icon}
+        {item.label}
+      </Link>
+    );
+  }
+
+  return (
+    <div>
+      <div className="flex items-center gap-1">
+        <Link
+          href={item.href}
+          onClick={() => {
+            setOpen(true);
+            onNavigate();
+          }}
+          className={clsx(NAV_BASE, "flex-1", stateClasses)}
+        >
+          <span className={clsx(ACCENT_BAR, active ? "opacity-100" : "opacity-0")} />
+          {item.icon}
+          {item.label}
+        </Link>
+        <button
+          type="button"
+          onClick={() => setOpen((v) => !v)}
+          aria-label={open ? "Tutup submenu Ujian" : "Buka submenu Ujian"}
+          aria-expanded={open}
+          className="rounded-[var(--radius-md)] p-2 text-[var(--color-text-muted)] transition-colors hover:bg-[var(--color-surface-light)] hover:text-[var(--color-text)]"
+        >
+          <svg viewBox="0 0 20 20" fill="currentColor" className={clsx("h-4 w-4 transition-transform", open && "rotate-180")}>
+            <path fillRule="evenodd" d="M5.23 7.21a.75.75 0 0 1 1.06.02L10 11.17l3.71-3.94a.75.75 0 1 1 1.08 1.04l-4.25 4.5a.75.75 0 0 1-1.08 0L5.21 8.27a.75.75 0 0 1 .02-1.06Z" clipRule="evenodd" />
+          </svg>
+        </button>
+      </div>
+      {open && (
+        <div className="mt-1 space-y-0.5 pl-9">
+          {item.children.map((child) => (
+            <Link
+              key={child.href}
+              href={child.href}
+              onClick={onNavigate}
+              className="block rounded-[var(--radius-md)] px-3 py-2 text-sm font-medium text-[var(--color-text-muted)] transition-colors hover:bg-[var(--color-surface-light)] hover:text-[var(--color-text)]"
+            >
+              {child.label}
+            </Link>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export default function DashboardLayout({ children, role, userName }: DashboardLayoutProps) {
   const pathname = usePathname();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const navItems = role === "admin" ? adminNav : teacherNav;
-
-  const isActive = (href: string) => {
-    if (href === `/${role}`) return pathname === href;
-    return pathname.startsWith(href);
-  };
 
   return (
     <div className="flex min-h-screen">
@@ -166,32 +254,15 @@ export default function DashboardLayout({ children, role, userName }: DashboardL
 
         {/* Navigation */}
         <nav className="flex-1 space-y-1 overflow-y-auto px-3 py-4">
-          {navItems.map((item) => {
-            const active = isActive(item.href);
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                onClick={() => setSidebarOpen(false)}
-                className={clsx(
-                  "group relative flex items-center gap-3 rounded-[var(--radius-lg)] px-3 py-2.5 text-sm font-medium transition-colors duration-100",
-                  active
-                    ? "bg-[var(--color-accent-bg)] text-[var(--color-accent-fg)]"
-                    : "text-[var(--color-text-muted)] hover:bg-[var(--color-surface-light)] hover:text-[var(--color-text)]"
-                )}
-              >
-                {/* Active accent bar */}
-                <span
-                  className={clsx(
-                    "absolute left-0 top-1/2 h-6 w-1 -translate-y-1/2 rounded-r-full bg-gradient-brand transition-opacity",
-                    active ? "opacity-100" : "opacity-0"
-                  )}
-                />
-                {item.icon}
-                {item.label}
-              </Link>
-            );
-          })}
+          {navItems.map((item) => (
+            <NavEntry
+              key={item.href}
+              item={item}
+              role={role}
+              pathname={pathname}
+              onNavigate={() => setSidebarOpen(false)}
+            />
+          ))}
         </nav>
 
       </aside>

@@ -4,8 +4,8 @@ import Link from "next/link";
 import { formatDateTime } from "@/lib/utils";
 import type { Exam, ExamCategory } from "@/types";
 import { EXAM_CATEGORY_LABELS } from "@/types";
-import { deleteExam } from "@/app/actions/exam";
-import { useMemo, useState } from "react";
+import { deleteExam, bulkDeleteExams, bulkSetExamCategory } from "@/app/actions/exam";
+import { useMemo, useState, useTransition } from "react";
 import { Table, TableHead, TableBody, TableRow, TableCell } from "@/components/ui/table";
 import Badge from "@/components/ui/badge";
 import Button from "@/components/ui/button";
@@ -18,7 +18,12 @@ import { useToast } from "@/components/ui/toast";
 interface ExamListProps {
   exams: Exam[];
   basePath: string;
+  /** Kategori awal dari URL (?kategori=...) untuk filter. */
+  initialCategory?: string;
 }
+
+const CHECKBOX_CLASS =
+  "h-4 w-4 shrink-0 cursor-pointer rounded border-[var(--color-border)] accent-[var(--color-primary)]";
 
 type ExamFilter = "all" | "active" | "upcoming" | "finished";
 
@@ -186,14 +191,22 @@ function RowActions({
   );
 }
 
-export default function ExamList({ exams, basePath }: ExamListProps) {
+export default function ExamList({ exams, basePath, initialCategory }: ExamListProps) {
   const toast = useToast();
   const [isDeleting, setIsDeleting] = useState<string | null>(null);
   const [pendingDelete, setPendingDelete] = useState<Exam | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [filter, setFilter] = useState<ExamFilter>("all");
-  const [categoryFilter, setCategoryFilter] = useState<ExamCategory | "all">("all");
+  const [categoryFilter, setCategoryFilter] = useState<ExamCategory | "all">(
+    initialCategory === "ulangan_harian" || initialCategory === "sts" || initialCategory === "sas"
+      ? initialCategory
+      : "all"
+  );
   const [sort, setSort] = useState<SortKey>("created_desc");
+  // Pilih banyak ujian -> aksi massal (hapus / pindah kategori).
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
+  const [isBulkProcessing, startBulk] = useTransition();
 
   async function confirmDelete() {
     if (!pendingDelete) return;
@@ -223,6 +236,49 @@ export default function ExamList({ exams, basePath }: ExamListProps) {
     });
     return filtered.sort((a, b) => compareExams(a, b, sort));
   }, [exams, searchQuery, filter, categoryFilter, sort]);
+
+  const allVisibleSelected = visibleExams.length > 0 && visibleExams.every((e) => selected.has(e.id));
+  const toggleSelect = (id: string) =>
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  const toggleSelectAll = () =>
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (visibleExams.every((e) => next.has(e.id))) visibleExams.forEach((e) => next.delete(e.id));
+      else visibleExams.forEach((e) => next.add(e.id));
+      return next;
+    });
+  const clearSelection = () => setSelected(new Set());
+
+  const handleBulkCategory = (kategori: ExamCategory) => {
+    const ids = [...selected];
+    if (ids.length === 0) return;
+    startBulk(async () => {
+      const res = await bulkSetExamCategory(ids, kategori);
+      if (res?.error) toast.error(res.error);
+      else {
+        toast.success(`${ids.length} ujian dipindah ke ${EXAM_CATEGORY_LABELS[kategori].full}.`);
+        clearSelection();
+      }
+    });
+  };
+  const confirmBulkDelete = () => {
+    const ids = [...selected];
+    if (ids.length === 0) return;
+    startBulk(async () => {
+      const res = await bulkDeleteExams(ids);
+      if (res?.error) toast.error(res.error);
+      else {
+        toast.success(`${ids.length} ujian dihapus.`);
+        clearSelection();
+      }
+      setBulkDeleteOpen(false);
+    });
+  };
 
   const filterItems: Array<{ key: ExamFilter; label: string }> = [
     { key: "all", label: "Semua" },
@@ -342,6 +398,43 @@ export default function ExamList({ exams, basePath }: ExamListProps) {
         </div>
       )}
 
+      {selected.size > 0 && (
+        <div className="sticky top-16 z-20 flex flex-wrap items-center gap-2 rounded-[var(--radius-lg)] border border-[var(--color-primary)]/40 bg-[var(--color-primary)]/10 px-4 py-2.5 shadow-token-sm backdrop-blur-sm">
+          <span className="text-sm font-bold text-[var(--color-text)]">{selected.size} dipilih</span>
+          <span className="mx-1 hidden h-5 w-px bg-[var(--color-border)] sm:block" />
+          <span className="text-xs font-semibold text-[var(--color-text-muted)]">Pindah ke</span>
+          {(["ulangan_harian", "sts", "sas"] as const).map((cat) => (
+            <button
+              key={cat}
+              type="button"
+              onClick={() => handleBulkCategory(cat)}
+              disabled={isBulkProcessing}
+              title={EXAM_CATEGORY_LABELS[cat].full}
+              className="rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface)] px-2.5 py-1 text-xs font-semibold text-[var(--color-text)] transition-colors hover:border-[var(--color-primary-light)] disabled:opacity-50"
+            >
+              {EXAM_CATEGORY_LABELS[cat].short}
+            </button>
+          ))}
+          <span className="mx-1 hidden h-5 w-px bg-[var(--color-border)] sm:block" />
+          <button
+            type="button"
+            onClick={() => setBulkDeleteOpen(true)}
+            disabled={isBulkProcessing}
+            className="rounded-[var(--radius-md)] border border-[var(--color-danger)]/30 bg-[var(--color-danger-bg)] px-3 py-1 text-xs font-semibold text-[var(--color-danger-fg)] transition-colors hover:opacity-80 disabled:opacity-50"
+          >
+            Hapus
+          </button>
+          <button
+            type="button"
+            onClick={clearSelection}
+            disabled={isBulkProcessing}
+            className="ml-auto rounded-[var(--radius-md)] px-3 py-1 text-xs font-semibold text-[var(--color-text-muted)] transition-colors hover:text-[var(--color-text)] disabled:opacity-50"
+          >
+            Batal
+          </button>
+        </div>
+      )}
+
       {exams.length === 0 ? (
         <EmptyState
           title="Belum Ada Ujian"
@@ -366,14 +459,23 @@ export default function ExamList({ exams, basePath }: ExamListProps) {
                 className="rounded-[var(--radius-xl)] border border-[var(--color-border)] bg-[var(--color-surface-light)] p-4 shadow-token-sm"
               >
                 <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0">
-                    <h3 className="truncate font-semibold">{exam.mapel}</h3>
-                    <div className="mt-1 flex flex-wrap items-center gap-1.5">
-                      <Badge variant={exam.tipe_ujian === "internal" ? "info" : "purple"}>
-                        {exam.tipe_ujian}
-                      </Badge>
-                      <CategoryBadge kategori={examCategory(exam)} />
-                      {exam.peserta_mode === "roster" && <RosterBadge />}
+                  <div className="flex min-w-0 items-start gap-2.5">
+                    <input
+                      type="checkbox"
+                      checked={selected.has(exam.id)}
+                      onChange={() => toggleSelect(exam.id)}
+                      aria-label={`Pilih ujian ${exam.mapel}`}
+                      className={`mt-1 ${CHECKBOX_CLASS}`}
+                    />
+                    <div className="min-w-0">
+                      <h3 className="truncate font-semibold">{exam.mapel}</h3>
+                      <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                        <Badge variant={exam.tipe_ujian === "internal" ? "info" : "purple"}>
+                          {exam.tipe_ujian}
+                        </Badge>
+                        <CategoryBadge kategori={examCategory(exam)} />
+                        {exam.peserta_mode === "roster" && <RosterBadge />}
+                      </div>
                     </div>
                   </div>
                   <RowActions exam={exam} basePath={basePath} onRequestDelete={setPendingDelete} isDeleting={isDeleting === exam.id} />
@@ -393,6 +495,15 @@ export default function ExamList({ exams, basePath }: ExamListProps) {
           <div className="hidden md:block">
             <Table>
               <TableHead>
+                <TableCell header className="w-10">
+                  <input
+                    type="checkbox"
+                    checked={allVisibleSelected}
+                    onChange={toggleSelectAll}
+                    aria-label="Pilih semua ujian"
+                    className={CHECKBOX_CLASS}
+                  />
+                </TableCell>
                 <TableCell header>Mapel</TableCell>
                 <TableCell header>Tipe & Token</TableCell>
                 <TableCell header>Waktu Pelaksanaan</TableCell>
@@ -406,6 +517,15 @@ export default function ExamList({ exams, basePath }: ExamListProps) {
               <TableBody>
                 {visibleExams.map((exam) => (
                   <TableRow key={exam.id}>
+                    <TableCell className="w-10">
+                      <input
+                        type="checkbox"
+                        checked={selected.has(exam.id)}
+                        onChange={() => toggleSelect(exam.id)}
+                        aria-label={`Pilih ujian ${exam.mapel}`}
+                        className={CHECKBOX_CLASS}
+                      />
+                    </TableCell>
                     <TableCell className="font-medium">{exam.mapel}</TableCell>
                     <TableCell>
                       <div className="flex flex-col items-start gap-1.5">
@@ -450,6 +570,17 @@ export default function ExamList({ exams, basePath }: ExamListProps) {
         loading={isDeleting !== null}
         onConfirm={confirmDelete}
         onCancel={() => setPendingDelete(null)}
+      />
+
+      <ConfirmDialog
+        open={bulkDeleteOpen}
+        title={`Hapus ${selected.size} ujian?`}
+        description={`${selected.size} ujian terpilih beserta seluruh soal & sesi siswanya akan dihapus permanen. Tindakan ini tidak bisa dibatalkan.`}
+        confirmLabel="Ya, Hapus Semua"
+        tone="danger"
+        loading={isBulkProcessing}
+        onConfirm={confirmBulkDelete}
+        onCancel={() => setBulkDeleteOpen(false)}
       />
     </div>
   );
