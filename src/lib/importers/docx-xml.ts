@@ -52,6 +52,28 @@ function esc(s: string): string {
   return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 }
 
+/**
+ * Bersihkan teks sumber Word: entitas HTML yang ikut sebagai teks literal
+ * (penulis mengetik `&nbsp;` / paste dari web) dan non-breaking space jadi spasi
+ * biasa, agar tidak tersimpan dua-kali ter-escape (`&amp;nbsp;`).
+ */
+function cleanSourceText(s: string): string {
+  if (!s) return s;
+  let r = s.split(String.fromCharCode(0xa0)).join(" ");
+  if (r.includes("&")) {
+    r = r
+      .replace(/&amp;/gi, "&")
+      .replace(/&nbsp;/gi, " ")
+      .replace(/&lt;/gi, "<")
+      .replace(/&gt;/gi, ">")
+      .replace(/&quot;/gi, String.fromCharCode(34))
+      .replace(/&(?:#39|apos);/gi, String.fromCharCode(39))
+      .replace(/&#(d+);/g, (_m, d) => { const cp = parseInt(d, 10); return cp === 0xa0 ? " " : Number.isFinite(cp) ? String.fromCodePoint(cp) : ""; })
+      .replace(/&#x([0-9a-f]+);/gi, (_m, h) => { const cp = parseInt(h, 16); return cp === 0xa0 ? " " : Number.isFinite(cp) ? String.fromCodePoint(cp) : ""; });
+  }
+  return r;
+}
+
 function elemChildren(node: El): El[] {
   const out: El[] = [];
   for (let c = node.firstChild; c; c = c.nextSibling) if (c.nodeType === 1) out.push(c);
@@ -164,7 +186,7 @@ export async function docxXmlToHtml(buffer: Buffer): Promise<DocxXmlResult | nul
     for (const c of elemChildren(r)) {
       switch (c.tagName) {
         case "w:t":
-          content += esc(c.textContent || "");
+          content += esc(cleanSourceText(c.textContent || ""));
           break;
         case "w:tab":
           content += " ";
