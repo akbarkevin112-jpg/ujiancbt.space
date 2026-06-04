@@ -294,9 +294,59 @@ const FORMULAS: Formula[] = [
   { subject: "Kimia", topic: "Sifat Koligatif", name: "Penurunan Tekanan Uap", latex: "\\Delta P = X_{terlarut}\\cdot P^\\circ" },
   { subject: "Kimia", topic: "Sifat Koligatif", name: "Faktor Van't Hoff (Elektrolit)", latex: "\\Delta T_f = K_f \\cdot m \\cdot i" },
   { subject: "Kimia", topic: "Elektrokimia", name: "Hukum Faraday II", latex: "\\frac{m_1}{m_2} = \\frac{e_1}{e_2}" },
+
+  // ============ FISIKA — tambahan (3) ============
+  { subject: "Fisika", topic: "Fluida", name: "Tekanan Mutlak", latex: "P = P_0 + \\rho g h" },
+  { subject: "Fisika", topic: "Fluida", name: "Hukum Pascal", latex: "\\frac{F_1}{A_1} = \\frac{F_2}{A_2}" },
+  { subject: "Fisika", topic: "Elastisitas", name: "Tegangan (Stress)", latex: "\\sigma = \\frac{F}{A}" },
+  { subject: "Fisika", topic: "Elastisitas", name: "Modulus Young", latex: "E = \\frac{F/A}{\\Delta L / L_0}" },
+  { subject: "Fisika", topic: "Getaran", name: "GHS — Simpangan", latex: "y = A\\sin\\omega t", keywords: "gerak harmonik" },
+  { subject: "Fisika", topic: "Getaran", name: "GHS — Kecepatan", latex: "v = A\\omega\\cos\\omega t" },
+  { subject: "Fisika", topic: "Getaran", name: "GHS — Percepatan", latex: "a = -\\omega^2 y" },
+  { subject: "Fisika", topic: "Listrik", name: "Kuat Arus Listrik", latex: "I = \\frac{Q}{t}" },
+  { subject: "Fisika", topic: "Listrik", name: "Muatan Terkuantisasi", latex: "Q = n e" },
+  { subject: "Fisika", topic: "Listrik", name: "Energi Potensial Listrik", latex: "E_p = k\\frac{q_1 q_2}{r}" },
+  { subject: "Fisika", topic: "Magnet", name: "Fluks Magnetik", latex: "\\Phi = B A \\cos\\theta" },
+  { subject: "Fisika", topic: "Magnet", name: "Induksi Magnet Solenoida", latex: "B = \\mu_0 n I" },
+  { subject: "Fisika", topic: "Listrik AC", name: "GGL Induktor", latex: "\\varepsilon = -L\\frac{dI}{dt}" },
+  { subject: "Fisika", topic: "Listrik AC", name: "Daya Arus AC", latex: "P = V I \\cos\\varphi" },
+  { subject: "Fisika", topic: "Gelombang", name: "Hukum Melde (Dawai)", latex: "v = \\sqrt{\\frac{F}{\\mu}}" },
+  { subject: "Fisika", topic: "Bunyi", name: "Frekuensi Dawai / Pipa Organa Terbuka", latex: "f_n = \\frac{n v}{2L}" },
+  { subject: "Fisika", topic: "Optik", name: "Perbesaran Lup (Akomodasi Maks)", latex: "M = \\frac{25}{f} + 1" },
+  { subject: "Fisika", topic: "Modern", name: "Panjang Gelombang de Broglie", latex: "\\lambda = \\frac{h}{m v}" },
+  { subject: "Fisika", topic: "Modern", name: "Hukum Pergeseran Wien", latex: "\\lambda_{maks}\\,T = 2{,}9\\times 10^{-3}" },
+  { subject: "Fisika", topic: "Modern", name: "Peluruhan Radioaktif", latex: "N = N_0\\left(\\tfrac{1}{2}\\right)^{t / t_{1/2}}" },
+
+  // ============ KIMIA — tambahan (3) ============
+  { subject: "Kimia", topic: "Struktur Atom", name: "Massa Atom Relatif (Isotop)", latex: "Ar = \\frac{\\sum (\\%_i \\cdot massa_i)}{100}" },
+  { subject: "Kimia", topic: "Hukum Dasar", name: "Hukum Gay-Lussac (Volume Gas)", latex: "\\frac{V_1}{V_2} = \\frac{koef_1}{koef_2}" },
+  { subject: "Kimia", topic: "Hukum Dasar", name: "Hukum Avogadro", latex: "\\frac{V_1}{n_1} = \\frac{V_2}{n_2}" },
+  { subject: "Kimia", topic: "Kesetimbangan", name: "Derajat Disosiasi", latex: "\\alpha = \\frac{\\text{mol terurai}}{\\text{mol mula-mula}}" },
+  { subject: "Kimia", topic: "Kesetimbangan", name: "Tetapan Kesetimbangan Kp", latex: "K_p = \\frac{(P_{produk})^{koef}}{(P_{reaktan})^{koef}}" },
+  { subject: "Kimia", topic: "Hidrolisis", name: "Tetapan Hidrolisis", latex: "K_h = \\frac{K_w}{K_a}" },
+  { subject: "Kimia", topic: "Hidrolisis", name: "[H⁺] Garam Bersifat Asam", latex: "[H^+] = \\sqrt{\\frac{K_w}{K_b}\\cdot M}" },
+  { subject: "Kimia", topic: "Hidrolisis", name: "[OH⁻] Garam Bersifat Basa", latex: "[OH^-] = \\sqrt{\\frac{K_w}{K_a}\\cdot M}" },
+  { subject: "Kimia", topic: "Konsentrasi", name: "Konsentrasi Ion", latex: "[\\text{ion}] = \\text{koefisien}\\times M" },
+  { subject: "Kimia", topic: "Konsentrasi", name: "Persen Volume", latex: "\\%V = \\frac{V_{zat}}{V_{larutan}}\\times 100\\%" },
+
+  // ============ BIOLOGI ============
+  { subject: "Biologi", topic: "Genetika", name: "Hukum Hardy-Weinberg", latex: "p^2 + 2pq + q^2 = 1" },
+  { subject: "Biologi", topic: "Genetika", name: "Frekuensi Alel", latex: "p + q = 1" },
+  { subject: "Biologi", topic: "Genetika", name: "Jumlah Macam Gamet", latex: "\\text{gamet} = 2^n", keywords: "heterozigot" },
+  { subject: "Biologi", topic: "Genetika", name: "Jumlah Kombinasi F2", latex: "\\text{kombinasi} = 4^n" },
+  { subject: "Biologi", topic: "Genetika", name: "Rasio Fenotip Monohibrid", latex: "3 : 1" },
+  { subject: "Biologi", topic: "Genetika", name: "Rasio Fenotip Dihibrid", latex: "9 : 3 : 3 : 1" },
+  { subject: "Biologi", topic: "Metabolisme", name: "Fotosintesis", latex: "6CO_2 + 6H_2O \\xrightarrow{\\text{cahaya}} C_6H_{12}O_6 + 6O_2" },
+  { subject: "Biologi", topic: "Metabolisme", name: "Respirasi Aerob", latex: "C_6H_{12}O_6 + 6O_2 \\to 6CO_2 + 6H_2O" },
+  { subject: "Biologi", topic: "Metabolisme", name: "Hasil ATP Respirasi Aerob", latex: "\\text{1 glukosa} = 38\\ \\text{ATP}" },
+  { subject: "Biologi", topic: "Ekologi", name: "Kepadatan Populasi", latex: "D = \\frac{\\text{jumlah individu}}{\\text{luas area}}" },
+  { subject: "Biologi", topic: "Ekologi", name: "Laju Pertumbuhan Populasi", latex: "r = \\frac{\\Delta N}{\\Delta t}" },
+  { subject: "Biologi", topic: "Sel", name: "Indeks Mitosis", latex: "IM = \\frac{\\text{sel membelah}}{\\text{total sel}}\\times 100\\%" },
+  { subject: "Biologi", topic: "Sistem Pernapasan", name: "Kapasitas Vital Paru", latex: "KV = VT + IRV + ERV", keywords: "tidal cadangan" },
+  { subject: "Biologi", topic: "Sistem Pernapasan", name: "Kapasitas Total Paru", latex: "KTP = KV + VR", keywords: "residu" },
 ];
 
-const SUBJECTS = ["Semua", "Matematika", "Statistika", "Fisika", "Kimia", "Ekonomi", "Geografi"];
+const SUBJECTS = ["Semua", "Matematika", "Statistika", "Fisika", "Kimia", "Biologi", "Ekonomi", "Geografi"];
 
 export default function FormulaSheetExtension() {
   const [search, setSearch] = useState("");
