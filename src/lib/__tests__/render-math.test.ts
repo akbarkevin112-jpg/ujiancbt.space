@@ -150,6 +150,27 @@ describe("renderMathToHtml — rumus OMML ter-escape (penyebab teks merah)", () 
     expect(out).not.toContain("katex-error");
   });
 
+  it("derajat: \\circ setelah angka jadi superskrip (170°)", () => {
+    const out = renderMathToHtml("$170\\circ$ dan $\\tan 80\\circ = 5{,}67$", true);
+    expect(out).toContain("katex");
+    expect(out).not.toContain("katex-error");
+    expect(out).toContain("msup"); // ^{\circ} menghasilkan superskrip
+  });
+
+  it("derajat: simbol ° setelah angka jadi superskrip", () => {
+    const out = renderMathToHtml("$45°$", true);
+    expect(out).toContain("katex");
+    expect(out).not.toContain("katex-error");
+    expect(out).toContain("msup");
+  });
+
+  it("komposisi fungsi f \\circ g TIDAK diubah jadi derajat", () => {
+    const out = renderMathToHtml("$f \\circ g$", true);
+    expect(out).toContain("katex");
+    expect(out).not.toContain("katex-error");
+    expect(out).not.toContain("msup"); // tetap operator komposisi, bukan superskrip
+  });
+
   it("matriks dgn alignment & (ter-escape) tetap dirender", () => {
     const out = renderMathToHtml(
       "$\\begin{matrix} a &amp; b \\\\ c &amp; d \\end{matrix}$",

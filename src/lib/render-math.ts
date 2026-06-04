@@ -270,7 +270,12 @@ function renderOne(latex: string, displayMode: boolean): string {
   // `>` -> `&gt;`, `&` -> `&amp;`, nbsp -> `&amp;nbsp;`). KaTeX butuh bentuk
   // mentah, jadi decode dulu — bila tidak, `&`/`&gt;` membuat KaTeX gagal total
   // dan menampilkan rumus mentah berwarna merah.
-  const tex = deSpaceConnectors(decodeEntities(latex)).trim();
+  let tex = deSpaceConnectors(decodeEntities(latex)).trim();
+  // Derajat: `\circ` / `°` setelah angka harus superskrip (170° bukan 170∘).
+  // Hanya yang mengikuti angka — agar komposisi fungsi `f \circ g` tak berubah.
+  tex = tex
+    .replace(/(\d)\s*\\circ(?![a-zA-Z])/g, "$1^{\\circ}")
+    .replace(/(\d)\s*°/g, "$1^{\\circ}");
   if (!tex) return "";
   try {
     return katex.renderToString(tex, {
