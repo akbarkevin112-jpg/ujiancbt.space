@@ -180,31 +180,20 @@ function NavEntry({
 
   return (
     <div>
-      <div className="flex items-center gap-1">
-        <Link
-          href={item.href}
-          onClick={() => {
-            setOpen(true);
-            onNavigate();
-          }}
-          className={clsx(NAV_BASE, "flex-1", stateClasses)}
-        >
-          <span className={clsx(ACCENT_BAR, active ? "opacity-100" : "opacity-0")} />
-          {item.icon}
-          {item.label}
-        </Link>
-        <button
-          type="button"
-          onClick={() => setOpen((v) => !v)}
-          aria-label={open ? "Tutup submenu Ujian" : "Buka submenu Ujian"}
-          aria-expanded={open}
-          className="rounded-[var(--radius-md)] p-2 text-[var(--color-text-muted)] transition-colors hover:bg-[var(--color-surface-light)] hover:text-[var(--color-text)]"
-        >
-          <svg viewBox="0 0 20 20" fill="currentColor" className={clsx("h-4 w-4 transition-transform", open && "rotate-180")}>
-            <path fillRule="evenodd" d="M5.23 7.21a.75.75 0 0 1 1.06.02L10 11.17l3.71-3.94a.75.75 0 1 1 1.08 1.04l-4.25 4.5a.75.75 0 0 1-1.08 0L5.21 8.27a.75.75 0 0 1 .02-1.06Z" clipRule="evenodd" />
-          </svg>
-        </button>
-      </div>
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        aria-label={open ? `Tutup submenu ${item.label}` : `Buka submenu ${item.label}`}
+        aria-expanded={open}
+        className={clsx(NAV_BASE, "w-full text-left", stateClasses)}
+      >
+        <span className={clsx(ACCENT_BAR, active ? "opacity-100" : "opacity-0")} />
+        {item.icon}
+        <span className="flex-1">{item.label}</span>
+        <svg viewBox="0 0 20 20" fill="currentColor" className={clsx("h-4 w-4 shrink-0 transition-transform", open && "rotate-180")}>
+          <path fillRule="evenodd" d="M5.23 7.21a.75.75 0 0 1 1.06.02L10 11.17l3.71-3.94a.75.75 0 1 1 1.08 1.04l-4.25 4.5a.75.75 0 0 1-1.08 0L5.21 8.27a.75.75 0 0 1 .02-1.06Z" clipRule="evenodd" />
+        </svg>
+      </button>
       {open && (
         <div className="mt-1 space-y-0.5 pl-9">
           {item.children.map((child) => {
