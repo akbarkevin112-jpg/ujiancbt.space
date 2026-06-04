@@ -24,6 +24,10 @@ export const AVAILABLE_EXTENSIONS: ExtensionDef[] = [
   { id: 'multiplication_table', label: 'Tabel Perkalian', description: 'Tabel perkalian 1-20', icon: '✖️', category: 'math' },
   { id: 'number_line', label: 'Garis Bilangan', description: 'Garis bilangan interaktif', icon: '📏', category: 'math' },
   { id: 'graph_plotter', label: 'Grafik Fungsi', description: 'Plot fungsi matematika', icon: '📈', category: 'math' },
+  { id: 'statistics_calculator', label: 'Kalkulator Statistik', description: 'Mean, median, modus, simpangan baku', icon: '📊', category: 'math' },
+  { id: 'quadratic_solver', label: 'Persamaan Kuadrat', description: 'Akar & diskriminan ax²+bx+c', icon: '🟰', category: 'math' },
+  { id: 'gcd_lcm', label: 'KPK & FPB', description: 'Hitung KPK dan FPB bilangan', icon: '🧩', category: 'math' },
+  { id: 'number_base_converter', label: 'Konversi Bilangan', description: 'Biner, oktal, desimal, heksa', icon: '💻', category: 'math' },
 
   // Sains
   { id: 'periodic_table', label: 'Tabel Periodik', description: 'Sistem periodik unsur', icon: '🧪', category: 'science' },
@@ -46,6 +50,7 @@ export const AVAILABLE_EXTENSIONS: ExtensionDef[] = [
   { id: 'highlighter', label: 'Penanda Teks', description: 'Highlight teks soal', icon: '🖍️', category: 'productivity' },
   { id: 'stopwatch', label: 'Stopwatch', description: 'Timer & penghitung waktu', icon: '⏱️', category: 'productivity' },
   { id: 'digital_ruler', label: 'Penggaris Digital', description: 'Ukur jarak di layar', icon: '📏', category: 'productivity' },
+  { id: 'date_calculator', label: 'Kalkulator Tanggal', description: 'Selisih tanggal, usia, ± hari', icon: '📅', category: 'productivity' },
 
   // Bahasa & Referensi
   { id: 'kbbi_dictionary', label: 'Kamus KBBI', description: 'Pencarian kata KBBI', icon: '📖', category: 'language' },
@@ -56,4 +61,5 @@ export const AVAILABLE_EXTENSIONS: ExtensionDef[] = [
   { id: 'trig_table', label: 'Tabel Trigonometri', description: 'Nilai sin, cos, tan', icon: '📐', category: 'data' },
   { id: 'log_table', label: 'Tabel Logaritma', description: 'Nilai log 10 dan ln', icon: '🔢', category: 'data' },
   { id: 'prime_numbers', label: 'Tabel Bilangan Prima', description: 'Bilangan prima 1-10k', icon: '#️⃣', category: 'data' },
+  { id: 'ascii_table', label: 'Tabel ASCII', description: 'Kode karakter dec/hex (cari)', icon: '🔡', category: 'data' },
 ];

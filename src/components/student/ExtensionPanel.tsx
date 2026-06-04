@@ -31,6 +31,12 @@ const Highlighter = lazy(() => import("@/components/extensions/HighlighterExtens
 const DigitalRuler = lazy(() => import("@/components/extensions/DigitalRulerExtension"));
 const KbbiDictionary = lazy(() => import("@/components/extensions/KbbiDictionaryExtension"));
 const EnIdDictionary = lazy(() => import("@/components/extensions/EnIdDictionaryExtension"));
+const StatisticsCalculator = lazy(() => import("@/components/extensions/StatisticsCalculatorExtension"));
+const QuadraticSolver = lazy(() => import("@/components/extensions/QuadraticSolverExtension"));
+const GcdLcm = lazy(() => import("@/components/extensions/GcdLcmExtension"));
+const NumberBaseConverter = lazy(() => import("@/components/extensions/NumberBaseConverterExtension"));
+const AsciiTable = lazy(() => import("@/components/extensions/AsciiTableExtension"));
+const DateCalculator = lazy(() => import("@/components/extensions/DateCalculatorExtension"));
 
 interface ExtensionPanelProps {
   extensionId: string;
@@ -201,6 +207,12 @@ export default function ExtensionPanel({ extensionId, onClose, zIndex, onFocus }
             {extensionId === "digital_ruler" && <DigitalRuler />}
             {extensionId === "kbbi_dictionary" && <KbbiDictionary />}
             {extensionId === "en_id_dictionary" && <EnIdDictionary />}
+            {extensionId === "statistics_calculator" && <StatisticsCalculator />}
+            {extensionId === "quadratic_solver" && <QuadraticSolver />}
+            {extensionId === "gcd_lcm" && <GcdLcm />}
+            {extensionId === "number_base_converter" && <NumberBaseConverter />}
+            {extensionId === "ascii_table" && <AsciiTable />}
+            {extensionId === "date_calculator" && <DateCalculator />}
           </Suspense>
         </div>
       )}
