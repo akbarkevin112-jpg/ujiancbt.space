@@ -583,6 +583,7 @@ function KkmField({ initialValue }: { initialValue: number }) {
           max={100}
           value={kkm}
           onChange={(event) => setKkm(event.target.value === "" ? "" : Number(event.target.value))}
+          onWheel={(event) => event.currentTarget.blur()}
           className="h-12 w-24 shrink-0 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3 text-center text-2xl font-bold text-[var(--color-text)] outline-none focus:border-[var(--color-primary-light)] focus:ring-1 focus:ring-[var(--color-primary-light)]"
         />
         <p className="text-xs leading-relaxed text-[var(--color-text-muted)]">

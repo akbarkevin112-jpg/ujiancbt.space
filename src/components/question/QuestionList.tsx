@@ -105,11 +105,12 @@ function BobotEditor({
     >
       <input
         type="number"
-        min="0.01"
-        step="0.01"
+        min="0.1"
+        step="0.1"
         value={value}
         onChange={(e) => setValue(e.target.value)}
         onBlur={commit}
+        onWheel={(e) => e.currentTarget.blur()}
         onKeyDown={(e) => {
           if (e.key === "Enter") (e.target as HTMLInputElement).blur();
         }}

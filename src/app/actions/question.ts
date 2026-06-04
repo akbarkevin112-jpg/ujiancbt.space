@@ -366,7 +366,7 @@ export async function updateQuestionBobot(
   if (!Number.isFinite(bobot) || bobot <= 0 || bobot > 100) {
     return { error: "Bobot harus antara 0 dan 100" };
   }
-  const rounded = Math.round(bobot * 100) / 100;
+  const rounded = Math.round(bobot * 10) / 10;
 
   const supabase = await createClient();
   const { error } = await supabase

@@ -198,7 +198,7 @@ export const questionSchema = z
       .number()
       .positive("Bobot harus lebih dari 0")
       .max(100, "Bobot maksimal 100 per soal")
-      .transform((v) => Math.round(v * 100) / 100), // rapikan ke maks 2 desimal
+      .transform((v) => Math.round(v * 10) / 10), // rapikan ke maks 1 desimal
     jenis_soal: z.enum(["pilihan_ganda", "ganda_kompleks", "essay", "benar_salah", "isian_singkat", "menjodohkan"]).default("pilihan_ganda"),
     allowed_extensions: z.array(z.string()).nullable().optional().default(null),
     terikat_sebelumnya: z.boolean().default(false),

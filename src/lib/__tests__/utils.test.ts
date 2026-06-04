@@ -40,10 +40,10 @@ describe("distributePoints", () => {
     expect(distributePoints(40)).toEqual(Array(40).fill(2.5));
   });
 
-  it("30 soal → 10×3.34 + 20×3.33", () => {
+  it("30 soal → 10×3.4 + 20×3.3 (maks 1 desimal)", () => {
     const points = distributePoints(30);
-    expect(points.filter((p) => p === 3.34)).toHaveLength(10);
-    expect(points.filter((p) => p === 3.33)).toHaveLength(20);
+    expect(points.filter((p) => p === 3.4)).toHaveLength(10);
+    expect(points.filter((p) => p === 3.3)).toHaveLength(20);
   });
 
   it("jumlah tidak valid → array kosong", () => {

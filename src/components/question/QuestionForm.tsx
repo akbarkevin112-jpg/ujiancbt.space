@@ -608,15 +608,16 @@ function QuestionFormatSection({
           </span>
           <input
             type="number"
-            min="0.01"
-            step="0.01"
+            min="0.1"
+            step="0.1"
             required
             value={bobot}
             onChange={(event) => onBobotChange(Number(event.target.value))}
+            onWheel={(event) => event.currentTarget.blur()}
             className="mt-2 h-12 w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-surface-light)] px-3 text-2xl font-bold text-[var(--color-text)] outline-none focus:border-[var(--color-primary-light)] focus:ring-1 focus:ring-[var(--color-primary-light)]"
           />
           <span className="mt-2 block text-xs leading-5 text-[var(--color-text-muted)]">
-            Poin maksimal soal ini. Boleh desimal (mis. 2.5).
+            Poin maksimal soal ini. Boleh 1 angka desimal (mis. 1.5 atau 2.5).
           </span>
         </label>
       </div>
