@@ -134,9 +134,111 @@ const FORMULAS: Formula[] = [
   { subject: "Ekonomi", topic: "Keuangan", name: "Bunga Majemuk", latex: "M_n = M_0 (1 + i)^n" },
   { subject: "Ekonomi", topic: "Mikro", name: "Elastisitas Permintaan", latex: "E_d = \\frac{\\%\\Delta Q}{\\%\\Delta P}" },
   { subject: "Ekonomi", topic: "Makro", name: "Pendapatan Nasional (Pengeluaran)", latex: "Y = C + I + G + (X - M)" },
+
+  // ============ MATEMATIKA — tambahan ============
+  { subject: "Matematika", topic: "Geometri", name: "Luas Juring", latex: "L = \\frac{\\alpha}{360^\\circ}\\,\\pi r^2" },
+  { subject: "Matematika", topic: "Geometri", name: "Panjang Busur", latex: "S = \\frac{\\alpha}{360^\\circ}\\,2\\pi r" },
+  { subject: "Matematika", topic: "Geometri", name: "Luas Permukaan Kubus", latex: "L = 6 s^2" },
+  { subject: "Matematika", topic: "Geometri", name: "Luas Permukaan Balok", latex: "L = 2(pl + pt + lt)" },
+  { subject: "Matematika", topic: "Geometri", name: "Luas Permukaan Kerucut", latex: "L = \\pi r (r + s)" },
+  { subject: "Matematika", topic: "Geometri", name: "Jumlah Sudut Segi-n", latex: "\\text{Jumlah} = (n-2)\\times 180^\\circ" },
+  { subject: "Matematika", topic: "Fungsi", name: "Nilai Mutlak", latex: "|x| = \\begin{cases} x & x \\ge 0 \\\\ -x & x < 0 \\end{cases}" },
+  { subject: "Matematika", topic: "Fungsi", name: "Komposisi Fungsi", latex: "(f \\circ g)(x) = f(g(x))" },
+  { subject: "Matematika", topic: "Fungsi", name: "Invers Fungsi Linear", latex: "f^{-1}(x) = \\frac{x - b}{a}" },
+  { subject: "Matematika", topic: "Trigonometri", name: "Sudut Rangkap (sin)", latex: "\\sin 2\\alpha = 2\\sin\\alpha\\cos\\alpha" },
+  { subject: "Matematika", topic: "Trigonometri", name: "Sudut Rangkap (cos)", latex: "\\cos 2\\alpha = \\cos^2\\alpha - \\sin^2\\alpha" },
+  { subject: "Matematika", topic: "Trigonometri", name: "Jumlah Dua Sudut (sin)", latex: "\\sin(\\alpha\\pm\\beta) = \\sin\\alpha\\cos\\beta \\pm \\cos\\alpha\\sin\\beta" },
+  { subject: "Matematika", topic: "Trigonometri", name: "Jumlah Dua Sudut (cos)", latex: "\\cos(\\alpha\\pm\\beta) = \\cos\\alpha\\cos\\beta \\mp \\sin\\alpha\\sin\\beta" },
+  { subject: "Matematika", topic: "Trigonometri", name: "Identitas Sekan", latex: "1 + \\tan^2\\theta = \\sec^2\\theta" },
+  { subject: "Matematika", topic: "Matriks", name: "Determinan 2×2", latex: "\\det A = ad - bc" },
+  { subject: "Matematika", topic: "Matriks", name: "Invers Matriks 2×2", latex: "A^{-1} = \\frac{1}{ad-bc}\\begin{pmatrix} d & -b \\\\ -c & a \\end{pmatrix}" },
+  { subject: "Matematika", topic: "Vektor", name: "Panjang Vektor", latex: "|\\vec{a}| = \\sqrt{x^2 + y^2 + z^2}" },
+  { subject: "Matematika", topic: "Vektor", name: "Perkalian Titik (Dot)", latex: "\\vec{a}\\cdot\\vec{b} = |\\vec{a}|\\,|\\vec{b}|\\cos\\theta" },
+  { subject: "Matematika", topic: "Peluang", name: "Permutasi", latex: "P(n,r) = \\frac{n!}{(n-r)!}" },
+  { subject: "Matematika", topic: "Peluang", name: "Kombinasi", latex: "C(n,r) = \\frac{n!}{r!\\,(n-r)!}" },
+  { subject: "Matematika", topic: "Peluang", name: "Peluang Kejadian", latex: "P(A) = \\frac{n(A)}{n(S)}" },
+  { subject: "Matematika", topic: "Peluang", name: "Peluang Komplemen", latex: "P(A') = 1 - P(A)" },
+  { subject: "Matematika", topic: "Peluang", name: "Frekuensi Harapan", latex: "F_h = P(A)\\times N" },
+  { subject: "Matematika", topic: "Kalkulus", name: "Aturan Rantai", latex: "\\frac{dy}{dx} = \\frac{dy}{du}\\cdot\\frac{du}{dx}" },
+  { subject: "Matematika", topic: "Kalkulus", name: "Turunan Perkalian", latex: "(uv)' = u'v + uv'" },
+  { subject: "Matematika", topic: "Kalkulus", name: "Turunan Pembagian", latex: "\\left(\\frac{u}{v}\\right)' = \\frac{u'v - uv'}{v^2}" },
+  { subject: "Matematika", topic: "Kalkulus", name: "Integral Tentu", latex: "\\int_a^b f(x)\\,dx = F(b) - F(a)" },
+  { subject: "Matematika", topic: "Eksponen & Log", name: "Mengubah Basis Log", latex: "{}^a\\log b = \\frac{\\log b}{\\log a}" },
+
+  // ============ STATISTIKA — tambahan ============
+  { subject: "Statistika", topic: "Pemusatan", name: "Median Data Kelompok", latex: "Me = Tb + \\left(\\frac{\\tfrac{n}{2} - fk}{f}\\right)p" },
+  { subject: "Statistika", topic: "Pemusatan", name: "Modus Data Kelompok", latex: "Mo = Tb + \\left(\\frac{d_1}{d_1 + d_2}\\right)p" },
+  { subject: "Statistika", topic: "Letak", name: "Kuartil Data Kelompok", latex: "Q_i = Tb + \\left(\\frac{\\tfrac{i\\,n}{4} - fk}{f}\\right)p" },
+  { subject: "Statistika", topic: "Penyebaran", name: "Simpangan Rata-rata", latex: "SR = \\frac{\\sum |x_i - \\bar{x}|}{n}" },
+
+  // ============ FISIKA — tambahan ============
+  { subject: "Fisika", topic: "Kinematika", name: "Gerak Lurus Beraturan (GLB)", latex: "s = v \\cdot t" },
+  { subject: "Fisika", topic: "Gerak Melingkar", name: "Kecepatan Sudut", latex: "\\omega = \\frac{2\\pi}{T} = 2\\pi f" },
+  { subject: "Fisika", topic: "Gerak Melingkar", name: "Kecepatan Linear", latex: "v = \\omega r" },
+  { subject: "Fisika", topic: "Gerak Melingkar", name: "Percepatan Sentripetal", latex: "a_s = \\frac{v^2}{r} = \\omega^2 r" },
+  { subject: "Fisika", topic: "Gravitasi", name: "Gaya Gravitasi Newton", latex: "F = G\\frac{m_1 m_2}{r^2}" },
+  { subject: "Fisika", topic: "Elastisitas", name: "Hukum Hooke", latex: "F = k\\,\\Delta x" },
+  { subject: "Fisika", topic: "Elastisitas", name: "Energi Potensial Pegas", latex: "E_p = \\tfrac{1}{2}k x^2" },
+  { subject: "Fisika", topic: "Getaran", name: "Periode Pegas", latex: "T = 2\\pi\\sqrt{\\frac{m}{k}}" },
+  { subject: "Fisika", topic: "Getaran", name: "Periode Bandul", latex: "T = 2\\pi\\sqrt{\\frac{l}{g}}" },
+  { subject: "Fisika", topic: "Dinamika Rotasi", name: "Momen Gaya (Torsi)", latex: "\\tau = F \\cdot d = F r \\sin\\theta" },
+  { subject: "Fisika", topic: "Momentum", name: "Kekekalan Momentum", latex: "m_1 v_1 + m_2 v_2 = m_1 v_1' + m_2 v_2'" },
+  { subject: "Fisika", topic: "Momentum", name: "Koefisien Restitusi", latex: "e = -\\frac{v_1' - v_2'}{v_1 - v_2}" },
+  { subject: "Fisika", topic: "Fluida", name: "Persamaan Kontinuitas", latex: "A_1 v_1 = A_2 v_2" },
+  { subject: "Fisika", topic: "Fluida", name: "Asas Bernoulli", latex: "P + \\tfrac{1}{2}\\rho v^2 + \\rho g h = \\text{konstan}" },
+  { subject: "Fisika", topic: "Termodinamika", name: "Usaha Gas (Tekanan Tetap)", latex: "W = P\\,\\Delta V" },
+  { subject: "Fisika", topic: "Termodinamika", name: "Hukum I Termodinamika", latex: "Q = \\Delta U + W" },
+  { subject: "Fisika", topic: "Termodinamika", name: "Efisiensi Mesin Carnot", latex: "\\eta = 1 - \\frac{T_r}{T_t}" },
+  { subject: "Fisika", topic: "Kalor", name: "Asas Black", latex: "Q_{lepas} = Q_{terima}" },
+  { subject: "Fisika", topic: "Listrik", name: "Kapasitas Kapasitor", latex: "C = \\frac{Q}{V}" },
+  { subject: "Fisika", topic: "Listrik", name: "Energi Kapasitor", latex: "W = \\tfrac{1}{2}C V^2" },
+  { subject: "Fisika", topic: "Listrik", name: "Kuat Medan Listrik", latex: "E = k\\frac{Q}{r^2}" },
+  { subject: "Fisika", topic: "Listrik", name: "Potensial Listrik", latex: "V = k\\frac{Q}{r}" },
+  { subject: "Fisika", topic: "Listrik", name: "Tegangan Jepit (GGL)", latex: "V = \\varepsilon - I r" },
+  { subject: "Fisika", topic: "Magnet", name: "Gaya Lorentz", latex: "F = B I L \\sin\\theta" },
+  { subject: "Fisika", topic: "Magnet", name: "GGL Induksi", latex: "\\varepsilon = -N\\frac{d\\Phi}{dt}" },
+  { subject: "Fisika", topic: "Magnet", name: "Transformator", latex: "\\frac{V_p}{V_s} = \\frac{N_p}{N_s}" },
+  { subject: "Fisika", topic: "Optik", name: "Hukum Snellius", latex: "n_1 \\sin\\theta_1 = n_2 \\sin\\theta_2" },
+  { subject: "Fisika", topic: "Optik", name: "Indeks Bias", latex: "n = \\frac{c}{v}" },
+  { subject: "Fisika", topic: "Modern", name: "Energi Foton", latex: "E = h f" },
+  { subject: "Fisika", topic: "Modern", name: "Kesetaraan Massa-Energi", latex: "E = m c^2" },
+  { subject: "Fisika", topic: "Bunyi", name: "Taraf Intensitas Bunyi", latex: "TI = 10\\log\\frac{I}{I_0}" },
+
+  // ============ KIMIA — tambahan ============
+  { subject: "Kimia", topic: "Konsentrasi", name: "Persen Massa", latex: "\\%\\,massa = \\frac{massa_{zat}}{massa_{total}}\\times 100\\%" },
+  { subject: "Kimia", topic: "Konsentrasi", name: "Molalitas", latex: "m = \\frac{n}{P_{pelarut}\\,(kg)}" },
+  { subject: "Kimia", topic: "Konsentrasi", name: "Fraksi Mol", latex: "X_A = \\frac{n_A}{n_{total}}" },
+  { subject: "Kimia", topic: "Kesetimbangan", name: "Tetapan Kesetimbangan", latex: "K_c = \\frac{[C]^c [D]^d}{[A]^a [B]^b}" },
+  { subject: "Kimia", topic: "Asam Basa", name: "Tetapan Air (Kw)", latex: "K_w = [H^+][OH^-] = 10^{-14}" },
+  { subject: "Kimia", topic: "Kelarutan", name: "Hasil Kali Kelarutan (Ksp)", latex: "K_{sp} = [A^+]^m [B^-]^n" },
+  { subject: "Kimia", topic: "Termokimia", name: "Hukum Hess", latex: "\\Delta H = \\sum \\Delta H_{produk} - \\sum \\Delta H_{reaktan}" },
+  { subject: "Kimia", topic: "Laju Reaksi", name: "Persamaan Laju", latex: "v = k[A]^m [B]^n" },
+  { subject: "Kimia", topic: "Elektrokimia", name: "Hukum Faraday I", latex: "m = \\frac{e \\cdot i \\cdot t}{96500}" },
+  { subject: "Kimia", topic: "Elektrokimia", name: "Potensial Sel", latex: "E^\\circ_{sel} = E^\\circ_{katoda} - E^\\circ_{anoda}" },
+  { subject: "Kimia", topic: "Sifat Koligatif", name: "Penurunan Titik Beku", latex: "\\Delta T_f = K_f \\cdot m" },
+  { subject: "Kimia", topic: "Sifat Koligatif", name: "Kenaikan Titik Didih", latex: "\\Delta T_b = K_b \\cdot m" },
+  { subject: "Kimia", topic: "Sifat Koligatif", name: "Tekanan Osmotik", latex: "\\pi = M R T" },
+
+  // ============ EKONOMI — tambahan ============
+  { subject: "Ekonomi", topic: "Mikro", name: "Fungsi Permintaan", latex: "Q_d = a - bP" },
+  { subject: "Ekonomi", topic: "Mikro", name: "Fungsi Penawaran", latex: "Q_s = a + bP" },
+  { subject: "Ekonomi", topic: "Mikro", name: "Keseimbangan Pasar", latex: "Q_d = Q_s" },
+  { subject: "Ekonomi", topic: "Biaya", name: "Biaya Total", latex: "TC = FC + VC" },
+  { subject: "Ekonomi", topic: "Biaya", name: "Biaya Marginal", latex: "MC = \\frac{\\Delta TC}{\\Delta Q}" },
+  { subject: "Ekonomi", topic: "Penerimaan", name: "Penerimaan Total", latex: "TR = P \\times Q" },
+  { subject: "Ekonomi", topic: "Laba", name: "Laba", latex: "\\pi = TR - TC" },
+  { subject: "Ekonomi", topic: "Makro", name: "Pendapatan per Kapita", latex: "PPK = \\frac{GNP}{\\text{jumlah penduduk}}" },
+  { subject: "Ekonomi", topic: "Makro", name: "Laju Inflasi", latex: "\\text{Inflasi} = \\frac{IHK_t - IHK_{t-1}}{IHK_{t-1}}\\times 100\\%" },
+  { subject: "Ekonomi", topic: "Akuntansi", name: "Persamaan Dasar Akuntansi", latex: "\\text{Harta} = \\text{Utang} + \\text{Modal}" },
+  { subject: "Ekonomi", topic: "Akuntansi", name: "Harga Pokok Penjualan", latex: "HPP = Pers_{awal} + Pembelian - Pers_{akhir}" },
+
+  // ============ GEOGRAFI ============
+  { subject: "Geografi", topic: "Peta", name: "Skala Peta", latex: "\\text{Skala} = \\frac{\\text{Jarak Peta}}{\\text{Jarak Sebenarnya}}" },
+  { subject: "Geografi", topic: "Peta", name: "Kontur Interval", latex: "Ci = \\frac{1}{2000}\\times \\text{penyebut skala}" },
+  { subject: "Geografi", topic: "Peta", name: "Kemiringan Lereng", latex: "\\text{Lereng} = \\frac{\\Delta h}{\\text{jarak horizontal}}\\times 100\\%" },
 ];
 
-const SUBJECTS = ["Semua", "Matematika", "Statistika", "Fisika", "Kimia", "Ekonomi"];
+const SUBJECTS = ["Semua", "Matematika", "Statistika", "Fisika", "Kimia", "Ekonomi", "Geografi"];
 
 export default function FormulaSheetExtension() {
   const [search, setSearch] = useState("");
@@ -144,6 +246,10 @@ export default function FormulaSheetExtension() {
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
+    const rank = (s: string) => {
+      const i = SUBJECTS.indexOf(s);
+      return i < 0 ? 999 : i;
+    };
     return FORMULAS.filter((f) => {
       if (subject !== "Semua" && f.subject !== subject) return false;
       if (!q) return true;
@@ -153,7 +259,7 @@ export default function FormulaSheetExtension() {
         f.subject.toLowerCase().includes(q) ||
         (f.keywords ?? "").toLowerCase().includes(q)
       );
-    });
+    }).sort((a, b) => rank(a.subject) - rank(b.subject));
   }, [search, subject]);
 
   return (
