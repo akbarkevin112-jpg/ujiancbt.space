@@ -13,6 +13,20 @@ export interface ActionResponse {
 }
 
 /**
+ * Deteksi error "kolom belum ada". supabase-js lewat PostgREST memvalidasi kolom
+ * via schema cache, jadi kolom yang belum dimigrasi memunculkan `PGRST204`
+ * (bukan `42703` Postgres). Tangani keduanya agar pola defensif tetap jalan.
+ */
+function isUndefinedColumnError(error: { code?: string; message?: string } | null): boolean {
+  if (!error) return false;
+  return (
+    error.code === "42703" ||
+    error.code === "PGRST204" ||
+    /schema cache|could not find the .* column/i.test(error.message ?? "")
+  );
+}
+
+/**
  * E2 — simpan mode peserta secara defensif (terpisah dari insert/update inti)
  * agar create/edit ujian tidak rusak bila kolom `peserta_mode` belum ada
  * (migrasi migration_e2_roster.sql belum dijalankan).
@@ -24,8 +38,8 @@ async function applyPesertaMode(
 ) {
   const mode = String(raw ?? "") === "roster" ? "roster" : "bebas";
   const { error } = await supabase.from("exams").update({ peserta_mode: mode }).eq("id", examId);
-  // 42703 = undefined_column (kolom belum ada) → diam-diam dilewati.
-  if (error && error.code !== "42703") {
+  // Kolom belum ada (migrasi belum jalan) → diam-diam dilewati.
+  if (error && !isUndefinedColumnError(error)) {
     console.error("Gagal menyimpan mode peserta:", error);
   }
 }
@@ -43,7 +57,7 @@ async function applyKkm(
   if (!Number.isFinite(kkm)) kkm = 75;
   kkm = Math.max(0, Math.min(100, Math.round(kkm)));
   const { error } = await supabase.from("exams").update({ kkm }).eq("id", examId);
-  if (error && error.code !== "42703") {
+  if (error && !isUndefinedColumnError(error)) {
     console.error("Gagal menyimpan KKM:", error);
   }
 }
@@ -62,7 +76,7 @@ async function applyKategori(
   const val = String(raw ?? "");
   const kategori = allowed.includes(val) ? val : "ulangan_harian";
   const { error } = await supabase.from("exams").update({ kategori }).eq("id", examId);
-  if (error && error.code !== "42703") {
+  if (error && !isUndefinedColumnError(error)) {
     console.error("Gagal menyimpan kategori ujian:", error);
   }
 }
@@ -406,8 +420,8 @@ export async function bulkSetExamCategory(ids: string[], rawKategori: string) {
   const supabase = await createClient();
   const { error } = await supabase.from("exams").update({ kategori }).in("id", ids);
   if (error) {
-    if (error.code === "42703") {
-      return { error: "Kolom kategori belum ada — jalankan migration_kategori_ujian.sql di Supabase dulu." };
+    if (isUndefinedColumnError(error)) {
+      return { error: "Kolom kategori belum ada di database. Jalankan migration_kategori_ujian.sql di Supabase SQL Editor dulu." };
     }
     console.error("Gagal memindah kategori ujian (bulk):", error);
     return { error: "Gagal memindah kategori ujian" };
