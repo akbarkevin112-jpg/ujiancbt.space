@@ -35,11 +35,11 @@ export const AVAILABLE_EXTENSIONS: ExtensionDef[] = [
   { id: 'physics_constants', label: 'Konstanta Fisika', description: 'Daftar konstanta fisika penting', icon: '⚛️', category: 'science' },
   { id: 'unit_converter', label: 'Konverter Satuan', description: 'Konversi suhu, jarak, massa', icon: '⚖️', category: 'science' },
   { id: 'formula_sheet', label: 'Lembar Rumus', description: 'Rumus Mat, Fisika, Kimia, Statistika, Ekonomi — bisa dicari', icon: '📋', category: 'science' },
-  { id: 'molecule_viewer', label: 'Struktur Molekul', description: 'Visualisasi senyawa umum', icon: '🧬', category: 'science' },
+  { id: 'molecule_viewer', label: 'Senyawa Kimia', description: 'Rumus, Mr, bentuk & kepolaran (cari)', icon: '🧬', category: 'science' },
   { id: 'molar_mass', label: 'Kalkulator Mol & Mr', description: 'Hitung Mr dari rumus + konversi mol⇄massa', icon: '⚗️', category: 'science' },
 
   // IPS / Ilmu Sosial
-  { id: 'world_map', label: 'Peta Dunia', description: 'Peta negara dan benua', icon: '🌍', category: 'social' },
+  { id: 'world_map', label: 'Negara & Ibu Kota', description: 'Negara, ibu kota & benua dunia (cari)', icon: '🌍', category: 'social' },
   { id: 'indonesia_map', label: 'Provinsi Indonesia', description: '38 provinsi, ibu kota & pulau (cari)', icon: '🗺️', category: 'social' },
   { id: 'history_timeline', label: 'Garis Waktu Sejarah', description: 'Timeline peristiwa penting', icon: '📜', category: 'social' },
   { id: 'currency_table', label: 'Tabel Mata Uang', description: 'Daftar mata uang dunia', icon: '💴', category: 'social' },
