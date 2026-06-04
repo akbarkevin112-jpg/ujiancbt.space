@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
 interface SebEmergencyExitProps {
   /** ID sesi siswa untuk verifikasi kode keluar SEB di server. */
@@ -10,42 +10,36 @@ interface SebEmergencyExitProps {
 /**
  * Jalan pintas darurat untuk keluar dari Safe Exam Browser bila tombol/link
  * "Tutup SEB" bermasalah. Dipicu oleh kombinasi rahasia (diketahui pengawas):
- *   Ctrl + Alt + Shift + . (titik) ditekan 3x berturut dalam 2 detik.
+ *   Ctrl + Alt + Shift + . (titik) — cukup SEKALI tekan.
  *
  * Hotkey HANYA membuka modal input Kode Keluar SEB — bukan bypass. Kode tetap
  * diverifikasi ke server (/api/seb/verify-quit), jadi siswa tidak bisa keluar
  * sendiri tanpa kode pengawas. Modal ini berdiri sendiri (tidak bergantung pada
  * halaman /seb-quit), sehingga tetap berfungsi walau halaman keluar normal error.
  *
- * Catatan: pakai `event.code === "Period"` (tombol fisik), bukan `event.key`,
- * karena Shift + titik pada banyak layout menghasilkan ">" sehingga `key` tidak
- * konsisten.
+ * Catatan: kode verifikasi tetap perlu koneksi server, jadi saat internet mati
+ * total exit ini belum bisa tuntas (lihat quit-password SEB untuk jalur offline).
+ *
+ * Catatan teknis: pakai `event.code === "Period"` (tombol fisik), bukan
+ * `event.key`, karena Shift + titik pada banyak layout menghasilkan ">" sehingga
+ * `key` tidak konsisten.
  */
 export default function SebEmergencyExit({ sessionId }: SebEmergencyExitProps) {
   const [open, setOpen] = useState(false);
   const [code, setCode] = useState("");
   const [error, setError] = useState("");
   const [isLoading, setIsLoading] = useState(false);
-  const pressTimestamps = useRef<number[]>([]);
 
-  // Listener kombinasi rahasia
+  // Listener kombinasi rahasia — cukup sekali tekan untuk membuka modal.
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       const isPeriod = e.code === "Period" || e.code === "NumpadDecimal";
       if (!(e.ctrlKey && e.altKey && e.shiftKey && isPeriod)) return;
 
       e.preventDefault();
-      const now = Date.now();
-      // Simpan hanya penekanan dalam 2 detik terakhir
-      pressTimestamps.current = pressTimestamps.current.filter((t) => now - t < 2000);
-      pressTimestamps.current.push(now);
-
-      if (pressTimestamps.current.length >= 3) {
-        pressTimestamps.current = [];
-        setError("");
-        setCode("");
-        setOpen(true);
-      }
+      setError("");
+      setCode("");
+      setOpen(true);
     };
 
     window.addEventListener("keydown", handleKeyDown, true);
