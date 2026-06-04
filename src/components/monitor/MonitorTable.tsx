@@ -307,6 +307,27 @@ export default function MonitorTable({
           }
         }
       )
+      // Sesi dihapus (mis. guru menghapus log siswa) — sinkronkan ke pemantau lain.
+      // Tanpa filter exam_id karena payload DELETE hanya membawa primary key;
+      // filter dilakukan di klien (hanya buang bila id ada di daftar kita).
+      .on(
+        "postgres_changes",
+        { event: "DELETE", schema: "public", table: "student_sessions" },
+        (payload) => {
+          const removedId = (payload.old as { id?: string } | null)?.id;
+          if (!removedId) return;
+          setSessions((prev) =>
+            prev.some((s) => s.id === removedId) ? prev.filter((s) => s.id !== removedId) : prev
+          );
+          setSelected((prev) => {
+            if (!prev.has(removedId)) return prev;
+            const next = new Set(prev);
+            next.delete(removedId);
+            return next;
+          });
+          setLastUpdated(new Date());
+        }
+      )
       // Perubahan pada student_answers (siswa menjawab soal)
       .on(
         "postgres_changes",
