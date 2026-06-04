@@ -40,7 +40,7 @@ export const AVAILABLE_EXTENSIONS: ExtensionDef[] = [
 
   // IPS / Ilmu Sosial
   { id: 'world_map', label: 'Peta Dunia', description: 'Peta negara dan benua', icon: '🌍', category: 'social' },
-  { id: 'indonesia_map', label: 'Peta Indonesia', description: 'Peta 38 provinsi', icon: '🗺️', category: 'social' },
+  { id: 'indonesia_map', label: 'Provinsi Indonesia', description: '38 provinsi, ibu kota & pulau (cari)', icon: '🗺️', category: 'social' },
   { id: 'history_timeline', label: 'Garis Waktu Sejarah', description: 'Timeline peristiwa penting', icon: '📜', category: 'social' },
   { id: 'currency_table', label: 'Tabel Mata Uang', description: 'Daftar mata uang dunia', icon: '💴', category: 'social' },
   { id: 'economy_calculator', label: 'Kalkulator Ekonomi', description: 'Hitung bunga, pajak, diskon', icon: '💹', category: 'social' },
