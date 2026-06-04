@@ -1,31 +1,33 @@
 #!/usr/bin/env node
 /**
- * Simulator uji beban siswa — mengukur KAPASITAS DATABASE (Supabase), yang
- * merupakan bottleneck utama saat ujian serentak. Tiap "siswa virtual"
- * menjalankan urutan DB nyata: login (insert sesi) -> ambil soal+opsi ->
- * simpan N jawaban -> submit (baca jawaban + update sesi).
+ * Simulator uji beban siswa — mengukur KAPASITAS DATABASE (Supabase), bottleneck
+ * utama saat ujian serentak. Tiap "siswa virtual" menjalankan urutan DB nyata:
+ * login (insert sesi) -> ambil soal -> simpan N jawaban -> submit.
  *
  * ⚠️  PERINGATAN
- *  - JALANKAN DI PROYEK STAGING, bukan produksi (skrip ini MENULIS data).
- *  - Butuh SERVICE ROLE KEY (bypass RLS). Jangan commit key. Jangan jalankan
- *    dari mesin yang tidak tepercaya.
- *  - Semua data uji diberi nama berawalan "[LOADTEST]" dan bisa dibersihkan
- *    dengan flag --cleanup.
+ *  - Skrip ini MENULIS data. Jalankan saat TAK ADA ujian berlangsung. Idealnya di
+ *    proyek STAGING; bila di produksi, pakai ujian uji khusus + cleanup setelahnya.
+ *  - Butuh SERVICE ROLE KEY (bypass RLS). Jangan commit/sebar key.
+ *  - Data uji bernama "[LOADTEST]" → bersihkan dengan --cleanup.
+ *  - Guard: batal otomatis bila ada sesi siswa NYATA sedang in_progress.
  *
- * PEMAKAIAN (PowerShell):
- *   $env:SUPABASE_URL="https://xxxx.supabase.co"
- *   $env:SUPABASE_SERVICE_ROLE_KEY="..."
- *   $env:EXAM_ID="<uuid ujian uji>"
- *   node loadtest/simulate-students.mjs --students=200 --answers=30 --ramp=30 --confirm
- *   node loadtest/simulate-students.mjs --cleanup --confirm   # bersihkan data uji
+ * MODE
+ *  (a) Sekali jalan:
+ *      node loadtest/simulate-students.mjs --students=200 --answers=30 --ramp=20 --confirm
+ *  (b) AUTO staircase (cari titik patah, lalu BERHENTI — tidak meng-crash):
+ *      node loadtest/simulate-students.mjs --auto --confirm
+ *      opsi auto: --start=25 --max=1000 --errPct=5 --p95=2000 --answers=15 --ramp=0
+ *  (c) Bersihkan data uji:
+ *      node loadtest/simulate-students.mjs --cleanup --confirm
  *
- * Catatan: skrip ini melewati lapisan Vercel/Next (mengukur DB murni). Angka
- * nyata end-to-end biasanya sedikit lebih rendah karena overhead jaringan/SSR.
+ * Catatan: mengukur ceiling DB (melewati Vercel/Next). Angka end-to-end nyata
+ * sedikit lebih rendah; dengan ruang tunggu (login tersebar) malah lebih tinggi.
  */
 import { createClient } from "@supabase/supabase-js";
 
 const NAME_PREFIX = "[LOADTEST]";
 const CLASS_TAG = "LOADTEST";
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 function arg(name, def) {
   const hit = process.argv.find((a) => a.startsWith(`--${name}=`));
@@ -39,9 +41,16 @@ const KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
 const EXAM_ID = process.env.EXAM_ID;
 const CONFIRM = process.argv.includes("--confirm");
 const CLEANUP = process.argv.includes("--cleanup");
+const AUTO = process.argv.includes("--auto");
+
 const STUDENTS = parseInt(arg("students", "100"), 10);
-const ANSWERS = parseInt(arg("answers", "20"), 10);
-const RAMP_SEC = parseInt(arg("ramp", "20"), 10); // sebar login selama N detik (ruang tunggu)
+const ANSWERS = parseInt(arg("answers", AUTO ? "15" : "20"), 10);
+const RAMP_SEC = parseInt(arg("ramp", AUTO ? "0" : "20"), 10);
+// Parameter mode auto:
+const START = parseInt(arg("start", "25"), 10);
+const MAX_N = parseInt(arg("max", "1000"), 10);
+const ERR_PCT = parseFloat(arg("errPct", "5"));
+const P95_MS = parseInt(arg("p95", "2000"), 10);
 
 if (!URL || !KEY) {
   console.error("ERROR: set SUPABASE_URL dan SUPABASE_SERVICE_ROLE_KEY.");
@@ -55,21 +64,17 @@ if (!CONFIRM) {
 const db = createClient(URL, KEY, { auth: { persistSession: false } });
 
 async function cleanup() {
-  console.log(`Membersihkan sesi ${NAME_PREFIX}* ...`);
   const { data: sessions } = await db
     .from("student_sessions")
     .select("id")
     .like("nama", `${NAME_PREFIX}%`);
   const ids = (sessions || []).map((s) => s.id);
-  if (ids.length) {
-    // hapus per batch agar tidak kena limit
-    for (let i = 0; i < ids.length; i += 200) {
-      const batch = ids.slice(i, i + 200);
-      await db.from("student_answers").delete().in("session_id", batch);
-      await db.from("student_sessions").delete().in("id", batch);
-    }
+  for (let i = 0; i < ids.length; i += 200) {
+    const batch = ids.slice(i, i + 200);
+    await db.from("student_answers").delete().in("session_id", batch);
+    await db.from("student_sessions").delete().in("id", batch);
   }
-  console.log(`Selesai. ${ids.length} sesi uji dihapus.`);
+  return ids.length;
 }
 
 function pct(arr, p) {
@@ -78,81 +83,95 @@ function pct(arr, p) {
   return Math.round(s[Math.min(s.length - 1, Math.floor((p / 100) * s.length))]);
 }
 
-async function oneStudent(i, questions) {
+async function oneStudent(i, questions, answersCount) {
   const t = {};
-  const mark = async (label, fn) => {
-    const start = performance.now();
-    try {
-      const r = await fn();
-      t[label] = performance.now() - start;
-      return r;
-    } catch (e) {
-      t[label] = -1;
-      t.error = (e && e.message) || String(e);
-      throw e;
-    }
-  };
+  const t0 = performance.now();
+  const { data: session, error: sErr } = await db
+    .from("student_sessions")
+    .insert({
+      exam_id: EXAM_ID,
+      nama: `${NAME_PREFIX}-${i}`,
+      kelas: CLASS_TAG,
+      status: "in_progress",
+      waktu_login: new Date().toISOString(),
+    })
+    .select("id")
+    .single();
+  t.login = performance.now() - t0;
+  if (sErr || !session) throw sErr || new Error("gagal buat sesi");
 
-  // 1) login: buat sesi
-  const { data: session, error: sErr } = await mark("login", async () =>
-    db
-      .from("student_sessions")
-      .insert({
-        exam_id: EXAM_ID,
-        nama: `${NAME_PREFIX}-${i}`,
-        kelas: CLASS_TAG,
-        status: "in_progress",
-        waktu_login: new Date().toISOString(),
-      })
-      .select("id")
-      .single()
-  );
-  if (sErr || !session) throw sErr || new Error("no session");
-
-  // 2) ambil soal sudah dilakukan sekali di luar (questions param)
-  t.fetch = 0;
-
-  // 3) simpan N jawaban (pilih opsi pertama bila ada)
-  const toSave = questions.slice(0, ANSWERS);
+  const toSave = questions.slice(0, answersCount);
   const saveStart = performance.now();
   for (const q of toSave) {
     const opt = (q.options || [])[0];
-    await db.from("student_answers").insert({
+    const { error: aErr } = await db.from("student_answers").insert({
       session_id: session.id,
       question_id: q.id,
       option_id: opt ? opt.id : null,
       jawaban_teks: opt ? null : "loadtest",
     });
+    if (aErr) throw aErr;
   }
-  t.saveTotal = performance.now() - saveStart;
-  t.savePer = toSave.length ? t.saveTotal / toSave.length : 0;
+  t.savePer = toSave.length ? (performance.now() - saveStart) / toSave.length : 0;
 
-  // 4) submit: baca jawaban + update sesi
-  await mark("submit", async () => {
-    await db.from("student_answers").select("id", { count: "exact", head: true }).eq("session_id", session.id);
-    return db
-      .from("student_sessions")
-      .update({ status: "submitted", waktu_selesai_pengerjaan: new Date().toISOString() })
-      .eq("id", session.id);
-  });
-
+  const subStart = performance.now();
+  await db.from("student_answers").select("id", { count: "exact", head: true }).eq("session_id", session.id);
+  const { error: uErr } = await db
+    .from("student_sessions")
+    .update({ status: "submitted", waktu_selesai_pengerjaan: new Date().toISOString() })
+    .eq("id", session.id);
+  if (uErr) throw uErr;
+  t.submit = performance.now() - subStart;
   return t;
 }
 
-async function run() {
-  console.log(`Ambil soal ujian ${EXAM_ID} ...`);
-  const { data: questions, error: qErr } = await db
+async function simulateBatch(n, answersCount, ramp, questions) {
+  const results = [];
+  const errors = [];
+  const wallStart = performance.now();
+  const launch = async (i) => {
+    if (ramp > 0) await sleep(Math.random() * ramp * 1000);
+    try {
+      results.push(await oneStudent(i, questions, answersCount));
+    } catch (e) {
+      errors.push((e && e.message) || String(e));
+    }
+  };
+  await Promise.all(Array.from({ length: n }, (_, i) => launch(i)));
+  const wall = (performance.now() - wallStart) / 1000;
+  return {
+    n,
+    success: results.length,
+    errors: errors.length,
+    errPct: n ? (errors.length / n) * 100 : 0,
+    loginP95: pct(results.map((r) => r.login).filter((x) => x > 0), 95),
+    saveP95: pct(results.map((r) => r.savePer).filter((x) => x > 0), 95),
+    submitP95: pct(results.map((r) => r.submit).filter((x) => x > 0), 95),
+    submitP99: pct(results.map((r) => r.submit).filter((x) => x > 0), 99),
+    wall,
+    sampleErr: [...new Set(errors)].slice(0, 3),
+  };
+}
+
+function printBatch(s) {
+  console.log(
+    `N=${String(s.n).padStart(4)}  ok ${s.success}/${s.n}  err ${s.errors} (${s.errPct.toFixed(1)}%)` +
+      `  | login p95 ${s.loginP95}ms  save/ans p95 ${s.saveP95}ms  submit p95 ${s.submitP95}ms  | ${s.wall.toFixed(1)}s`
+  );
+  if (s.errors) console.log(`        contoh error: ${s.sampleErr.join(" | ")}`);
+}
+
+async function fetchQuestions() {
+  const { data: questions, error } = await db
     .from("questions")
     .select("id, options(id)")
     .eq("exam_id", EXAM_ID)
     .order("order_num", { ascending: true });
-  if (qErr || !questions?.length) {
-    console.error("Gagal ambil soal / ujian kosong:", qErr?.message);
+  if (error || !questions?.length) {
+    console.error("Gagal ambil soal / ujian kosong:", error?.message);
     process.exit(1);
   }
-  console.log(`Ujian punya ${questions.length} soal. Simulasi ${STUDENTS} siswa, ${ANSWERS} jawaban/siswa, ramp ${RAMP_SEC}s.`);
-
-  // Jangan ganggu ujian live: batalkan bila ada sesi siswa NYATA sedang in_progress.
+  // Guard: jangan ganggu ujian live.
   const { count: activeReal } = await db
     .from("student_sessions")
     .select("id", { count: "exact", head: true })
@@ -160,52 +179,65 @@ async function run() {
     .eq("status", "in_progress")
     .not("nama", "like", `${NAME_PREFIX}%`);
   if ((activeReal ?? 0) > 0) {
-    console.error(
-      `BATAL: ada ${activeReal} sesi siswa NYATA sedang in_progress di ujian ini. ` +
-        "Gunakan ujian uji khusus atau jalankan saat tak ada ujian berlangsung."
-    );
+    console.error(`BATAL: ada ${activeReal} sesi siswa NYATA in_progress di ujian ini. Jalankan saat tak ada ujian berlangsung.`);
     process.exit(1);
   }
+  return questions;
+}
 
-  const results = [];
-  const errors = [];
-  const wallStart = performance.now();
-
-  const launch = async (i) => {
-    if (RAMP_SEC > 0) await new Promise((r) => setTimeout(r, Math.random() * RAMP_SEC * 1000));
-    try {
-      results.push(await oneStudent(i, questions));
-    } catch (e) {
-      errors.push((e && e.message) || String(e));
-    }
-  };
-
-  await Promise.all(Array.from({ length: STUDENTS }, (_, i) => launch(i)));
-
-  const wall = (performance.now() - wallStart) / 1000;
-  const logins = results.map((r) => r.login).filter((x) => x > 0);
-  const saves = results.map((r) => r.savePer).filter((x) => x > 0);
-  const submits = results.map((r) => r.submit).filter((x) => x > 0);
-
+async function runSingle(questions) {
+  console.log(`Simulasi ${STUDENTS} siswa, ${ANSWERS} jawaban/siswa, ramp ${RAMP_SEC}s (${questions.length} soal).`);
+  const s = await simulateBatch(STUDENTS, ANSWERS, RAMP_SEC, questions);
   console.log("\n================ HASIL ================");
-  console.log(`Siswa sukses : ${results.length}/${STUDENTS}  | error: ${errors.length}`);
-  console.log(`Total waktu  : ${wall.toFixed(1)} s`);
-  console.log(`login   ms   : p50 ${pct(logins, 50)}  p95 ${pct(logins, 95)}  p99 ${pct(logins, 99)}`);
-  console.log(`save/ans ms  : p50 ${pct(saves, 50)}  p95 ${pct(saves, 95)}  p99 ${pct(saves, 99)}`);
-  console.log(`submit  ms   : p50 ${pct(submits, 50)}  p95 ${pct(submits, 95)}  p99 ${pct(submits, 99)}`);
-  if (errors.length) console.log(`Contoh error : ${errors.slice(0, 3).join(" | ")}`);
-  console.log("\nBersihkan data uji: node loadtest/simulate-students.mjs --cleanup --confirm");
-  console.log("Panduan baca angka: lihat loadtest/README.md");
+  printBatch(s);
+  console.log("\nBersihkan: node loadtest/simulate-students.mjs --cleanup --confirm");
+}
+
+async function runAuto(questions) {
+  console.log(
+    `MODE AUTO (${questions.length} soal, ${ANSWERS} jawaban/siswa, ramp ${RAMP_SEC}s).\n` +
+      `Naik bertahap dari ${START}; BERHENTI saat error > ${ERR_PCT}% atau submit p95 > ${P95_MS}ms (cap ${MAX_N}).\n`
+  );
+  let lastHealthy = 0;
+  let brokeAt = null;
+  let n = START;
+  for (;;) {
+    const s = await simulateBatch(n, ANSWERS, RAMP_SEC, questions);
+    printBatch(s);
+    await cleanup(); // bersihkan sebelum level berikutnya (ukuran tabel stabil)
+    const healthy = s.success > 0 && s.errPct <= ERR_PCT && s.submitP95 <= P95_MS;
+    if (healthy) lastHealthy = n;
+    else {
+      brokeAt = n;
+      console.log(`\n>>> TITIK PATAH di N=${n} (error ${s.errPct.toFixed(1)}%, submit p95 ${s.submitP95}ms).`);
+      break;
+    }
+    if (n >= MAX_N) {
+      console.log(`\n>>> Mencapai cap --max=${MAX_N} tanpa patah. Naikkan --max untuk lanjut.`);
+      break;
+    }
+    await sleep(2000); // beri DB napas antar tingkat
+    n = Math.min(MAX_N, Math.max(n + 25, Math.round(n * 1.6)));
+  }
+  console.log("\n================ RINGKASAN ================");
+  console.log(`Kapasitas AMAN (burst serentak, ramp=${RAMP_SEC}s): ~${lastHealthy} siswa.`);
+  if (brokeAt) console.log(`Mulai pecah di           : ~${brokeAt} siswa.`);
+  console.log(`Ambang sehat             : error ≤ ${ERR_PCT}% & submit p95 ≤ ${P95_MS}ms.`);
+  console.log(`Dengan ruang tunggu (login tersebar), kapasitas nyata biasanya LEBIH TINGGI dari angka ini.`);
+  console.log(`Naikkan kapasitas: upgrade compute Supabase + pastikan phase7 (index) sudah jalan.`);
 }
 
 (async () => {
   if (CLEANUP) {
-    await cleanup();
+    const removed = await cleanup();
+    console.log(`Selesai. ${removed} sesi uji dihapus.`);
     return;
   }
   if (!EXAM_ID) {
-    console.error("ERROR: set EXAM_ID (uuid ujian uji di staging).");
+    console.error("ERROR: set EXAM_ID (uuid ujian uji).");
     process.exit(1);
   }
-  await run();
+  const questions = await fetchQuestions();
+  if (AUTO) await runAuto(questions);
+  else await runSingle(questions);
 })();

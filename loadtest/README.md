@@ -16,22 +16,32 @@ nyata tiap siswa: login → ambil soal → simpan N jawaban → submit.
 
 ## Cara menjalankan (PowerShell)
 ```powershell
-$env:SUPABASE_URL="https://<staging>.supabase.co"
-$env:SUPABASE_SERVICE_ROLE_KEY="<service-role-key-staging>"
+$env:SUPABASE_URL="https://<project>.supabase.co"
+$env:SUPABASE_SERVICE_ROLE_KEY="<service-role-key>"
 $env:EXAM_ID="<uuid-ujian-uji>"
-
-# Simulasi 200 siswa, 30 jawaban/siswa, login tersebar 30 detik (meniru ruang tunggu)
-node loadtest/simulate-students.mjs --students=200 --answers=30 --ramp=30 --confirm
-
-# Skenario terberat: semua login serentak (ramp=0)
-node loadtest/simulate-students.mjs --students=200 --answers=30 --ramp=0 --confirm
-
-# Bersihkan semua data uji
-node loadtest/simulate-students.mjs --cleanup --confirm
 ```
 
-Naikkan `--students` bertahap (100 → 200 → 300 → 500) sampai p95 melonjak / muncul error.
-Itulah **kapasitas praktismu** pada plan Supabase saat ini.
+### ⭐ Mode AUTO (disarankan) — cari titik patah lalu BERHENTI
+Naik bertahap otomatis (25 → 40 → 64 → 100 → 160 → ...) sampai error/p95 melonjak,
+lalu berhenti & lapor angka maksimal. **Tidak meng-crash** server.
+```powershell
+node loadtest/simulate-students.mjs --auto --confirm
+# opsi: --start=25 --max=1000 --errPct=5 --p95=2000 --answers=15 --ramp=0
+```
+Kalau belum patah sampai cap, naikkan `--max`.
+
+### Mode sekali jalan (manual)
+```powershell
+# 200 siswa, login tersebar 30s (meniru ruang tunggu)
+node loadtest/simulate-students.mjs --students=200 --answers=30 --ramp=30 --confirm
+# worst-case: semua login serentak
+node loadtest/simulate-students.mjs --students=200 --answers=30 --ramp=0 --confirm
+```
+
+### Bersihkan data uji
+```powershell
+node loadtest/simulate-students.mjs --cleanup --confirm
+```
 
 ## Membaca hasil
 ```
