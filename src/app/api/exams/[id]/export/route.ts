@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getExamResults } from "@/app/actions/results";
+import { getActiveUser } from "@/lib/auth";
 import { generateExamExcelBuffer } from "@/lib/services/excel-service";
 
 function sanitizeFilename(name: string) {
@@ -40,7 +41,9 @@ export async function GET(
     }
 
     // 2. Buat file Excel/CSV menggunakan Service Khusus
-    const fileBuffer = await generateExamExcelBuffer(exam, results, format as "csv" | "xlsx");
+    const session = await getActiveUser();
+    const exportedBy = session?.profile.full_name ?? undefined;
+    const fileBuffer = await generateExamExcelBuffer(exam, results, format as "csv" | "xlsx", exportedBy);
 
     // 3. Konfigurasi Response
     let contentType = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";

@@ -1,5 +1,6 @@
 import ExcelJS from "exceljs";
 import { createServiceClient } from "@/lib/supabase/server";
+import { LOGO_MARK_BASE64 } from "./logo-base64";
 
 type ExportExam = {
   id: string;
@@ -339,7 +340,12 @@ function rankResults(results: ExportResult[]) {
   }));
 }
 
-function buildSummarySheet(workbook: ExcelJS.Workbook, exam: ExportExam, results: ExportResult[]) {
+function buildSummarySheet(
+  workbook: ExcelJS.Workbook,
+  exam: ExportExam,
+  results: ExportResult[],
+  exportedBy?: string
+) {
   const sheet = workbook.addWorksheet("Ringkasan", {
     views: [{ showGridLines: false }],
     pageSetup: { orientation: "landscape", fitToPage: true, fitToWidth: 1 },
@@ -355,12 +361,37 @@ function buildSummarySheet(workbook: ExcelJS.Workbook, exam: ExportExam, results
     { width: 18 },
     { width: 18 },
     { width: 18 },
+    { width: 18 },
+    { width: 18 },
   ];
 
-  sheet.mergeCells("B2:I3");
+  // Logo brand di pojok kiri atas (sheet Ringkasan saja).
+  try {
+    const logoId = workbook.addImage({ base64: LOGO_MARK_BASE64, extension: "png" });
+    sheet.getRow(1).height = 50;
+    sheet.addImage(logoId, { tl: { col: 0.3, row: 0.15 }, ext: { width: 46, height: 46 } });
+  } catch (e) {
+    console.error("Gagal menambah logo ke export:", e);
+  }
+
+  sheet.mergeCells("B2:K3");
   styleTitle(sheet.getCell("B2"), `Laporan Hasil Ujian - ${exam.mapel}`);
   sheet.getRow(2).height = 28;
   sheet.getRow(3).height = 28;
+
+  // Subtitle: dicetak oleh + waktu (WIB).
+  sheet.mergeCells("B4:K4");
+  const subtitle = sheet.getCell("B4");
+  subtitle.value = `Dicetak oleh ${exportedBy?.trim() || "-"}  ·  ${new Date().toLocaleString("id-ID", {
+    day: "2-digit",
+    month: "long",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    timeZone: "Asia/Jakarta",
+  })} WIB`;
+  subtitle.font = { name: "Arial", size: 9, italic: true, color: { argb: THEME.muted } };
+  subtitle.alignment = { vertical: "middle", horizontal: "left", indent: 1 };
 
   const kkm = exam.kkm ?? DEFAULT_KKM;
   const scores = results.map(getScore).filter((score): score is number => score !== null);
@@ -373,6 +404,7 @@ function buildSummarySheet(workbook: ExcelJS.Workbook, exam: ExportExam, results
   addKpiCard(sheet, "D5:E7", "Selesai", finalCount, THEME.green);
   addKpiCard(sheet, "F5:G7", "Rata-rata", avgScore === null ? "-" : avgScore.toFixed(1), THEME.cyan);
   addKpiCard(sheet, "H5:I7", "Perlu Tinjau", reviewCount, THEME.red);
+  addKpiCard(sheet, "J5:K7", `Tuntas (>=${kkm})`, passRate === null ? "-" : `${Math.round(passRate * 100)}%`, THEME.green);
 
   const infoStart = 9;
   sheet.getRow(infoStart).values = ["", "Informasi Ujian", "Nilai", "", "Distribusi", "Jumlah", "", "Kinerja", "Nilai"];
@@ -998,7 +1030,8 @@ function buildRemedialSheet(workbook: ExcelJS.Workbook, results: ExportResult[],
 export async function generateExamExcelBuffer(
   exam: ExportExam,
   results: ExportResult[],
-  format: "csv" | "xlsx"
+  format: "csv" | "xlsx",
+  exportedBy?: string
 ) {
   const kkm = exam.kkm ?? DEFAULT_KKM;
   const normalizedResults = [...results].sort((a, b) => {
@@ -1043,7 +1076,7 @@ export async function generateExamExcelBuffer(
     }
   }
 
-  buildSummarySheet(workbook, exam, normalizedResults);
+  buildSummarySheet(workbook, exam, normalizedResults, exportedBy);
   buildRecapSheet(workbook, normalizedResults, kkm);
   buildQuestionAnalysisSheet(workbook, questionRows, normalizedResults);
   buildKunciSheet(workbook, questionRows, optionsByQuestion);
