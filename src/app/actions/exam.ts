@@ -408,6 +408,36 @@ export async function bulkDeleteExams(ids: string[]) {
   return { success: true };
 }
 
+/**
+ * Arsipkan / pulihkan ujian (satuan atau beberapa sekaligus).
+ * `archived=true` mengisi archived_at (disembunyikan dari daftar aktif);
+ * `archived=false` mengosongkannya (memulihkan). RLS memastikan hanya
+ * ujian milik sendiri/instansi yang terpengaruh. Defensif: bila kolom
+ * archived_at belum ada, beri pesan untuk menjalankan migrasi.
+ */
+export async function bulkSetExamArchived(ids: string[], archived: boolean) {
+  const session = await getActiveUser();
+  if (!session) return { error: "Akses ditolak" };
+  if (!Array.isArray(ids) || ids.length === 0) return { error: "Tidak ada ujian dipilih" };
+
+  const supabase = await createClient();
+  const { error } = await supabase
+    .from("exams")
+    .update({ archived_at: archived ? new Date().toISOString() : null })
+    .in("id", ids);
+
+  if (error) {
+    if (isUndefinedColumnError(error)) {
+      return { error: "Kolom arsip belum ada di database. Jalankan migration_arsip_ujian.sql di Supabase SQL Editor dulu." };
+    }
+    console.error("Gagal mengubah status arsip ujian:", error);
+    return { error: archived ? "Gagal mengarsipkan ujian" : "Gagal memulihkan ujian" };
+  }
+
+  revalidatePath(`/${session.profile.role}/exams`);
+  return { success: true };
+}
+
 /** Pindahkan banyak ujian ke satu kategori (UH/STS/SAS) sekaligus. */
 export async function bulkSetExamCategory(ids: string[], rawKategori: string) {
   const session = await getActiveUser();

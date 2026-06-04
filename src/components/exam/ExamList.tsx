@@ -4,7 +4,7 @@ import Link from "next/link";
 import { formatDateTime } from "@/lib/utils";
 import type { Exam, ExamCategory } from "@/types";
 import { EXAM_CATEGORY_LABELS } from "@/types";
-import { deleteExam, bulkDeleteExams, bulkSetExamCategory } from "@/app/actions/exam";
+import { deleteExam, bulkDeleteExams, bulkSetExamCategory, bulkSetExamArchived } from "@/app/actions/exam";
 import { useMemo, useState, useTransition } from "react";
 import { Table, TableHead, TableBody, TableRow, TableCell } from "@/components/ui/table";
 import Badge from "@/components/ui/badge";
@@ -147,6 +147,27 @@ function examCategory(exam: Exam): ExamCategory {
   return exam.kategori ?? "ulangan_harian";
 }
 
+/** Apakah ujian sedang diarsipkan (archived_at terisi). */
+function isArchived(exam: Exam): boolean {
+  return Boolean(exam.archived_at);
+}
+
+/* Badge penanda ujian yang sedang diarsipkan. */
+function ArchivedBadge() {
+  return (
+    <span
+      title="Ujian ini diarsipkan"
+      className="inline-flex items-center gap-1 rounded-full border border-[var(--color-border)] bg-[var(--color-surface)] px-2.5 py-1 text-xs font-semibold text-[var(--color-text-muted)]"
+    >
+      <svg viewBox="0 0 20 20" fill="currentColor" className="h-3 w-3" aria-hidden="true">
+        <path d="M2 4.75A.75.75 0 0 1 2.75 4h14.5a.75.75 0 0 1 .75.75v1.5a.75.75 0 0 1-.75.75H2.75A.75.75 0 0 1 2 6.25v-1.5Z" />
+        <path fillRule="evenodd" d="M3.5 8.5h13V15A1.5 1.5 0 0 1 15 16.5H5A1.5 1.5 0 0 1 3.5 15V8.5Zm4 2.25a.75.75 0 0 1 .75-.75h3.5a.75.75 0 0 1 0 1.5h-3.5a.75.75 0 0 1-.75-.75Z" clipRule="evenodd" />
+      </svg>
+      Arsip
+    </span>
+  );
+}
+
 /* Chip kategori ujian (UH / STS / SAS) — tooltip nama lengkap. */
 function CategoryBadge({ kategori }: { kategori: ExamCategory }) {
   const { short, full } = EXAM_CATEGORY_LABELS[kategori];
@@ -165,13 +186,18 @@ function RowActions({
   exam,
   basePath,
   onRequestDelete,
+  onToggleArchive,
   isDeleting,
+  isArchiving,
 }: {
   exam: Exam;
   basePath: string;
   onRequestDelete: (exam: Exam) => void;
+  onToggleArchive: (exam: Exam) => void;
   isDeleting: boolean;
+  isArchiving: boolean;
 }) {
+  const archived = isArchived(exam);
   return (
     <div className="flex items-center justify-end gap-1.5">
       <Link href={`${basePath}/${exam.id}/monitor`}>
@@ -183,6 +209,9 @@ function RowActions({
         )}
         <DropdownItem href={`${basePath}/${exam.id}/results`}>Rekap Hasil</DropdownItem>
         <DropdownItem href={`${basePath}/${exam.id}/edit`}>Edit Ujian</DropdownItem>
+        <DropdownItem onClick={() => onToggleArchive(exam)} disabled={isArchiving}>
+          {archived ? "Pulihkan dari Arsip" : "Arsipkan Ujian"}
+        </DropdownItem>
         <DropdownItem tone="danger" onClick={() => onRequestDelete(exam)} disabled={isDeleting}>
           Hapus Ujian
         </DropdownItem>
@@ -204,7 +233,9 @@ export default function ExamList({ exams, basePath, initialCategory }: ExamListP
       ? initialCategory
       : "all";
   const [sort, setSort] = useState<SortKey>("created_desc");
-  // Pilih banyak ujian -> aksi massal (hapus / pindah kategori).
+  // Tampilan arsip: false = daftar aktif (default), true = hanya ujian arsip.
+  const [showArchived, setShowArchived] = useState(false);
+  // Pilih banyak ujian -> aksi massal (hapus / pindah kategori / arsip).
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
   const [isBulkProcessing, startBulk] = useTransition();
@@ -224,19 +255,23 @@ export default function ExamList({ exams, basePath, initialCategory }: ExamListP
     }
   }
 
+  const archivedCount = useMemo(() => exams.filter(isArchived).length, [exams]);
+
   const visibleExams = useMemo(() => {
     const q = searchQuery.toLowerCase();
     const filtered = exams.filter((exam) => {
+      // Arsip vs aktif (dimensi terpisah dari status waktu).
+      const matchesArchive = showArchived ? isArchived(exam) : !isArchived(exam);
       const matchesQuery =
         exam.mapel.toLowerCase().includes(q) ||
         exam.token.toLowerCase().includes(q) ||
         (exam.tipe_ujian && exam.tipe_ujian.toLowerCase().includes(q));
       const matchesFilter = filter === "all" || getExamStatus(exam) === filter;
       const matchesCategory = categoryFilter === "all" || examCategory(exam) === categoryFilter;
-      return matchesQuery && matchesFilter && matchesCategory;
+      return matchesArchive && matchesQuery && matchesFilter && matchesCategory;
     });
     return filtered.sort((a, b) => compareExams(a, b, sort));
-  }, [exams, searchQuery, filter, categoryFilter, sort]);
+  }, [exams, searchQuery, filter, categoryFilter, sort, showArchived]);
 
   const allVisibleSelected = visibleExams.length > 0 && visibleExams.every((e) => selected.has(e.id));
   const toggleSelect = (id: string) =>
@@ -281,6 +316,23 @@ export default function ExamList({ exams, basePath, initialCategory }: ExamListP
     });
   };
 
+  // Arsipkan / pulihkan ujian (dipakai aksi per-baris maupun massal).
+  const handleArchive = (ids: string[], archived: boolean) => {
+    if (ids.length === 0) return;
+    startBulk(async () => {
+      const res = await bulkSetExamArchived(ids, archived);
+      if (res?.error) toast.error(res.error);
+      else {
+        toast.success(
+          archived
+            ? `${ids.length} ujian diarsipkan.`
+            : `${ids.length} ujian dipulihkan dari arsip.`
+        );
+        clearSelection();
+      }
+    });
+  };
+
   const filterItems: Array<{ key: ExamFilter; label: string }> = [
     { key: "all", label: "Semua" },
     { key: "active", label: "Aktif" },
@@ -291,7 +343,7 @@ export default function ExamList({ exams, basePath, initialCategory }: ExamListP
   return (
     <div className="space-y-4">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <h2 className="text-lg font-bold">Daftar Ujian</h2>
+        <h2 className="text-lg font-bold">{showArchived ? "Arsip Ujian" : "Daftar Ujian"}</h2>
 
         <div className="flex flex-col items-stretch gap-3 sm:flex-row sm:items-center">
           <div className="flex rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-[var(--color-surface)] p-1">
@@ -310,6 +362,33 @@ export default function ExamList({ exams, basePath, initialCategory }: ExamListP
               </button>
             ))}
           </div>
+
+          {/* Toggle Arsip — alihkan antara daftar aktif & arsip */}
+          <button
+            type="button"
+            onClick={() => {
+              setShowArchived((v) => !v);
+              clearSelection();
+            }}
+            aria-pressed={showArchived}
+            title={showArchived ? "Kembali ke daftar ujian aktif" : "Lihat ujian yang diarsipkan"}
+            className={`inline-flex items-center justify-center gap-1.5 rounded-[var(--radius-lg)] border px-3 py-2 text-xs font-semibold transition-colors ${
+              showArchived
+                ? "border-[var(--color-primary)]/40 bg-[var(--color-primary)]/10 text-[var(--color-text)]"
+                : "border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-text-muted)] hover:bg-[var(--color-surface-light)] hover:text-[var(--color-text)]"
+            }`}
+          >
+            <svg viewBox="0 0 20 20" fill="currentColor" className="h-4 w-4" aria-hidden="true">
+              <path d="M2 4.75A.75.75 0 0 1 2.75 4h14.5a.75.75 0 0 1 .75.75v1.5a.75.75 0 0 1-.75.75H2.75A.75.75 0 0 1 2 6.25v-1.5Z" />
+              <path fillRule="evenodd" d="M3.5 8.5h13V15A1.5 1.5 0 0 1 15 16.5H5A1.5 1.5 0 0 1 3.5 15V8.5Zm4 2.25a.75.75 0 0 1 .75-.75h3.5a.75.75 0 0 1 0 1.5h-3.5a.75.75 0 0 1-.75-.75Z" clipRule="evenodd" />
+            </svg>
+            {showArchived ? "Lihat Aktif" : "Arsip"}
+            {!showArchived && archivedCount > 0 && (
+              <span className="ml-0.5 rounded-full bg-[var(--color-surface-light)] px-1.5 py-0.5 text-[10px] font-bold text-[var(--color-text-muted)]">
+                {archivedCount}
+              </span>
+            )}
+          </button>
 
           {/* Sort */}
           <label className="relative inline-flex items-center">
@@ -371,21 +450,33 @@ export default function ExamList({ exams, basePath, initialCategory }: ExamListP
       {selected.size > 0 && (
         <div className="sticky top-16 z-20 flex flex-wrap items-center gap-2 rounded-[var(--radius-lg)] border border-[var(--color-primary)]/40 bg-[var(--color-primary)]/10 px-4 py-2.5 shadow-token-sm backdrop-blur-sm">
           <span className="text-sm font-bold text-[var(--color-text)]">{selected.size} dipilih</span>
+          {!showArchived && (
+            <>
+              <span className="mx-1 hidden h-5 w-px bg-[var(--color-border)] sm:block" />
+              <span className="text-xs font-semibold text-[var(--color-text-muted)]">Pindah ke</span>
+              {(["ulangan_harian", "sts", "sas"] as const).map((cat) => (
+                <button
+                  key={cat}
+                  type="button"
+                  onClick={() => handleBulkCategory(cat)}
+                  disabled={isBulkProcessing}
+                  title={EXAM_CATEGORY_LABELS[cat].full}
+                  className="rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface)] px-2.5 py-1 text-xs font-semibold text-[var(--color-text)] transition-colors hover:border-[var(--color-primary-light)] disabled:opacity-50"
+                >
+                  {EXAM_CATEGORY_LABELS[cat].short}
+                </button>
+              ))}
+            </>
+          )}
           <span className="mx-1 hidden h-5 w-px bg-[var(--color-border)] sm:block" />
-          <span className="text-xs font-semibold text-[var(--color-text-muted)]">Pindah ke</span>
-          {(["ulangan_harian", "sts", "sas"] as const).map((cat) => (
-            <button
-              key={cat}
-              type="button"
-              onClick={() => handleBulkCategory(cat)}
-              disabled={isBulkProcessing}
-              title={EXAM_CATEGORY_LABELS[cat].full}
-              className="rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface)] px-2.5 py-1 text-xs font-semibold text-[var(--color-text)] transition-colors hover:border-[var(--color-primary-light)] disabled:opacity-50"
-            >
-              {EXAM_CATEGORY_LABELS[cat].short}
-            </button>
-          ))}
-          <span className="mx-1 hidden h-5 w-px bg-[var(--color-border)] sm:block" />
+          <button
+            type="button"
+            onClick={() => handleArchive([...selected], !showArchived)}
+            disabled={isBulkProcessing}
+            className="rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-1 text-xs font-semibold text-[var(--color-text)] transition-colors hover:border-[var(--color-primary-light)] disabled:opacity-50"
+          >
+            {showArchived ? "Pulihkan" : "Arsipkan"}
+          </button>
           <button
             type="button"
             onClick={() => setBulkDeleteOpen(true)}
@@ -417,7 +508,9 @@ export default function ExamList({ exams, basePath, initialCategory }: ExamListP
         />
       ) : visibleExams.length === 0 ? (
         <div className="py-12 text-center text-[var(--color-text-muted)]">
-          Tidak ada ujian yang cocok dengan filter atau pencarian saat ini.
+          {showArchived
+            ? "Belum ada ujian yang diarsipkan."
+            : "Tidak ada ujian yang cocok dengan filter atau pencarian saat ini."}
         </div>
       ) : (
         <>
@@ -445,10 +538,11 @@ export default function ExamList({ exams, basePath, initialCategory }: ExamListP
                         </Badge>
                         <CategoryBadge kategori={examCategory(exam)} />
                         {exam.peserta_mode === "roster" && <RosterBadge />}
+                        {isArchived(exam) && <ArchivedBadge />}
                       </div>
                     </div>
                   </div>
-                  <RowActions exam={exam} basePath={basePath} onRequestDelete={setPendingDelete} isDeleting={isDeleting === exam.id} />
+                  <RowActions exam={exam} basePath={basePath} onRequestDelete={setPendingDelete} onToggleArchive={(e) => handleArchive([e.id], !isArchived(e))} isDeleting={isDeleting === exam.id} isArchiving={isBulkProcessing} />
                 </div>
                 <div className="mt-3 flex flex-wrap gap-2">
                   <ExamCode label="Masuk" value={exam.token} />
@@ -505,6 +599,7 @@ export default function ExamList({ exams, basePath, initialCategory }: ExamListP
                           </Badge>
                           <CategoryBadge kategori={examCategory(exam)} />
                           {exam.peserta_mode === "roster" && <RosterBadge />}
+                          {isArchived(exam) && <ArchivedBadge />}
                         </div>
                         <div className="flex gap-2">
                           <ExamCode label="Masuk" value={exam.token} />
@@ -517,7 +612,7 @@ export default function ExamList({ exams, basePath, initialCategory }: ExamListP
                       <div>s/d {formatDateTime(exam.waktu_selesai)}</div>
                     </TableCell>
                     <TableCell className="sticky right-0 z-10 bg-[var(--color-surface-light)] text-right shadow-[-8px_0_12px_-8px_rgba(0,0,0,0.25)]">
-                      <RowActions exam={exam} basePath={basePath} onRequestDelete={setPendingDelete} isDeleting={isDeleting === exam.id} />
+                      <RowActions exam={exam} basePath={basePath} onRequestDelete={setPendingDelete} onToggleArchive={(e) => handleArchive([e.id], !isArchived(e))} isDeleting={isDeleting === exam.id} isArchiving={isBulkProcessing} />
                     </TableCell>
                   </TableRow>
                 ))}

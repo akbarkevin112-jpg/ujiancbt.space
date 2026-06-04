@@ -111,6 +111,7 @@ export interface Exam {
   peserta_mode?: "bebas" | "roster"; // E2: 'bebas' (default) atau wajib cocok roster
   kkm?: number; // Kriteria Ketuntasan Minimal (0-100, default 75)
   kategori?: ExamCategory; // jenis penilaian: Ulangan Harian / STS / SAS (default UH)
+  archived_at?: string | null; // waktu diarsipkan; null/undefined = aktif
   created_at: string;
   updated_at: string;
 }
