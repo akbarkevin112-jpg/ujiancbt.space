@@ -117,3 +117,45 @@ describe("renderMathToHtml — LaTeX telanjang (bug impor)", () => {
     expect(out).toContain("katex");
   });
 });
+
+describe("renderMathToHtml — rumus OMML ter-escape (penyebab teks merah)", () => {
+  // Extractor docx meng-`esc()` LaTeX di dalam $...$ sehingga tersimpan
+  // ber-entitas; KaTeX harus tetap merender (bukan error merah).
+  it("decode &amp;nbsp; di dalam $...$ -> subskrip dirender, bukan error", () => {
+    const out = renderMathToHtml("$x_{1} &amp;nbsp; dan &amp;nbsp; x_{2}$", true);
+    expect(out).toContain("katex");
+    expect(out).not.toContain("katex-error");
+    expect(out).toContain("msub");
+  });
+
+  it("decode &gt; di dalam $...$ -> pertidaksamaan dirender, bukan error", () => {
+    const out = renderMathToHtml("$x - 3y &gt; 10$", true);
+    expect(out).toContain("katex");
+    expect(out).not.toContain("katex-error");
+  });
+
+  it("decode \\left(..\\right) ber-entitas -> delimiter dirender, bukan error", () => {
+    const out = renderMathToHtml(
+      "$\\left(- 7 , 0\\right) &amp;nbsp; dan &amp;nbsp; \\left(- 5 , 0\\right)$",
+      true
+    );
+    expect(out).toContain("katex");
+    expect(out).not.toContain("katex-error");
+    expect(out).toContain("delimcenter");
+  });
+
+  it("opsi ber-entitas tanpa perintah LaTeX tetap aman (a = 5 , ...)", () => {
+    const out = renderMathToHtml("$a = 5 , &amp;nbsp; b = 3 , &amp;nbsp; c = 9$", true);
+    expect(out).toContain("katex");
+    expect(out).not.toContain("katex-error");
+  });
+
+  it("matriks dgn alignment & (ter-escape) tetap dirender", () => {
+    const out = renderMathToHtml(
+      "$\\begin{matrix} a &amp; b \\\\ c &amp; d \\end{matrix}$",
+      true
+    );
+    expect(out).toContain("katex");
+    expect(out).not.toContain("katex-error");
+  });
+});

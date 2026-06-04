@@ -266,7 +266,11 @@ function preprocess(input: string, escapeText: boolean): string {
 /* ── Render KaTeX ───────────────────────────────────────────────────────── */
 
 function renderOne(latex: string, displayMode: boolean): string {
-  const tex = latex.trim();
+  // LaTeX dari impor sering ter-escape HTML (extractor docx meng-`esc()` rumus:
+  // `>` -> `&gt;`, `&` -> `&amp;`, nbsp -> `&amp;nbsp;`). KaTeX butuh bentuk
+  // mentah, jadi decode dulu — bila tidak, `&`/`&gt;` membuat KaTeX gagal total
+  // dan menampilkan rumus mentah berwarna merah.
+  const tex = deSpaceConnectors(decodeEntities(latex)).trim();
   if (!tex) return "";
   try {
     return katex.renderToString(tex, {
