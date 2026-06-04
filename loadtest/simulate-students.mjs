@@ -48,11 +48,7 @@ if (!URL || !KEY) {
   process.exit(1);
 }
 if (!CONFIRM) {
-  console.error("ERROR: tambahkan --confirm (skrip ini MENULIS ke DB). Gunakan STAGING.");
-  process.exit(1);
-}
-if (URL.includes("ujiancbt") || /prod/i.test(URL)) {
-  console.error("Sepertinya URL produksi. Batalkan demi keamanan (pakai staging).");
+  console.error("ERROR: tambahkan --confirm (skrip ini MENULIS data uji ke DB).");
   process.exit(1);
 }
 
@@ -155,6 +151,21 @@ async function run() {
     process.exit(1);
   }
   console.log(`Ujian punya ${questions.length} soal. Simulasi ${STUDENTS} siswa, ${ANSWERS} jawaban/siswa, ramp ${RAMP_SEC}s.`);
+
+  // Jangan ganggu ujian live: batalkan bila ada sesi siswa NYATA sedang in_progress.
+  const { count: activeReal } = await db
+    .from("student_sessions")
+    .select("id", { count: "exact", head: true })
+    .eq("exam_id", EXAM_ID)
+    .eq("status", "in_progress")
+    .not("nama", "like", `${NAME_PREFIX}%`);
+  if ((activeReal ?? 0) > 0) {
+    console.error(
+      `BATAL: ada ${activeReal} sesi siswa NYATA sedang in_progress di ujian ini. ` +
+        "Gunakan ujian uji khusus atau jalankan saat tak ada ujian berlangsung."
+    );
+    process.exit(1);
+  }
 
   const results = [];
   const errors = [];
