@@ -106,7 +106,7 @@ export default function ExtensionPanel({
         top: `${position.y}px`,
         zIndex,
       }}
-      className={`fixed flex flex-col w-80 min-h-[250px] overflow-hidden rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] shadow-2xl transition-shadow ${
+      className={`fixed flex flex-col w-80 min-h-[250px] max-h-[80vh] overflow-hidden rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] shadow-2xl transition-shadow ${
         isDragging ? "shadow-[var(--color-primary-light)]/20" : ""
       }`}
     >
