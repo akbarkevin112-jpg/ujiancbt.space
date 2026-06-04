@@ -28,6 +28,7 @@ export const AVAILABLE_EXTENSIONS: ExtensionDef[] = [
   { id: 'quadratic_solver', label: 'Persamaan Kuadrat', description: 'Akar & diskriminan ax²+bx+c', icon: '🟰', category: 'math' },
   { id: 'gcd_lcm', label: 'KPK & FPB', description: 'Hitung KPK dan FPB bilangan', icon: '🧩', category: 'math' },
   { id: 'number_base_converter', label: 'Konversi Bilangan', description: 'Biner, oktal, desimal, heksa', icon: '💻', category: 'math' },
+  { id: 'protractor', label: 'Busur Derajat', description: 'Ukur & peragakan sudut (0–180°)', icon: '📐', category: 'math' },
 
   // Sains
   { id: 'periodic_table', label: 'Tabel Periodik', description: 'Sistem periodik unsur', icon: '🧪', category: 'science' },
@@ -35,6 +36,7 @@ export const AVAILABLE_EXTENSIONS: ExtensionDef[] = [
   { id: 'unit_converter', label: 'Konverter Satuan', description: 'Konversi suhu, jarak, massa', icon: '⚖️', category: 'science' },
   { id: 'formula_sheet', label: 'Lembar Rumus', description: 'Rumus Mat, Fisika, Kimia, Statistika, Ekonomi — bisa dicari', icon: '📋', category: 'science' },
   { id: 'molecule_viewer', label: 'Struktur Molekul', description: 'Visualisasi senyawa umum', icon: '🧬', category: 'science' },
+  { id: 'molar_mass', label: 'Kalkulator Mol & Mr', description: 'Hitung Mr dari rumus + konversi mol⇄massa', icon: '⚗️', category: 'science' },
 
   // IPS / Ilmu Sosial
   { id: 'world_map', label: 'Peta Dunia', description: 'Peta negara dan benua', icon: '🌍', category: 'social' },

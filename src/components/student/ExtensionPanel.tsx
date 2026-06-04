@@ -37,6 +37,8 @@ const GcdLcm = lazy(() => import("@/components/extensions/GcdLcmExtension"));
 const NumberBaseConverter = lazy(() => import("@/components/extensions/NumberBaseConverterExtension"));
 const AsciiTable = lazy(() => import("@/components/extensions/AsciiTableExtension"));
 const DateCalculator = lazy(() => import("@/components/extensions/DateCalculatorExtension"));
+const MolarMass = lazy(() => import("@/components/extensions/MolarMassExtension"));
+const Protractor = lazy(() => import("@/components/extensions/ProtractorExtension"));
 
 interface ExtensionPanelProps {
   extensionId: string;
@@ -213,6 +215,8 @@ export default function ExtensionPanel({ extensionId, onClose, zIndex, onFocus }
             {extensionId === "number_base_converter" && <NumberBaseConverter />}
             {extensionId === "ascii_table" && <AsciiTable />}
             {extensionId === "date_calculator" && <DateCalculator />}
+            {extensionId === "molar_mass" && <MolarMass />}
+            {extensionId === "protractor" && <Protractor />}
           </Suspense>
         </div>
       )}
