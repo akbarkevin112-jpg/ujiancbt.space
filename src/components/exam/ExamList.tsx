@@ -124,6 +124,18 @@ function ExamCode({
   );
 }
 
+/* Badge penanda ujian yang memakai roster peserta (nama dikunci ke daftar). */
+function RosterBadge() {
+  return (
+    <Badge variant="success">
+      <svg viewBox="0 0 20 20" fill="currentColor" className="h-3 w-3" aria-hidden="true">
+        <path d="M7 8a3 3 0 100-6 3 3 0 000 6ZM14.5 9a2.5 2.5 0 100-5 2.5 2.5 0 000 5ZM1.615 16.428a1.224 1.224 0 01-.569-1.175 6.002 6.002 0 0111.908 0c.058.467-.172.92-.57 1.174A9.953 9.953 0 017 18a9.953 9.953 0 01-5.385-1.572ZM14.5 16h-.106c.07-.297.088-.611.048-.933a7.47 7.47 0 00-1.588-3.755 4.502 4.502 0 015.874 2.636.818.818 0 01-.36.98A7.465 7.465 0 0114.5 16Z" />
+      </svg>
+      Roster
+    </Badge>
+  );
+}
+
 /* Shared row action menu — kebab with secondary actions */
 function RowActions({
   exam,
@@ -304,9 +316,12 @@ export default function ExamList({ exams, basePath }: ExamListProps) {
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
                     <h3 className="truncate font-semibold">{exam.mapel}</h3>
-                    <Badge variant={exam.tipe_ujian === "internal" ? "info" : "purple"} className="mt-1">
-                      {exam.tipe_ujian}
-                    </Badge>
+                    <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                      <Badge variant={exam.tipe_ujian === "internal" ? "info" : "purple"}>
+                        {exam.tipe_ujian}
+                      </Badge>
+                      {exam.peserta_mode === "roster" && <RosterBadge />}
+                    </div>
                   </div>
                   <RowActions exam={exam} basePath={basePath} onRequestDelete={setPendingDelete} isDeleting={isDeleting === exam.id} />
                 </div>
@@ -341,9 +356,12 @@ export default function ExamList({ exams, basePath }: ExamListProps) {
                     <TableCell className="font-medium">{exam.mapel}</TableCell>
                     <TableCell>
                       <div className="flex flex-col items-start gap-1.5">
-                        <Badge variant={exam.tipe_ujian === "internal" ? "info" : "purple"}>
-                          {exam.tipe_ujian}
-                        </Badge>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <Badge variant={exam.tipe_ujian === "internal" ? "info" : "purple"}>
+                            {exam.tipe_ujian}
+                          </Badge>
+                          {exam.peserta_mode === "roster" && <RosterBadge />}
+                        </div>
                         <div className="flex gap-2">
                           <ExamCode label="Masuk" value={exam.token} />
                           <ExamCode label="Pengawas" value={exam.proctor_pin || ""} tone="amber" />
