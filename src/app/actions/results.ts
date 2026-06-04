@@ -45,6 +45,9 @@ export interface ExamResultsPayload {
     id: string;
     mapel: string;
     tipe_ujian: string;
+    kkm: number;
+    waktu_mulai?: string | null;
+    waktu_selesai?: string | null;
   };
   results: StudentResult[];
 }
@@ -58,7 +61,7 @@ export async function getExamResults(examId: string): Promise<{ data?: ExamResul
   const supabase = await createClient();
   const { data: exam, error: examErr } = await supabase
     .from("exams")
-    .select("id, mapel, tipe_ujian, created_by")
+    .select("id, mapel, tipe_ujian, created_by, waktu_mulai, waktu_selesai")
     .eq("id", examId)
     .single();
 
@@ -70,10 +73,29 @@ export async function getExamResults(examId: string): Promise<{ data?: ExamResul
     return { error: "Anda tidak memiliki akses ke ujian ini" };
   }
 
+  // KKM defensif: kolom mungkin belum ada (migrasi belum dijalankan) → default 75.
+  let kkm = 75;
+  try {
+    const { data: kkmRow } = await supabase.from("exams").select("kkm").eq("id", examId).maybeSingle();
+    const v = Number(kkmRow?.kkm);
+    if (Number.isFinite(v)) kkm = v;
+  } catch (e) {
+    console.error("Baca KKM dilewati (default 75):", e);
+  }
+
+  const examPayload = {
+    id: exam.id,
+    mapel: exam.mapel,
+    tipe_ujian: exam.tipe_ujian,
+    kkm,
+    waktu_mulai: exam.waktu_mulai,
+    waktu_selesai: exam.waktu_selesai,
+  };
+
   if (exam.tipe_ujian === "external") {
     return {
       data: {
-        exam,
+        exam: examPayload,
         results: [],
       },
     };
@@ -222,7 +244,7 @@ export async function getExamResults(examId: string): Promise<{ data?: ExamResul
 
   return {
     data: {
-      exam,
+      exam: examPayload,
       results,
     },
   };

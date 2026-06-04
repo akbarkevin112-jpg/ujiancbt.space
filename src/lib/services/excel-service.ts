@@ -7,7 +7,10 @@ type ExportExam = {
   tipe_ujian: string;
   waktu_mulai?: string | null;
   waktu_selesai?: string | null;
+  kkm?: number;
 };
+
+const DEFAULT_KKM = 75;
 
 type ExportDetail = {
   question_id: string;
@@ -116,19 +119,24 @@ function average(values: number[]) {
   return values.reduce((sum, value) => sum + value, 0) / values.length;
 }
 
-function scoreTone(score: number | null) {
+function scoreTone(score: number | null, kkm: number) {
   if (score === null) return { fg: THEME.amber, bg: THEME.amberBg };
-  if (score >= 75) return { fg: THEME.green, bg: THEME.greenBg };
-  if (score >= 50) return { fg: THEME.amber, bg: THEME.amberBg };
+  if (score >= kkm) return { fg: THEME.green, bg: THEME.greenBg };
   return { fg: THEME.red, bg: THEME.redBg };
 }
 
-function getReviewReasons(result: ExportResult) {
+/** Tuntas bila skor >= KKM. null (belum dinilai) bukan tuntas maupun remedial. */
+function isTuntas(score: number | null, kkm: number) {
+  return score !== null && score >= kkm;
+}
+
+function getReviewReasons(result: ExportResult, kkm: number) {
   const reasons: string[] = [];
   if (!isFinalStatus(result.status)) reasons.push("Belum final");
   if (result.has_pending_essay) reasons.push("Essay belum dikoreksi");
   if ((result.infraction_count || 0) > 0) reasons.push(`${result.infraction_count} pelanggaran`);
-  if (getScore(result) !== null && (getScore(result) ?? 0) < 75) reasons.push("Skor di bawah 75");
+  const score = getScore(result);
+  if (score !== null && score < kkm) reasons.push(`Skor di bawah KKM (${kkm})`);
   return reasons;
 }
 
@@ -139,7 +147,12 @@ function csvSafe(value: unknown) {
   return `"${protectedText.replace(/"/g, '""')}"`;
 }
 
-function toCsv(results: ExportResult[]) {
+function ketuntasanLabel(score: number | null, kkm: number) {
+  if (score === null) return "Belum dinilai";
+  return score >= kkm ? "Tuntas" : "Remedial";
+}
+
+function toCsv(results: ExportResult[], kkm: number) {
   const headers = [
     "No",
     "Nama",
@@ -153,6 +166,7 @@ function toCsv(results: ExportResult[]) {
     "Kosong",
     "Pelanggaran",
     "Skor",
+    "Keterangan",
     "Catatan",
   ];
 
@@ -169,7 +183,8 @@ function toCsv(results: ExportResult[]) {
     result.kosong,
     result.infraction_count || 0,
     result.score ?? "",
-    getReviewReasons(result).join("; "),
+    ketuntasanLabel(result.score, kkm),
+    getReviewReasons(result, kkm).join("; "),
   ]);
 
   return [
@@ -209,8 +224,8 @@ function styleBodyRow(row: ExcelJS.Row, even: boolean) {
   });
 }
 
-function styleScoreCell(cell: ExcelJS.Cell, score: number | null) {
-  const tone = scoreTone(score);
+function styleScoreCell(cell: ExcelJS.Cell, score: number | null, kkm: number) {
+  const tone = scoreTone(score, kkm);
   cell.font = { name: "Arial", size: 10, bold: true, color: { argb: tone.fg } };
   cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: tone.bg } };
   cell.numFmt = "0";
@@ -245,7 +260,7 @@ function setWorkbookDefaults(workbook: ExcelJS.Workbook) {
   workbook.calcProperties.fullCalcOnLoad = true;
 }
 
-function buildClassSummaries(results: ExportResult[]) {
+function buildClassSummaries(results: ExportResult[], kkm: number) {
   const groups = new Map<string, ExportResult[]>();
   for (const result of results) {
     const key = getClassGroup(result.kelas);
@@ -259,7 +274,7 @@ function buildClassSummaries(results: ExportResult[]) {
     .map(([kelas, rows]) => {
       const scores = rows.map(getScore).filter((score): score is number => score !== null);
       const finalCount = rows.filter((row) => isFinalStatus(row.status)).length;
-      const passCount = scores.filter((score) => score >= 75).length;
+      const passCount = scores.filter((score) => score >= kkm).length;
       return {
         kelas,
         peserta: rows.length,
@@ -268,7 +283,8 @@ function buildClassSummaries(results: ExportResult[]) {
         tertinggi: scores.length ? Math.max(...scores) : null,
         terendah: scores.length ? Math.min(...scores) : null,
         lulus: scores.length ? passCount / scores.length : null,
-        perluTinjau: rows.filter((row) => getReviewReasons(row).length > 0).length,
+        remedial: scores.filter((score) => score < kkm).length,
+        perluTinjau: rows.filter((row) => getReviewReasons(row, kkm).length > 0).length,
       };
     });
 }
@@ -339,11 +355,12 @@ function buildSummarySheet(workbook: ExcelJS.Workbook, exam: ExportExam, results
   sheet.getRow(2).height = 28;
   sheet.getRow(3).height = 28;
 
+  const kkm = exam.kkm ?? DEFAULT_KKM;
   const scores = results.map(getScore).filter((score): score is number => score !== null);
   const avgScore = average(scores);
   const finalCount = results.filter((result) => isFinalStatus(result.status)).length;
-  const reviewCount = results.filter((result) => getReviewReasons(result).length > 0).length;
-  const passRate = scores.length ? scores.filter((score) => score >= 75).length / scores.length : null;
+  const reviewCount = results.filter((result) => getReviewReasons(result, kkm).length > 0).length;
+  const passRate = scores.length ? scores.filter((score) => score >= kkm).length / scores.length : null;
 
   addKpiCard(sheet, "B5:C7", "Peserta", results.length, THEME.blue);
   addKpiCard(sheet, "D5:E7", "Selesai", finalCount, THEME.green);
@@ -388,7 +405,7 @@ function buildSummarySheet(workbook: ExcelJS.Workbook, exam: ExportExam, results
       value: exam.waktu_mulai ? new Date(exam.waktu_mulai) : "-",
       statusLabel: "Keluar SEB",
       statusValue: results.filter((r) => r.status === "exit_verified").length,
-      metricLabel: "Lulus >=75",
+      metricLabel: `Tuntas (>=${kkm})`,
       metricValue: passRate === null ? "-" : passRate,
       valueFormat: "dd mmm yyyy hh:mm",
       metricFormat: "0%",
@@ -438,7 +455,7 @@ function buildSummarySheet(workbook: ExcelJS.Workbook, exam: ExportExam, results
   sheet.getRow(classStart).values = ["", "Kelas", "Peserta", "Selesai", "Rata-rata", "Tertinggi", "Terendah", "Lulus", "Perlu Tinjau"];
   styleSectionHeader(sheet.getRow(classStart));
 
-  buildClassSummaries(results).forEach((summary, index) => {
+  buildClassSummaries(results, kkm).forEach((summary, index) => {
     const row = sheet.getRow(classStart + 1 + index);
     row.values = [
       "",
@@ -459,17 +476,17 @@ function buildSummarySheet(workbook: ExcelJS.Workbook, exam: ExportExam, results
     row.getCell(8).numFmt = "0%";
   });
 
-  const noteRow = classStart + buildClassSummaries(results).length + 3;
+  const noteRow = classStart + buildClassSummaries(results, kkm).length + 3;
   sheet.mergeCells(`B${noteRow}:I${noteRow + 1}`);
   const noteCell = sheet.getCell(`B${noteRow}`);
-  noteCell.value = "Catatan: 'Perlu Tinjau' mencakup peserta dengan pelanggaran, essay belum dikoreksi, status belum final, atau skor di bawah 75.";
+  noteCell.value = `Catatan: KKM ujian ini = ${kkm}. 'Tuntas' = skor >= KKM, 'Remedial' = di bawahnya. 'Perlu Tinjau' mencakup peserta dengan pelanggaran, essay belum dikoreksi, status belum final, atau skor di bawah KKM.`;
   noteCell.font = { italic: true, color: { argb: THEME.muted } };
   noteCell.alignment = { wrapText: true, vertical: "top" };
   noteCell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: THEME.lightBlue } };
   noteCell.border = thinBorder;
 }
 
-function buildRecapSheet(workbook: ExcelJS.Workbook, results: ExportResult[]) {
+function buildRecapSheet(workbook: ExcelJS.Workbook, results: ExportResult[], kkm: number) {
   const sheet = workbook.addWorksheet("Rekap Nilai", {
     views: [{ state: "frozen", ySplit: 4, showGridLines: false }],
     pageSetup: { orientation: "landscape", fitToPage: true, fitToWidth: 1 },
@@ -489,11 +506,12 @@ function buildRecapSheet(workbook: ExcelJS.Workbook, results: ExportResult[]) {
     { key: "kosong", width: 10 },
     { key: "pelanggaran", width: 14 },
     { key: "skor", width: 12 },
+    { key: "keterangan", width: 14 },
     { key: "catatan", width: 34 },
   ];
 
-  sheet.mergeCells("A1:N2");
-  styleTitle(sheet.getCell("A1"), "Rekap Nilai Peserta");
+  sheet.mergeCells("A1:O2");
+  styleTitle(sheet.getCell("A1"), `Rekap Nilai Peserta  (KKM ${kkm})`);
   sheet.getRow(1).height = 26;
   sheet.getRow(2).height = 26;
 
@@ -512,11 +530,13 @@ function buildRecapSheet(workbook: ExcelJS.Workbook, results: ExportResult[]) {
     "Kosong",
     "Pelanggaran",
     "Skor",
+    "Keterangan",
     "Catatan",
   ];
   styleSectionHeader(headerRow);
 
   rankResults(results).forEach((result, index) => {
+    const tuntas = isTuntas(result.score, kkm);
     const row = sheet.addRow({
       no: index + 1,
       rank: result.rank,
@@ -531,7 +551,8 @@ function buildRecapSheet(workbook: ExcelJS.Workbook, results: ExportResult[]) {
       kosong: result.kosong,
       pelanggaran: result.infraction_count || 0,
       skor: result.score,
-      catatan: getReviewReasons(result).join("; "),
+      keterangan: ketuntasanLabel(result.score, kkm),
+      catatan: getReviewReasons(result, kkm).join("; "),
     });
 
     styleBodyRow(row, index % 2 === 0);
@@ -540,7 +561,11 @@ function buildRecapSheet(workbook: ExcelJS.Workbook, results: ExportResult[]) {
     row.getCell("login").numFmt = "dd mmm yyyy hh:mm";
     row.getCell("selesai").numFmt = "dd mmm yyyy hh:mm";
     row.getCell("durasi").numFmt = '0 "m"';
-    styleScoreCell(row.getCell("skor"), result.score);
+    styleScoreCell(row.getCell("skor"), result.score, kkm);
+    const ketCell = row.getCell("keterangan");
+    const ketTone = result.score === null ? { fg: THEME.amber, bg: THEME.amberBg } : tuntas ? { fg: THEME.green, bg: THEME.greenBg } : { fg: THEME.red, bg: THEME.redBg };
+    ketCell.font = { name: "Arial", size: 10, bold: true, color: { argb: ketTone.fg } };
+    ketCell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: ketTone.bg } };
     if ((result.infraction_count || 0) > 0) {
       row.getCell("pelanggaran").font = { bold: true, color: { argb: THEME.red } };
       row.getCell("pelanggaran").fill = { type: "pattern", pattern: "solid", fgColor: { argb: THEME.redBg } };
@@ -548,7 +573,7 @@ function buildRecapSheet(workbook: ExcelJS.Workbook, results: ExportResult[]) {
   });
 
   const lastRow = results.length + 4;
-  sheet.autoFilter = `A4:N${Math.max(lastRow, 4)}`;
+  sheet.autoFilter = `A4:O${Math.max(lastRow, 4)}`;
   sheet.addConditionalFormatting({
     ref: `M5:M${Math.max(lastRow, 5)}`,
     rules: [
@@ -556,7 +581,7 @@ function buildRecapSheet(workbook: ExcelJS.Workbook, results: ExportResult[]) {
         type: "cellIs",
         priority: 1,
         operator: "greaterThan",
-        formulae: ["74"],
+        formulae: [String(kkm - 1)],
         style: {
           fill: { type: "pattern", pattern: "solid", bgColor: { argb: THEME.greenBg } },
           font: { color: { argb: THEME.green }, bold: true },
@@ -566,7 +591,7 @@ function buildRecapSheet(workbook: ExcelJS.Workbook, results: ExportResult[]) {
         type: "cellIs",
         priority: 2,
         operator: "lessThan",
-        formulae: ["75"],
+        formulae: [String(kkm)],
         style: {
           fill: { type: "pattern", pattern: "solid", bgColor: { argb: THEME.redBg } },
           font: { color: { argb: THEME.red }, bold: true },
@@ -696,7 +721,8 @@ function buildQuestionAnalysisSheet(
 function buildAnswerMatrixSheet(
   workbook: ExcelJS.Workbook,
   questions: QuestionRow[],
-  results: ExportResult[]
+  results: ExportResult[],
+  kkm: number
 ) {
   const sheet = workbook.addWorksheet("Detail Jawaban", {
     views: [{ state: "frozen", xSplit: 3, ySplit: 4, showGridLines: false }],
@@ -747,7 +773,7 @@ function buildAnswerMatrixSheet(
     const row = sheet.addRow(values);
     styleBodyRow(row, index % 2 === 0);
     row.getCell("nama").alignment = { vertical: "middle", horizontal: "left", wrapText: true };
-    styleScoreCell(row.getCell("skor"), result.score);
+    styleScoreCell(row.getCell("skor"), result.score, kkm);
 
     for (let col = 5; col <= 4 + questions.length; col += 1) {
       const cell = row.getCell(col);
@@ -761,8 +787,9 @@ function buildAnswerMatrixSheet(
         cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: THEME.amberBg } };
         cell.font = { bold: true, color: { argb: THEME.amber } };
       } else {
-        cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: THEME.amberBg } };
-        cell.font = { bold: true, color: { argb: THEME.amber } };
+        // kosong / tidak terjawab — netral (abu-abu), dibedakan dari parsial.
+        cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: THEME.lightSlate } };
+        cell.font = { color: { argb: THEME.muted } };
       }
     }
   });
@@ -776,7 +803,7 @@ function buildAnswerMatrixSheet(
   legend.border = thinBorder;
 }
 
-function buildReviewSheet(workbook: ExcelJS.Workbook, results: ExportResult[]) {
+function buildReviewSheet(workbook: ExcelJS.Workbook, results: ExportResult[], kkm: number) {
   const sheet = workbook.addWorksheet("Perlu Tinjau", {
     views: [{ state: "frozen", ySplit: 4, showGridLines: false }],
   });
@@ -798,7 +825,7 @@ function buildReviewSheet(workbook: ExcelJS.Workbook, results: ExportResult[]) {
   headerRow.values = ["No", "Nama", "Kelas", "Status", "Skor", "Pelanggaran", "Alasan"];
   styleSectionHeader(headerRow);
 
-  const rows = results.filter((result) => getReviewReasons(result).length > 0);
+  const rows = results.filter((result) => getReviewReasons(result, kkm).length > 0);
   if (rows.length === 0) {
     const row = sheet.addRow(["", "Tidak ada peserta yang perlu tindak lanjut."]);
     sheet.mergeCells(row.number, 2, row.number, 7);
@@ -814,12 +841,67 @@ function buildReviewSheet(workbook: ExcelJS.Workbook, results: ExportResult[]) {
       status: getStatusLabel(result.status),
       skor: result.score,
       pelanggaran: result.infraction_count || 0,
-      alasan: getReviewReasons(result).join("; "),
+      alasan: getReviewReasons(result, kkm).join("; "),
     });
     styleBodyRow(row, index % 2 === 0);
     row.getCell("nama").alignment = { vertical: "middle", horizontal: "left", wrapText: true };
     row.getCell("alasan").alignment = { vertical: "middle", horizontal: "left", wrapText: true };
-    styleScoreCell(row.getCell("skor"), result.score);
+    styleScoreCell(row.getCell("skor"), result.score, kkm);
+  });
+}
+
+/** Daftar siswa Remedial (skor < KKM), per kelas, dengan selisih ke KKM. */
+function buildRemedialSheet(workbook: ExcelJS.Workbook, results: ExportResult[], kkm: number) {
+  const sheet = workbook.addWorksheet("Remedial", {
+    views: [{ state: "frozen", ySplit: 4, showGridLines: false }],
+  });
+
+  sheet.columns = [
+    { key: "no", width: 6 },
+    { key: "nama", width: 32 },
+    { key: "kelas", width: 16 },
+    { key: "skor", width: 12 },
+    { key: "kkm", width: 10 },
+    { key: "selisih", width: 14 },
+  ];
+
+  sheet.mergeCells("A1:F2");
+  styleTitle(sheet.getCell("A1"), `Daftar Remedial (Skor < KKM ${kkm})`);
+
+  const headerRow = sheet.getRow(4);
+  headerRow.values = ["No", "Nama", "Kelas", "Skor", "KKM", "Selisih ke KKM"];
+  styleSectionHeader(headerRow);
+
+  const remedial = results
+    .filter((result) => result.score !== null && (result.score as number) < kkm)
+    .sort((a, b) => {
+      const classDiff = getClassGroup(a.kelas).localeCompare(getClassGroup(b.kelas), "id-ID", { numeric: true });
+      if (classDiff !== 0) return classDiff;
+      return (a.score ?? 0) - (b.score ?? 0);
+    });
+
+  if (remedial.length === 0) {
+    const row = sheet.addRow(["", "Tidak ada peserta remedial — semua tuntas. 🎉"]);
+    sheet.mergeCells(row.number, 2, row.number, 6);
+    styleBodyRow(row, true);
+    row.getCell(2).font = { bold: true, color: { argb: THEME.green } };
+    return;
+  }
+
+  remedial.forEach((result, index) => {
+    const score = result.score as number;
+    const row = sheet.addRow({
+      no: index + 1,
+      nama: result.nama,
+      kelas: result.kelas,
+      skor: score,
+      kkm,
+      selisih: kkm - score,
+    });
+    styleBodyRow(row, index % 2 === 0);
+    row.getCell("nama").alignment = { vertical: "middle", horizontal: "left", wrapText: true };
+    styleScoreCell(row.getCell("skor"), score, kkm);
+    row.getCell("selisih").font = { bold: true, color: { argb: THEME.red } };
   });
 }
 
@@ -828,6 +910,7 @@ export async function generateExamExcelBuffer(
   results: ExportResult[],
   format: "csv" | "xlsx"
 ) {
+  const kkm = exam.kkm ?? DEFAULT_KKM;
   const normalizedResults = [...results].sort((a, b) => {
     const classDiff = getClassGroup(a.kelas).localeCompare(getClassGroup(b.kelas), "id-ID", { numeric: true });
     if (classDiff !== 0) return classDiff;
@@ -835,7 +918,7 @@ export async function generateExamExcelBuffer(
   });
 
   if (format === "csv") {
-    return Buffer.from(`\uFEFF${toCsv(normalizedResults)}`, "utf8");
+    return Buffer.from(`\uFEFF${toCsv(normalizedResults, kkm)}`, "utf8");
   }
 
   const supabase = createServiceClient();
@@ -855,10 +938,11 @@ export async function generateExamExcelBuffer(
 
   const questionRows = ((questions || []) as QuestionRow[]).sort((a, b) => a.order_num - b.order_num);
   buildSummarySheet(workbook, exam, normalizedResults);
-  buildRecapSheet(workbook, normalizedResults);
+  buildRecapSheet(workbook, normalizedResults, kkm);
   buildQuestionAnalysisSheet(workbook, questionRows, normalizedResults);
-  buildAnswerMatrixSheet(workbook, questionRows, normalizedResults);
-  buildReviewSheet(workbook, normalizedResults);
+  buildAnswerMatrixSheet(workbook, questionRows, normalizedResults, kkm);
+  buildRemedialSheet(workbook, normalizedResults, kkm);
+  buildReviewSheet(workbook, normalizedResults, kkm);
 
   for (const sheet of workbook.worksheets) {
     sheet.eachRow((row) => {

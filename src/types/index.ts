@@ -88,6 +88,7 @@ export interface Exam {
   acak_soal: boolean;
   acak_opsi: boolean;
   peserta_mode?: "bebas" | "roster"; // E2: 'bebas' (default) atau wajib cocok roster
+  kkm?: number; // Kriteria Ketuntasan Minimal (0-100, default 75)
   created_at: string;
   updated_at: string;
 }

@@ -292,6 +292,8 @@ function ExamMainColumn({
 
       <PesertaModeSection initialValue={initialData?.peserta_mode ?? "bebas"} />
 
+      <KkmField initialValue={initialData?.kkm ?? 75} />
+
       <ExamExtensionsSection
         extensionsOpen={extensionsOpen}
         selectedExtensions={selectedExtensions}
@@ -562,6 +564,32 @@ function PesertaModeSection({ initialValue }: { initialValue: "bebas" | "roster"
           Nama yang tidak terdaftar tidak bisa masuk ujian ini.
         </p>
       )}
+    </section>
+  );
+}
+
+function KkmField({ initialValue }: { initialValue: number }) {
+  const [kkm, setKkm] = useState<number | "">(initialValue);
+  return (
+    <section className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface-light)] p-5">
+      <div className="mb-4 border-b border-[var(--color-border)] pb-4">
+        <SectionTitle eyebrow="Penilaian" title="KKM (Batas Lulus)" />
+      </div>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-4">
+        <input
+          type="number"
+          name="kkm"
+          min={0}
+          max={100}
+          value={kkm}
+          onChange={(event) => setKkm(event.target.value === "" ? "" : Number(event.target.value))}
+          className="h-12 w-24 shrink-0 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3 text-center text-2xl font-bold text-[var(--color-text)] outline-none focus:border-[var(--color-primary-light)] focus:ring-1 focus:ring-[var(--color-primary-light)]"
+        />
+        <p className="text-xs leading-relaxed text-[var(--color-text-muted)]">
+          Kriteria Ketuntasan Minimal (0–100). Skor di bawah nilai ini ditandai{" "}
+          <span className="font-semibold text-[var(--color-danger-fg)]">Remedial</span> di rekap &amp; export Excel. Default 75.
+        </p>
+      </div>
     </section>
   );
 }

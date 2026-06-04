@@ -31,6 +31,24 @@ async function applyPesertaMode(
 }
 
 /**
+ * Simpan KKM (0–100, default 75) secara defensif — terpisah dari insert/update inti
+ * agar create/edit ujian tidak rusak bila kolom `kkm` belum ada.
+ */
+async function applyKkm(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  examId: string,
+  raw: FormDataEntryValue | null
+) {
+  let kkm = Number(raw);
+  if (!Number.isFinite(kkm)) kkm = 75;
+  kkm = Math.max(0, Math.min(100, Math.round(kkm)));
+  const { error } = await supabase.from("exams").update({ kkm }).eq("id", examId);
+  if (error && error.code !== "42703") {
+    console.error("Gagal menyimpan KKM:", error);
+  }
+}
+
+/**
  * Mengambil daftar semua ujian.
  * RLS memfilter otomatis (Admin -> semua, Guru -> miliknya).
  */
@@ -236,6 +254,7 @@ export async function createExam(
 
   if (created?.id) {
     await applyPesertaMode(supabase, created.id, formData.get("peserta_mode"));
+    await applyKkm(supabase, created.id, formData.get("kkm"));
   }
 
   revalidatePath(`/${session.profile.role}/exams`);
@@ -300,6 +319,7 @@ export async function updateExam(
   }
 
   await applyPesertaMode(supabase, id, formData.get("peserta_mode"));
+  await applyKkm(supabase, id, formData.get("kkm"));
 
   revalidatePath(`/${session.profile.role}/exams`);
   redirect(`/${session.profile.role}/exams`);
