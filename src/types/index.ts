@@ -81,6 +81,18 @@ export const EXAM_CATEGORY_LABELS: Record<ExamCategory, { short: string; full: s
   sas: { short: "SAS", full: "Sumatif Akhir Semester" },
 };
 
+/** Ringkasan sesi untuk Panel Pengawas (dikembalikan setelah PIN diverifikasi). */
+export interface ProctorSessionInfo {
+  nama: string;
+  kelas: string;
+  status: string;
+  mapel: string;
+  answered: number;
+  total: number;
+  waktuSelesai: string;
+  serverTime: string;
+}
+
 export interface Exam {
   id: string;
   created_by: string | null;

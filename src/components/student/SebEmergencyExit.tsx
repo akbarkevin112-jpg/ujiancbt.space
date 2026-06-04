@@ -31,19 +31,26 @@ export default function SebEmergencyExit({ sessionId }: SebEmergencyExitProps) {
   const [isLoading, setIsLoading] = useState(false);
 
   // Listener kombinasi rahasia — cukup sekali tekan untuk membuka modal.
+  // Juga bisa dibuka dari Panel Pengawas lewat event "proctor:open-seb-exit".
   useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      const isPeriod = e.code === "Period" || e.code === "NumpadDecimal";
-      if (!(e.ctrlKey && e.altKey && e.shiftKey && isPeriod)) return;
-
-      e.preventDefault();
+    const openModal = () => {
       setError("");
       setCode("");
       setOpen(true);
     };
+    const handleKeyDown = (e: KeyboardEvent) => {
+      const isPeriod = e.code === "Period" || e.code === "NumpadDecimal";
+      if (!(e.ctrlKey && e.altKey && e.shiftKey && isPeriod)) return;
+      e.preventDefault();
+      openModal();
+    };
 
     window.addEventListener("keydown", handleKeyDown, true);
-    return () => window.removeEventListener("keydown", handleKeyDown, true);
+    window.addEventListener("proctor:open-seb-exit", openModal);
+    return () => {
+      window.removeEventListener("keydown", handleKeyDown, true);
+      window.removeEventListener("proctor:open-seb-exit", openModal);
+    };
   }, []);
 
   const handleVerify = useCallback(async () => {

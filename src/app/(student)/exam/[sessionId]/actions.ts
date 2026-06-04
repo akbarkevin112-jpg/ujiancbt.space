@@ -4,7 +4,7 @@ import { createServiceClient } from "@/lib/supabase/server";
 import { calculateScore } from "@/lib/scoring";
 import { blockSeededShuffle, seededShuffle } from "@/lib/prng";
 import { recordAuditEvent } from "@/lib/security/audit-log";
-import type { ExamPayload, ExamQuestion, SafeOption } from "@/types";
+import type { ExamPayload, ExamQuestion, SafeOption, ProctorSessionInfo } from "@/types";
 
 type StudentAnswerRow = {
   question_id: string;
@@ -34,6 +34,65 @@ function isEmptyPayload(payload: AnswerPayload) {
     return Object.keys(value).length === 0;
   }
   return true;
+}
+
+// ============================================================
+// 0. PANEL PENGAWAS — verifikasi PIN (PIN dicek di server, tak pernah ke klien)
+// ============================================================
+
+/**
+ * Verifikasi PIN Pengawas untuk membuka Panel Pengawas di layar siswa.
+ * PIN ujian (proctor_pin) TIDAK pernah dikirim ke klien — perbandingan di server.
+ * Bila cocok, kembalikan ringkasan sesi (nama, terjawab, sisa waktu) untuk panel.
+ */
+export async function unlockProctorPanel(
+  sessionId: string,
+  pin: string
+): Promise<{ ok?: boolean; info?: ProctorSessionInfo; error?: string }> {
+  if (!sessionId || !pin?.trim()) return { error: "PIN tidak boleh kosong" };
+  const supabase = createServiceClient();
+
+  const { data: session } = await supabase
+    .from("student_sessions")
+    .select("id, exam_id, nama, kelas, status")
+    .eq("id", sessionId)
+    .single();
+  if (!session) return { error: "Sesi tidak ditemukan" };
+
+  const { data: exam } = await supabase
+    .from("exams")
+    .select("proctor_pin, mapel, waktu_selesai")
+    .eq("id", session.exam_id)
+    .single();
+  if (!exam) return { error: "Ujian tidak ditemukan" };
+
+  const expected = String(exam.proctor_pin ?? "").trim();
+  if (!expected || pin.trim() !== expected) {
+    return { error: "PIN Pengawas salah" };
+  }
+
+  const [{ count: total }, { data: ansRows }] = await Promise.all([
+    supabase.from("questions").select("id", { count: "exact", head: true }).eq("exam_id", session.exam_id),
+    supabase
+      .from("student_answers")
+      .select("question_id, option_id, jawaban_teks, jawaban_json")
+      .eq("session_id", sessionId),
+  ]);
+  const answered = (ansRows ?? []).filter(hasAnswerValue).length;
+
+  return {
+    ok: true,
+    info: {
+      nama: session.nama,
+      kelas: session.kelas,
+      status: session.status,
+      mapel: exam.mapel,
+      answered,
+      total: total ?? 0,
+      waktuSelesai: exam.waktu_selesai,
+      serverTime: new Date().toISOString(),
+    },
+  };
 }
 
 // ============================================================
