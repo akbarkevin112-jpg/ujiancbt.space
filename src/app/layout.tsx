@@ -40,7 +40,10 @@ export const metadata: Metadata = {
   creator: "Ujian CBT",
   publisher: "Ujian CBT",
   alternates: { canonical: "/" },
-  icons: { icon: "/icon", shortcut: "/icon", apple: "/icon" },
+  // Favicon ditangani oleh konvensi file App Router (src/app/icon.png) yang
+  // otomatis meng-inject <link rel="icon"> dengan URL ber-hash yang benar.
+  // JANGAN set metadata.icons manual — itu menggantikan konvensi & sebelumnya
+  // menunjuk "/icon" (404) sehingga favicon tidak muncul.
   openGraph: {
     type: "website",
     locale: "id_ID",
