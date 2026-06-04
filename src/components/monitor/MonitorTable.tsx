@@ -1,15 +1,21 @@
 "use client";
 
-import { useState, useEffect, useCallback, useRef, useMemo } from "react";
+import { useState, useEffect, useCallback, useRef, useMemo, useTransition } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { usePathname } from "next/navigation";
 import {
   getMonitorPayload,
+  deleteStudentSessions,
   type MonitorSebQuitCode,
   type MonitorSession,
 } from "@/app/actions/monitor";
 import { STUDENT_STATUS_VALUES } from "@/types";
+import ConfirmDialog from "@/components/ui/confirm-dialog";
+import { useToast } from "@/components/ui/toast";
 import LiveRankingBoard from "./LiveRankingBoard";
+
+const CHECKBOX_CLASS =
+  "h-4 w-4 shrink-0 cursor-pointer rounded border-[var(--color-border)] accent-[var(--color-primary)]";
 
 // === Tipe & Konstanta ===
 
@@ -143,6 +149,12 @@ export default function MonitorTable({
   const pathname = usePathname();
   const sebCodesPath = pathname.startsWith("/teacher") ? "/teacher/seb-codes" : "/admin/seb-codes";
 
+  // Hapus log/sesi siswa (satuan atau beberapa).
+  const toast = useToast();
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [pendingDelete, setPendingDelete] = useState<{ ids: string[]; label: string } | null>(null);
+  const [isDeleting, startDelete] = useTransition();
+
   // Hitung offset server vs client
   const [offset, setOffset] = useState(0);
   useEffect(() => {
@@ -193,6 +205,45 @@ export default function MonitorTable({
       return classMatch && statusMatch;
     });
   }, [sessions, filterKelas, filterStatus]);
+
+  // === Seleksi & hapus log siswa ===
+  const visibleIds = useMemo(() => filteredSessions.map((s) => s.id), [filteredSessions]);
+  const allVisibleSelected = visibleIds.length > 0 && visibleIds.every((id) => selected.has(id));
+  const toggleSelect = (id: string) =>
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  const toggleSelectAll = () =>
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (visibleIds.every((id) => next.has(id))) visibleIds.forEach((id) => next.delete(id));
+      else visibleIds.forEach((id) => next.add(id));
+      return next;
+    });
+  const clearSelection = () => setSelected(new Set());
+
+  const confirmDelete = () => {
+    if (!pendingDelete) return;
+    const ids = pendingDelete.ids;
+    startDelete(async () => {
+      const res = await deleteStudentSessions(examId, ids);
+      if (res?.error) {
+        toast.error(res.error);
+      } else {
+        setSessions((prev) => prev.filter((s) => !ids.includes(s.id)));
+        setSelected((prev) => {
+          const next = new Set(prev);
+          ids.forEach((id) => next.delete(id));
+          return next;
+        });
+        toast.success(`${res.deleted ?? ids.length} data siswa berhasil dihapus.`);
+      }
+      setPendingDelete(null);
+    });
+  };
 
   // Supabase Realtime subscriptions
   useEffect(() => {
@@ -460,11 +511,48 @@ export default function MonitorTable({
         </div>
       </div>
 
+      {/* Bulk action bar — hapus beberapa log siswa sekaligus */}
+      {selected.size > 0 && (
+        <div className="sticky top-16 z-20 flex flex-wrap items-center gap-2 rounded-xl border border-[var(--color-danger)]/40 bg-[var(--color-danger-bg)] px-4 py-2.5 shadow-token-sm backdrop-blur-sm">
+          <span className="text-sm font-bold text-[var(--color-text)]">
+            {selected.size} siswa dipilih
+          </span>
+          <span className="mx-1 hidden h-5 w-px bg-[var(--color-border)] sm:block" />
+          <button
+            type="button"
+            onClick={() =>
+              setPendingDelete({ ids: [...selected], label: `${selected.size} data siswa terpilih` })
+            }
+            disabled={isDeleting}
+            className="rounded-lg border border-[var(--color-danger)]/30 bg-[var(--color-surface)] px-3 py-1 text-xs font-bold text-[var(--color-danger-fg)] transition-colors hover:opacity-80 disabled:opacity-50"
+          >
+            Hapus data terpilih
+          </button>
+          <button
+            type="button"
+            onClick={clearSelection}
+            disabled={isDeleting}
+            className="ml-auto rounded-lg px-3 py-1 text-xs font-semibold text-[var(--color-text-muted)] transition-colors hover:text-[var(--color-text)] disabled:opacity-50"
+          >
+            Batal
+          </button>
+        </div>
+      )}
+
       {/* Table */}
       <div className="overflow-x-auto rounded-xl border border-[var(--color-border)]">
         <table className="w-full text-sm">
           <thead>
             <tr className="border-b border-[var(--color-border)] bg-[var(--color-surface)]">
+              <th className="w-10 px-4 py-3 text-left">
+                <input
+                  type="checkbox"
+                  checked={allVisibleSelected}
+                  onChange={toggleSelectAll}
+                  aria-label="Pilih semua siswa"
+                  className={CHECKBOX_CLASS}
+                />
+              </th>
               <th className="px-4 py-3 text-left text-xs font-semibold uppercase text-[var(--color-text-muted)]">
                 #
               </th>
@@ -495,13 +583,16 @@ export default function MonitorTable({
               <th className="px-4 py-3 text-left text-xs font-semibold uppercase text-[var(--color-text-muted)]">
                 Skor
               </th>
+              <th className="px-4 py-3 text-right text-xs font-semibold uppercase text-[var(--color-text-muted)]">
+                Aksi
+              </th>
             </tr>
           </thead>
           <tbody>
             {filteredSessions.length === 0 ? (
               <tr>
                 <td
-                  colSpan={10}
+                  colSpan={12}
                   className="px-4 py-12 text-center text-[var(--color-text-muted)]"
                 >
                   <div className="flex flex-col items-center gap-2">
@@ -543,6 +634,15 @@ export default function MonitorTable({
                             : ""
                     } hover:bg-[var(--color-surface-light)]`}
                   >
+                    <td className="w-10 px-4 py-3">
+                      <input
+                        type="checkbox"
+                        checked={selected.has(s.id)}
+                        onChange={() => toggleSelect(s.id)}
+                        aria-label={`Pilih ${s.nama}`}
+                        className={CHECKBOX_CLASS}
+                      />
+                    </td>
                     <td className="px-4 py-3 font-mono text-xs text-[var(--color-text-muted)]">
                       {idx + 1}
                     </td>
@@ -609,6 +709,20 @@ export default function MonitorTable({
                         <span className="text-[var(--color-text-muted)]">—</span>
                       )}
                     </td>
+                    <td className="px-4 py-3 text-right">
+                      <button
+                        type="button"
+                        onClick={() => setPendingDelete({ ids: [s.id], label: s.nama })}
+                        disabled={isDeleting}
+                        title={`Hapus log & data ${s.nama}`}
+                        aria-label={`Hapus log & data ${s.nama}`}
+                        className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--color-border)] text-[var(--color-text-muted)] transition-colors hover:border-[var(--color-danger)]/40 hover:bg-[var(--color-danger-bg)] hover:text-[var(--color-danger-fg)] disabled:opacity-50"
+                      >
+                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="h-4 w-4">
+                          <path fillRule="evenodd" d="M8.75 1a1 1 0 0 0-.96.725L7.42 3H4a.75.75 0 0 0 0 1.5h.293l.71 11.357A2 2 0 0 0 7 18h6a2 2 0 0 0 1.997-1.857L15.707 4.5H16A.75.75 0 0 0 16 3h-3.42l-.37-1.275A1 1 0 0 0 11.25 1h-2.5ZM8.5 7.5a.75.75 0 0 1 1.5 0v6a.75.75 0 0 1-1.5 0v-6Zm3.25-.75a.75.75 0 0 0-.75.75v6a.75.75 0 0 0 1.5 0v-6a.75.75 0 0 0-.75-.75Z" clipRule="evenodd" />
+                        </svg>
+                      </button>
+                    </td>
                   </tr>
                 );
               })
@@ -616,6 +730,27 @@ export default function MonitorTable({
           </tbody>
         </table>
       </div>
+
+      <ConfirmDialog
+        open={pendingDelete !== null}
+        title={
+          pendingDelete && pendingDelete.ids.length > 1
+            ? `Hapus ${pendingDelete.ids.length} log siswa?`
+            : "Hapus log siswa ini?"
+        }
+        description={
+          pendingDelete
+            ? `Log ujian "${pendingDelete.label}" beserta SELURUH datanya (jawaban, skor, pelanggaran) akan dihapus permanen dari ujian ini. Tindakan ini tidak bisa dibatalkan.`
+            : ""
+        }
+        confirmLabel={
+          pendingDelete && pendingDelete.ids.length > 1 ? "Ya, Hapus Semua" : "Ya, Hapus"
+        }
+        tone="danger"
+        loading={isDeleting}
+        onConfirm={confirmDelete}
+        onCancel={() => setPendingDelete(null)}
+      />
     </div>
   );
 }

@@ -1,5 +1,6 @@
 "use server";
 
+import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { createServiceClient } from "@/lib/supabase/server";
 import { getActiveUser } from "@/lib/auth";
@@ -184,4 +185,56 @@ export async function getMonitorPayload(
       serverTime: new Date().toISOString(),
     },
   };
+}
+
+/**
+ * Hapus log/sesi siswa beserta SELURUH jawabannya (satuan atau beberapa).
+ * Hanya untuk ujian milik guru tsb (admin: semua). Hanya sesi milik exam ini
+ * yang dihapus (defensif terhadap id sembarang).
+ */
+export async function deleteStudentSessions(
+  examId: string,
+  sessionIds: string[]
+): Promise<{ success?: boolean; deleted?: number; error?: string }> {
+  const session = await getActiveUser();
+  if (!session) return { error: "Akses ditolak" };
+  if (!Array.isArray(sessionIds) || sessionIds.length === 0) return { error: "Tidak ada data dipilih" };
+
+  // Verifikasi kepemilikan ujian.
+  const supabase = await createClient();
+  const { data: exam, error: examErr } = await supabase
+    .from("exams")
+    .select("id, created_by")
+    .eq("id", examId)
+    .single();
+  if (examErr || !exam) return { error: "Ujian tidak ditemukan atau tanpa akses" };
+  if (session.profile.role === "teacher" && exam.created_by !== session.user.id) {
+    return { error: "Anda tidak memiliki akses ke ujian ini" };
+  }
+
+  const serviceClient = createServiceClient();
+  // Batasi hanya sesi yang benar-benar milik ujian ini.
+  const { data: owned } = await serviceClient
+    .from("student_sessions")
+    .select("id")
+    .eq("exam_id", examId)
+    .in("id", sessionIds);
+  const validIds = (owned || []).map((r) => r.id);
+  if (validIds.length === 0) return { error: "Tidak ada sesi yang cocok" };
+
+  // Hapus jawaban dulu, baru sesinya.
+  const { error: ansErr } = await serviceClient.from("student_answers").delete().in("session_id", validIds);
+  if (ansErr) {
+    console.error("Gagal menghapus jawaban siswa:", ansErr);
+    return { error: "Gagal menghapus data jawaban" };
+  }
+  const { error: sessErr } = await serviceClient.from("student_sessions").delete().in("id", validIds);
+  if (sessErr) {
+    console.error("Gagal menghapus sesi siswa:", sessErr);
+    return { error: "Gagal menghapus sesi siswa" };
+  }
+
+  revalidatePath(`/${session.profile.role}/exams/${examId}/monitor`);
+  revalidatePath(`/${session.profile.role}/exams/${examId}/results`);
+  return { success: true, deleted: validIds.length };
 }
