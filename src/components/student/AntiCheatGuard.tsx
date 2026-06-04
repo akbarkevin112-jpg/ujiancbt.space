@@ -160,28 +160,41 @@ export default function AntiCheatGuard({ children, onInfraction, examId }: AntiC
     };
   }, []);
 
-  // Cegah pintasan keyboard tertentu (F12, Ctrl+Shift+I, Ctrl+C, dll)
+  // Blokir SEMUA pintasan keyboard browser, KECUALI kombinasi admin:
+  //   Ctrl+Alt+Shift+A  -> Panel Pengawas
+  //   Ctrl+Alt+Shift+.  -> keluar SEB darurat
+  // Pengetikan biasa (huruf/angka, Shift utk kapital, Tab, panah, Enter, Backspace)
+  // tetap jalan agar siswa bisa menjawab.
+  //
+  // CATATAN: pintasan level OS (Ctrl+Alt+Del, Ctrl+Shift+Esc/Task Manager,
+  // Alt+Tab, tombol Windows) TIDAK bisa diblokir dari web — itu hanya bisa
+  // dicegah Safe Exam Browser (config SEB sudah menyetel semuanya false).
   useEffect(() => {
+    const SYS_KEYS = new Set([
+      "PrintScreen", "ContextMenu", "Help",
+      "BrowserBack", "BrowserForward", "BrowserRefresh", "BrowserSearch", "BrowserHome", "BrowserFavorites",
+    ]);
+    const isAdminCombo = (e: KeyboardEvent) =>
+      e.ctrlKey && e.altKey && e.shiftKey &&
+      (e.code === "KeyA" || e.code === "Period" || e.code === "NumpadDecimal");
+
     const handleKeyDown = (e: KeyboardEvent) => {
-      // Cegah F12
-      if (e.key === "F12") {
+      if (isAdminCombo(e)) return; // izinkan combo admin
+
+      const isFnKey = /^F\d{1,2}$/.test(e.key); // F1..F12
+      // Ctrl/Alt/Meta + tombol apa pun = pintasan (Shift sendiri utk kapital boleh).
+      if (e.ctrlKey || e.altKey || e.metaKey || isFnKey || SYS_KEYS.has(e.key)) {
         e.preventDefault();
-      }
-      // Cegah Ctrl+Shift+I, Ctrl+Shift+J, Ctrl+U
-      if (e.ctrlKey && e.shiftKey && (e.key === "I" || e.key === "i" || e.key === "J" || e.key === "j")) {
-        e.preventDefault();
-      }
-      if (e.ctrlKey && (e.key === "U" || e.key === "u")) {
-        e.preventDefault();
-      }
-      // Cegah Print Screen (di beberapa browser bisa ditangkap dengan keyup)
-      if (e.key === "PrintScreen") {
-        navigator.clipboard.writeText(""); // Hapus clipboard
+        e.stopPropagation();
+        if (e.key === "PrintScreen") {
+          navigator.clipboard?.writeText("").catch(() => {});
+        }
       }
     };
 
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
+    // capture: tangkap sebelum elemen lain (lebih andal mencegah default browser).
+    window.addEventListener("keydown", handleKeyDown, true);
+    return () => window.removeEventListener("keydown", handleKeyDown, true);
   }, []);
 
   return (
