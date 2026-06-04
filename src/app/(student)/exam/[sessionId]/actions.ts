@@ -4,6 +4,7 @@ import { createServiceClient } from "@/lib/supabase/server";
 import { calculateScore } from "@/lib/scoring";
 import { blockSeededShuffle, seededShuffle } from "@/lib/prng";
 import { recordAuditEvent } from "@/lib/security/audit-log";
+import { sanitizeRichText } from "@/lib/security/sanitize";
 import type { ExamPayload, ExamQuestion, SafeOption, ProctorSessionInfo } from "@/types";
 
 type StudentAnswerRow = {
@@ -160,6 +161,7 @@ export async function getExamPayload(
   let questions: ExamQuestion[] = (rawQuestions || []).map((q) => ({
     ...q,
     jenis_soal: q.jenis_soal || "pilihan_ganda",
+    teks_soal: sanitizeRichText(q.teks_soal),
     options: (q.options || []) as SafeOption[],
   }));
 

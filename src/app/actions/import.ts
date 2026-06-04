@@ -9,6 +9,7 @@ import {
   validateParsedQuestions,
   MAX_IMPORT_QUESTIONS,
 } from "@/lib/importers/validate-import";
+import { sanitizeRichText } from "@/lib/security/sanitize";
 
 interface OptionInsert {
   teks_pilihan: string;
@@ -113,7 +114,7 @@ export async function importQuestionsFinal(
   const questionsToInsert = validatedRows.map((q) => ({
     exam_id: examId,
     order_num: q.nomor as number,
-    teks_soal: q.teks_soal.trim(),
+    teks_soal: sanitizeRichText(q.teks_soal.trim()),
     bobot: q.bobot || 0,
     jenis_soal: (q.jenis ?? "pilihan_ganda") as ParsedJenis,
     gambar: q.gambar ?? null,
@@ -145,7 +146,11 @@ export async function importQuestionsFinal(
     const row = validatedRows.find((r) => r.nomor === inserted.order_num);
     if (!row) continue;
     for (const opt of buildOptionsForRow(row)) {
-      optionsToInsert.push({ question_id: inserted.id, ...opt });
+      optionsToInsert.push({
+        question_id: inserted.id,
+        ...opt,
+        teks_pilihan: sanitizeRichText(opt.teks_pilihan),
+      });
     }
   }
 

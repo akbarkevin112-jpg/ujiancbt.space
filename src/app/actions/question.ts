@@ -7,6 +7,7 @@ import { createClient } from "@/lib/supabase/server";
 import { getActiveUser } from "@/lib/auth";
 import { questionSchema } from "@/schemas";
 import { distributePoints } from "@/lib/utils";
+import { sanitizeRichText } from "@/lib/security/sanitize";
 import type { FullExamQuestion } from "@/types";
 
 export interface ActionResponse {
@@ -34,7 +35,15 @@ export async function getQuestionsByExam(examId: string): Promise<FullExamQuesti
     return [];
   }
 
-  return data as unknown as FullExamQuestion[];
+  // Sanitasi konten lama saat dibaca (data baru sudah bersih saat ditulis).
+  return (data as unknown as FullExamQuestion[]).map((q) => ({
+    ...q,
+    teks_soal: sanitizeRichText(q.teks_soal),
+    options: (q.options ?? []).map((o) => ({
+      ...o,
+      teks_pilihan: sanitizeRichText(o.teks_pilihan),
+    })),
+  }));
 }
 
 /**
@@ -110,7 +119,7 @@ export async function createQuestion(
     .from("questions")
     .insert({
       exam_id: examId,
-      teks_soal: parsed.data.teks_soal,
+      teks_soal: sanitizeRichText(parsed.data.teks_soal),
       gambar: parsed.data.gambar || null,
       bobot: parsed.data.bobot,
       jenis_soal: parsed.data.jenis_soal,
@@ -130,7 +139,7 @@ export async function createQuestion(
   if (parsed.data.jenis_soal !== "essay" && parsed.data.options) {
     const optionsToInsert = parsed.data.options.map((opt) => ({
       question_id: question.id,
-      teks_pilihan: opt.teks_pilihan,
+      teks_pilihan: sanitizeRichText(opt.teks_pilihan),
       gambar: opt.gambar ?? null,
       is_correct: opt.is_correct,
     }));
@@ -174,7 +183,7 @@ export async function updateQuestion(
   const { error: qError } = await supabase
     .from("questions")
     .update({
-      teks_soal: parsed.data.teks_soal,
+      teks_soal: sanitizeRichText(parsed.data.teks_soal),
       gambar: parsed.data.gambar || null,
       bobot: parsed.data.bobot,
       allowed_extensions: parsed.data.allowed_extensions,
@@ -202,7 +211,7 @@ export async function updateQuestion(
   if (parsed.data.jenis_soal !== "essay" && parsed.data.options) {
     const optionsToInsert = parsed.data.options.map((opt) => ({
       question_id: questionId,
-      teks_pilihan: opt.teks_pilihan,
+      teks_pilihan: sanitizeRichText(opt.teks_pilihan),
       gambar: opt.gambar ?? null,
       is_correct: opt.is_correct,
     }));
