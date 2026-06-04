@@ -236,7 +236,7 @@ export default function AntiCheatGuard({ children, onInfraction, examId }: AntiC
               placeholder="••••••" 
               value={pin}
               onChange={(e) => {
-                setPin(e.target.value);
+                setPin(e.target.value.toUpperCase());
                 setPinError("");
               }}
               onKeyDown={(e) => {

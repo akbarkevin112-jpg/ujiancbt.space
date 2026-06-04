@@ -66,8 +66,8 @@ export async function unlockProctorPanel(
     .single();
   if (!exam) return { error: "Ujian tidak ditemukan" };
 
-  const expected = String(exam.proctor_pin ?? "").trim();
-  if (!expected || pin.trim() !== expected) {
+  const expected = String(exam.proctor_pin ?? "").trim().toUpperCase();
+  if (!expected || pin.trim().toUpperCase() !== expected) {
     return { error: "PIN Pengawas salah" };
   }
 
@@ -603,8 +603,8 @@ export async function verifyProctorPin(
     return false;
   }
 
-  // Bandingkan input pin dengan proctor_pin dari database
-  const isValid = data.proctor_pin === pin;
+  // Bandingkan input pin dengan proctor_pin (abaikan besar/kecil huruf & spasi)
+  const isValid = String(data.proctor_pin).trim().toUpperCase() === String(pin).trim().toUpperCase();
   await recordAuditEvent({
     eventType: isValid ? "proctor_unlock_success" : "proctor_unlock_failed",
     examId,

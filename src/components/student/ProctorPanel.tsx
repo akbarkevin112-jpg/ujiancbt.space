@@ -102,11 +102,6 @@ export default function ProctorPanel() {
     }
   }, [sessionId, pin]);
 
-  const openSebExit = () => {
-    window.dispatchEvent(new CustomEvent("proctor:open-seb-exit"));
-    close();
-  };
-
   if (!open) return null;
 
   const remaining = info ? new Date(info.waktuSelesai).getTime() - new Date(info.serverTime).getTime() : 0;
@@ -147,7 +142,7 @@ export default function ProctorPanel() {
             <p className="text-sm text-white/60">
               Fitur lengkap (info sesi & Keluar SEB) aktif saat siswa sedang mengerjakan ujian.
             </p>
-            <button type="button" onClick={() => window.location.reload()} className="w-full rounded-xl bg-white/10 py-2.5 text-sm font-semibold hover:bg-white/20">
+            <button type="button" onClick={() => window.location.assign(window.location.href)} className="w-full rounded-xl bg-white/10 py-2.5 text-sm font-semibold hover:bg-white/20">
               Muat Ulang Halaman
             </button>
           </div>
@@ -160,7 +155,7 @@ export default function ProctorPanel() {
               autoFocus
               value={pin}
               onChange={(e) => {
-                setPin(e.target.value.replace(/\s+/g, ""));
+                setPin(e.target.value.replace(/\s+/g, "").toUpperCase());
                 setError("");
               }}
               onKeyDown={(e) => {
@@ -208,10 +203,10 @@ export default function ProctorPanel() {
 
             {/* Aksi */}
             <div className="grid grid-cols-2 gap-2">
-              <button type="button" onClick={() => window.location.reload()} className="rounded-xl bg-white/10 py-2.5 text-sm font-semibold hover:bg-white/20">
+              <button type="button" onClick={() => window.location.assign(window.location.href)} className="rounded-xl bg-white/10 py-2.5 text-sm font-semibold hover:bg-white/20">
                 Muat Ulang
               </button>
-              <button type="button" onClick={openSebExit} className="rounded-xl bg-red-600 py-2.5 text-sm font-bold hover:bg-red-500">
+              <button type="button" onClick={() => window.location.assign("/api/seb/quit-trigger")} className="rounded-xl bg-red-600 py-2.5 text-sm font-bold hover:bg-red-500">
                 Keluar SEB
               </button>
             </div>
