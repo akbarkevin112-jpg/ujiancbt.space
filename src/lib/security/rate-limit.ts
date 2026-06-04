@@ -52,7 +52,10 @@ export async function consumeRateLimit(
 
     if (selectError) {
       if (isMissingRateLimitTable(selectError)) {
-        console.warn("Rate limit table belum tersedia. Jalankan phase7_security_hardening.sql.");
+        console.error(
+          "[SECURITY] RATE LIMITING NONAKTIF: tabel security_rate_limits belum ada. " +
+            "Jalankan phase7_security_hardening.sql di Supabase untuk mengaktifkan proteksi brute-force."
+        );
         return { allowed: true };
       }
 
