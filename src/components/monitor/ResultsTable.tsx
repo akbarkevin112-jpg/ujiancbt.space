@@ -68,7 +68,8 @@ export default function ResultsTable({ results }: ResultsTableProps) {
   }, [results, search, filterKelas, filterStatus, sortField, sortOrder]);
 
   const summary = useMemo(() => {
-    const submitted = filteredAndSorted.filter((r) => r.status === "submitted").length;
+    // "Dikumpulkan" mencakup yang keluar SEB (exit_verified) — konsisten dgn label tabel.
+    const submitted = filteredAndSorted.filter((r) => displayStatus(r.status) === "submitted").length;
     const timeExpired = filteredAndSorted.filter((r) => r.status === "time_expired").length;
     const needsReview = filteredAndSorted.filter((r) => r.has_pending_essay || r.infraction_count > 0).length;
     return { submitted, timeExpired, needsReview };
