@@ -56,21 +56,21 @@ type OptionRow = {
 };
 
 const THEME = {
-  navy: "FF0B1220",
-  navy2: "FF111827",
+  navy: "FF1E293B", // slate-800 — bar judul (lebih lembut dari hitam pekat)
+  navy2: "FF334155", // slate-700 — baris header
   blue: "FF2563EB",
   cyan: "FF0891B2",
-  green: "FF059669",
-  greenBg: "FFD1FAE5",
-  red: "FFDC2626",
-  redBg: "FFFEE2E2",
-  amber: "FFD97706",
-  amberBg: "FFFEF3C7",
+  green: "FF047857", // emerald-700
+  greenBg: "FFE8F6EF", // hijau pastel kalem
+  red: "FFB91C1C", // red-700 (tidak menyala)
+  redBg: "FFFCECEC", // merah muda kalem
+  amber: "FFB45309",
+  amberBg: "FFFBF1DD", // amber kalem
   slateText: "FF334155",
   muted: "FF64748B",
-  border: "FFCBD5E1",
-  lightBlue: "FFEFF6FF",
-  lightSlate: "FFF8FAFC",
+  border: "FFE2E8F0", // slate-200 — garis tipis
+  lightBlue: "FFEFF4FF",
+  lightSlate: "FFF8FAFC", // zebra
   white: "FFFFFFFF",
 };
 
@@ -340,6 +340,27 @@ function rankResults(results: ExportResult[]) {
   }));
 }
 
+/** Peringkat KESELURUHAN berdasar skor (tertinggi dulu). Ties berbagi rank. */
+function rankOverall(results: ExportResult[]) {
+  const sorted = [...results].sort((a, b) => {
+    const diff = (getScore(b) ?? -1) - (getScore(a) ?? -1);
+    if (diff !== 0) return diff;
+    return a.nama.localeCompare(b.nama, "id-ID");
+  });
+  let rank = 0;
+  let count = 0;
+  let prev: number | null | undefined = undefined;
+  return sorted.map((result) => {
+    const score = getScore(result);
+    count += 1;
+    if (score !== prev) {
+      rank = count;
+      prev = score;
+    }
+    return { ...result, rank };
+  });
+}
+
 function buildSummarySheet(
   workbook: ExcelJS.Workbook,
   exam: ExportExam,
@@ -525,122 +546,86 @@ function buildSummarySheet(
   noteCell.border = thinBorder;
 }
 
+// Kolom sheet penilaian (fokus nilai): tanpa status/login/selesai/durasi/pelanggaran.
+const RECAP_COLUMNS = [
+  { key: "no", width: 6 },
+  { key: "rank", width: 9 },
+  { key: "nama", width: 30 },
+  { key: "kelas", width: 14 },
+  { key: "benar", width: 9 },
+  { key: "salah", width: 9 },
+  { key: "kosong", width: 9 },
+  { key: "skor", width: 11 },
+  { key: "keterangan", width: 14 },
+  { key: "catatan", width: 32 },
+];
+
+/** Tulis satu baris penilaian + warnai (skor = teks tebal berwarna, ket = badge). */
+function styleRecapRow(
+  sheet: ExcelJS.Worksheet,
+  result: ExportResult,
+  no: number,
+  rank: number | null,
+  kkm: number,
+  even: boolean
+) {
+  const tuntas = isTuntas(result.score, kkm);
+  const row = sheet.addRow({
+    no,
+    rank,
+    nama: result.nama,
+    kelas: result.kelas,
+    benar: result.benar,
+    salah: result.salah,
+    kosong: result.kosong,
+    skor: result.score,
+    keterangan: ketuntasanLabel(result.score, kkm),
+    catatan: getReviewReasons(result, kkm).join("; "),
+  });
+  styleBodyRow(row, even);
+  row.getCell("nama").alignment = { vertical: "middle", horizontal: "left", wrapText: true };
+  row.getCell("catatan").alignment = { vertical: "middle", horizontal: "left", wrapText: true };
+  // Skor: teks tebal berwarna tanpa fill berat (biar data bar yang menonjol).
+  const skorCell = row.getCell("skor");
+  skorCell.numFmt = "0";
+  skorCell.font = { name: "Arial", size: 11, bold: true, color: { argb: scoreTone(result.score, kkm).fg } };
+  // Keterangan: badge lembut.
+  const ketCell = row.getCell("keterangan");
+  const ketTone = result.score === null ? { fg: THEME.amber, bg: THEME.amberBg } : tuntas ? { fg: THEME.green, bg: THEME.greenBg } : { fg: THEME.red, bg: THEME.redBg };
+  ketCell.font = { name: "Arial", size: 10, bold: true, color: { argb: ketTone.fg } };
+  ketCell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: ketTone.bg } };
+}
+
+/** SHEET UTAMA: peringkat keseluruhan (skor tertinggi dulu). */
 function buildRecapSheet(workbook: ExcelJS.Workbook, results: ExportResult[], kkm: number) {
   const sheet = workbook.addWorksheet("Rekap Nilai", {
     views: [{ state: "frozen", ySplit: 4, showGridLines: false }],
-    pageSetup: { orientation: "landscape", fitToPage: true, fitToWidth: 1 },
+    pageSetup: { orientation: "portrait", fitToPage: true, fitToWidth: 1 },
   });
+  sheet.columns = RECAP_COLUMNS.map((c) => ({ ...c }));
 
-  sheet.columns = [
-    { key: "no", width: 6 },
-    { key: "rank", width: 10 },
-    { key: "nama", width: 32 },
-    { key: "kelas", width: 14 },
-    { key: "status", width: 16 },
-    { key: "login", width: 20 },
-    { key: "selesai", width: 20 },
-    { key: "durasi", width: 12 },
-    { key: "benar", width: 10 },
-    { key: "salah", width: 10 },
-    { key: "kosong", width: 10 },
-    { key: "pelanggaran", width: 14 },
-    { key: "skor", width: 12 },
-    { key: "keterangan", width: 14 },
-    { key: "catatan", width: 34 },
-  ];
-
-  sheet.mergeCells("A1:O2");
-  styleTitle(sheet.getCell("A1"), `Rekap Nilai Peserta  (KKM ${kkm})`);
+  sheet.mergeCells("A1:J2");
+  styleTitle(sheet.getCell("A1"), `Rekap Nilai — Peringkat Keseluruhan  (KKM ${kkm})`);
   sheet.getRow(1).height = 26;
   sheet.getRow(2).height = 26;
 
   const headerRow = sheet.getRow(4);
-  headerRow.values = [
-    "No",
-    "Rank Kelas",
-    "Nama Lengkap",
-    "Kelas",
-    "Status",
-    "Waktu Login",
-    "Waktu Selesai",
-    "Durasi",
-    "Benar",
-    "Salah",
-    "Kosong",
-    "Pelanggaran",
-    "Skor",
-    "Keterangan",
-    "Catatan",
-  ];
+  headerRow.values = ["No", "Rank", "Nama Lengkap", "Kelas", "Benar", "Salah", "Kosong", "Skor", "Keterangan", "Catatan"];
   styleSectionHeader(headerRow);
 
-  rankResults(results).forEach((result, index) => {
-    const tuntas = isTuntas(result.score, kkm);
-    const row = sheet.addRow({
-      no: index + 1,
-      rank: result.rank,
-      nama: result.nama,
-      kelas: result.kelas,
-      status: getStatusLabel(result.status),
-      login: result.waktu_login ? new Date(result.waktu_login) : null,
-      selesai: result.waktu_selesai ? new Date(result.waktu_selesai) : null,
-      durasi: result.durasi_menit,
-      benar: result.benar,
-      salah: result.salah,
-      kosong: result.kosong,
-      pelanggaran: result.infraction_count || 0,
-      skor: result.score,
-      keterangan: ketuntasanLabel(result.score, kkm),
-      catatan: getReviewReasons(result, kkm).join("; "),
-    });
-
-    styleBodyRow(row, index % 2 === 0);
-    row.getCell("nama").alignment = { vertical: "middle", horizontal: "left", wrapText: true };
-    row.getCell("catatan").alignment = { vertical: "middle", horizontal: "left", wrapText: true };
-    row.getCell("login").numFmt = "dd mmm yyyy hh:mm";
-    row.getCell("selesai").numFmt = "dd mmm yyyy hh:mm";
-    row.getCell("durasi").numFmt = '0 "m"';
-    styleScoreCell(row.getCell("skor"), result.score, kkm);
-    const ketCell = row.getCell("keterangan");
-    const ketTone = result.score === null ? { fg: THEME.amber, bg: THEME.amberBg } : tuntas ? { fg: THEME.green, bg: THEME.greenBg } : { fg: THEME.red, bg: THEME.redBg };
-    ketCell.font = { name: "Arial", size: 10, bold: true, color: { argb: ketTone.fg } };
-    ketCell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: ketTone.bg } };
-    if ((result.infraction_count || 0) > 0) {
-      row.getCell("pelanggaran").font = { bold: true, color: { argb: THEME.red } };
-      row.getCell("pelanggaran").fill = { type: "pattern", pattern: "solid", fgColor: { argb: THEME.redBg } };
-    }
+  rankOverall(results).forEach((result, index) => {
+    styleRecapRow(sheet, result, index + 1, result.rank, kkm, index % 2 === 0);
   });
 
   const lastRow = results.length + 4;
-  sheet.autoFilter = `A4:O${Math.max(lastRow, 4)}`;
+  sheet.autoFilter = `A4:J${Math.max(lastRow, 4)}`;
+  // Data bar pada kolom Skor (H) — magnitudo nilai sekilas.
   sheet.addConditionalFormatting({
-    ref: `M5:M${Math.max(lastRow, 5)}`,
+    ref: `H5:H${Math.max(lastRow, 5)}`,
     rules: [
       {
-        type: "cellIs",
-        priority: 1,
-        operator: "greaterThan",
-        formulae: [String(kkm - 1)],
-        style: {
-          fill: { type: "pattern", pattern: "solid", bgColor: { argb: THEME.greenBg } },
-          font: { color: { argb: THEME.green }, bold: true },
-        },
-      },
-      {
-        type: "cellIs",
-        priority: 2,
-        operator: "lessThan",
-        formulae: [String(kkm)],
-        style: {
-          fill: { type: "pattern", pattern: "solid", bgColor: { argb: THEME.redBg } },
-          font: { color: { argb: THEME.red }, bold: true },
-        },
-      },
-      // Data bar gradient (magnitudo nilai) — visual sekilas peringkat skor.
-      // Latar pastel di atas sangat terang, jadi bar tetap terlihat jelas.
-      {
         type: "dataBar",
-        priority: 3,
+        priority: 1,
         gradient: true,
         showValue: true,
         cfvo: [
@@ -650,6 +635,44 @@ function buildRecapSheet(workbook: ExcelJS.Workbook, results: ExportResult[], kk
       },
     ],
   });
+}
+
+/** SHEET TAMBAHAN: dikelompokkan per kelas (rank per kelas), dengan pembatas. */
+function buildRecapByClassSheet(workbook: ExcelJS.Workbook, results: ExportResult[], kkm: number) {
+  const sheet = workbook.addWorksheet("Rekap per Kelas", {
+    views: [{ state: "frozen", ySplit: 4, showGridLines: false }],
+    pageSetup: { orientation: "portrait", fitToPage: true, fitToWidth: 1 },
+  });
+  sheet.columns = RECAP_COLUMNS.map((c) => ({ ...c }));
+
+  sheet.mergeCells("A1:J2");
+  styleTitle(sheet.getCell("A1"), `Rekap Nilai per Kelas  (KKM ${kkm})`);
+  sheet.getRow(1).height = 26;
+  sheet.getRow(2).height = 26;
+
+  const headerRow = sheet.getRow(4);
+  headerRow.values = ["No", "Rank Kelas", "Nama Lengkap", "Kelas", "Benar", "Salah", "Kosong", "Skor", "Keterangan", "Catatan"];
+  styleSectionHeader(headerRow);
+
+  let currentClass: string | null = null;
+  let noInClass = 0;
+  for (const result of rankResults(results)) {
+    const cls = getClassGroup(result.kelas);
+    if (cls !== currentClass) {
+      currentClass = cls;
+      noInClass = 0;
+      const dividerRow = sheet.addRow([]);
+      sheet.mergeCells(`A${dividerRow.number}:J${dividerRow.number}`);
+      const dCell = dividerRow.getCell(1);
+      dCell.value = `KELAS ${cls}`;
+      dCell.font = { name: "Arial", size: 10, bold: true, color: { argb: THEME.navy } };
+      dCell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: THEME.lightBlue } };
+      dCell.alignment = { vertical: "middle", horizontal: "left", indent: 1 };
+      dividerRow.height = 20;
+    }
+    noInClass += 1;
+    styleRecapRow(sheet, result, noInClass, result.rank, kkm, noInClass % 2 === 0);
+  }
 }
 
 function buildQuestionAnalysisSheet(
@@ -1090,6 +1113,7 @@ export async function generateExamExcelBuffer(
 
   buildSummarySheet(workbook, exam, normalizedResults, exportedBy);
   buildRecapSheet(workbook, normalizedResults, kkm);
+  buildRecapByClassSheet(workbook, normalizedResults, kkm);
   buildQuestionAnalysisSheet(workbook, questionRows, normalizedResults);
   buildKunciSheet(workbook, questionRows, optionsByQuestion);
   buildAnswerMatrixSheet(workbook, questionRows, normalizedResults, kkm);
