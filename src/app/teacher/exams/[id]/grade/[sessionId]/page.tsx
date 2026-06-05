@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { getActiveUser } from "@/lib/auth";
+import { teacherHasEditGrant } from "@/lib/exam-access";
 import { getExamById } from "@/app/actions/exam";
 import { getExamResults } from "@/app/actions/results";
 import { getQuestionsByExam } from "@/app/actions/question";
@@ -30,7 +31,8 @@ export default async function TeacherGradeStudentPage({
   const questions = await getQuestionsByExam(id);
   const essayQuestions = questions.filter((q) => q.jenis_soal === "essay");
 
-  const canManage = exam.created_by === session.user.id;
+  const canManage =
+    exam.created_by === session.user.id || (await teacherHasEditGrant(exam.id, session.user.id));
 
   if (essayQuestions.length === 0) {
     return (

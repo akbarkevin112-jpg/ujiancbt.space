@@ -416,7 +416,11 @@ export async function updateExam(
   await applyKategori(supabase, id, formData.get("kategori"));
 
   revalidatePath(`/${session.profile.role}/exams`);
-  redirect(`/${session.profile.role}/exams`);
+  // Guru yang di-grant edit (bukan pembuat) → kembalikan ke "Ujian Dibagikan"
+  // (ujian ini tak muncul di daftar ujian miliknya).
+  const granteeEditor = session.profile.role === "teacher" && guarded.created_by !== session.user.id;
+  revalidatePath("/teacher/shared");
+  redirect(granteeEditor ? "/teacher/shared" : `/${session.profile.role}/exams`);
 }
 
 /**

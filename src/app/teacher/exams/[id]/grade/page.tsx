@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { getActiveUser } from "@/lib/auth";
+import { teacherHasEditGrant } from "@/lib/exam-access";
 import { getExamById } from "@/app/actions/exam";
 import { getExamResults } from "@/app/actions/results";
 import ExamNav from "@/components/exam/ExamNav";
@@ -37,7 +38,8 @@ export default async function TeacherGradePage({
     );
   }
 
-  const canManage = exam.created_by === session.user.id;
+  const canManage =
+    exam.created_by === session.user.id || (await teacherHasEditGrant(exam.id, session.user.id));
   const pendingResults = result.data.results.filter((r) => r.has_pending_essay);
 
   return (
