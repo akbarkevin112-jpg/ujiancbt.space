@@ -8,16 +8,19 @@ interface ExamNavProps {
   examId: string;
   basePath: string; // e.g. "/admin/exams" or "/teacher/exams"
   isInternal: boolean;
+  /** false untuk guru yang hanya di-grant akses rekap (sembunyikan Edit/Kelola Soal). */
+  canManage?: boolean;
 }
 
-export default function ExamNav({ examId, basePath, isInternal }: ExamNavProps) {
+export default function ExamNav({ examId, basePath, isInternal, canManage = true }: ExamNavProps) {
   const pathname = usePathname();
-  
+
   const tabs = [
-    { label: "Pengaturan Ujian", href: `${basePath}/${examId}/edit` },
-    isInternal ? { label: "Kelola Soal", href: `${basePath}/${examId}/questions` } : null,
+    canManage ? { label: "Pengaturan Ujian", href: `${basePath}/${examId}/edit` } : null,
+    canManage && isInternal ? { label: "Kelola Soal", href: `${basePath}/${examId}/questions` } : null,
     { label: "Live Monitor", href: `${basePath}/${examId}/monitor` },
     { label: "Hasil / Rekap", href: `${basePath}/${examId}/results` },
+    isInternal ? { label: "Koreksi Essay", href: `${basePath}/${examId}/grade` } : null,
   ].filter(Boolean) as { label: string; href: string }[];
 
   return (

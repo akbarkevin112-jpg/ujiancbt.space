@@ -8,9 +8,11 @@ import type { StudentResult } from "@/app/actions/results";
 interface GradingListProps {
   examId: string;
   results: StudentResult[];
+  /** "/admin/exams" (default) atau "/teacher/exams". */
+  basePath?: string;
 }
 
-export default function GradingList({ examId, results }: GradingListProps) {
+export default function GradingList({ examId, results, basePath = "/admin/exams" }: GradingListProps) {
   if (results.length === 0) {
     return (
       <div className="rounded-xl border border-[var(--color-border)] bg-[var(--color-surface-light)] p-8 text-center text-sm text-[var(--color-text-muted)]">
@@ -43,7 +45,7 @@ export default function GradingList({ examId, results }: GradingListProps) {
                 </td>
                 <td className="px-4 py-3 text-right">
                   <Link
-                    href={`/admin/exams/${examId}/grade/${row.session_id}`}
+                    href={`${basePath}/${examId}/grade/${row.session_id}`}
                     className="rounded-lg bg-[var(--color-primary)] px-4 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[var(--color-primary-light)]"
                   >
                     Koreksi

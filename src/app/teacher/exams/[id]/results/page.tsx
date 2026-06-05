@@ -41,10 +41,12 @@ export default async function TeacherResultsPage({
   }
 
   const { exam, results } = result.data;
+  const canManage = exam.created_by === session.user.id;
+  const pendingEssay = results.filter((r) => r.has_pending_essay).length;
 
   return (
     <main className="flex flex-1 flex-col p-6">
-      <ExamNav examId={examId} basePath="/teacher/exams" isInternal={exam.tipe_ujian === "internal"} />
+      <ExamNav examId={examId} basePath="/teacher/exams" isInternal={exam.tipe_ujian === "internal"} canManage={canManage} />
       {/* Header */}
       <div className="mb-6 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <div>
@@ -61,6 +63,14 @@ export default async function TeacherResultsPage({
           </p>
         </div>
         <div className="flex gap-2">
+          {exam.tipe_ujian === "internal" && pendingEssay > 0 && (
+            <Link
+              href={`/teacher/exams/${exam.id}/grade`}
+              className="flex items-center gap-1.5 rounded-lg border border-[var(--color-warning)]/30 bg-[var(--color-warning-bg)] px-4 py-2 text-sm font-semibold text-[var(--color-warning-fg)] transition-colors hover:opacity-90"
+            >
+              Koreksi Essay ({pendingEssay})
+            </Link>
+          )}
           {exam.tipe_ujian === "internal" && results.length > 0 && (
             <>
               <a

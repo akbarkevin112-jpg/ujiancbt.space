@@ -47,6 +47,7 @@ export interface ExamResultsPayload {
     mapel: string;
     tipe_ujian: string;
     kkm: number;
+    created_by: string | null;
     waktu_mulai?: string | null;
     waktu_selesai?: string | null;
   };
@@ -93,6 +94,7 @@ export async function getExamResults(examId: string): Promise<{ data?: ExamResul
     mapel: exam.mapel,
     tipe_ujian: exam.tipe_ujian,
     kkm,
+    created_by: exam.created_by ?? null,
     waktu_mulai: exam.waktu_mulai,
     waktu_selesai: exam.waktu_selesai,
   };
