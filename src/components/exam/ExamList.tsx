@@ -16,6 +16,7 @@ import ConfirmDialog from "@/components/ui/confirm-dialog";
 import { useToast } from "@/components/ui/toast";
 import ExamAccessModal from "./ExamAccessModal";
 import BulkExamAccessModal from "./BulkExamAccessModal";
+import ExamStatusBadge from "./ExamStatusBadge";
 
 interface ExamListProps {
   exams: Exam[];
@@ -548,6 +549,7 @@ export default function ExamList({ exams, basePath, initialCategory }: ExamListP
                     <div className="min-w-0">
                       <h3 className="truncate font-semibold">{exam.mapel}</h3>
                       <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                        <ExamStatusBadge waktuMulai={exam.waktu_mulai} waktuSelesai={exam.waktu_selesai} />
                         <Badge variant={exam.tipe_ujian === "internal" ? "info" : "purple"}>
                           {exam.tipe_ujian}
                         </Badge>
@@ -609,6 +611,7 @@ export default function ExamList({ exams, basePath, initialCategory }: ExamListP
                     <TableCell>
                       <div className="flex flex-col items-start gap-1.5">
                         <div className="flex flex-wrap items-center gap-1.5">
+                          <ExamStatusBadge waktuMulai={exam.waktu_mulai} waktuSelesai={exam.waktu_selesai} />
                           <Badge variant={exam.tipe_ujian === "internal" ? "info" : "purple"}>
                             {exam.tipe_ujian}
                           </Badge>
