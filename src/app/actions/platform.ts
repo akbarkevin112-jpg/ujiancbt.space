@@ -4,8 +4,11 @@ import { revalidatePath } from "next/cache";
 import { createServiceClient } from "@/lib/supabase/server";
 import { getActiveUser } from "@/lib/auth";
 import { isSuperAdmin } from "@/lib/super-admin";
-import { getEffectivePlan } from "@/lib/plan";
-import type { Institution, InstitutionStatus } from "@/types";
+import { getEffectivePlan, PLAN_LIMITS } from "@/lib/plan";
+import { recordAuditEvent } from "@/lib/security/audit-log";
+import type { Institution, InstitutionStatus, InstitutionPlan } from "@/types";
+
+const VALID_PLANS: InstitutionPlan[] = ["gratis", "basic", "pro", "institusi"];
 
 export interface PlatformInstitution {
   id: string;
@@ -15,12 +18,26 @@ export interface PlatformInstitution {
   founding: boolean;
   plan: string;
   effectivePlanLabel: string;
+  effectivePlanKey: InstitutionPlan;
   trialDaysLeft: number;
+  trialEndsAt: string | null;
   maxConcurrentStudents: number;
   teacherCount: number;
+  pendingTeacherCount: number;
   examCount: number;
   studentSessionCount: number;
+  activeNow: number;
+  sessionsThisWeek: number;
+  adminName: string | null;
+  adminPhone: string | null;
   createdAt: string;
+}
+
+export interface PlanDistribution {
+  gratis: number;
+  basic: number;
+  pro: number;
+  institusi: number;
 }
 
 export interface PlatformStats {
@@ -29,41 +46,217 @@ export interface PlatformStats {
   active: number;
   suspended: number;
   totalTeachers: number;
+  pendingTeachers: number;
+  newSchools7d: number;
+  newSchools30d: number;
+  activeNow: number;
+  sessionsThisWeek: number;
+  totalStudentSessions: number;
+  planDistribution: PlanDistribution;
 }
 
-async function requireSuperAdmin(): Promise<{ ok: boolean; error?: string }> {
+export interface NearQuotaItem {
+  institution: PlatformInstitution;
+  activeNow: number;
+  max: number;
+  pct: number;
+}
+
+export interface PlatformAlerts {
+  trialsExpiring: PlatformInstitution[];
+  nearQuota: NearQuotaItem[];
+  pendingTeachers: number;
+}
+
+export interface TrendPoint {
+  weekStart: string;
+  label: string;
+  signups: number;
+  sessions: number;
+}
+
+export interface PlatformOverview {
+  institutions: PlatformInstitution[];
+  stats: PlatformStats;
+  alerts: PlatformAlerts;
+  trend: TrendPoint[];
+  error?: string;
+}
+
+interface InstitutionMetric {
+  teacherCount: number;
+  pendingTeacherCount: number;
+  examCount: number;
+  sessionTotal: number;
+  sessionActive: number;
+  sessionWeek: number;
+}
+
+function zeroMetric(): InstitutionMetric {
+  return { teacherCount: 0, pendingTeacherCount: 0, examCount: 0, sessionTotal: 0, sessionActive: 0, sessionWeek: 0 };
+}
+
+async function requireSuperAdmin(): Promise<{ ok: boolean; userId?: string; error?: string }> {
   const session = await getActiveUser();
   // Wajib role super_admin DAN email di allowlist (fail-closed).
   if (!isSuperAdmin(session)) {
     return { ok: false, error: "Akses ditolak (khusus super admin)." };
   }
-  return { ok: true };
+  return { ok: true, userId: session?.user.id };
 }
 
-export async function getPlatformOverview(): Promise<{
-  institutions: PlatformInstitution[];
-  stats: PlatformStats;
-  error?: string;
-}> {
+function emptyOverview(error?: string): PlatformOverview {
+  return {
+    institutions: [],
+    stats: {
+      totalInstitutions: 0,
+      trialing: 0,
+      active: 0,
+      suspended: 0,
+      totalTeachers: 0,
+      pendingTeachers: 0,
+      newSchools7d: 0,
+      newSchools30d: 0,
+      activeNow: 0,
+      sessionsThisWeek: 0,
+      totalStudentSessions: 0,
+      planDistribution: { gratis: 0, basic: 0, pro: 0, institusi: 0 },
+    },
+    alerts: { trialsExpiring: [], nearQuota: [], pendingTeachers: 0 },
+    trend: [],
+    error,
+  };
+}
+
+type Svc = ReturnType<typeof createServiceClient>;
+
+/**
+ * Metrik per institusi via RPC platform_metrics() (1 round-trip, agregasi di DB).
+ * Bila RPC belum dideploy → fallback ke loop per-institusi (lebih lambat, tetap benar).
+ */
+async function loadInstitutionMetrics(svc: Svc, institutions: Institution[]): Promise<Map<string, InstitutionMetric>> {
+  const map = new Map<string, InstitutionMetric>();
+  const { data, error } = await svc.rpc("platform_metrics");
+  if (!error && Array.isArray(data)) {
+    for (const row of data as Record<string, unknown>[]) {
+      map.set(String(row.institution_id), {
+        teacherCount: Number(row.teacher_count) || 0,
+        pendingTeacherCount: Number(row.pending_teacher_count) || 0,
+        examCount: Number(row.exam_count) || 0,
+        sessionTotal: Number(row.session_total) || 0,
+        sessionActive: Number(row.session_active) || 0,
+        sessionWeek: Number(row.session_week) || 0,
+      });
+    }
+    return map;
+  }
+
+  // Fallback (RPC belum ada): hitung per institusi.
+  const weekAgo = new Date(Date.now() - 7 * 86400000).toISOString();
+  for (const inst of institutions) {
+    const [t, p, e, total, active, week] = await Promise.all([
+      svc.from("profiles").select("id", { count: "exact", head: true }).eq("institution_id", inst.id).eq("role", "teacher"),
+      svc.from("profiles").select("id", { count: "exact", head: true }).eq("institution_id", inst.id).eq("role", "teacher").eq("status", "pending"),
+      svc.from("exams").select("id", { count: "exact", head: true }).eq("institution_id", inst.id),
+      svc.from("student_sessions").select("id", { count: "exact", head: true }).eq("institution_id", inst.id),
+      svc.from("student_sessions").select("id", { count: "exact", head: true }).eq("institution_id", inst.id).in("status", ["login", "in_progress"]),
+      svc.from("student_sessions").select("id", { count: "exact", head: true }).eq("institution_id", inst.id).gte("waktu_login", weekAgo),
+    ]);
+    map.set(inst.id, {
+      teacherCount: t.count ?? 0,
+      pendingTeacherCount: p.count ?? 0,
+      examCount: e.count ?? 0,
+      sessionTotal: total.count ?? 0,
+      sessionActive: active.count ?? 0,
+      sessionWeek: week.count ?? 0,
+    });
+  }
+  return map;
+}
+
+function weekStartMonday(input: Date): Date {
+  const x = new Date(input.getFullYear(), input.getMonth(), input.getDate());
+  const dow = (x.getDay() + 6) % 7; // Senin=0 ... Minggu=6
+  x.setDate(x.getDate() - dow);
+  return x;
+}
+
+function shortWeekLabel(d: Date): string {
+  return d.toLocaleDateString("id-ID", { day: "numeric", month: "short" });
+}
+
+/** 8 minggu terakhir: signups dari institutions (in-memory), sesi dari RPC. */
+async function buildTrend(svc: Svc, institutions: Institution[]): Promise<TrendPoint[]> {
+  const WEEKS = 8;
+  const thisWeek = weekStartMonday(new Date());
+  const buckets: { start: number; end: number; label: string; signups: number; sessions: number }[] = [];
+  for (let i = WEEKS - 1; i >= 0; i -= 1) {
+    const start = new Date(thisWeek);
+    start.setDate(start.getDate() - i * 7);
+    const end = new Date(start);
+    end.setDate(end.getDate() + 7);
+    buckets.push({ start: start.getTime(), end: end.getTime(), label: shortWeekLabel(start), signups: 0, sessions: 0 });
+  }
+
+  for (const inst of institutions) {
+    const t = new Date(inst.created_at).getTime();
+    const b = buckets.find((bk) => t >= bk.start && t < bk.end);
+    if (b) b.signups += 1;
+  }
+
+  const { data, error } = await svc.rpc("platform_session_trend", { weeks: WEEKS });
+  if (!error && Array.isArray(data)) {
+    for (const row of data as Record<string, unknown>[]) {
+      const ws = new Date(String(row.week_start)).getTime();
+      const b = buckets.find((bk) => ws >= bk.start && ws < bk.end);
+      if (b) b.sessions += Number(row.session_count) || 0;
+    }
+  }
+
+  return buckets.map((b) => ({
+    weekStart: new Date(b.start).toISOString(),
+    label: b.label,
+    signups: b.signups,
+    sessions: b.sessions,
+  }));
+}
+
+export async function getPlatformOverview(): Promise<PlatformOverview> {
   const guard = await requireSuperAdmin();
-  if (!guard.ok) return { institutions: [], stats: emptyStats(), error: guard.error };
+  if (!guard.ok) return emptyOverview(guard.error);
 
   const svc = createServiceClient();
   const { data: insts, error } = await svc
     .from("institutions")
     .select("*")
     .order("created_at", { ascending: false });
-  if (error || !insts) return { institutions: [], stats: emptyStats(), error: "Gagal memuat data sekolah." };
+  if (error || !insts) return emptyOverview("Gagal memuat data sekolah.");
 
-  const result: PlatformInstitution[] = [];
-  for (const inst of insts as Institution[]) {
-    const [{ count: teacherCount }, { count: examCount }, { count: sessionCount }] = await Promise.all([
-      svc.from("profiles").select("id", { count: "exact", head: true }).eq("institution_id", inst.id).eq("role", "teacher"),
-      svc.from("exams").select("id", { count: "exact", head: true }).eq("institution_id", inst.id),
-      svc.from("student_sessions").select("id", { count: "exact", head: true }).eq("institution_id", inst.id),
-    ]);
+  const institutions = insts as Institution[];
+
+  const [metrics, trend] = await Promise.all([
+    loadInstitutionMetrics(svc, institutions),
+    buildTrend(svc, institutions),
+  ]);
+
+  // Kontak admin pertama per institusi (1 query ringan).
+  const adminByInst = new Map<string, { name: string | null; phone: string | null }>();
+  const { data: admins } = await svc
+    .from("profiles")
+    .select("institution_id, full_name, phone, created_at")
+    .eq("role", "admin")
+    .order("created_at", { ascending: true });
+  for (const a of (admins || []) as { institution_id: string | null; full_name: string | null; phone: string | null }[]) {
+    if (a.institution_id && !adminByInst.has(a.institution_id)) {
+      adminByInst.set(a.institution_id, { name: a.full_name, phone: a.phone });
+    }
+  }
+
+  const result: PlatformInstitution[] = institutions.map((inst) => {
+    const m = metrics.get(inst.id) ?? zeroMetric();
     const eff = getEffectivePlan(inst);
-    result.push({
+    const admin = adminByInst.get(inst.id);
+    return {
       id: inst.id,
       nama: inst.nama,
       slug: inst.slug,
@@ -71,14 +264,27 @@ export async function getPlatformOverview(): Promise<{
       founding: inst.founding,
       plan: inst.plan,
       effectivePlanLabel: eff.label,
+      effectivePlanKey: eff.plan,
       trialDaysLeft: eff.trialDaysLeft,
+      trialEndsAt: inst.trial_ends_at,
       maxConcurrentStudents: eff.limits.maxConcurrentStudents,
-      teacherCount: teacherCount ?? 0,
-      examCount: examCount ?? 0,
-      studentSessionCount: sessionCount ?? 0,
+      teacherCount: m.teacherCount,
+      pendingTeacherCount: m.pendingTeacherCount,
+      examCount: m.examCount,
+      studentSessionCount: m.sessionTotal,
+      activeNow: m.sessionActive,
+      sessionsThisWeek: m.sessionWeek,
+      adminName: admin?.name ?? null,
+      adminPhone: admin?.phone ?? null,
       createdAt: inst.created_at,
-    });
-  }
+    };
+  });
+
+  const now = Date.now();
+  const d7 = now - 7 * 86400000;
+  const d30 = now - 30 * 86400000;
+  const dist: PlanDistribution = { gratis: 0, basic: 0, pro: 0, institusi: 0 };
+  for (const i of result) dist[i.effectivePlanKey] += 1;
 
   const stats: PlatformStats = {
     totalInstitutions: result.length,
@@ -86,9 +292,26 @@ export async function getPlatformOverview(): Promise<{
     active: result.filter((i) => i.status === "active" || i.status === "founding_free").length,
     suspended: result.filter((i) => i.status === "suspended").length,
     totalTeachers: result.reduce((s, i) => s + i.teacherCount, 0),
+    pendingTeachers: result.reduce((s, i) => s + i.pendingTeacherCount, 0),
+    newSchools7d: result.filter((i) => new Date(i.createdAt).getTime() >= d7).length,
+    newSchools30d: result.filter((i) => new Date(i.createdAt).getTime() >= d30).length,
+    activeNow: result.reduce((s, i) => s + i.activeNow, 0),
+    sessionsThisWeek: result.reduce((s, i) => s + i.sessionsThisWeek, 0),
+    totalStudentSessions: result.reduce((s, i) => s + i.studentSessionCount, 0),
+    planDistribution: dist,
   };
 
-  return { institutions: result, stats };
+  const trialsExpiring = result
+    .filter((i) => i.status === "trial" && i.trialDaysLeft <= 3)
+    .sort((a, b) => a.trialDaysLeft - b.trialDaysLeft);
+  const nearQuota: NearQuotaItem[] = result
+    .filter((i) => i.maxConcurrentStudents > 0 && i.activeNow >= Math.ceil(i.maxConcurrentStudents * 0.8))
+    .map((i) => ({ institution: i, activeNow: i.activeNow, max: i.maxConcurrentStudents, pct: Math.round((i.activeNow / i.maxConcurrentStudents) * 100) }))
+    .sort((a, b) => b.pct - a.pct);
+
+  const alerts: PlatformAlerts = { trialsExpiring, nearQuota, pendingTeachers: stats.pendingTeachers };
+
+  return { institutions: result, stats, alerts, trend };
 }
 
 export async function setInstitutionStatus(
@@ -100,12 +323,18 @@ export async function setInstitutionStatus(
 
   const svc = createServiceClient();
   // Lindungi institusi founding dari suspend tak sengaja
-  const { data: inst } = await svc.from("institutions").select("founding").eq("id", institutionId).single();
+  const { data: inst } = await svc.from("institutions").select("nama, founding").eq("id", institutionId).single();
   if (inst?.founding && status === "suspended") {
     return { error: "Institusi founding tidak boleh di-suspend." };
   }
   const { error } = await svc.from("institutions").update({ status }).eq("id", institutionId);
   if (error) return { error: "Gagal mengubah status sekolah." };
+
+  await recordAuditEvent({
+    eventType: "institution_status_changed",
+    actorUserId: guard.userId,
+    metadata: { institutionId, institutionName: inst?.nama ?? null, status },
+  });
   revalidatePath("/super-admin");
   return { success: true };
 }
@@ -118,12 +347,57 @@ export async function extendTrial(
   if (!guard.ok) return { error: guard.error };
 
   const svc = createServiceClient();
+  const { data: inst } = await svc.from("institutions").select("nama").eq("id", institutionId).single();
   const newEnd = new Date(Date.now() + days * 86400000).toISOString();
   const { error } = await svc
     .from("institutions")
     .update({ status: "trial", plan: "pro", trial_ends_at: newEnd })
     .eq("id", institutionId);
   if (error) return { error: "Gagal memperpanjang trial." };
+
+  await recordAuditEvent({
+    eventType: "institution_trial_extended",
+    actorUserId: guard.userId,
+    metadata: { institutionId, institutionName: inst?.nama ?? null, days, trialEndsAt: newEnd },
+  });
+  revalidatePath("/super-admin");
+  return { success: true };
+}
+
+/**
+ * Ubah paket sekolah langsung (Gratis/Basic/Pro/Institusi). Super admin saja.
+ * Set status='active' agar getEffectivePlan menghormati paket tersimpan, dan
+ * bersihkan trial_ends_at. Founding dikelola otomatis → diblokir.
+ */
+export async function setInstitutionPlan(
+  institutionId: string,
+  plan: InstitutionPlan
+): Promise<{ success?: boolean; error?: string }> {
+  const guard = await requireSuperAdmin();
+  if (!guard.ok) return { error: guard.error };
+  if (!VALID_PLANS.includes(plan)) return { error: "Paket tidak valid." };
+
+  const svc = createServiceClient();
+  const { data: inst } = await svc.from("institutions").select("nama, founding").eq("id", institutionId).single();
+  if (!inst) return { error: "Sekolah tidak ditemukan." };
+  if (inst.founding) return { error: "Paket sekolah founding dikelola otomatis." };
+
+  const { error } = await svc
+    .from("institutions")
+    .update({
+      plan,
+      status: "active",
+      trial_ends_at: null,
+      max_concurrent_students: PLAN_LIMITS[plan].maxConcurrentStudents,
+    })
+    .eq("id", institutionId);
+  if (error) return { error: "Gagal mengubah paket sekolah." };
+
+  await recordAuditEvent({
+    eventType: "institution_plan_changed",
+    actorUserId: guard.userId,
+    metadata: { institutionId, institutionName: inst.nama, plan },
+  });
   revalidatePath("/super-admin");
   return { success: true };
 }
@@ -194,11 +468,218 @@ export async function deleteInstitution(
     return { error: "Gagal menghapus sekolah (masih ada data terkait)." };
   }
 
+  await recordAuditEvent({
+    eventType: "institution_deleted",
+    actorUserId: guard.userId,
+    metadata: { institutionId, institutionName: inst.nama },
+  });
   console.warn(`[SUPERADMIN] Sekolah dihapus: ${inst.nama} (${institutionId})`);
   revalidatePath("/super-admin");
   return { success: true };
 }
 
-function emptyStats(): PlatformStats {
-  return { totalInstitutions: 0, trialing: 0, active: 0, suspended: 0, totalTeachers: 0 };
+// ============================================================
+// Detail per sekolah (drill-down, lazy)
+// ============================================================
+
+export interface InstitutionMember {
+  id: string;
+  name: string;
+  email: string | null;
+  phone: string | null;
+  status: string;
+  examCount?: number;
+}
+
+export interface InstitutionExamLite {
+  id: string;
+  mapel: string;
+  kategori: string | null;
+  archived: boolean;
+  createdAt: string;
+}
+
+export interface InstitutionEventLite {
+  id: string;
+  eventType: string;
+  createdAt: string;
+}
+
+export interface InstitutionDetail {
+  id: string;
+  nama: string;
+  slug: string | null;
+  status: InstitutionStatus;
+  founding: boolean;
+  effectivePlanLabel: string;
+  trialDaysLeft: number;
+  trialEndsAt: string | null;
+  maxConcurrentStudents: number;
+  createdAt: string;
+  admins: InstitutionMember[];
+  teachers: InstitutionMember[];
+  recentExams: InstitutionExamLite[];
+  usage: { sessionsTotal: number; sessionsWeek: number; activeNow: number };
+  recentEvents: InstitutionEventLite[];
+}
+
+async function emailForUser(svc: Svc, userId: string): Promise<string | null> {
+  try {
+    const { data } = await svc.auth.admin.getUserById(userId);
+    return data.user?.email ?? null;
+  } catch {
+    return null;
+  }
+}
+
+export async function getInstitutionDetail(
+  institutionId: string
+): Promise<{ data?: InstitutionDetail; error?: string }> {
+  const guard = await requireSuperAdmin();
+  if (!guard.ok) return { error: guard.error };
+  if (!institutionId) return { error: "Institusi tidak valid." };
+
+  const svc = createServiceClient();
+  const { data: inst } = await svc.from("institutions").select("*").eq("id", institutionId).single();
+  if (!inst) return { error: "Sekolah tidak ditemukan." };
+  const institution = inst as Institution;
+
+  const weekAgo = new Date(Date.now() - 7 * 86400000).toISOString();
+  const [
+    profilesRes,
+    examsRes,
+    examByCreatorRes,
+    sessTotalRes,
+    sessWeekRes,
+    sessActiveRes,
+    eventsRes,
+  ] = await Promise.all([
+    svc.from("profiles").select("id, role, full_name, phone, status").eq("institution_id", institutionId).neq("role", "super_admin"),
+    svc.from("exams").select("id, mapel, kategori, archived_at, created_at").eq("institution_id", institutionId).order("created_at", { ascending: false }).limit(8),
+    svc.from("exams").select("created_by").eq("institution_id", institutionId),
+    svc.from("student_sessions").select("id", { count: "exact", head: true }).eq("institution_id", institutionId),
+    svc.from("student_sessions").select("id", { count: "exact", head: true }).eq("institution_id", institutionId).gte("waktu_login", weekAgo),
+    svc.from("student_sessions").select("id", { count: "exact", head: true }).eq("institution_id", institutionId).in("status", ["login", "in_progress"]),
+    svc.from("security_audit_events").select("id, event_type, created_at").filter("metadata->>institutionId", "eq", institutionId).order("created_at", { ascending: false }).limit(10),
+  ]);
+
+  const profiles = (profilesRes.data || []) as { id: string; role: string; full_name: string | null; phone: string | null; status: string }[];
+
+  // Hitung jumlah ujian per pembuat (guru).
+  const examCountByCreator = new Map<string, number>();
+  for (const e of (examByCreatorRes.data || []) as { created_by: string | null }[]) {
+    if (e.created_by) examCountByCreator.set(e.created_by, (examCountByCreator.get(e.created_by) ?? 0) + 1);
+  }
+
+  // Email per akun (terbatas pada anggota sekolah ini → ringan).
+  const emails = new Map<string, string | null>();
+  await Promise.all(profiles.map(async (p) => emails.set(p.id, await emailForUser(svc, p.id))));
+
+  const toMember = (p: typeof profiles[number]): InstitutionMember => ({
+    id: p.id,
+    name: p.full_name ?? "(tanpa nama)",
+    email: emails.get(p.id) ?? null,
+    phone: p.phone,
+    status: p.status,
+    examCount: p.role === "teacher" ? examCountByCreator.get(p.id) ?? 0 : undefined,
+  });
+
+  const admins = profiles.filter((p) => p.role === "admin").map(toMember);
+  const teachers = profiles.filter((p) => p.role === "teacher").map(toMember);
+
+  const recentExams: InstitutionExamLite[] = ((examsRes.data || []) as { id: string; mapel: string; kategori: string | null; archived_at: string | null; created_at: string }[]).map((e) => ({
+    id: e.id,
+    mapel: e.mapel,
+    kategori: e.kategori,
+    archived: !!e.archived_at,
+    createdAt: e.created_at,
+  }));
+
+  const recentEvents: InstitutionEventLite[] = ((eventsRes.data || []) as { id: string; event_type: string; created_at: string }[]).map((e) => ({
+    id: e.id,
+    eventType: e.event_type,
+    createdAt: e.created_at,
+  }));
+
+  const eff = getEffectivePlan(institution);
+
+  return {
+    data: {
+      id: institution.id,
+      nama: institution.nama,
+      slug: institution.slug,
+      status: institution.status,
+      founding: institution.founding,
+      effectivePlanLabel: eff.label,
+      trialDaysLeft: eff.trialDaysLeft,
+      trialEndsAt: institution.trial_ends_at,
+      maxConcurrentStudents: eff.limits.maxConcurrentStudents,
+      createdAt: institution.created_at,
+      admins,
+      teachers,
+      recentExams,
+      usage: {
+        sessionsTotal: sessTotalRes.count ?? 0,
+        sessionsWeek: sessWeekRes.count ?? 0,
+        activeNow: sessActiveRes.count ?? 0,
+      },
+      recentEvents,
+    },
+  };
+}
+
+// ============================================================
+// Audit log platform (read-only)
+// ============================================================
+
+export interface AuditLogEntry {
+  id: string;
+  eventType: string;
+  createdAt: string;
+  actorName: string | null;
+  institutionName: string | null;
+}
+
+function isMissingTable(error: { code?: string; message?: string } | null): boolean {
+  if (!error) return false;
+  return error.code === "42P01" || (error.message ?? "").includes("security_audit_events");
+}
+
+export async function getPlatformAuditLog(limit = 20): Promise<{ entries: AuditLogEntry[]; error?: string }> {
+  const guard = await requireSuperAdmin();
+  if (!guard.ok) return { entries: [], error: guard.error };
+
+  const svc = createServiceClient();
+  const { data, error } = await svc
+    .from("security_audit_events")
+    .select("id, event_type, actor_user_id, metadata, created_at")
+    .order("created_at", { ascending: false })
+    .limit(Math.min(Math.max(limit, 1), 100));
+
+  if (error) {
+    if (isMissingTable(error)) return { entries: [] };
+    return { entries: [], error: "Gagal memuat audit log." };
+  }
+
+  const rows = (data || []) as { id: string; event_type: string; actor_user_id: string | null; metadata: Record<string, unknown> | null; created_at: string }[];
+
+  // Nama aktor (1 query .in untuk semua actor_user_id unik).
+  const actorIds = Array.from(new Set(rows.map((r) => r.actor_user_id).filter((x): x is string => !!x)));
+  const actorName = new Map<string, string>();
+  if (actorIds.length > 0) {
+    const { data: profs } = await svc.from("profiles").select("id, full_name").in("id", actorIds);
+    for (const p of (profs || []) as { id: string; full_name: string | null }[]) {
+      if (p.full_name) actorName.set(p.id, p.full_name);
+    }
+  }
+
+  const entries: AuditLogEntry[] = rows.map((r) => ({
+    id: r.id,
+    eventType: r.event_type,
+    createdAt: r.created_at,
+    actorName: r.actor_user_id ? actorName.get(r.actor_user_id) ?? null : null,
+    institutionName: (r.metadata && typeof r.metadata.institutionName === "string" ? r.metadata.institutionName : null),
+  }));
+
+  return { entries };
 }

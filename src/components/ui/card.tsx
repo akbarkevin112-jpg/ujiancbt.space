@@ -39,10 +39,12 @@ interface StatCardProps {
   value: string | number;
   icon?: React.ReactNode;
   trend?: "up" | "down" | "neutral";
+  /** Sub-teks kecil di bawah nilai (mis. "+2 minggu ini") */
+  sub?: React.ReactNode;
   className?: string;
 }
 
-export function StatCard({ label, value, icon, trend, className }: StatCardProps) {
+export function StatCard({ label, value, icon, trend, sub, className }: StatCardProps) {
   const trendColor =
     trend === "up"
       ? "text-[var(--color-success-fg)]"
@@ -63,6 +65,7 @@ export function StatCard({ label, value, icon, trend, className }: StatCardProps
             {label}
           </p>
           <p className={clsx("mt-1.5 font-display text-2xl font-bold", trendColor)}>{value}</p>
+          {sub && <p className="mt-0.5 text-xs text-[var(--color-text-muted)]">{sub}</p>}
         </div>
         {icon && (
           <div className="rounded-[var(--radius-lg)] bg-[var(--color-accent-bg)] p-2.5 text-[var(--color-accent-fg)]">

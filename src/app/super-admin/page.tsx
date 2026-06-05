@@ -3,21 +3,57 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { getActiveUser } from "@/lib/auth";
 import { isSuperAdmin } from "@/lib/super-admin";
-import { getPlatformOverview } from "@/app/actions/platform";
-import { StatCard } from "@/components/ui/card";
+import { getPlatformOverview, getPlatformAuditLog, type PlanDistribution } from "@/app/actions/platform";
+import { StatCard, Card } from "@/components/ui/card";
 import LogoutButton from "@/components/ui/logout-button";
 import ThemeToggle from "@/components/ui/theme-toggle";
 import ErrorState from "@/components/ui/error-state";
 import PlatformTable from "@/components/superadmin/PlatformTable";
+import AttentionPanel from "@/components/superadmin/AttentionPanel";
+import PlatformCharts from "@/components/superadmin/PlatformCharts";
+import AuditLogPanel from "@/components/superadmin/AuditLogPanel";
 
 export const metadata: Metadata = { title: "Super Admin — Ujian CBT" };
+
+const PLAN_SEGMENTS: { key: keyof PlanDistribution; label: string; color: string }[] = [
+  { key: "gratis", label: "Gratis", color: "var(--color-neutral-fg)" },
+  { key: "basic", label: "Basic", color: "var(--color-info-fg)" },
+  { key: "pro", label: "Pro", color: "var(--color-success-fg)" },
+  { key: "institusi", label: "Institusi", color: "var(--color-accent-fg)" },
+];
+
+function PlanDistributionCard({ dist }: { dist: PlanDistribution }) {
+  const total = Math.max(1, dist.gratis + dist.basic + dist.pro + dist.institusi);
+  return (
+    <Card padding="sm">
+      <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-[var(--color-text-muted)]">Distribusi Paket</p>
+      <div className="mb-2 flex h-2.5 overflow-hidden rounded-full bg-[var(--color-surface)]">
+        {PLAN_SEGMENTS.map((s) => (
+          <div key={s.key} style={{ width: `${(dist[s.key] / total) * 100}%`, backgroundColor: s.color }} title={`${s.label}: ${dist[s.key]}`} />
+        ))}
+      </div>
+      <div className="flex flex-wrap gap-x-4 gap-y-1">
+        {PLAN_SEGMENTS.map((s) => (
+          <span key={s.key} className="inline-flex items-center gap-1.5 text-xs">
+            <span className="h-2 w-2 rounded-full" style={{ backgroundColor: s.color }} />
+            <span className="text-[var(--color-text-muted)]">{s.label}</span>
+            <span className="font-semibold">{dist[s.key]}</span>
+          </span>
+        ))}
+      </div>
+    </Card>
+  );
+}
 
 export default async function SuperAdminPage() {
   const session = await getActiveUser();
   if (!session) redirect("/login");
   if (!isSuperAdmin(session)) redirect("/unauthorized");
 
-  const { institutions, stats, error } = await getPlatformOverview();
+  const [{ institutions, stats, alerts, trend, error }, audit] = await Promise.all([
+    getPlatformOverview(),
+    getPlatformAuditLog(15),
+  ]);
 
   return (
     <div className="min-h-screen">
@@ -38,23 +74,59 @@ export default async function SuperAdminPage() {
       <main className="surface-mesh mx-auto max-w-6xl px-4 py-8 lg:px-8">
         <div className="mb-6">
           <p className="text-xs font-semibold uppercase tracking-wider text-[var(--color-accent-fg)]">Konsol Platform</p>
-          <h1 className="mt-1 text-2xl font-bold">Semua Sekolah</h1>
-          <p className="mt-1 text-sm text-[var(--color-text-muted)]">Kelola langganan, status, dan trial seluruh sekolah yang terdaftar.</p>
+          <h1 className="mt-1 text-2xl font-bold">Ringkasan Platform</h1>
+          <p className="mt-1 text-sm text-[var(--color-text-muted)]">Pantau pertumbuhan, penggunaan, dan kelola seluruh sekolah dari satu tempat.</p>
         </div>
 
         {error ? (
           <ErrorState message={error} />
         ) : (
-          <>
-            <div className="mb-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
-              <StatCard label="Total Sekolah" value={stats.totalInstitutions} />
+          <div className="space-y-6">
+            {/* KPI utama */}
+            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
+              <StatCard
+                label="Total Sekolah"
+                value={stats.totalInstitutions}
+                sub={stats.newSchools7d > 0 ? `+${stats.newSchools7d} minggu ini` : `+${stats.newSchools30d} dalam 30 hari`}
+              />
               <StatCard label="Trial" value={stats.trialing} trend="neutral" />
               <StatCard label="Aktif" value={stats.active} trend="up" />
               <StatCard label="Suspended" value={stats.suspended} trend={stats.suspended > 0 ? "down" : "neutral"} />
-              <StatCard label="Total Guru" value={stats.totalTeachers} />
+              <StatCard
+                label="Total Guru"
+                value={stats.totalTeachers}
+                sub={stats.pendingTeachers > 0 ? `${stats.pendingTeachers} menunggu approval` : undefined}
+              />
             </div>
-            <PlatformTable institutions={institutions} />
-          </>
+
+            {/* KPI penggunaan */}
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              <StatCard
+                label="Peserta Aktif Sekarang"
+                value={stats.activeNow.toLocaleString("id-ID")}
+                trend={stats.activeNow > 0 ? "up" : "neutral"}
+                sub="login / sedang mengerjakan"
+              />
+              <StatCard label="Sesi Minggu Ini" value={stats.sessionsThisWeek.toLocaleString("id-ID")} sub="7 hari terakhir" />
+              <StatCard label="Total Sesi Ujian" value={stats.totalStudentSessions.toLocaleString("id-ID")} sub="sepanjang waktu" />
+              <PlanDistributionCard dist={stats.planDistribution} />
+            </div>
+
+            {/* Perlu perhatian */}
+            <AttentionPanel alerts={alerts} />
+
+            {/* Tren */}
+            <PlatformCharts trend={trend} />
+
+            {/* Tabel sekolah */}
+            <div>
+              <h2 className="mb-3 text-lg font-bold">Semua Sekolah</h2>
+              <PlatformTable institutions={institutions} />
+            </div>
+
+            {/* Audit log */}
+            <AuditLogPanel entries={audit.entries} />
+          </div>
         )}
       </main>
     </div>
