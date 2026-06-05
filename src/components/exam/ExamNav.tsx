@@ -15,6 +15,19 @@ interface ExamNavProps {
 export default function ExamNav({ examId, basePath, isInternal, canManage = true }: ExamNavProps) {
   const pathname = usePathname();
 
+  // Di sub-halaman, tombol kembali mengarah ke daftar induknya (bukan langsung
+  // keluar ke Daftar Ujian): buat/edit/import soal → Kelola Soal; detail koreksi
+  // → Koreksi Essay.
+  let backHref = basePath;
+  let backLabel = "Kembali ke Daftar Ujian";
+  if (pathname.includes(`/${examId}/questions/`)) {
+    backHref = `${basePath}/${examId}/questions`;
+    backLabel = "Kembali ke Kelola Soal";
+  } else if (pathname.includes(`/${examId}/grade/`)) {
+    backHref = `${basePath}/${examId}/grade`;
+    backLabel = "Kembali ke Koreksi Essay";
+  }
+
   const tabs = [
     canManage ? { label: "Pengaturan Ujian", href: `${basePath}/${examId}/edit` } : null,
     canManage && isInternal ? { label: "Kelola Soal", href: `${basePath}/${examId}/questions` } : null,
@@ -25,11 +38,11 @@ export default function ExamNav({ examId, basePath, isInternal, canManage = true
 
   return (
     <div className="mb-6 space-y-4">
-      <Link href={basePath} className="inline-flex items-center text-sm text-[var(--color-text-muted)] hover:text-[var(--color-text)] transition-colors">
+      <Link href={backHref} className="inline-flex items-center text-sm text-[var(--color-text-muted)] hover:text-[var(--color-text)] transition-colors">
         <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="w-4 h-4 mr-1">
           <path fillRule="evenodd" d="M17 10a.75.75 0 0 1-.75.75H5.612l4.158 3.96a.75.75 0 1 1-1.04 1.08l-5.5-5.25a.75.75 0 0 1 0-1.08l5.5-5.25a.75.75 0 1 1 1.04 1.08L5.612 9.25H16.25A.75.75 0 0 1 17 10Z" clipRule="evenodd" />
         </svg>
-        Kembali ke Daftar Ujian
+        {backLabel}
       </Link>
       
       <div className="flex flex-wrap gap-2 border-b border-[var(--color-border)]">
