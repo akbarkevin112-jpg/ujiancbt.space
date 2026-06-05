@@ -104,7 +104,8 @@ const STATUS_LABELS: Record<string, string> = {
   in_progress: "Mengerjakan",
   submitted: "Dikumpulkan",
   time_expired: "Waktu Habis",
-  exit_verified: "Keluar SEB",
+  // Keluar SEB (selesai lalu keluar) diperlakukan sebagai "Dikumpulkan".
+  exit_verified: "Dikumpulkan",
 };
 
 function stripHtml(html: string | null): string {

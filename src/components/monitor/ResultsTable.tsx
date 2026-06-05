@@ -8,6 +8,12 @@ interface ResultsTableProps {
   results: StudentResult[];
 }
 
+// "Keluar SEB" (exit_verified) = sudah selesai lalu keluar SEB → diperlakukan
+// sebagai "Dikumpulkan". Tidak ada status akhir "Keluar" di rekap.
+function displayStatus(status: string): string {
+  return status === "exit_verified" ? "submitted" : status;
+}
+
 export default function ResultsTable({ results }: ResultsTableProps) {
   const [search, setSearch] = useState("");
   const [filterKelas, setFilterKelas] = useState("ALL");
@@ -21,7 +27,6 @@ export default function ResultsTable({ results }: ResultsTableProps) {
     in_progress: "Mengerjakan",
     submitted: "Dikumpulkan",
     time_expired: "Waktu Habis",
-    exit_verified: "Keluar",
   };
 
   // Daftar kelas unik untuk dropdown filter
@@ -44,7 +49,7 @@ export default function ResultsTable({ results }: ResultsTableProps) {
     }
 
     if (filterStatus !== "ALL") {
-      filtered = filtered.filter((r) => r.status === filterStatus);
+      filtered = filtered.filter((r) => displayStatus(r.status) === filterStatus);
     }
 
     filtered.sort((a, b) => {
@@ -112,7 +117,7 @@ export default function ResultsTable({ results }: ResultsTableProps) {
             className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2 text-sm outline-none transition-colors focus:border-[var(--color-primary-light)]"
           >
             <option value="ALL">Semua Status</option>
-            {STUDENT_STATUS_VALUES.map((status) => (
+            {STUDENT_STATUS_VALUES.filter((status) => status !== "exit_verified").map((status) => (
               <option key={status} value={status}>
                 {statusLabels[status]}
               </option>
@@ -200,7 +205,7 @@ export default function ResultsTable({ results }: ResultsTableProps) {
                           ? "bg-[var(--color-success-bg)] text-[var(--color-success-fg)]"
                           : "bg-[var(--color-info-bg)] text-[var(--color-info-fg)]"
                       }`}>
-                        {statusLabels[row.status] ?? row.status}
+                        {statusLabels[displayStatus(row.status)] ?? row.status}
                       </span>
                     </td>
                     <td className="px-4 py-3 font-mono text-xs text-[var(--color-text-muted)]">

@@ -109,7 +109,8 @@ function getStatusLabel(status: string) {
     in_progress: "Mengerjakan",
     submitted: "Dikumpulkan",
     time_expired: "Waktu Habis",
-    exit_verified: "Keluar SEB",
+    // Keluar SEB (selesai lalu keluar) diperlakukan sebagai "Dikumpulkan".
+    exit_verified: "Dikumpulkan",
   };
   return labels[status] ?? status;
 }

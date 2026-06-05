@@ -44,7 +44,7 @@ const statusMap: Record<SessionStatus, { label: string; variant: BadgeVariant }>
   in_progress:   { label: "Mengerjakan",   variant: "info" },
   submitted:     { label: "Selesai",       variant: "success" },
   time_expired:  { label: "Waktu Habis",   variant: "warning" },
-  exit_verified: { label: "Keluar",        variant: "purple" },
+  exit_verified: { label: "Selesai",       variant: "success" },
 };
 
 export function StatusBadge({ status }: { status: string }) {
