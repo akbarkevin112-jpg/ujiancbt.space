@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { useToast } from "@/components/ui/toast";
 
 interface ExportItem {
   format: string;
@@ -17,17 +18,45 @@ const ITEMS: ExportItem[] = [
   { format: "csv", label: "CSV", desc: "Data mentah (nilai saja)", ext: "CSV", color: "#64748B" },
 ];
 
+function Spinner({ className = "" }: { className?: string }) {
+  return (
+    <svg className={`animate-spin ${className}`} viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+      <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
+    </svg>
+  );
+}
+
+function filenameFromHeader(cd: string | null, fallback: string): string {
+  if (!cd) return fallback;
+  const star = /filename\*=(?:UTF-8'')?"?([^";]+)"?/i.exec(cd);
+  if (star) {
+    try {
+      return decodeURIComponent(star[1]);
+    } catch {
+      /* abaikan */
+    }
+  }
+  const plain = /filename="?([^";]+)"?/i.exec(cd);
+  return plain ? plain[1] : fallback;
+}
+
 export default function ExportMenu({ examId }: { examId: string }) {
+  const toast = useToast();
   const [open, setOpen] = useState(false);
+  const [loading, setLoading] = useState<string | null>(null);
   const ref = useRef<HTMLDivElement>(null);
+  const base = `/api/exams/${examId}/export`;
 
   useEffect(() => {
     if (!open) return;
     function onDown(e: MouseEvent) {
+      // Jangan tutup saat sedang memproses (biar indikator tetap terlihat).
+      if (loading) return;
       if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
     }
     function onKey(e: KeyboardEvent) {
-      if (e.key === "Escape") setOpen(false);
+      if (e.key === "Escape" && !loading) setOpen(false);
     }
     document.addEventListener("mousedown", onDown);
     document.addEventListener("keydown", onKey);
@@ -35,27 +64,69 @@ export default function ExportMenu({ examId }: { examId: string }) {
       document.removeEventListener("mousedown", onDown);
       document.removeEventListener("keydown", onKey);
     };
-  }, [open]);
+  }, [open, loading]);
 
-  const base = `/api/exams/${examId}/export`;
+  async function handleExport(item: ExportItem) {
+    if (loading) return;
+    setLoading(item.format);
+    try {
+      const res = await fetch(`${base}?format=${item.format}`, { credentials: "same-origin" });
+      if (!res.ok) {
+        let msg = "Gagal mengekspor file.";
+        try {
+          const data = await res.json();
+          if (data?.error) msg = data.error;
+        } catch {
+          /* respons bukan JSON */
+        }
+        throw new Error(msg);
+      }
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filenameFromHeader(res.headers.get("content-disposition"), `hasil-ujian.${item.format}`);
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      toast.success(`File ${item.label} berhasil diunduh.`);
+      setOpen(false);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Gagal mengekspor file.");
+    } finally {
+      setLoading(null);
+    }
+  }
 
   return (
     <div ref={ref} className="relative">
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
+        disabled={!!loading}
         aria-haspopup="menu"
         aria-expanded={open}
-        className="flex items-center gap-1.5 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-emerald-500"
+        aria-busy={!!loading}
+        className="flex items-center gap-1.5 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-emerald-500 disabled:opacity-80"
       >
-        <svg viewBox="0 0 20 20" fill="currentColor" className="h-4 w-4" aria-hidden="true">
-          <path d="M10.75 2.75a.75.75 0 0 0-1.5 0v8.19L6.97 8.66a.75.75 0 0 0-1.06 1.06l3.5 3.5a.75.75 0 0 0 1.06 0l3.5-3.5a.75.75 0 1 0-1.06-1.06l-2.28 2.28V2.75Z" />
-          <path d="M3.5 12.75a.75.75 0 0 0-1.5 0v2.5A2.75 2.75 0 0 0 4.75 18h10.5A2.75 2.75 0 0 0 18 15.25v-2.5a.75.75 0 0 0-1.5 0v2.5c0 .69-.56 1.25-1.25 1.25H4.75c-.69 0-1.25-.56-1.25-1.25v-2.5Z" />
-        </svg>
-        Ekspor
-        <svg viewBox="0 0 20 20" fill="currentColor" className={`h-3.5 w-3.5 transition-transform ${open ? "rotate-180" : ""}`} aria-hidden="true">
-          <path fillRule="evenodd" d="M5.23 7.21a.75.75 0 0 1 1.06.02L10 11.17l3.71-3.94a.75.75 0 1 1 1.08 1.04l-4.25 4.5a.75.75 0 0 1-1.08 0L5.21 8.27a.75.75 0 0 1 .02-1.06Z" clipRule="evenodd" />
-        </svg>
+        {loading ? (
+          <>
+            <Spinner className="h-4 w-4" />
+            Memproses…
+          </>
+        ) : (
+          <>
+            <svg viewBox="0 0 20 20" fill="currentColor" className="h-4 w-4" aria-hidden="true">
+              <path d="M10.75 2.75a.75.75 0 0 0-1.5 0v8.19L6.97 8.66a.75.75 0 0 0-1.06 1.06l3.5 3.5a.75.75 0 0 0 1.06 0l3.5-3.5a.75.75 0 1 0-1.06-1.06l-2.28 2.28V2.75Z" />
+              <path d="M3.5 12.75a.75.75 0 0 0-1.5 0v2.5A2.75 2.75 0 0 0 4.75 18h10.5A2.75 2.75 0 0 0 18 15.25v-2.5a.75.75 0 0 0-1.5 0v2.5c0 .69-.56 1.25-1.25 1.25H4.75c-.69 0-1.25-.56-1.25-1.25v-2.5Z" />
+            </svg>
+            Ekspor
+            <svg viewBox="0 0 20 20" fill="currentColor" className={`h-3.5 w-3.5 transition-transform ${open ? "rotate-180" : ""}`} aria-hidden="true">
+              <path fillRule="evenodd" d="M5.23 7.21a.75.75 0 0 1 1.06.02L10 11.17l3.71-3.94a.75.75 0 1 1 1.08 1.04l-4.25 4.5a.75.75 0 0 1-1.08 0L5.21 8.27a.75.75 0 0 1 .02-1.06Z" clipRule="evenodd" />
+            </svg>
+          </>
+        )}
       </button>
 
       {open && (
@@ -64,27 +135,33 @@ export default function ExportMenu({ examId }: { examId: string }) {
           className="animate-dialog-in absolute right-0 z-50 mt-2 w-72 overflow-hidden rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-[var(--color-surface-light)] py-1 shadow-token-lg"
         >
           <p className="px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-[var(--color-text-muted)]">Unduh sebagai</p>
-          {ITEMS.map((it) => (
-            <a
-              key={it.format}
-              href={`${base}?format=${it.format}`}
-              download
-              onClick={() => setOpen(false)}
-              role="menuitem"
-              className="flex items-center gap-3 px-3 py-2 text-left transition-colors hover:bg-[var(--color-surface-hover)]"
-            >
-              <span
-                className="flex h-8 w-9 shrink-0 items-center justify-center rounded-md text-[9px] font-black text-white"
-                style={{ backgroundColor: it.color }}
+          {ITEMS.map((it) => {
+            const isLoading = loading === it.format;
+            return (
+              <button
+                key={it.format}
+                type="button"
+                onClick={() => handleExport(it)}
+                disabled={!!loading}
+                role="menuitem"
+                aria-busy={isLoading}
+                className="flex w-full items-center gap-3 px-3 py-2 text-left transition-colors hover:bg-[var(--color-surface-hover)] disabled:cursor-not-allowed disabled:opacity-60"
               >
-                {it.ext}
-              </span>
-              <span className="min-w-0">
-                <span className="block text-sm font-semibold text-[var(--color-text)]">{it.label}</span>
-                <span className="block truncate text-xs text-[var(--color-text-muted)]">{it.desc}</span>
-              </span>
-            </a>
-          ))}
+                <span
+                  className="flex h-8 w-9 shrink-0 items-center justify-center rounded-md text-[9px] font-black text-white"
+                  style={{ backgroundColor: it.color }}
+                >
+                  {isLoading ? <Spinner className="h-4 w-4" /> : it.ext}
+                </span>
+                <span className="min-w-0">
+                  <span className="block text-sm font-semibold text-[var(--color-text)]">{it.label}</span>
+                  <span className="block truncate text-xs text-[var(--color-text-muted)]">
+                    {isLoading ? "Memproses & menyiapkan unduhan…" : it.desc}
+                  </span>
+                </span>
+              </button>
+            );
+          })}
         </div>
       )}
     </div>
