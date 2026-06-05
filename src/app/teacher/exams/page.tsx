@@ -2,10 +2,8 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { getActiveUser } from "@/lib/auth";
 import { getExams } from "@/app/actions/exam";
-import { getSharedExams } from "@/app/actions/exam-access";
 import DashboardLayout from "@/components/layout/dashboard-layout";
 import ExamList from "@/components/exam/ExamList";
-import SharedExamsSection from "@/components/exam/SharedExamsSection";
 import PageHeader from "@/components/ui/page-header";
 
 export const metadata: Metadata = {
@@ -22,7 +20,7 @@ export default async function TeacherExamsPage({
   if (session.profile.role !== "teacher") redirect("/unauthorized");
 
   const { kategori } = await searchParams;
-  const [exams, sharedExams] = await Promise.all([getExams(), getSharedExams()]);
+  const exams = await getExams();
 
   return (
     <DashboardLayout role="teacher" userName={session.profile.full_name}>
@@ -38,8 +36,6 @@ export default async function TeacherExamsPage({
           }
         />
       </div>
-
-      <SharedExamsSection exams={sharedExams} basePath="/teacher/exams" />
 
       <ExamList key={kategori ?? "all"} exams={exams} basePath="/teacher/exams" initialCategory={kategori} />
     </DashboardLayout>

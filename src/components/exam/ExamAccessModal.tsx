@@ -55,6 +55,9 @@ export default function ExamAccessModal({
     };
   }, [open, examId]);
 
+  const allSelected = teachers.length > 0 && teachers.every((t) => selected.has(t.teacher_id));
+  const toggleAll = () =>
+    setSelected((prev) => (prev.size === teachers.length ? new Set() : new Set(teachers.map((t) => t.teacher_id))));
   const toggle = (id: string) =>
     setSelected((prev) => {
       const next = new Set(prev);
@@ -106,7 +109,12 @@ export default function ExamAccessModal({
           Belum ada guru lain di sekolah ini untuk dibagikan.
         </p>
       ) : (
-        <div className="max-h-72 space-y-1 overflow-y-auto">
+        <div>
+          <label className="mb-1 flex cursor-pointer items-center gap-3 border-b border-[var(--color-border)] px-2 pb-2 text-sm font-semibold text-[var(--color-text)]">
+            <input type="checkbox" className={CHECKBOX_CLASS} checked={allSelected} onChange={toggleAll} />
+            Pilih semua ({teachers.length})
+          </label>
+        <div className="max-h-72 space-y-1 overflow-y-auto pt-1">
           {teachers.map((t) => (
             <label
               key={t.teacher_id}
@@ -121,6 +129,7 @@ export default function ExamAccessModal({
               <span className="text-sm text-[var(--color-text)]">{t.full_name}</span>
             </label>
           ))}
+        </div>
         </div>
       )}
     </Modal>

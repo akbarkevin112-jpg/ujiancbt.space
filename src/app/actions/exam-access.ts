@@ -125,6 +125,45 @@ export async function getAssignableTeachers(
   return { data };
 }
 
+/** CABUT akses rekap guru terpilih dari BANYAK ujian sekaligus. */
+export async function bulkRevokeExamAccess(
+  examIds: string[],
+  teacherIds: string[]
+): Promise<{ success?: boolean; applied?: number; error?: string }> {
+  const session = await getActiveUser();
+  if (!session) return { error: "Akses ditolak" };
+  if (!Array.isArray(examIds) || examIds.length === 0) return { error: "Tidak ada ujian dipilih" };
+  const wanted = Array.from(new Set((teacherIds || []).filter(Boolean)));
+  if (wanted.length === 0) return { error: "Pilih minimal satu guru." };
+
+  const svc = createServiceClient();
+  const { data: exams } = await svc
+    .from("exams")
+    .select("id, created_by, institution_id")
+    .in("id", examIds);
+  const manageableIds = (exams || [])
+    .filter((e) =>
+      session.profile.role === "admin"
+        ? !e.institution_id || e.institution_id === session.profile.institution_id
+        : e.created_by === session.user.id
+    )
+    .map((e) => e.id as string);
+  if (manageableIds.length === 0) return { error: "Tidak ada ujian yang bisa Anda atur aksesnya" };
+
+  const { error } = await svc
+    .from("exam_access")
+    .delete()
+    .in("exam_id", manageableIds)
+    .in("teacher_id", wanted);
+  if (error) {
+    if (missingTable(error)) return { error: "Tabel akses belum ada. Jalankan migration_exam_access.sql di Supabase." };
+    return { error: "Gagal mencabut akses" };
+  }
+
+  revalidatePath(`/${session.profile.role}/exams`);
+  return { success: true, applied: manageableIds.length };
+}
+
 /** Semua guru aktif se-institusi (kecuali diri sendiri) — untuk modal massal. */
 export async function getInstitutionTeachers(): Promise<GrantedTeacher[]> {
   const session = await getActiveUser();
