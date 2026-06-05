@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { createServiceClient } from "@/lib/supabase/server";
 import FloatingThemeToggle from "@/components/ui/floating-theme-toggle";
 import SebEmergencyExit from "@/components/student/SebEmergencyExit";
+import WaitingMiniGame from "@/components/student/WaitingMiniGame";
 
 export const metadata: Metadata = {
   title: "Ujian Selesai",
@@ -42,7 +43,8 @@ export default async function ExamFinishPage({
     <main className="flex min-h-screen items-center justify-center bg-[var(--color-background)] p-4">
       <FloatingThemeToggle />
       <SebEmergencyExit sessionId={sessionId} />
-      <div className="w-full max-w-md overflow-hidden rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface-light)] text-center shadow-2xl">
+      <div className="w-full max-w-md space-y-4">
+        <div className="overflow-hidden rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface-light)] text-center shadow-2xl">
         <div className="bg-emerald-600 p-8 text-white">
           <svg
             xmlns="http://www.w3.org/2000/svg"
@@ -104,6 +106,8 @@ export default async function ExamFinishPage({
             <p>Kelas: <strong>{session.kelas}</strong></p>
           </div>
         </div>
+        </div>
+        <WaitingMiniGame />
       </div>
     </main>
   );
