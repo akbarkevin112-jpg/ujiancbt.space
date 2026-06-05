@@ -2,19 +2,34 @@
 
 import { useEffect, useState, useCallback, useRef } from "react";
 import Button from "@/components/ui/button";
-import { verifyProctorPin } from "@/app/(student)/exam/[sessionId]/actions";
+import { unlockSessionLock } from "@/app/(student)/exam/[sessionId]/actions";
+
+type LockReason = "blur" | "fullscreen_exit" | "reload" | "locked" | null;
 
 interface AntiCheatGuardProps {
   children: React.ReactNode;
   onInfraction?: () => void;
   examId?: string;
+  sessionId?: string;
+  /** Kunci awal dari server (sesi memang sedang terkunci / dibuka-ulang). */
+  initialLocked?: boolean;
+  initialLockReason?: string | null;
 }
 
-export default function AntiCheatGuard({ children, onInfraction, examId }: AntiCheatGuardProps) {
-  const [isLocked, setIsLocked] = useState(false);
-  const isLockedRef = useRef(false);
+export default function AntiCheatGuard({
+  children,
+  onInfraction,
+  examId,
+  sessionId,
+  initialLocked = false,
+  initialLockReason = null,
+}: AntiCheatGuardProps) {
+  const [isLocked, setIsLocked] = useState(initialLocked);
+  const isLockedRef = useRef(initialLocked);
   const onInfractionRef = useRef(onInfraction);
-  const [lockReason, setLockReason] = useState<"blur" | "fullscreen_exit" | null>(null);
+  const [lockReason, setLockReason] = useState<LockReason>(
+    initialLocked ? ((initialLockReason as LockReason) ?? "locked") : null
+  );
   const containerRef = useRef<HTMLDivElement>(null);
   const [pin, setPin] = useState("");
   const [pinError, setPinError] = useState("");
@@ -53,10 +68,10 @@ export default function AntiCheatGuard({ children, onInfraction, examId }: AntiC
     setPinError("");
 
     try {
-      const isValid = examId 
-        ? await verifyProctorPin(examId, pin)
-        : false; 
-      
+      const isValid = examId && sessionId
+        ? await unlockSessionLock(examId, sessionId, pin)
+        : false;
+
       if (isValid) {
         setPinError("");
         setPin("");
@@ -70,7 +85,7 @@ export default function AntiCheatGuard({ children, onInfraction, examId }: AntiC
     } finally {
       setIsUnlocking(false);
     }
-  }, [pin, examId, requestFullscreen]);
+  }, [pin, examId, sessionId, requestFullscreen]);
 
   // Event Listener: Tab Visibility / Window Blur
   useEffect(() => {
@@ -222,9 +237,13 @@ export default function AntiCheatGuard({ children, onInfraction, examId }: AntiC
           </h1>
           
           <p className="text-lg text-red-200/80 max-w-2xl leading-relaxed mb-8">
-            {lockReason === "blur" 
+            {lockReason === "blur"
               ? "Sistem mendeteksi Anda mencoba membuka aplikasi atau tab lain. Segala bentuk perpindahan fokus dari layar ujian tidak diperbolehkan."
-              : "Sistem mendeteksi Anda keluar dari mode Layar Penuh (Fullscreen). Anda wajib mengerjakan ujian dalam mode layar penuh."}
+              : lockReason === "fullscreen_exit"
+                ? "Sistem mendeteksi Anda keluar dari mode Layar Penuh (Fullscreen). Anda wajib mengerjakan ujian dalam mode layar penuh."
+                : lockReason === "reload"
+                  ? "Sistem mendeteksi ujian dibuka ulang (kemungkinan setelah restart / menutup paksa / tombol power). Tindakan ini tercatat sebagai pelanggaran."
+                  : "Ujian Anda dalam keadaan terkunci dan menunggu verifikasi Pengawas."}
             <span className="text-white font-semibold block mt-6">Silakan hubungi Pengawas Ujian untuk membuka kembali ujian Anda.</span>
           </p>
 

@@ -38,11 +38,18 @@ export default function SebEmergencyExit({ sessionId }: SebEmergencyExitProps) {
       setCode("");
       setOpen(true);
     };
+    // KELUAR DARURAT SEB (non-Ctrl/Alt agar tidak ditelan SEB): Shift + Backquote
+    // (~) 3x cepat. Berbeda dari panel pengawas (Backquote tanpa Shift).
+    let taps: number[] = [];
     const handleKeyDown = (e: KeyboardEvent) => {
-      const isPeriod = e.code === "Period" || e.code === "NumpadDecimal";
-      if (!(e.ctrlKey && e.altKey && e.shiftKey && isPeriod)) return;
+      if (!(e.shiftKey && e.code === "Backquote")) return;
       e.preventDefault();
-      openModal();
+      const now = Date.now();
+      taps = [...taps.filter((t) => now - t < 1200), now];
+      if (taps.length >= 3) {
+        taps = [];
+        openModal();
+      }
     };
 
     window.addEventListener("keydown", handleKeyDown, true);

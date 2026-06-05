@@ -94,6 +94,13 @@ export default function ExamShell({ payload }: ExamShellProps) {
   const router = useRouter();
   const { session, exam, questions, savedAnswers, doubtedQuestions, serverTime } = payload;
 
+  // Kunci persisten (server). Buka-ulang sesi in_progress (restart/reload) →
+  // kunci + dihitung pelanggaran (lihat efek di bawah).
+  const sessionLocked = session.locked === true;
+  const sessionResumed = session.resumed === true;
+  const initialLocked = sessionLocked || sessionResumed;
+  const initialLockReason = session.lockReason ?? (sessionResumed ? "reload" : null);
+
   const [isWaiting, setIsWaiting] = useState(() => {
     const serverNow = new Date(serverTime).getTime();
     const startTime = new Date(exam.waktu_mulai).getTime();
@@ -120,6 +127,7 @@ export default function ExamShell({ payload }: ExamShellProps) {
   const inFlightSaves = useRef(new Set<Promise<void>>());
   const autoSubmitStarted = useRef(false);
   const blockUnloadRef = useRef(false);
+  const resumeHandledRef = useRef(false);
 
   const [showReview, setShowReview] = useState(false);
   const [openExtensions, setOpenExtensions] = useState<string[]>([]);
@@ -233,6 +241,17 @@ export default function ExamShell({ payload }: ExamShellProps) {
     window.addEventListener("beforeunload", handleBeforeUnload);
     return () => window.removeEventListener("beforeunload", handleBeforeUnload);
   }, []);
+
+  // Buka-ulang sesi yang sedang berlangsung (indikasi restart/tutup paksa/power)
+  // dihitung sebagai pelanggaran SEKALI — layar otomatis terkunci (initialLocked),
+  // butuh PIN pengawas. Tidak menambah hitungan bila memang sudah terkunci.
+  useEffect(() => {
+    if (resumeHandledRef.current) return;
+    resumeHandledRef.current = true;
+    if (sessionResumed && !sessionLocked) {
+      reportInfraction(session.id, "reload").catch((err) => console.error("Gagal lapor:", err));
+    }
+  }, [sessionResumed, sessionLocked, session.id]);
 
   useEffect(() => {
     const timers = pendingSaveTimers.current;
@@ -501,7 +520,7 @@ export default function ExamShell({ payload }: ExamShellProps) {
 
   if (exam.tipe_ujian === "external") {
     return (
-      <AntiCheatGuard onInfraction={handleInfraction} examId={exam.id}>
+      <AntiCheatGuard onInfraction={handleInfraction} examId={exam.id} sessionId={session.id} initialLocked={initialLocked} initialLockReason={initialLockReason}>
         <CbtLayout
           subjectName={exam.mapel}
           timer={
@@ -586,7 +605,7 @@ export default function ExamShell({ payload }: ExamShellProps) {
   }
 
   return (
-    <AntiCheatGuard onInfraction={handleInfraction} examId={exam.id}>
+    <AntiCheatGuard onInfraction={handleInfraction} examId={exam.id} sessionId={session.id} initialLocked={initialLocked} initialLockReason={initialLockReason}>
       <CbtLayout
         subjectName={exam.mapel}
         timer={

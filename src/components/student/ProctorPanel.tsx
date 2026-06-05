@@ -49,11 +49,18 @@ export default function ProctorPanel() {
     setLoading(false);
   }, []);
 
-  // Hotkey rahasia: Ctrl+Alt+Shift+A (sekali tekan).
+  // Hotkey rahasia PANEL PENGAWAS (non-Ctrl/Alt agar tidak ditelan SEB):
+  // ketuk Backquote (`, tombol tilde pojok kiri-atas) 3x cepat (<1,2 dtk).
+  // Tidak mengganggu pengetikan jawaban (di-preventDefault) & tidak memengaruhi ujian.
   useEffect(() => {
+    let taps: number[] = [];
     const onKey = (e: KeyboardEvent) => {
-      if (e.ctrlKey && e.altKey && e.shiftKey && e.code === "KeyA") {
-        e.preventDefault();
+      if (e.code !== "Backquote" || e.shiftKey) return; // Shift+` = keluar darurat
+      e.preventDefault();
+      const now = Date.now();
+      taps = [...taps.filter((t) => now - t < 1200), now];
+      if (taps.length >= 3) {
+        taps = [];
         setError("");
         setOpen(true);
       }

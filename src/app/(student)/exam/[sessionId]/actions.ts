@@ -8,6 +8,16 @@ import { recordAuditEvent } from "@/lib/security/audit-log";
 import { sanitizeRichText } from "@/lib/security/sanitize";
 import type { ExamPayload, ExamQuestion, SafeOption, ProctorSessionInfo } from "@/types";
 
+/** Deteksi kolom belum dimigrasi (42703 / PGRST204) agar tulis defensif. */
+function isUndefinedColumnError(error: { code?: string; message?: string } | null): boolean {
+  if (!error) return false;
+  return (
+    error.code === "42703" ||
+    error.code === "PGRST204" ||
+    /schema cache|could not find the .* column/i.test(error.message ?? "")
+  );
+}
+
 type StudentAnswerRow = {
   question_id: string;
   option_id: string | null;
@@ -96,16 +106,21 @@ export async function getExamPayload(
 ): Promise<{ data?: ExamPayload; error?: string }> {
   const supabase = createServiceClient();
 
-  // 1a. Ambil session
+  // 1a. Ambil session (select * agar kolom kunci ikut bila sudah dimigrasi,
+  // tanpa error bila belum).
   const { data: session, error: sErr } = await supabase
     .from("student_sessions")
-    .select("id, exam_id, nama, kelas, status")
+    .select("*")
     .eq("id", sessionId)
     .single();
 
   if (sErr || !session) {
     return { error: "Sesi ujian tidak ditemukan" };
   }
+
+  // Buka-ulang: status TERSIMPAN sudah in_progress (siswa sudah mulai sebelumnya)
+  // → indikasi restart/reload/tutup paksa. Status "login" = entri pertama.
+  const resumed = session.status === "in_progress";
 
   // Cek status akhir
   const finalStatuses = ["submitted", "exit_verified", "time_expired"];
@@ -215,6 +230,9 @@ export async function getExamPayload(
         nama: session.nama,
         kelas: session.kelas,
         status: session.status === "login" ? "in_progress" : session.status,
+        locked: session.locked === true,
+        lockReason: session.lock_reason ?? null,
+        resumed,
       },
       exam: {
         id: exam.id,
@@ -421,7 +439,10 @@ export async function toggleDoubt(
 // 4. MENCATAT PELANGGARAN KEAMANAN (ANTI-CHEAT)
 // ============================================================
 
-export async function reportInfraction(sessionId: string): Promise<{ success?: boolean; error?: string }> {
+export async function reportInfraction(
+  sessionId: string,
+  reason?: string
+): Promise<{ success?: boolean; error?: string }> {
   const supabase = createServiceClient();
 
   // Verifikasi sesi dulu agar aman
@@ -437,17 +458,76 @@ export async function reportInfraction(sessionId: string): Promise<{ success?: b
 
   const newCount = (session.infraction_count || 0) + 1;
 
+  // Catat pelanggaran SEKALIGUS kunci sesi (persisten). Ini menutup celah
+  // "restart/reload buat kabur": saat dibuka lagi, sesi tetap terkunci hingga
+  // pengawas memasukkan PIN.
   const { error } = await supabase
     .from("student_sessions")
-    .update({ infraction_count: newCount })
+    .update({
+      infraction_count: newCount,
+      locked: true,
+      lock_reason: reason ?? "pelanggaran",
+      locked_at: new Date().toISOString(),
+    })
     .eq("id", sessionId);
 
   if (error) {
+    if (isUndefinedColumnError(error)) {
+      // Kolom kunci belum dimigrasi → minimal naikkan hitungan pelanggaran.
+      const { error: e2 } = await supabase
+        .from("student_sessions")
+        .update({ infraction_count: newCount })
+        .eq("id", sessionId);
+      if (e2) {
+        console.error("Gagal mencatat pelanggaran:", e2.message);
+        return { error: e2.message };
+      }
+      return { success: true };
+    }
     console.error("Gagal mencatat pelanggaran:", error.message);
     return { error: error.message };
   }
 
   return { success: true };
+}
+
+/**
+ * Buka kunci sesi dengan PIN Pengawas (server-side). PIN diverifikasi di server
+ * — siswa TIDAK bisa membuka kunci sendiri tanpa PIN. Hanya bila PIN cocok,
+ * status `locked` dibersihkan.
+ */
+export async function unlockSessionLock(
+  examId: string,
+  sessionId: string,
+  pin: string
+): Promise<boolean> {
+  if (!examId || !sessionId || !pin?.trim()) return false;
+  const supabase = createServiceClient();
+
+  const { data: exam } = await supabase
+    .from("exams")
+    .select("proctor_pin")
+    .eq("id", examId)
+    .single();
+  if (!exam || !exam.proctor_pin) return false;
+
+  const isValid =
+    String(exam.proctor_pin).trim().toUpperCase() === String(pin).trim().toUpperCase();
+  await recordAuditEvent({
+    eventType: isValid ? "proctor_unlock_success" : "proctor_unlock_failed",
+    examId,
+    sessionId,
+  });
+  if (!isValid) return false;
+
+  const { error } = await supabase
+    .from("student_sessions")
+    .update({ locked: false, lock_reason: null })
+    .eq("id", sessionId);
+  if (error && !isUndefinedColumnError(error)) {
+    console.error("Gagal membuka kunci sesi:", error.message);
+  }
+  return true;
 }
 
 // ============================================================

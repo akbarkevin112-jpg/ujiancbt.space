@@ -188,6 +188,11 @@ export interface ExamPayload {
     nama: string;
     kelas: string;
     status: StudentStatus;
+    /** Kunci tersimpan di server (persisten lintas reload/restart). */
+    locked?: boolean;
+    lockReason?: string | null;
+    /** true bila sesi dibuka-ulang saat sudah in_progress (indikasi restart). */
+    resumed?: boolean;
   };
   exam: {
     id: string;
