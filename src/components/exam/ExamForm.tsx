@@ -935,38 +935,42 @@ function DateTimeField({
       <label htmlFor={id} className="block text-sm font-semibold text-[var(--color-text)]">
         {label} {required && <span className="text-[var(--color-danger-fg)]">*</span>}
       </label>
-      <div className="flex items-center gap-2">
+      <div className="space-y-2">
+        {/* Tanggal: baris sendiri (full width) agar tak terpotong di kolom sempit. */}
         <input
           id={id}
           type="date"
           value={datePart}
           onChange={(e) => onChange(e.target.value ? compose(e.target.value, hh, mm) : "")}
           required={required}
-          className="min-w-0 flex-1 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2.5 text-sm text-[var(--color-text)] outline-none focus:border-[var(--color-primary-light)] focus:ring-1 focus:ring-[var(--color-primary-light)]"
+          className="w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2.5 text-sm text-[var(--color-text)] outline-none focus:border-[var(--color-primary-light)] focus:ring-1 focus:ring-[var(--color-primary-light)]"
         />
-        <select
-          aria-label={`${label} — jam`}
-          value={hh}
-          onChange={(e) => onChange(compose(datePart || today, e.target.value, mm))}
-          className={selectCls}
-        >
-          <option value="" disabled>jam</option>
-          {hours.map((h) => (
-            <option key={h} value={h}>{h}</option>
-          ))}
-        </select>
-        <span className="text-[var(--color-text-muted)]">:</span>
-        <select
-          aria-label={`${label} — menit`}
-          value={mm}
-          onChange={(e) => onChange(compose(datePart || today, hh, e.target.value))}
-          className={selectCls}
-        >
-          <option value="" disabled>menit</option>
-          {minutes.map((m) => (
-            <option key={m} value={m}>{m}</option>
-          ))}
-        </select>
+        {/* Jam : Menit */}
+        <div className="flex items-center gap-2">
+          <select
+            aria-label={`${label} — jam`}
+            value={hh}
+            onChange={(e) => onChange(compose(datePart || today, e.target.value, mm))}
+            className={`${selectCls} min-w-0 flex-1`}
+          >
+            <option value="" disabled>jam</option>
+            {hours.map((h) => (
+              <option key={h} value={h}>{h}</option>
+            ))}
+          </select>
+          <span className="font-semibold text-[var(--color-text-muted)]">:</span>
+          <select
+            aria-label={`${label} — menit`}
+            value={mm}
+            onChange={(e) => onChange(compose(datePart || today, hh, e.target.value))}
+            className={`${selectCls} min-w-0 flex-1`}
+          >
+            <option value="" disabled>menit</option>
+            {minutes.map((m) => (
+              <option key={m} value={m}>{m}</option>
+            ))}
+          </select>
+        </div>
       </div>
     </div>
   );
