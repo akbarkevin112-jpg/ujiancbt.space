@@ -10,6 +10,8 @@
  * Cocok untuk unit testing.
  */
 
+import { hasAnswerPayload } from "./answers";
+
 export interface ScoringQuestion {
   id: string;
   bobot: number;
@@ -54,12 +56,9 @@ export interface ScoringQuestionResult {
 
 function hasAnswerValue(answer: ScoringAnswer | undefined) {
   if (!answer) return false;
-  if (answer.option_id) return true;
-  if (typeof answer.jawaban_teks === "string" && answer.jawaban_teks.trim().length > 0) return true;
-  if (Array.isArray(answer.jawaban_json)) return answer.jawaban_json.length > 0;
-  if (answer.jawaban_json && typeof answer.jawaban_json === "object") {
-    return Object.keys(answer.jawaban_json).length > 0;
-  }
+  // Payload jawaban (sumber tunggal) ATAU sudah punya nilai (mis. esai yang
+  // dinilai manual walau teks kosong) — aturan khusus scoring.
+  if (hasAnswerPayload(answer)) return true;
   return answer.nilai_diperoleh !== null && answer.nilai_diperoleh !== undefined;
 }
 

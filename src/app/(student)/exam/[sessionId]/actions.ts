@@ -2,6 +2,7 @@
 
 import { createServiceClient } from "@/lib/supabase/server";
 import { calculateScore } from "@/lib/scoring";
+import { hasAnswerPayload } from "@/lib/answers";
 import { blockSeededShuffle, seededShuffle } from "@/lib/prng";
 import { recordAuditEvent } from "@/lib/security/audit-log";
 import { sanitizeRichText } from "@/lib/security/sanitize";
@@ -14,16 +15,6 @@ type StudentAnswerRow = {
   jawaban_json: unknown;
   nilai_diperoleh?: number | null;
 };
-
-function hasAnswerValue(answer: Pick<StudentAnswerRow, "option_id" | "jawaban_teks" | "jawaban_json">) {
-  if (answer.option_id) return true;
-  if (typeof answer.jawaban_teks === "string" && answer.jawaban_teks.trim().length > 0) return true;
-  if (Array.isArray(answer.jawaban_json)) return answer.jawaban_json.length > 0;
-  if (answer.jawaban_json && typeof answer.jawaban_json === "object") {
-    return Object.keys(answer.jawaban_json).length > 0;
-  }
-  return false;
-}
 
 function isEmptyPayload(payload: AnswerPayload) {
   if ("option_id" in payload) return !payload.option_id;
@@ -79,7 +70,7 @@ export async function unlockProctorPanel(
       .select("question_id, option_id, jawaban_teks, jawaban_json")
       .eq("session_id", sessionId),
   ]);
-  const answered = (ansRows ?? []).filter(hasAnswerValue).length;
+  const answered = (ansRows ?? []).filter(hasAnswerPayload).length;
 
   return {
     ok: true,
@@ -198,7 +189,7 @@ export async function getExamPayload(
   const doubtedQuestions: string[] = [];
   
   (answers || []).forEach((a: StudentAnswerRow) => {
-    if (!hasAnswerValue(a)) return;
+    if (!hasAnswerPayload(a)) return;
 
     if (a.option_id) {
       savedAnswers[a.question_id] = a.option_id;
@@ -528,7 +519,7 @@ export async function submitExam(
   if (reason === "submitted" && exam.tipe_ujian === "internal") {
     const answeredQuestionIds = new Set(
       ((studentAnswers || []) as StudentAnswerRow[])
-        .filter((answer) => questionIds.includes(answer.question_id) && hasAnswerValue(answer))
+        .filter((answer) => questionIds.includes(answer.question_id) && hasAnswerPayload(answer))
         .map((answer) => answer.question_id)
     );
 

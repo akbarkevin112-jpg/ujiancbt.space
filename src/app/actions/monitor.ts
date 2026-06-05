@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import { createServiceClient } from "@/lib/supabase/server";
 import { getActiveUser } from "@/lib/auth";
 import { teacherHasResultGrant, decideExamAccess } from "@/lib/exam-access";
+import { hasAnswerPayload } from "@/lib/answers";
 import { STUDENT_STATUS_VALUES, type StudentStatus } from "@/types";
 
 export interface MonitorSession {
@@ -47,20 +48,6 @@ function normalizeStudentStatus(status: string | null | undefined): StudentStatu
   return STUDENT_STATUS_VALUES.includes(status as StudentStatus)
     ? (status as StudentStatus)
     : "login";
-}
-
-function hasAnswerValue(answer: {
-  option_id: string | null;
-  jawaban_teks: string | null;
-  jawaban_json: unknown;
-}) {
-  if (answer.option_id) return true;
-  if (typeof answer.jawaban_teks === "string" && answer.jawaban_teks.trim().length > 0) return true;
-  if (Array.isArray(answer.jawaban_json)) return answer.jawaban_json.length > 0;
-  if (answer.jawaban_json && typeof answer.jawaban_json === "object") {
-    return Object.keys(answer.jawaban_json).length > 0;
-  }
-  return false;
 }
 
 /**
@@ -143,27 +130,46 @@ export async function getMonitorPayload(
     ? null
     : ((sebCodeResult.data as MonitorSebQuitCode | null) ?? null);
 
-  // Hitung jumlah jawaban per session
+  // Jumlah jawaban & skor sementara per sesi. Pakai agregasi DB (RPC) agar
+  // tidak kena batas baris API (default 1000) yang membuat "terjawab" &
+  // live-score undercount saat total jawaban besar. Skor FINAL tidak
+  // terpengaruh (dihitung per-sesi saat submit).
   const sessionIds = (sessions || []).map((s) => s.id);
-
-  const answeredQuestionIds: Record<string, Set<string>> = {};
+  const answeredCountBySession: Record<string, number> = {};
   const liveScores: Record<string, number> = {};
 
   if (sessionIds.length > 0) {
-    // Ambil jawaban absolut per session agar progress tidak over-count saat jawaban diubah.
-    const { data: answers } = await serviceClient
-      .from("student_answers")
-      .select("session_id, question_id, option_id, jawaban_teks, jawaban_json, nilai_diperoleh")
-      .in("session_id", sessionIds);
+    const { data: stats, error: statsErr } = await serviceClient.rpc("monitor_answer_stats", {
+      p_exam_id: examId,
+    });
 
-    for (const ans of answers || []) {
-      if (hasAnswerValue(ans)) {
-        if (!answeredQuestionIds[ans.session_id]) {
-          answeredQuestionIds[ans.session_id] = new Set<string>();
-        }
-        answeredQuestionIds[ans.session_id].add(ans.question_id);
+    if (!statsErr && Array.isArray(stats)) {
+      for (const row of stats as { session_id: string; answered_count: number | string; live_score: number | string }[]) {
+        answeredCountBySession[row.session_id] = Number(row.answered_count) || 0;
+        liveScores[row.session_id] = Number(row.live_score) || 0;
       }
-      liveScores[ans.session_id] = (liveScores[ans.session_id] || 0) + (ans.nilai_diperoleh || 0);
+    } else {
+      // Fallback (RPC belum dideploy): paginasi agar tidak terpotong batas baris.
+      const answeredQuestionIds: Record<string, Set<string>> = {};
+      const PAGE = 1000;
+      for (let from = 0; ; from += PAGE) {
+        const { data: answers } = await serviceClient
+          .from("student_answers")
+          .select("session_id, question_id, option_id, jawaban_teks, jawaban_json, nilai_diperoleh")
+          .in("session_id", sessionIds)
+          .range(from, from + PAGE - 1);
+        if (!answers || answers.length === 0) break;
+        for (const ans of answers) {
+          if (hasAnswerPayload(ans)) {
+            (answeredQuestionIds[ans.session_id] ??= new Set<string>()).add(ans.question_id);
+          }
+          liveScores[ans.session_id] = (liveScores[ans.session_id] || 0) + (ans.nilai_diperoleh || 0);
+        }
+        if (answers.length < PAGE) break;
+      }
+      for (const sid of Object.keys(answeredQuestionIds)) {
+        answeredCountBySession[sid] = answeredQuestionIds[sid].size;
+      }
     }
   }
 
@@ -176,7 +182,7 @@ export async function getMonitorPayload(
     waktu_selesai_pengerjaan: s.waktu_selesai_pengerjaan,
     score: s.score,
     live_score: liveScores[s.id] || 0,
-    answered_count: answeredQuestionIds[s.id]?.size || 0,
+    answered_count: answeredCountBySession[s.id] || 0,
     infraction_count: s.infraction_count || 0,
   }));
 
