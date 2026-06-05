@@ -53,14 +53,14 @@ export const metadata: Metadata = {
     title: "Ujian CBT — Platform Ujian Online Sekolah",
     description:
       "Platform ujian berbasis komputer untuk sekolah: aman, anti-cheat, terpantau langsung, dan penilaian otomatis.",
-    images: [{ url: "/og.png", width: 1200, height: 630, alt: "Ujian CBT — Platform Ujian Online Sekolah" }],
+    images: [{ url: "/og.png?v=2", width: 1200, height: 630, alt: "Ujian CBT — Platform Ujian Online Sekolah" }],
   },
   twitter: {
     card: "summary_large_image",
     title: "Ujian CBT — Platform Ujian Online Sekolah",
     description:
       "Platform ujian berbasis komputer untuk sekolah: aman, anti-cheat, terpantau langsung, penilaian otomatis.",
-    images: ["/og.png"],
+    images: ["/og.png?v=2"],
   },
   robots: {
     index: true,
