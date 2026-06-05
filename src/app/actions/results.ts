@@ -2,6 +2,7 @@
 
 import { createClient, createServiceClient } from "@/lib/supabase/server";
 import { getActiveUser } from "@/lib/auth";
+import { teacherHasResultGrant } from "@/lib/exam-access";
 import { calculateScore, type ScoringQuestion, type ScoringOption, type ScoringAnswer } from "@/lib/scoring";
 import { STUDENT_STATUS_VALUES, type StudentStatus } from "@/types";
 
@@ -69,7 +70,11 @@ export async function getExamResults(examId: string): Promise<{ data?: ExamResul
     return { error: "Ujian tidak ditemukan" };
   }
 
-  if (session.profile.role === "teacher" && exam.created_by !== session.user.id) {
+  if (
+    session.profile.role === "teacher" &&
+    exam.created_by !== session.user.id &&
+    !(await teacherHasResultGrant(examId, session.user.id))
+  ) {
     return { error: "Anda tidak memiliki akses ke ujian ini" };
   }
 

@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { createServiceClient } from "@/lib/supabase/server";
 import { getActiveUser } from "@/lib/auth";
+import { teacherHasResultGrant } from "@/lib/exam-access";
 import { STUDENT_STATUS_VALUES, type StudentStatus } from "@/types";
 
 export interface MonitorSession {
@@ -87,8 +88,12 @@ export async function getMonitorPayload(
     return { error: "Ujian tidak ditemukan atau Anda tidak memiliki akses" };
   }
 
-  // Cek kepemilikan untuk guru
-  if (session.profile.role === "teacher" && exam.created_by !== session.user.id) {
+  // Cek kepemilikan untuk guru (pembuat ATAU guru yang di-grant akses rekap)
+  if (
+    session.profile.role === "teacher" &&
+    exam.created_by !== session.user.id &&
+    !(await teacherHasResultGrant(examId, session.user.id))
+  ) {
     return { error: "Anda tidak memiliki akses ke ujian ini" };
   }
 

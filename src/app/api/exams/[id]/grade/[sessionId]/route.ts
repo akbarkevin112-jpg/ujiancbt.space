@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createServiceClient } from "@/lib/supabase/server";
 import { getActiveUser } from "@/lib/auth";
+import { canManageExamResults } from "@/lib/exam-access";
 import { getExamResults } from "@/app/actions/results";
 
 export async function POST(
@@ -11,7 +12,7 @@ export async function POST(
     const { id: examId, sessionId } = await params;
     
     const session = await getActiveUser();
-    if (!session || session.profile.role !== "admin") {
+    if (!session || !(await canManageExamResults(examId, session))) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
