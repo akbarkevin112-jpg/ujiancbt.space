@@ -26,6 +26,11 @@ export default async function TeacherEditExamPage({
   if (!exam) {
     notFound();
   }
+  // Hanya PEMBUAT yang boleh mengedit. Ujian yang sekadar dibagikan (akses rekap)
+  // bisa dibaca via RLS, tapi tak boleh diedit/dikelola guru penerima.
+  if (exam.created_by !== session.user.id) {
+    redirect("/teacher/exams");
+  }
 
   return (
     <DashboardLayout role="teacher" userName={session.profile.full_name}>

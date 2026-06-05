@@ -27,6 +27,10 @@ export default async function TeacherExamQuestionsPage({
   if (!exam || exam.tipe_ujian !== "internal") {
     notFound();
   }
+  // Hanya PEMBUAT yang boleh kelola soal (ujian dibagikan = monitor & rekap saja).
+  if (exam.created_by !== session.user.id) {
+    redirect("/teacher/exams");
+  }
 
   const questions = await getQuestionsByExam(id);
 

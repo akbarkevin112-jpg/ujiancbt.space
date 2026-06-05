@@ -82,8 +82,11 @@ async function applyKategori(
 }
 
 /**
- * Mengambil daftar semua ujian.
- * RLS memfilter otomatis (Admin -> semua, Guru -> miliknya).
+ * Mengambil daftar ujian untuk DIKELOLA (edit/hapus/kelola soal).
+ * Admin: semua ujian se-institusi (RLS). Guru: HANYA ujian MILIKNYA —
+ * ujian yang sekadar dibagikan (akses rekap) sengaja TIDAK masuk sini, karena
+ * RLS kini juga mengizinkan guru membaca ujian yang di-grant. Ujian dibagikan
+ * tampil terpisah di /teacher/shared (hanya Monitor & Rekap).
  */
 export async function getExams(includeBank = false) {
   const supabase = await createClient();
@@ -94,6 +97,12 @@ export async function getExams(includeBank = false) {
 
   if (!includeBank) {
     query = query.neq("tipe_ujian", "bank");
+  }
+
+  // Guru: batasi ke ujian buatannya sendiri (jangan campur ujian yang di-grant).
+  const session = await getActiveUser();
+  if (session?.profile.role === "teacher") {
+    query = query.eq("created_by", session.user.id);
   }
 
   const { data, error } = await query;
