@@ -1,12 +1,14 @@
 import { type NextRequest, NextResponse } from "next/server";
-import { createClient } from "@/lib/supabase/server";
+import { createClient, createServiceClient } from "@/lib/supabase/server";
 import { getDashboardPath } from "@/lib/auth";
+import { recordAuditEvent } from "@/lib/security/audit-log";
 
 /**
  * Callback OAuth (Google) — tukar code jadi sesi, lalu arahkan sesuai profil:
- * - belum punya profil  -> /onboarding/complete-school (Google signup baru)
- * - profil belum aktif  -> /pending-approval
- * - aktif               -> dashboard sesuai role
+ * - sudah punya profil aktif                    -> dashboard
+ * - profil belum aktif                          -> /pending-approval
+ * - belum punya profil + cookie undangan valid  -> gabung sebagai GURU ke sekolah pengundang
+ * - belum punya profil tanpa undangan           -> /onboarding/complete-school (signup sekolah baru)
  */
 export async function GET(request: NextRequest) {
   const { searchParams, origin: rawOrigin } = new URL(request.url);
@@ -19,23 +21,25 @@ export async function GET(request: NextRequest) {
   const forwardedProto = request.headers.get("x-forwarded-proto") ?? "https";
   const origin = forwardedHost ? `${forwardedProto}://${forwardedHost}` : rawOrigin;
 
-  if (errorDesc) {
-    return NextResponse.redirect(new URL("/login?error=oauth", origin));
-  }
-  if (!code) {
-    return NextResponse.redirect(new URL("/login", origin));
-  }
+  const inviteToken = request.cookies.get("invite_token")?.value;
+  // Helper: redirect sekaligus bersihkan cookie undangan.
+  const go = (path: string) => {
+    const res = NextResponse.redirect(new URL(path, origin));
+    if (inviteToken) res.cookies.set("invite_token", "", { path: "/", maxAge: 0 });
+    return res;
+  };
+
+  if (errorDesc) return go("/login?error=oauth");
+  if (!code) return go("/login");
 
   const supabase = await createClient();
   const { error } = await supabase.auth.exchangeCodeForSession(code);
-  if (error) {
-    return NextResponse.redirect(new URL("/login?error=oauth", origin));
-  }
+  if (error) return go("/login?error=oauth");
 
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) {
-    return NextResponse.redirect(new URL("/login?error=oauth", origin));
-  }
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return go("/login?error=oauth");
 
   const { data: profile } = await supabase
     .from("profiles")
@@ -43,11 +47,46 @@ export async function GET(request: NextRequest) {
     .eq("id", user.id)
     .maybeSingle();
 
-  if (!profile) {
-    return NextResponse.redirect(new URL("/onboarding/complete-school", origin));
+  if (profile) {
+    if (profile.status !== "active") return go("/pending-approval");
+    return go(getDashboardPath(profile.role));
   }
-  if (profile.status !== "active") {
-    return NextResponse.redirect(new URL("/pending-approval", origin));
+
+  // Belum punya profil. Jika datang dari undangan guru → gabung ke sekolah pengundang.
+  if (inviteToken) {
+    const svc = createServiceClient();
+    const { data: invite } = await svc
+      .from("teacher_invites")
+      .select("id, institution_id, expires_at, used_at")
+      .eq("token", inviteToken)
+      .maybeSingle();
+
+    const valid = !!invite && !invite.used_at && new Date(invite.expires_at).getTime() >= Date.now();
+    if (valid && invite) {
+      const meta = user.user_metadata as { full_name?: string; name?: string } | null;
+      const fullName = meta?.full_name || meta?.name || user.email || "Guru";
+      const { error: profErr } = await svc.from("profiles").insert({
+        id: user.id,
+        role: "teacher",
+        status: "active",
+        full_name: fullName,
+        institution_id: invite.institution_id,
+      });
+      if (!profErr) {
+        await svc
+          .from("teacher_invites")
+          .update({ used_at: new Date().toISOString(), used_by: user.id })
+          .eq("id", invite.id);
+        await recordAuditEvent({
+          eventType: "teacher_joined_via_invite",
+          actorUserId: user.id,
+          metadata: { institution_id: invite.institution_id, via: "google" },
+        });
+        return go("/teacher");
+      }
+    }
+    // Undangan tak valid / gagal → fallback ke onboarding sekolah baru.
   }
-  return NextResponse.redirect(new URL(getDashboardPath(profile.role), origin));
+
+  return go("/onboarding/complete-school");
 }

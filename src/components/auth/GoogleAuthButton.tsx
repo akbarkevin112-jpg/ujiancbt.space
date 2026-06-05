@@ -3,11 +3,23 @@
 import { useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 
-export default function GoogleAuthButton({ label = "Lanjutkan dengan Google" }: { label?: string }) {
+export default function GoogleAuthButton({
+  label = "Lanjutkan dengan Google",
+  inviteToken,
+}: {
+  label?: string;
+  /** Token undangan guru — bila ada, callback OAuth menggabungkan user ke sekolah pengundang. */
+  inviteToken?: string;
+}) {
   const [loading, setLoading] = useState(false);
 
   async function handleClick() {
     setLoading(true);
+    // Bawa token undangan lewat cookie (dibaca server di /auth/callback).
+    // samesite=lax → ikut terkirim saat redirect balik dari Google.
+    if (inviteToken) {
+      document.cookie = `invite_token=${encodeURIComponent(inviteToken)}; path=/; max-age=600; samesite=lax`;
+    }
     const supabase = createClient();
     const { error } = await supabase.auth.signInWithOAuth({
       provider: "google",

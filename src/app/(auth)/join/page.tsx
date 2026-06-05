@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { createServiceClient } from "@/lib/supabase/server";
 import FloatingThemeToggle from "@/components/ui/floating-theme-toggle";
+import GoogleAuthButton from "@/components/auth/GoogleAuthButton";
 import JoinForm from "./join-form";
 
 export const metadata: Metadata = {
@@ -58,7 +59,15 @@ export default async function JoinPage({
                 </Link>
               </div>
             ) : (
-              <JoinForm token={token!} />
+              <div className="space-y-4">
+                <GoogleAuthButton label="Gabung dengan Google" inviteToken={token!} />
+                <div className="flex items-center gap-3 text-xs text-[var(--color-text-muted)]">
+                  <span className="h-px flex-1 bg-[var(--color-border)]" />
+                  atau isi data manual
+                  <span className="h-px flex-1 bg-[var(--color-border)]" />
+                </div>
+                <JoinForm token={token!} />
+              </div>
             )}
           </div>
         </div>
