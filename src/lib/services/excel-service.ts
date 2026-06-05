@@ -425,8 +425,7 @@ function buildSummarySheet(
   addKpiCard(sheet, "B5:C7", "Peserta", results.length, THEME.blue);
   addKpiCard(sheet, "D5:E7", "Selesai", finalCount, THEME.green);
   addKpiCard(sheet, "F5:G7", "Rata-rata", avgScore === null ? "-" : avgScore.toFixed(1), THEME.cyan);
-  addKpiCard(sheet, "H5:I7", "Perlu Tinjau", reviewCount, THEME.red);
-  addKpiCard(sheet, "J5:K7", `Tuntas (>=${kkm})`, passRate === null ? "-" : `${Math.round(passRate * 100)}%`, THEME.green);
+  addKpiCard(sheet, "H5:I7", `Tuntas (>=${kkm})`, passRate === null ? "-" : `${Math.round(passRate * 100)}%`, THEME.green);
 
   const infoStart = 9;
   sheet.getRow(infoStart).values = ["", "Informasi Ujian", "Nilai", "", "Distribusi", "Jumlah", "", "Kinerja", "Nilai"];
@@ -448,8 +447,9 @@ function buildSummarySheet(
     {
       label: "Mata Pelajaran",
       value: exam.mapel,
+      // "Dikumpulkan" mencakup yang keluar SEB (selesai lalu keluar).
       statusLabel: "Dikumpulkan",
-      statusValue: results.filter((r) => r.status === "submitted").length,
+      statusValue: results.filter((r) => r.status === "submitted" || r.status === "exit_verified").length,
       metricLabel: "Tertinggi",
       metricValue: scores.length ? Math.max(...scores) : "-",
     },
@@ -464,8 +464,8 @@ function buildSummarySheet(
     {
       label: "Waktu Mulai",
       value: exam.waktu_mulai ? new Date(exam.waktu_mulai) : "-",
-      statusLabel: "Keluar SEB",
-      statusValue: results.filter((r) => r.status === "exit_verified").length,
+      statusLabel: "Pelanggaran",
+      statusValue: results.reduce((sum, r) => sum + (r.infraction_count || 0), 0),
       metricLabel: `Tuntas (>=${kkm})`,
       metricValue: passRate === null ? "-" : passRate,
       valueFormat: "dd mmm yyyy hh:mm",
@@ -474,8 +474,8 @@ function buildSummarySheet(
     {
       label: "Waktu Selesai",
       value: exam.waktu_selesai ? new Date(exam.waktu_selesai) : "-",
-      statusLabel: "Pelanggaran",
-      statusValue: results.reduce((sum, r) => sum + (r.infraction_count || 0), 0),
+      statusLabel: "Belum Final",
+      statusValue: results.filter((r) => !isFinalStatus(r.status)).length,
       metricLabel: "Belum Dinilai",
       metricValue: results.filter((r) => r.score === null).length,
       valueFormat: "dd mmm yyyy hh:mm",
@@ -483,8 +483,8 @@ function buildSummarySheet(
     {
       label: "Dicetak",
       value: new Date(),
-      statusLabel: "Belum Final",
-      statusValue: results.filter((r) => !isFinalStatus(r.status)).length,
+      statusLabel: "",
+      statusValue: "",
       metricLabel: "Perlu Tinjau",
       metricValue: reviewCount,
       valueFormat: "dd mmm yyyy hh:mm",
