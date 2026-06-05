@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { createServiceClient } from "@/lib/supabase/server";
 import { getActiveUser } from "@/lib/auth";
-import { teacherHasResultGrant } from "@/lib/exam-access";
+import { teacherHasResultGrant, decideExamAccess } from "@/lib/exam-access";
 import { STUDENT_STATUS_VALUES, type StudentStatus } from "@/types";
 
 export interface MonitorSession {
@@ -88,16 +88,17 @@ export async function getMonitorPayload(
     return { error: "Ujian tidak ditemukan atau Anda tidak memiliki akses" };
   }
 
-  // ISOLASI TENANT + kepemilikan: admin -> hanya institusinya; guru -> pembuat
-  // atau yang di-grant akses rekap.
-  let allowed = false;
-  if (session.profile.role === "admin") {
-    allowed = !!exam.institution_id && exam.institution_id === session.profile.institution_id;
-  } else if (session.profile.role === "teacher") {
-    allowed =
-      exam.created_by === session.user.id ||
-      (await teacherHasResultGrant(examId, session.user.id));
-  }
+  // Gerbang tunggal (fail-closed) — lihat src/lib/exam-access.ts.
+  const hasGrant =
+    session.profile.role === "teacher" && exam.created_by !== session.user.id
+      ? await teacherHasResultGrant(examId, session.user.id)
+      : false;
+  const allowed = decideExamAccess(
+    { role: session.profile.role, userId: session.user.id, institutionId: session.profile.institution_id ?? null },
+    { created_by: exam.created_by, institution_id: exam.institution_id },
+    hasGrant,
+    "results"
+  );
   if (!allowed) {
     return { error: "Anda tidak memiliki akses ke ujian ini" };
   }
@@ -218,12 +219,14 @@ export async function deleteStudentSessions(
     .eq("id", examId)
     .single();
   if (examErr || !exam) return { error: "Ujian tidak ditemukan atau tanpa akses" };
-  // Hapus log = destruktif: hanya pembuat (guru) atau admin SE-INSTITUSI.
-  const canDelete =
-    (session.profile.role === "admin" &&
-      !!exam.institution_id &&
-      exam.institution_id === session.profile.institution_id) ||
-    (session.profile.role === "teacher" && exam.created_by === session.user.id);
+  // Hapus log = destruktif (mode "owner"): hanya pembuat / admin se-institusi /
+  // super_admin. Guru yang di-grant TIDAK boleh. Gerbang tunggal fail-closed.
+  const canDelete = decideExamAccess(
+    { role: session.profile.role, userId: session.user.id, institutionId: session.profile.institution_id ?? null },
+    { created_by: exam.created_by, institution_id: exam.institution_id },
+    false,
+    "owner"
+  );
   if (!canDelete) {
     return { error: "Anda tidak memiliki akses ke ujian ini" };
   }

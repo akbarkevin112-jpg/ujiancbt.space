@@ -2,7 +2,7 @@
 
 import { createClient, createServiceClient } from "@/lib/supabase/server";
 import { getActiveUser } from "@/lib/auth";
-import { teacherHasResultGrant } from "@/lib/exam-access";
+import { teacherHasResultGrant, decideExamAccess } from "@/lib/exam-access";
 import { calculateScore, type ScoringQuestion, type ScoringOption, type ScoringAnswer } from "@/lib/scoring";
 import { STUDENT_STATUS_VALUES, type StudentStatus } from "@/types";
 
@@ -71,16 +71,17 @@ export async function getExamResults(examId: string): Promise<{ data?: ExamResul
     return { error: "Ujian tidak ditemukan" };
   }
 
-  // ISOLASI TENANT + kepemilikan: admin -> hanya institusinya; guru -> pembuat
-  // atau yang di-grant akses rekap.
-  let allowed = false;
-  if (session.profile.role === "admin") {
-    allowed = !!exam.institution_id && exam.institution_id === session.profile.institution_id;
-  } else if (session.profile.role === "teacher") {
-    allowed =
-      exam.created_by === session.user.id ||
-      (await teacherHasResultGrant(examId, session.user.id));
-  }
+  // Gerbang tunggal (fail-closed) — lihat src/lib/exam-access.ts.
+  const hasGrant =
+    session.profile.role === "teacher" && exam.created_by !== session.user.id
+      ? await teacherHasResultGrant(examId, session.user.id)
+      : false;
+  const allowed = decideExamAccess(
+    { role: session.profile.role, userId: session.user.id, institutionId: session.profile.institution_id ?? null },
+    { created_by: exam.created_by, institution_id: exam.institution_id },
+    hasGrant,
+    "results"
+  );
   if (!allowed) {
     return { error: "Anda tidak memiliki akses ke ujian ini" };
   }
