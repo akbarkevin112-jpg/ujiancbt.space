@@ -3,6 +3,7 @@
 import { randomBytes } from "crypto";
 import { revalidatePath } from "next/cache";
 import { getActiveUser } from "@/lib/auth";
+import { decideExamAccess } from "@/lib/exam-access";
 import { createClient, createServiceClient } from "@/lib/supabase/server";
 import { recordAuditEvent } from "@/lib/security/audit-log";
 
@@ -95,7 +96,7 @@ async function getAuthorizedExam(examId: string): Promise<SebActionResult<Author
   const supabase = await createClient();
   const { data: exam, error } = await supabase
     .from("exams")
-    .select("id, mapel, token, tipe_ujian, waktu_mulai, waktu_selesai, created_by")
+    .select("id, mapel, token, tipe_ujian, waktu_mulai, waktu_selesai, created_by, institution_id")
     .eq("id", examId)
     .single();
 
@@ -103,7 +104,15 @@ async function getAuthorizedExam(examId: string): Promise<SebActionResult<Author
     return { error: "Ujian tidak ditemukan atau Anda tidak memiliki akses" };
   }
 
-  if (session.profile.role === "teacher" && exam.created_by !== session.user.id) {
+  // Gerbang tunggal (fail-closed) — mode "owner": pembuat / admin se-institusi /
+  // super_admin. Guru yang hanya di-grant akses rekap TIDAK boleh kelola SEB.
+  const allowed = decideExamAccess(
+    { role: session.profile.role, userId: session.user.id, institutionId: session.profile.institution_id ?? null },
+    { created_by: exam.created_by, institution_id: exam.institution_id },
+    false,
+    "owner"
+  );
+  if (!allowed) {
     return { error: "Anda tidak memiliki akses ke ujian ini" };
   }
 

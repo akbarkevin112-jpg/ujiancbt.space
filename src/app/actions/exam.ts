@@ -27,6 +27,25 @@ function isUndefinedColumnError(error: { code?: string; message?: string } | nul
 }
 
 /**
+ * ISOLASI TENANT (defense-in-depth) untuk operasi massal ujian: batasi query
+ * agar HANYA menyentuh ujian milik user — guru: created_by; admin: institusinya;
+ * super_admin: tak di-scope. Tak mengandalkan RLS semata.
+ */
+function scopeExamMutation<Q>(
+  query: Q,
+  session: { user: { id: string }; profile: { role: string; institution_id?: string | null } }
+): Q {
+  const q = query as unknown as { eq(col: string, val: string): Q };
+  if (session.profile.role === "teacher") {
+    return q.eq("created_by", session.user.id);
+  }
+  if (session.profile.role === "admin") {
+    return q.eq("institution_id", session.profile.institution_id ?? "00000000-0000-0000-0000-000000000000");
+  }
+  return query; // super_admin
+}
+
+/**
  * E2 — simpan mode peserta secara defensif (terpisah dari insert/update inti)
  * agar create/edit ujian tidak rusak bila kolom `peserta_mode` belum ada
  * (migrasi migration_e2_roster.sql belum dijalankan).
@@ -123,11 +142,18 @@ export async function getExams(includeBank = false) {
  */
 export async function getBankExams() {
   const supabase = await createClient();
-  const { data, error } = await supabase
+  // ISOLASI TENANT: bank soal hanya milik institusi user (jangan andalkan RLS).
+  const session = await getActiveUser();
+  const institutionId = session?.profile.institution_id ?? null;
+  let query = supabase
     .from("exams")
     .select("*")
     .eq("tipe_ujian", "bank")
     .order("created_at", { ascending: false });
+  if (session?.profile.role !== "super_admin") {
+    query = query.eq("institution_id", institutionId ?? "00000000-0000-0000-0000-000000000000");
+  }
+  const { data, error } = await query;
 
   if (error) {
     console.error("Gagal mengambil bank soal:", error);
@@ -398,7 +424,9 @@ export async function deleteExam(id: string) {
     examId: id,
   });
 
-  const { error } = await supabase.from("exams").delete().eq("id", id);
+  let delQuery = supabase.from("exams").delete().eq("id", id);
+  delQuery = scopeExamMutation(delQuery, session);
+  const { error } = await delQuery;
 
   if (error) {
     console.error("Gagal menghapus ujian:", error);
@@ -420,7 +448,9 @@ export async function bulkDeleteExams(ids: string[]) {
     await recordAuditEvent({ eventType: "exam_deleted", actorUserId: session.user.id, examId: id });
   }
 
-  const { error } = await supabase.from("exams").delete().in("id", ids);
+  let delQuery = supabase.from("exams").delete().in("id", ids);
+  delQuery = scopeExamMutation(delQuery, session);
+  const { error } = await delQuery;
   if (error) {
     console.error("Gagal menghapus ujian (bulk):", error);
     return { error: "Gagal menghapus sebagian ujian" };
@@ -443,10 +473,12 @@ export async function bulkSetExamArchived(ids: string[], archived: boolean) {
   if (!Array.isArray(ids) || ids.length === 0) return { error: "Tidak ada ujian dipilih" };
 
   const supabase = await createClient();
-  const { error } = await supabase
+  let arcQuery = supabase
     .from("exams")
     .update({ archived_at: archived ? new Date().toISOString() : null })
     .in("id", ids);
+  arcQuery = scopeExamMutation(arcQuery, session);
+  const { error } = await arcQuery;
 
   if (error) {
     if (isUndefinedColumnError(error)) {
@@ -470,7 +502,9 @@ export async function bulkSetExamCategory(ids: string[], rawKategori: string) {
   const kategori = allowed.includes(rawKategori) ? rawKategori : "ulangan_harian";
 
   const supabase = await createClient();
-  const { error } = await supabase.from("exams").update({ kategori }).in("id", ids);
+  let catQuery = supabase.from("exams").update({ kategori }).in("id", ids);
+  catQuery = scopeExamMutation(catQuery, session);
+  const { error } = await catQuery;
   if (error) {
     if (isUndefinedColumnError(error)) {
       return { error: "Kolom kategori belum ada di database. Jalankan migration_kategori_ujian.sql di Supabase SQL Editor dulu." };
