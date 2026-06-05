@@ -636,6 +636,18 @@ function buildRecapSheet(workbook: ExcelJS.Workbook, results: ExportResult[], kk
           font: { color: { argb: THEME.red }, bold: true },
         },
       },
+      // Data bar gradient (magnitudo nilai) — visual sekilas peringkat skor.
+      // Latar pastel di atas sangat terang, jadi bar tetap terlihat jelas.
+      {
+        type: "dataBar",
+        priority: 3,
+        gradient: true,
+        showValue: true,
+        cfvo: [
+          { type: "num", value: 0 },
+          { type: "num", value: 100 },
+        ],
+      },
     ],
   });
 }

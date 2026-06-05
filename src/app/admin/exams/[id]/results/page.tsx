@@ -5,6 +5,7 @@ import { getActiveUser } from "@/lib/auth";
 import { getExamResults } from "@/app/actions/results";
 import ResultsTable from "@/components/monitor/ResultsTable";
 import ExamNav from "@/components/exam/ExamNav";
+import ExportMenu from "@/components/exam/ExportMenu";
 
 export const metadata: Metadata = {
   title: "Rekap Hasil Ujian — Admin",
@@ -62,22 +63,7 @@ export default async function AdminResultsPage({
         </div>
         <div className="flex gap-2">
           {exam.tipe_ujian === "internal" && results.length > 0 && (
-            <>
-              <a
-                href={`/api/exams/${exam.id}/export?format=csv`}
-                download
-                className="flex items-center gap-1.5 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-4 py-2 text-sm font-semibold transition-colors hover:bg-[var(--color-surface-light)]"
-              >
-                CSV
-              </a>
-              <a
-                href={`/api/exams/${exam.id}/export?format=xlsx`}
-                download
-                className="flex items-center gap-1.5 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-emerald-500"
-              >
-                Excel
-              </a>
-            </>
+            <ExportMenu examId={exam.id} />
           )}
         </div>
       </div>

@@ -2,10 +2,18 @@ import { NextResponse } from "next/server";
 import { getExamResults } from "@/app/actions/results";
 import { getActiveUser } from "@/lib/auth";
 import { generateExamExcelBuffer } from "@/lib/services/excel-service";
+import { buildReportModel } from "@/lib/services/report-model";
 
 function sanitizeFilename(name: string) {
   return name.replace(/[^a-z0-9_-]/gi, "_").toLowerCase();
 }
+
+const FORMATS: Record<string, { contentType: string; ext: string }> = {
+  csv: { contentType: "text/csv; charset=utf-8", ext: "csv" },
+  xlsx: { contentType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", ext: "xlsx" },
+  pdf: { contentType: "application/pdf", ext: "pdf" },
+  docx: { contentType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document", ext: "docx" },
+};
 
 export async function GET(
   request: Request,
@@ -14,22 +22,20 @@ export async function GET(
   try {
     const { id } = await params;
     const { searchParams } = new URL(request.url);
-    const format = searchParams.get("format") || "xlsx";
+    const format = (searchParams.get("format") || "xlsx").toLowerCase();
 
-    if (format !== "csv" && format !== "xlsx") {
+    const meta = FORMATS[format];
+    if (!meta) {
       return NextResponse.json(
-        { error: "Format tidak didukung. Gunakan 'csv' atau 'xlsx'." },
+        { error: "Format tidak didukung. Gunakan csv, xlsx, pdf, atau docx." },
         { status: 400 }
       );
     }
 
-    // 1. Ambil Data Hasil Ujian via server action
+    // 1. Ambil data hasil ujian (di balik gerbang akses getExamResults).
     const result = await getExamResults(id);
     if (result.error || !result.data) {
-      return NextResponse.json(
-        { error: result.error ?? "Data tidak ditemukan" },
-        { status: 403 }
-      );
+      return NextResponse.json({ error: result.error ?? "Data tidak ditemukan" }, { status: 403 });
     }
 
     const { exam, results } = result.data;
@@ -40,35 +46,38 @@ export async function GET(
       );
     }
 
-    // 2. Buat file Excel/CSV menggunakan Service Khusus
     const session = await getActiveUser();
     const exportedBy = session?.profile.full_name ?? undefined;
-    const fileBuffer = await generateExamExcelBuffer(exam, results, format as "csv" | "xlsx", exportedBy);
 
-    // 3. Konfigurasi Response
-    let contentType = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
-    let extension = "xlsx";
-    
-    if (format === "csv") {
-      contentType = "text/csv; charset=utf-8";
-      extension = "csv";
+    // 2. Hasilkan file sesuai format.
+    let fileBuffer: Buffer;
+    if (format === "csv" || format === "xlsx") {
+      fileBuffer = await generateExamExcelBuffer(exam, results, format, exportedBy);
+    } else {
+      const model = await buildReportModel(exam, results, exportedBy);
+      if (format === "pdf") {
+        const { generateExamPdfBuffer } = await import("@/lib/services/pdf-service");
+        fileBuffer = await generateExamPdfBuffer(model, { includeSignature: true });
+      } else {
+        const { generateExamWordBuffer } = await import("@/lib/services/docx-service");
+        fileBuffer = await generateExamWordBuffer(model, { includeSignature: true });
+      }
     }
 
-    const dateStr = new Date().toISOString().split("T")[0]; // YYYY-MM-DD
-    const safeMapel = sanitizeFilename(exam.mapel);
-    const filename = `hasil-ujian-${safeMapel}-${dateStr}`;
+    const dateStr = new Date().toISOString().split("T")[0];
+    const filename = `hasil-ujian-${sanitizeFilename(exam.mapel)}-${dateStr}.${meta.ext}`;
 
-    return new NextResponse(fileBuffer as any /* eslint-disable-line @typescript-eslint/no-explicit-any */, {
+    return new NextResponse(fileBuffer as unknown as BodyInit, {
       status: 200,
       headers: {
-        "Content-Type": contentType,
-        "Content-Disposition": `attachment; filename="${filename}.${extension}"`,
+        "Content-Type": meta.contentType,
+        "Content-Disposition": `attachment; filename="${filename}"`,
         "Cache-Control": "no-cache, no-store, must-revalidate",
         Pragma: "no-cache",
         Expires: "0",
       },
     });
-  } catch (err: any /* eslint-disable-line @typescript-eslint/no-explicit-any */) {
+  } catch (err) {
     console.error("Export Error:", err);
     return NextResponse.json(
       { error: "Terjadi kesalahan internal saat mengekspor data" },
