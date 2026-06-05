@@ -3,10 +3,13 @@
 import { useState } from "react";
 import { Table, TableHead, TableBody, TableRow, TableCell } from "@/components/ui/table";
 import Badge from "@/components/ui/badge";
+import Button from "@/components/ui/button";
+import Modal from "@/components/ui/modal";
+import { Input } from "@/components/ui/form-field";
 import { DropdownMenu, DropdownItem } from "@/components/ui/dropdown-menu";
 import ConfirmDialog from "@/components/ui/confirm-dialog";
 import { useToast } from "@/components/ui/toast";
-import { setInstitutionStatus, extendTrial, type PlatformInstitution } from "@/app/actions/platform";
+import { setInstitutionStatus, extendTrial, deleteInstitution, type PlatformInstitution } from "@/app/actions/platform";
 
 function statusVariant(s: string): "success" | "warning" | "danger" | "neutral" | "info" {
   if (s === "active" || s === "founding_free") return "success";
@@ -20,6 +23,21 @@ export default function PlatformTable({ institutions }: { institutions: Platform
   const toast = useToast();
   const [busy, setBusy] = useState<string | null>(null);
   const [confirm, setConfirm] = useState<{ inst: PlatformInstitution; action: "suspend" | "activate" } | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<PlatformInstitution | null>(null);
+  const [confirmText, setConfirmText] = useState("");
+
+  async function doDelete() {
+    if (!deleteTarget || confirmText.trim() !== deleteTarget.nama) return;
+    setBusy(deleteTarget.id);
+    const res = await deleteInstitution(deleteTarget.id);
+    setBusy(null);
+    if (res.error) toast.error(res.error);
+    else {
+      toast.success(`Sekolah "${deleteTarget.nama}" beserta seluruh datanya dihapus.`);
+      setDeleteTarget(null);
+      setConfirmText("");
+    }
+  }
 
   async function doStatus(id: string, status: "suspended" | "active") {
     setBusy(id);
@@ -84,6 +102,16 @@ export default function PlatformTable({ institutions }: { institutions: Platform
                     ) : (
                       <DropdownItem tone="danger" onClick={() => setConfirm({ inst: i, action: "suspend" })} disabled={busy === i.id}>Suspend sekolah</DropdownItem>
                     )}
+                    <DropdownItem
+                      tone="danger"
+                      onClick={() => {
+                        setDeleteTarget(i);
+                        setConfirmText("");
+                      }}
+                      disabled={busy === i.id}
+                    >
+                      Hapus sekolah permanen
+                    </DropdownItem>
                   </DropdownMenu>
                 )}
               </TableCell>
@@ -106,6 +134,50 @@ export default function PlatformTable({ institutions }: { institutions: Platform
         onConfirm={() => confirm && doStatus(confirm.inst.id, confirm.action === "suspend" ? "suspended" : "active")}
         onCancel={() => setConfirm(null)}
       />
+
+      <Modal
+        open={deleteTarget !== null}
+        onClose={busy ? () => {} : () => setDeleteTarget(null)}
+        dismissible={!busy}
+        size="md"
+        title="Hapus sekolah permanen?"
+        description="Tindakan ini TIDAK BISA dibatalkan."
+        footer={
+          <>
+            <Button variant="secondary" size="sm" onClick={() => setDeleteTarget(null)} disabled={!!busy}>
+              Batal
+            </Button>
+            <Button
+              variant="danger"
+              size="sm"
+              onClick={doDelete}
+              loading={busy === deleteTarget?.id}
+              disabled={confirmText.trim() !== deleteTarget?.nama}
+            >
+              Hapus Permanen
+            </Button>
+          </>
+        }
+      >
+        <div className="space-y-3">
+          <div className="rounded-lg border border-[var(--color-danger)]/30 bg-[var(--color-danger-bg)] p-3 text-sm text-[var(--color-danger-fg)]">
+            Menghapus <strong>{deleteTarget?.nama}</strong> akan menghapus PERMANEN:
+            seluruh <strong>{deleteTarget?.examCount} ujian</strong> (beserta soal, sesi & jawaban siswa),
+            <strong> {deleteTarget?.teacherCount} akun guru</strong> + admin, roster, dan undangan sekolah ini.
+          </div>
+          <div>
+            <label className="mb-1 block text-sm text-[var(--color-text-muted)]">
+              Ketik nama sekolah <strong className="text-[var(--color-text)]">{deleteTarget?.nama}</strong> untuk konfirmasi:
+            </label>
+            <Input
+              value={confirmText}
+              onChange={(e) => setConfirmText(e.target.value)}
+              placeholder={deleteTarget?.nama}
+              autoComplete="off"
+            />
+          </div>
+        </div>
+      </Modal>
     </>
   );
 }

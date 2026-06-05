@@ -128,6 +128,61 @@ export async function extendTrial(
   return { success: true };
 }
 
+/**
+ * HAPUS SEKOLAH beserta SELURUH datanya (permanen). Super admin saja.
+ * Urutan: ujian (cascade soal/opsi/sesi/jawaban/seb/akses) -> roster ->
+ * undangan -> akun (auth users) + profil -> institusi. Founding diblokir.
+ */
+export async function deleteInstitution(
+  institutionId: string
+): Promise<{ success?: boolean; error?: string }> {
+  const guard = await requireSuperAdmin();
+  if (!guard.ok) return { error: guard.error };
+  if (!institutionId) return { error: "Institusi tidak valid." };
+
+  const svc = createServiceClient();
+  const { data: inst } = await svc
+    .from("institutions")
+    .select("id, nama, founding")
+    .eq("id", institutionId)
+    .single();
+  if (!inst) return { error: "Sekolah tidak ditemukan." };
+  if (inst.founding) return { error: "Sekolah founding tidak boleh dihapus." };
+
+  // 1) Ujian (cascade: soal, opsi, sesi siswa, jawaban, kode SEB, akses rekap).
+  const { error: examErr } = await svc.from("exams").delete().eq("institution_id", institutionId);
+  if (examErr) {
+    console.error("Gagal hapus ujian sekolah:", examErr);
+    return { error: "Gagal menghapus ujian sekolah." };
+  }
+
+  // 2) Roster & undangan guru.
+  await svc.from("student_roster").delete().eq("institution_id", institutionId);
+  await svc.from("teacher_invites").delete().eq("institution_id", institutionId);
+
+  // 3) Akun login (auth users) + profil admin/guru sekolah.
+  const { data: members } = await svc.from("profiles").select("id").eq("institution_id", institutionId);
+  for (const m of members || []) {
+    try {
+      await svc.auth.admin.deleteUser(m.id as string);
+    } catch (e) {
+      console.error("Gagal hapus akun:", m.id, e);
+    }
+  }
+  await svc.from("profiles").delete().eq("institution_id", institutionId);
+
+  // 4) Institusi.
+  const { error: instErr } = await svc.from("institutions").delete().eq("id", institutionId);
+  if (instErr) {
+    console.error("Gagal hapus institusi:", instErr);
+    return { error: "Gagal menghapus sekolah (masih ada data terkait)." };
+  }
+
+  console.warn(`[SUPERADMIN] Sekolah dihapus: ${inst.nama} (${institutionId})`);
+  revalidatePath("/super-admin");
+  return { success: true };
+}
+
 function emptyStats(): PlatformStats {
   return { totalInstitutions: 0, trialing: 0, active: 0, suspended: 0, totalTeachers: 0 };
 }
