@@ -80,7 +80,7 @@ export async function getMonitorPayload(
   const supabase = await createClient();
   const { data: exam, error: examErr } = await supabase
     .from("exams")
-    .select("id, mapel, waktu_mulai, waktu_selesai, tipe_ujian, created_by")
+    .select("id, mapel, waktu_mulai, waktu_selesai, tipe_ujian, created_by, institution_id")
     .eq("id", examId)
     .single();
 
@@ -88,12 +88,17 @@ export async function getMonitorPayload(
     return { error: "Ujian tidak ditemukan atau Anda tidak memiliki akses" };
   }
 
-  // Cek kepemilikan untuk guru (pembuat ATAU guru yang di-grant akses rekap)
-  if (
-    session.profile.role === "teacher" &&
-    exam.created_by !== session.user.id &&
-    !(await teacherHasResultGrant(examId, session.user.id))
-  ) {
+  // ISOLASI TENANT + kepemilikan: admin -> hanya institusinya; guru -> pembuat
+  // atau yang di-grant akses rekap.
+  let allowed = false;
+  if (session.profile.role === "admin") {
+    allowed = !!exam.institution_id && exam.institution_id === session.profile.institution_id;
+  } else if (session.profile.role === "teacher") {
+    allowed =
+      exam.created_by === session.user.id ||
+      (await teacherHasResultGrant(examId, session.user.id));
+  }
+  if (!allowed) {
     return { error: "Anda tidak memiliki akses ke ujian ini" };
   }
 
@@ -209,11 +214,17 @@ export async function deleteStudentSessions(
   const supabase = await createClient();
   const { data: exam, error: examErr } = await supabase
     .from("exams")
-    .select("id, created_by")
+    .select("id, created_by, institution_id")
     .eq("id", examId)
     .single();
   if (examErr || !exam) return { error: "Ujian tidak ditemukan atau tanpa akses" };
-  if (session.profile.role === "teacher" && exam.created_by !== session.user.id) {
+  // Hapus log = destruktif: hanya pembuat (guru) atau admin SE-INSTITUSI.
+  const canDelete =
+    (session.profile.role === "admin" &&
+      !!exam.institution_id &&
+      exam.institution_id === session.profile.institution_id) ||
+    (session.profile.role === "teacher" && exam.created_by === session.user.id);
+  if (!canDelete) {
     return { error: "Anda tidak memiliki akses ke ujian ini" };
   }
 

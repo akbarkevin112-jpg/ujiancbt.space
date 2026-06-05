@@ -99,10 +99,13 @@ export async function getExams(includeBank = false) {
     query = query.neq("tipe_ujian", "bank");
   }
 
-  // Guru: batasi ke ujian buatannya sendiri (jangan campur ujian yang di-grant).
+  // ISOLASI TENANT (jangan andalkan RLS): guru -> ujian miliknya; admin -> ujian
+  // institusinya saja (cegah admin sekolah lain melihat ujian lintas-institusi).
   const session = await getActiveUser();
   if (session?.profile.role === "teacher") {
     query = query.eq("created_by", session.user.id);
+  } else if (session?.profile.role === "admin") {
+    query = query.eq("institution_id", session.profile.institution_id ?? "00000000-0000-0000-0000-000000000000");
   }
 
   const { data, error } = await query;
@@ -223,6 +226,16 @@ export async function getExamById(id: string) {
 
   if (error) {
     console.error("Gagal mengambil ujian:", error);
+    return null;
+  }
+
+  // ISOLASI TENANT: admin hanya boleh mengakses ujian institusinya sendiri.
+  const session = await getActiveUser();
+  if (
+    session?.profile.role === "admin" &&
+    data?.institution_id &&
+    data.institution_id !== session.profile.institution_id
+  ) {
     return null;
   }
 

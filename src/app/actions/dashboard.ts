@@ -96,10 +96,23 @@ export async function getDashboardSummary(): Promise<DashboardSummary> {
   const todayStart = new Date(now);
   todayStart.setHours(0, 0, 0, 0);
 
-  const { data: examsData, error: examsError } = await supabase
+  // ISOLASI TENANT: scope eksplisit ke institusi user (jangan andalkan RLS saja).
+  // admin -> semua ujian institusinya; guru -> ujian miliknya.
+  const institutionId = session?.profile.institution_id ?? null;
+  let examQuery = supabase
     .from("exams")
-    .select("id, mapel, tipe_ujian, waktu_mulai, waktu_selesai, created_at")
+    .select("id, mapel, tipe_ujian, waktu_mulai, waktu_selesai, created_at, institution_id, created_by")
     .order("waktu_mulai", { ascending: true });
+  if (institutionId) {
+    examQuery = examQuery.eq("institution_id", institutionId);
+  } else {
+    // Tanpa institusi (mis. super admin) — dashboard ini tidak menampilkan apa pun.
+    examQuery = examQuery.eq("institution_id", "00000000-0000-0000-0000-000000000000");
+  }
+  if (session?.profile.role === "teacher") {
+    examQuery = examQuery.eq("created_by", session.user.id);
+  }
+  const { data: examsData, error: examsError } = await examQuery;
 
   if (examsError) {
     console.error("Gagal mengambil ringkasan dashboard:", examsError);
@@ -186,12 +199,13 @@ export async function getDashboardSummary(): Promise<DashboardSummary> {
 
   // Guru menunggu approval — khusus admin (RLS membatasi ke institusi admin).
   let pendingTeachers = 0;
-  if (session?.profile.role === "admin") {
+  if (session?.profile.role === "admin" && institutionId) {
     const { count, error: pendingError } = await supabase
       .from("profiles")
       .select("id", { count: "exact", head: true })
       .eq("role", "teacher")
-      .eq("status", "pending");
+      .eq("status", "pending")
+      .eq("institution_id", institutionId);
     if (pendingError) {
       console.error("Gagal menghitung guru pending:", pendingError);
     } else {

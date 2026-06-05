@@ -63,7 +63,7 @@ export async function getExamResults(examId: string): Promise<{ data?: ExamResul
   const supabase = await createClient();
   const { data: exam, error: examErr } = await supabase
     .from("exams")
-    .select("id, mapel, tipe_ujian, created_by, waktu_mulai, waktu_selesai")
+    .select("id, mapel, tipe_ujian, created_by, institution_id, waktu_mulai, waktu_selesai")
     .eq("id", examId)
     .single();
 
@@ -71,11 +71,17 @@ export async function getExamResults(examId: string): Promise<{ data?: ExamResul
     return { error: "Ujian tidak ditemukan" };
   }
 
-  if (
-    session.profile.role === "teacher" &&
-    exam.created_by !== session.user.id &&
-    !(await teacherHasResultGrant(examId, session.user.id))
-  ) {
+  // ISOLASI TENANT + kepemilikan: admin -> hanya institusinya; guru -> pembuat
+  // atau yang di-grant akses rekap.
+  let allowed = false;
+  if (session.profile.role === "admin") {
+    allowed = !!exam.institution_id && exam.institution_id === session.profile.institution_id;
+  } else if (session.profile.role === "teacher") {
+    allowed =
+      exam.created_by === session.user.id ||
+      (await teacherHasResultGrant(examId, session.user.id));
+  }
+  if (!allowed) {
     return { error: "Anda tidak memiliki akses ke ujian ini" };
   }
 
