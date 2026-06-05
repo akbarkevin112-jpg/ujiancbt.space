@@ -297,6 +297,8 @@ function ExamMainColumn({
 
       <KkmField initialValue={initialData?.kkm ?? 75} />
 
+      <MinigameField initialValue={initialData?.allow_minigame ?? false} />
+
       <ExamExtensionsSection
         extensionsOpen={extensionsOpen}
         selectedExtensions={selectedExtensions}
@@ -567,6 +569,37 @@ function PesertaModeSection({ initialValue }: { initialValue: "bebas" | "roster"
           Nama yang tidak terdaftar tidak bisa masuk ujian ini.
         </p>
       )}
+    </section>
+  );
+}
+
+function MinigameField({ initialValue }: { initialValue: boolean }) {
+  const [on, setOn] = useState(initialValue);
+  return (
+    <section className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface-light)] p-5">
+      <input type="hidden" name="allow_minigame" value={on ? "true" : "false"} />
+      <div className="mb-4 border-b border-[var(--color-border)] pb-4">
+        <SectionTitle eyebrow="Setelah Submit" title="Minigame Saat Menunggu" />
+      </div>
+      <div className="flex items-start justify-between gap-4">
+        <div className="min-w-0">
+          <p className="text-sm font-semibold text-[var(--color-text)]">Izinkan minigame di layar tunggu</p>
+          <p className="mt-1 text-xs leading-relaxed text-[var(--color-text-muted)]">
+            Setelah mengumpulkan, siswa boleh main game ringan (2048, Snake, dll.) sambil menunggu kode keluar SEB.
+            Murni hiburan & berjalan lokal di perangkat — tidak memengaruhi nilai atau server. Default: nonaktif.
+          </p>
+        </div>
+        <button
+          type="button"
+          role="switch"
+          aria-checked={on}
+          aria-label="Izinkan minigame saat menunggu"
+          onClick={() => setOn((v) => !v)}
+          className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors ${on ? "bg-emerald-600" : "bg-[var(--color-border)]"}`}
+        >
+          <span className={`inline-block h-5 w-5 transform rounded-full bg-white shadow transition-transform ${on ? "translate-x-[22px]" : "translate-x-0.5"}`} />
+        </button>
+      </div>
     </section>
   );
 }

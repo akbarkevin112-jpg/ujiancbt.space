@@ -102,6 +102,22 @@ async function applyKategori(
 }
 
 /**
+ * Simpan opsi minigame layar tunggu (default false) secara defensif — terpisah
+ * dari insert/update inti agar aman bila kolom `allow_minigame` belum ada.
+ */
+async function applyMinigame(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  examId: string,
+  raw: FormDataEntryValue | null
+) {
+  const allow = String(raw ?? "") === "true";
+  const { error } = await supabase.from("exams").update({ allow_minigame: allow }).eq("id", examId);
+  if (error && !isUndefinedColumnError(error)) {
+    console.error("Gagal menyimpan setelan minigame:", error);
+  }
+}
+
+/**
  * Mengambil daftar ujian untuk DIKELOLA (edit/hapus/kelola soal).
  * Admin: semua ujian se-institusi (RLS). Guru: HANYA ujian MILIKNYA —
  * ujian yang sekadar dibagikan (akses rekap) sengaja TIDAK masuk sini, karena
@@ -338,6 +354,7 @@ export async function createExam(
     await applyPesertaMode(supabase, created.id, formData.get("peserta_mode"));
     await applyKkm(supabase, created.id, formData.get("kkm"));
     await applyKategori(supabase, created.id, formData.get("kategori"));
+    await applyMinigame(supabase, created.id, formData.get("allow_minigame"));
   }
 
   revalidatePath(`/${session.profile.role}/exams`);
@@ -414,6 +431,7 @@ export async function updateExam(
   await applyPesertaMode(supabase, id, formData.get("peserta_mode"));
   await applyKkm(supabase, id, formData.get("kkm"));
   await applyKategori(supabase, id, formData.get("kategori"));
+  await applyMinigame(supabase, id, formData.get("allow_minigame"));
 
   revalidatePath(`/${session.profile.role}/exams`);
   // Guru yang di-grant edit (bukan pembuat) → kembalikan ke "Ujian Dibagikan"

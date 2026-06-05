@@ -35,7 +35,7 @@ export default async function ExamFinishPage({
 
   const { data: exam } = await supabase
     .from("exams")
-    .select("mapel, tipe_ujian")
+    .select("*")
     .eq("id", session.exam_id)
     .single();
 
@@ -107,7 +107,7 @@ export default async function ExamFinishPage({
           </div>
         </div>
         </div>
-        <WaitingMiniGame />
+        {exam?.allow_minigame === true && <WaitingMiniGame />}
       </div>
     </main>
   );

@@ -112,6 +112,7 @@ export interface Exam {
   kkm?: number; // Kriteria Ketuntasan Minimal (0-100, default 75)
   kategori?: ExamCategory; // jenis penilaian: Ulangan Harian / STS / SAS (default UH)
   archived_at?: string | null; // waktu diarsipkan; null/undefined = aktif
+  allow_minigame?: boolean; // izinkan minigame di layar tunggu (default false)
   created_at: string;
   updated_at: string;
 }
