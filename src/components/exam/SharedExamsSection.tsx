@@ -14,11 +14,15 @@ import ExamStatusBadge from "./ExamStatusBadge";
 export default function SharedExamsSection({
   exams,
   basePath,
+  mode = "rekap",
 }: {
   exams: Exam[];
   basePath: string;
+  /** "rekap" = monitor+rekap saja. "edit" = boleh ubah ujian + kelola soal. */
+  mode?: "rekap" | "edit";
 }) {
   if (!exams || exams.length === 0) return null;
+  const isEdit = mode === "edit";
 
   return (
     <div className="space-y-2">
@@ -31,7 +35,7 @@ export default function SharedExamsSection({
             <div className="flex flex-wrap items-center gap-1.5">
               <span className="truncate font-semibold text-[var(--color-text)]">{exam.mapel}</span>
               <ExamStatusBadge waktuMulai={exam.waktu_mulai} waktuSelesai={exam.waktu_selesai} />
-              <Badge variant="purple">Rekap</Badge>
+              <Badge variant={isEdit ? "success" : "purple"}>{isEdit ? "Bisa Diedit" : "Rekap"}</Badge>
               <span className="rounded-full border border-[var(--color-border)] bg-[var(--color-surface)] px-2 py-0.5 text-[10px] font-semibold text-[var(--color-text-muted)]">
                 {EXAM_CATEGORY_LABELS[exam.kategori ?? "ulangan_harian"].short}
               </span>
@@ -40,12 +44,22 @@ export default function SharedExamsSection({
               {formatDateTime(exam.waktu_mulai)} — {formatDateTime(exam.waktu_selesai)}
             </p>
           </div>
-          <div className="flex shrink-0 gap-2">
+          <div className="flex shrink-0 flex-wrap gap-2">
+            {isEdit && exam.tipe_ujian === "internal" && (
+              <Link href={`${basePath}/${exam.id}/questions`}>
+                <Button variant="secondary" size="sm">Kelola Soal</Button>
+              </Link>
+            )}
+            {isEdit && (
+              <Link href={`${basePath}/${exam.id}/edit`}>
+                <Button variant="secondary" size="sm">Edit Ujian</Button>
+              </Link>
+            )}
             <Link href={`${basePath}/${exam.id}/monitor`}>
               <Button variant="secondary" size="sm">Monitor</Button>
             </Link>
             <Link href={`${basePath}/${exam.id}/results`}>
-              <Button size="sm">Rekap Hasil</Button>
+              <Button size="sm">{isEdit ? "Rekap" : "Rekap Hasil"}</Button>
             </Link>
           </div>
         </div>

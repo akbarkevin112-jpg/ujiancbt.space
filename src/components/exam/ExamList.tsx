@@ -191,6 +191,7 @@ function RowActions({
   onRequestDelete,
   onToggleArchive,
   onManageAccess,
+  onManageEditAccess,
   isDeleting,
   isArchiving,
 }: {
@@ -199,6 +200,7 @@ function RowActions({
   onRequestDelete: (exam: Exam) => void;
   onToggleArchive: (exam: Exam) => void;
   onManageAccess: (exam: Exam) => void;
+  onManageEditAccess: (exam: Exam) => void;
   isDeleting: boolean;
   isArchiving: boolean;
 }) {
@@ -214,6 +216,7 @@ function RowActions({
         )}
         <DropdownItem href={`${basePath}/${exam.id}/results`}>Rekap Hasil</DropdownItem>
         <DropdownItem onClick={() => onManageAccess(exam)}>Atur Akses Rekap</DropdownItem>
+        <DropdownItem onClick={() => onManageEditAccess(exam)}>Atur Akses Edit</DropdownItem>
         <DropdownItem href={`${basePath}/${exam.id}/edit`}>Edit Ujian</DropdownItem>
         <DropdownItem onClick={() => onToggleArchive(exam)} disabled={isArchiving}>
           {archived ? "Pulihkan dari Arsip" : "Arsipkan Ujian"}
@@ -246,6 +249,7 @@ export default function ExamList({ exams, basePath, initialCategory }: ExamListP
   const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
   const [isBulkProcessing, startBulk] = useTransition();
   const [accessExam, setAccessExam] = useState<Exam | null>(null);
+  const [editAccessExam, setEditAccessExam] = useState<Exam | null>(null);
   const [bulkAccessOpen, setBulkAccessOpen] = useState(false);
 
   async function confirmDelete() {
@@ -559,7 +563,7 @@ export default function ExamList({ exams, basePath, initialCategory }: ExamListP
                       </div>
                     </div>
                   </div>
-                  <RowActions exam={exam} basePath={basePath} onRequestDelete={setPendingDelete} onToggleArchive={(e) => handleArchive([e.id], !isArchived(e))} onManageAccess={setAccessExam} isDeleting={isDeleting === exam.id} isArchiving={isBulkProcessing} />
+                  <RowActions exam={exam} basePath={basePath} onRequestDelete={setPendingDelete} onToggleArchive={(e) => handleArchive([e.id], !isArchived(e))} onManageAccess={setAccessExam} onManageEditAccess={setEditAccessExam} isDeleting={isDeleting === exam.id} isArchiving={isBulkProcessing} />
                 </div>
                 <div className="mt-3 flex flex-wrap gap-2">
                   <ExamCode label="Masuk" value={exam.token} />
@@ -630,7 +634,7 @@ export default function ExamList({ exams, basePath, initialCategory }: ExamListP
                       <div>s/d {formatDateTime(exam.waktu_selesai)}</div>
                     </TableCell>
                     <TableCell className="sticky right-0 z-10 bg-[var(--color-surface-light)] text-right shadow-[-8px_0_12px_-8px_rgba(0,0,0,0.25)]">
-                      <RowActions exam={exam} basePath={basePath} onRequestDelete={setPendingDelete} onToggleArchive={(e) => handleArchive([e.id], !isArchived(e))} onManageAccess={setAccessExam} isDeleting={isDeleting === exam.id} isArchiving={isBulkProcessing} />
+                      <RowActions exam={exam} basePath={basePath} onRequestDelete={setPendingDelete} onToggleArchive={(e) => handleArchive([e.id], !isArchived(e))} onManageAccess={setAccessExam} onManageEditAccess={setEditAccessExam} isDeleting={isDeleting === exam.id} isArchiving={isBulkProcessing} />
                     </TableCell>
                   </TableRow>
                 ))}
@@ -672,6 +676,15 @@ export default function ExamList({ exams, basePath, initialCategory }: ExamListP
         examMapel={accessExam?.mapel ?? ""}
         open={accessExam !== null}
         onClose={() => setAccessExam(null)}
+      />
+
+      <ExamAccessModal
+        key={`edit-${editAccessExam?.id ?? "none"}`}
+        variant="edit"
+        examId={editAccessExam?.id ?? ""}
+        examMapel={editAccessExam?.mapel ?? ""}
+        open={editAccessExam !== null}
+        onClose={() => setEditAccessExam(null)}
       />
 
       <BulkExamAccessModal

@@ -8,6 +8,8 @@ import {
   getAssignableTeachers,
   getExamAccess,
   setExamAccess,
+  getExamEditAccess,
+  setExamEditAccess,
   type GrantedTeacher,
 } from "@/app/actions/exam-access";
 
@@ -19,13 +21,19 @@ export default function ExamAccessModal({
   examMapel,
   open,
   onClose,
+  variant = "rekap",
 }: {
   examId: string;
   examMapel: string;
   open: boolean;
   onClose: () => void;
+  /** "rekap" = akses lihat/monitor/nilai. "edit" = boleh ubah ujian + soal. */
+  variant?: "rekap" | "edit";
 }) {
   const toast = useToast();
+  const isEdit = variant === "edit";
+  const loadCurrent = isEdit ? getExamEditAccess : getExamAccess;
+  const saveAccess = isEdit ? setExamEditAccess : setExamAccess;
   const [loading, setLoading] = useState(true);
   const [teachers, setTeachers] = useState<GrantedTeacher[]>([]);
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -37,7 +45,7 @@ export default function ExamAccessModal({
   useEffect(() => {
     if (!open) return;
     let active = true;
-    Promise.all([getAssignableTeachers(examId), getExamAccess(examId)])
+    Promise.all([getAssignableTeachers(examId), loadCurrent(examId)])
       .then(([assignable, current]) => {
         if (!active) return;
         if (assignable.error || current.error) {
@@ -53,7 +61,7 @@ export default function ExamAccessModal({
     return () => {
       active = false;
     };
-  }, [open, examId]);
+  }, [open, examId, loadCurrent]);
 
   const allSelected = teachers.length > 0 && teachers.every((t) => selected.has(t.teacher_id));
   const toggleAll = () =>
@@ -68,13 +76,14 @@ export default function ExamAccessModal({
 
   const handleSave = () => {
     startSave(async () => {
-      const res = await setExamAccess(examId, [...selected]);
+      const res = await saveAccess(examId, [...selected]);
       if (res?.error) toast.error(res.error);
       else {
+        const noun = isEdit ? "edit" : "rekap";
         toast.success(
           selected.size > 0
-            ? `Akses rekap dibagikan ke ${selected.size} guru.`
-            : "Semua akses rekap dicabut."
+            ? `Akses ${noun} diberikan ke ${selected.size} guru.`
+            : `Semua akses ${noun} dicabut.`
         );
         onClose();
       }
@@ -87,8 +96,12 @@ export default function ExamAccessModal({
       onClose={isSaving ? () => {} : onClose}
       dismissible={!isSaving}
       size="md"
-      title="Atur Akses Rekap"
-      description={`Pilih guru yang boleh melihat & mengelola rekap (lihat, ekspor, monitor, nilai essay) ujian "${examMapel}". Mereka tidak bisa mengubah/menghapus ujian.`}
+      title={isEdit ? "Atur Akses Edit" : "Atur Akses Rekap"}
+      description={
+        isEdit
+          ? `Pilih guru yang boleh MENGUBAH pengaturan ujian & kelola soal "${examMapel}". Mereka TIDAK bisa menghapus ujian, kelola kode SEB, atau hapus log siswa.`
+          : `Pilih guru yang boleh melihat & mengelola rekap (lihat, ekspor, monitor, nilai essay) ujian "${examMapel}". Mereka tidak bisa mengubah/menghapus ujian.`
+      }
       footer={
         <>
           <Button variant="secondary" size="sm" onClick={onClose} disabled={isSaving}>

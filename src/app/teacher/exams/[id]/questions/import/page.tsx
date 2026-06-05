@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import Link from "next/link";
 import { getActiveUser } from "@/lib/auth";
+import { teacherHasEditGrant } from "@/lib/exam-access";
 import UnifiedImporter from "@/components/question/UnifiedImporter";
 import { getExamById } from "@/app/actions/exam";
 
@@ -32,7 +33,7 @@ export default async function TeacherImportQuestionsPage({
     );
   }
 
-  if (exam.created_by !== session.user.id) {
+  if (exam.created_by !== session.user.id && !(await teacherHasEditGrant(examId, session.user.id))) {
     return (
       <main className="flex flex-1 flex-col items-center justify-center p-6">
         <div className="rounded-xl border border-[var(--color-danger)]/30 bg-[var(--color-danger-bg)] px-6 py-4 text-sm text-[var(--color-danger-fg)]">

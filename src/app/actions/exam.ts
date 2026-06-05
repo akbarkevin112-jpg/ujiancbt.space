@@ -2,8 +2,9 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { createClient } from "@/lib/supabase/server";
+import { createClient, createServiceClient } from "@/lib/supabase/server";
 import { getActiveUser } from "@/lib/auth";
+import { getGuardedExam } from "@/lib/exam-access";
 import { recordAuditEvent } from "@/lib/security/audit-log";
 import { examConfigSchema } from "@/schemas";
 
@@ -356,6 +357,14 @@ export async function updateExam(
     return { error: "Akses ditolak" };
   }
 
+  // Otorisasi EDIT (fail-closed): pembuat / admin se-institusi / super_admin /
+  // guru yang di-grant akses EDIT. Update via service-role (field dikontrol)
+  // agar grantee tak bisa mengubah created_by/institution_id (anti eskalasi).
+  const guarded = await getGuardedExam(id, "edit");
+  if (!guarded) {
+    return { error: "Anda tidak memiliki akses untuk mengubah ujian ini" };
+  }
+
   const rawData = {
     mapel: formData.get("mapel"),
     tipe_ujian: formData.get("tipe_ujian"),
@@ -382,7 +391,9 @@ export async function updateExam(
     return { error: firstError };
   }
 
-  const supabase = await createClient();
+  // Service-role: kita sudah otorisasi via getGuardedExam("edit") di atas, dan
+  // hanya menulis field konfigurasi (tanpa created_by/institution_id).
+  const supabase = createServiceClient();
   const { error } = await supabase
     .from("exams")
     .update({

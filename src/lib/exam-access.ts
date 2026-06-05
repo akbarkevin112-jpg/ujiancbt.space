@@ -10,8 +10,12 @@ import { getActiveUser } from "@/lib/auth";
  * ============================================================================
  */
 
-/** "results" = lihat rekap/monitor/nilai essay. "owner" = edit/hapus ujian & log. */
-export type AccessMode = "results" | "owner";
+/**
+ * "results" = lihat rekap/monitor/nilai essay (grant rekap).
+ * "edit"    = ubah ujian + kelola soal (grant edit). BUKAN hapus/SEB/hapus log.
+ * "owner"   = hapus ujian, SEB, hapus log, atur akses (creator/admin/super saja).
+ */
+export type AccessMode = "results" | "edit" | "owner";
 
 export interface AccessActor {
   role: string;
@@ -28,7 +32,8 @@ export interface AccessExam {
  *  - super_admin: selalu boleh.
  *  - pembuat ujian (created_by == user): selalu boleh (kedua mode).
  *  - admin: HANYA bila ujian se-institusi (institution_id sama).
- *  - guru lain: HANYA mode "results" DAN punya grant. (tak boleh "owner".)
+ *  - guru lain: mode "results"/"edit" DAN punya grant sesuai. TAK PERNAH "owner".
+ *    (`hasGrant` wajib grant yang sesuai mode — dihitung pemanggil.)
  *  - selain itu: DITOLAK.
  */
 export function decideExamAccess(
@@ -44,12 +49,14 @@ export function decideExamAccess(
     return !!actor.institutionId && actor.institutionId === exam.institution_id;
   }
   if (actor.role === "teacher") {
-    return mode === "results" && hasGrant === true;
+    // Guru di-grant: boleh "results" atau "edit" (sesuai grant), TAK PERNAH "owner".
+    if (mode === "owner") return false;
+    return hasGrant === true;
   }
   return false;
 }
 
-/** Apakah seorang guru punya grant akses REKAP ke sebuah ujian. */
+/** Apakah seorang guru punya grant akses REKAP (level apa pun) ke sebuah ujian. */
 export async function teacherHasResultGrant(examId: string, userId: string): Promise<boolean> {
   if (!examId || !userId) return false;
   try {
@@ -62,6 +69,25 @@ export async function teacherHasResultGrant(examId: string, userId: string): Pro
       .maybeSingle();
     return !!data;
   } catch {
+    return false;
+  }
+}
+
+/** Apakah seorang guru punya grant akses EDIT (access_level='edit') ke ujian. */
+export async function teacherHasEditGrant(examId: string, userId: string): Promise<boolean> {
+  if (!examId || !userId) return false;
+  try {
+    const svc = createServiceClient();
+    const { data } = await svc
+      .from("exam_access")
+      .select("id")
+      .eq("exam_id", examId)
+      .eq("teacher_id", userId)
+      .eq("access_level", "edit")
+      .maybeSingle();
+    return !!data;
+  } catch {
+    // Kolom access_level belum dimigrasi → anggap tak ada grant edit (fail-closed).
     return false;
   }
 }
@@ -95,8 +121,9 @@ export async function getGuardedExam(examId: string, mode: AccessMode): Promise<
     institutionId: session.profile.institution_id ?? null,
   };
   let hasGrant = false;
-  if (mode === "results" && session.profile.role === "teacher" && exam.created_by !== session.user.id) {
-    hasGrant = await teacherHasResultGrant(examId, session.user.id);
+  if (session.profile.role === "teacher" && exam.created_by !== session.user.id) {
+    if (mode === "results") hasGrant = await teacherHasResultGrant(examId, session.user.id);
+    else if (mode === "edit") hasGrant = await teacherHasEditGrant(examId, session.user.id);
   }
   return decideExamAccess(actor, exam, hasGrant, mode) ? exam : null;
 }

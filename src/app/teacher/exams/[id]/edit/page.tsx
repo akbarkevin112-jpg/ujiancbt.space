@@ -5,6 +5,7 @@ import { getExamById } from "@/app/actions/exam";
 import ExamNav from "@/components/exam/ExamNav";
 import DashboardLayout from "@/components/layout/dashboard-layout";
 import { getActiveUser, isProfileActive } from "@/lib/auth";
+import { teacherHasEditGrant } from "@/lib/exam-access";
 
 export const metadata: Metadata = {
   title: "Edit Ujian - Guru",
@@ -26,9 +27,9 @@ export default async function TeacherEditExamPage({
   if (!exam) {
     notFound();
   }
-  // Hanya PEMBUAT yang boleh mengedit. Ujian yang sekadar dibagikan (akses rekap)
-  // bisa dibaca via RLS, tapi tak boleh diedit/dikelola guru penerima.
-  if (exam.created_by !== session.user.id) {
+  // PEMBUAT atau guru yang diberi AKSES EDIT. Akses rekap saja (atau tanpa grant)
+  // tidak boleh mengedit — diarahkan kembali.
+  if (exam.created_by !== session.user.id && !(await teacherHasEditGrant(id, session.user.id))) {
     redirect("/teacher/exams");
   }
 

@@ -17,6 +17,37 @@ function missingTable(error: { code?: string; message?: string } | null): boolea
   return !!error && (error.code === "42P01" || /exam_access/.test(error.message ?? ""));
 }
 
+function missingColumn(error: { code?: string; message?: string } | null): boolean {
+  return !!error && (error.code === "42703" || error.code === "PGRST204" || /access_level/.test(error.message ?? ""));
+}
+
+type Svc = ReturnType<typeof createServiceClient>;
+
+/** Ambil teacher_id grant sesuai level — defensif bila kolom access_level belum ada. */
+async function fetchGrantRows(
+  svc: Svc,
+  examId: string,
+  level: "rekap" | "edit"
+): Promise<{ ids: string[]; error: { code?: string; message?: string } | null }> {
+  let q = svc.from("exam_access").select("teacher_id").eq("exam_id", examId);
+  q = level === "edit" ? q.eq("access_level", "edit") : q.neq("access_level", "edit");
+  const res = await q;
+  if (res.error && missingColumn(res.error)) {
+    // Pra-migrasi: tak ada kolom level. 'edit' = belum ada; 'rekap' = semua baris.
+    if (level === "edit") return { ids: [], error: null };
+    const fb = await svc.from("exam_access").select("teacher_id").eq("exam_id", examId);
+    return { ids: (fb.data || []).map((r) => r.teacher_id as string), error: fb.error };
+  }
+  return { ids: (res.data || []).map((r) => r.teacher_id as string), error: res.error };
+}
+
+async function resolveTeacherNames(svc: Svc, ids: string[]): Promise<GrantedTeacher[]> {
+  if (ids.length === 0) return [];
+  const { data: profs } = await svc.from("profiles").select("id, full_name").in("id", ids);
+  const nameById = new Map((profs || []).map((p) => [p.id as string, (p.full_name as string) ?? ""]));
+  return ids.map((id) => ({ teacher_id: id, full_name: nameById.get(id) || "(tanpa nama)" }));
+}
+
 /** Hanya admin se-institusi atau pembuat ujian yang boleh mengatur akses. */
 async function loadManageableExam(
   examId: string,
@@ -49,17 +80,13 @@ export async function getExamAccess(
   if (owned.error || !owned.exam) return { error: owned.error ?? "Ujian tidak ditemukan" };
 
   const svc = createServiceClient();
-  const { data: rows, error } = await svc.from("exam_access").select("teacher_id").eq("exam_id", examId);
+  // Hanya grant REKAP (kecualikan grant edit yang dikelola terpisah).
+  const { ids, error } = await fetchGrantRows(svc, examId, "rekap");
   if (error) {
     if (missingTable(error)) return { error: "Tabel akses belum ada. Jalankan migration_exam_access.sql di Supabase." };
     return { error: "Gagal mengambil daftar akses" };
   }
-  const ids = (rows || []).map((r) => r.teacher_id as string);
-  if (ids.length === 0) return { data: [] };
-
-  const { data: profs } = await svc.from("profiles").select("id, full_name").in("id", ids);
-  const nameById = new Map((profs || []).map((p) => [p.id as string, (p.full_name as string) ?? ""]));
-  return { data: ids.map((id) => ({ teacher_id: id, full_name: nameById.get(id) || "(tanpa nama)" })) };
+  return { data: await resolveTeacherNames(svc, ids) };
 }
 
 /** Set/replace daftar guru yang punya akses rekap ujian (replace seluruhnya). */
@@ -86,12 +113,18 @@ export async function setExamAccess(
     valid = (teachers || []).map((t) => t.id as string).filter((id) => id !== exam.created_by);
   }
 
-  const { error: delErr } = await svc.from("exam_access").delete().eq("exam_id", examId);
+  // Hapus grant REKAP lama saja — JANGAN sentuh grant edit (kelola terpisah).
+  const delRes = await svc.from("exam_access").delete().eq("exam_id", examId).neq("access_level", "edit");
+  let delErr = delRes.error;
+  if (delErr && missingColumn(delErr)) {
+    delErr = (await svc.from("exam_access").delete().eq("exam_id", examId)).error;
+  }
   if (delErr) {
     if (missingTable(delErr)) return { error: "Tabel akses belum ada. Jalankan migration_exam_access.sql di Supabase." };
     return { error: "Gagal memperbarui akses" };
   }
   if (valid.length > 0) {
+    // access_level default 'rekap' (kolom diisi otomatis bila sudah dimigrasi).
     const { error: insErr } = await svc
       .from("exam_access")
       .insert(valid.map((teacher_id) => ({ exam_id: examId, teacher_id, granted_by: session.user.id })));
@@ -99,6 +132,7 @@ export async function setExamAccess(
   }
 
   revalidatePath(`/${session.profile.role}/exams`);
+  revalidatePath("/teacher/shared");
   return { success: true };
 }
 
@@ -239,22 +273,111 @@ export async function bulkSetExamAccess(
   return { success: true, applied: manageable.length };
 }
 
-/** Ujian yang DIBAGIKAN ke guru yang sedang login (bukan miliknya sendiri). */
-export async function getSharedExams(): Promise<Exam[]> {
+export interface SharedExamsResult {
+  /** Ujian yang diberi akses EDIT (boleh ubah ujian + soal). */
+  editable: Exam[];
+  /** Ujian yang diberi akses REKAP saja (monitor + rekap). */
+  rekap: Exam[];
+}
+
+/** Ujian yang DIBAGIKAN ke guru yang login (bukan miliknya), terbelah per level. */
+export async function getSharedExams(): Promise<SharedExamsResult> {
   const session = await getActiveUser();
-  if (!session || session.profile.role !== "teacher") return [];
+  if (!session || session.profile.role !== "teacher") return { editable: [], rekap: [] };
   const svc = createServiceClient();
-  const { data: grants, error } = await svc
-    .from("exam_access")
-    .select("exam_id")
-    .eq("teacher_id", session.user.id);
-  if (error || !grants?.length) return [];
-  const ids = grants.map((g) => g.exam_id as string);
+
+  // Ambil grant + level (defensif bila kolom access_level belum dimigrasi).
+  let grants: { exam_id: string; access_level?: string | null }[] = [];
+  const primary = await svc.from("exam_access").select("exam_id, access_level").eq("teacher_id", session.user.id);
+  if (primary.error) {
+    if (!missingColumn(primary.error)) return { editable: [], rekap: [] };
+    const fb = await svc.from("exam_access").select("exam_id").eq("teacher_id", session.user.id);
+    grants = (fb.data || []) as { exam_id: string }[];
+  } else {
+    grants = (primary.data || []) as { exam_id: string; access_level?: string | null }[];
+  }
+  if (grants.length === 0) return { editable: [], rekap: [] };
+
+  const levelByExam = new Map(grants.map((g) => [g.exam_id, g.access_level ?? "rekap"]));
+  const ids = grants.map((g) => g.exam_id);
   const { data: exams } = await svc
     .from("exams")
     .select("*")
     .in("id", ids)
     .neq("created_by", session.user.id)
     .order("created_at", { ascending: false });
-  return (exams as Exam[]) || [];
+  const all = (exams as Exam[]) || [];
+  return {
+    editable: all.filter((e) => levelByExam.get(e.id) === "edit"),
+    rekap: all.filter((e) => levelByExam.get(e.id) !== "edit"),
+  };
+}
+
+/** Daftar guru yang diberi akses EDIT untuk sebuah ujian. */
+export async function getExamEditAccess(
+  examId: string
+): Promise<{ data?: GrantedTeacher[]; error?: string }> {
+  const session = await getActiveUser();
+  if (!session) return { error: "Akses ditolak" };
+  const owned = await loadManageableExam(examId, session);
+  if (owned.error || !owned.exam) return { error: owned.error ?? "Ujian tidak ditemukan" };
+
+  const svc = createServiceClient();
+  const { ids, error } = await fetchGrantRows(svc, examId, "edit");
+  if (error) {
+    if (missingTable(error)) return { error: "Tabel akses belum ada. Jalankan migration_exam_access.sql di Supabase." };
+    return { error: "Gagal mengambil daftar akses edit" };
+  }
+  return { data: await resolveTeacherNames(svc, ids) };
+}
+
+/**
+ * Set/replace daftar guru yang punya akses EDIT (ubah ujian + soal) untuk satu
+ * ujian. Hanya menyentuh baris level 'edit' — grant rekap tetap utuh.
+ */
+export async function setExamEditAccess(
+  examId: string,
+  teacherIds: string[]
+): Promise<{ success?: boolean; error?: string }> {
+  const session = await getActiveUser();
+  if (!session) return { error: "Akses ditolak" };
+  const owned = await loadManageableExam(examId, session);
+  if (owned.error || !owned.exam) return { error: owned.error ?? "Ujian tidak ditemukan" };
+  const exam = owned.exam;
+
+  const svc = createServiceClient();
+  const wanted = Array.from(new Set((teacherIds || []).filter(Boolean)));
+  let valid: string[] = [];
+  if (wanted.length > 0) {
+    const { data: teachers } = await svc
+      .from("profiles")
+      .select("id")
+      .in("id", wanted)
+      .eq("role", "teacher")
+      .eq("institution_id", exam.institution_id ?? session.profile.institution_id ?? "");
+    valid = (teachers || []).map((t) => t.id as string).filter((id) => id !== exam.created_by);
+  }
+
+  // Hapus grant EDIT lama (jaga grant rekap).
+  const delRes = await svc.from("exam_access").delete().eq("exam_id", examId).eq("access_level", "edit");
+  if (delRes.error) {
+    if (missingColumn(delRes.error)) return { error: "Kolom akses edit belum ada. Jalankan migration_exam_edit_access.sql di Supabase." };
+    if (missingTable(delRes.error)) return { error: "Tabel akses belum ada. Jalankan migration_exam_access.sql di Supabase." };
+    return { error: "Gagal memperbarui akses edit" };
+  }
+  if (valid.length > 0) {
+    // Upsert level 'edit' — bila guru sudah punya baris rekap, di-upgrade ke edit.
+    const { error: insErr } = await svc.from("exam_access").upsert(
+      valid.map((teacher_id) => ({ exam_id: examId, teacher_id, granted_by: session.user.id, access_level: "edit" })),
+      { onConflict: "exam_id,teacher_id" }
+    );
+    if (insErr) {
+      if (missingColumn(insErr)) return { error: "Kolom akses edit belum ada. Jalankan migration_exam_edit_access.sql di Supabase." };
+      return { error: "Gagal menyimpan akses edit guru" };
+    }
+  }
+
+  revalidatePath(`/${session.profile.role}/exams`);
+  revalidatePath("/teacher/shared");
+  return { success: true };
 }

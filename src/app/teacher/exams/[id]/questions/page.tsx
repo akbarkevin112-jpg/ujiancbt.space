@@ -6,6 +6,7 @@ import QuestionList from "@/components/question/QuestionList";
 import ExamNav from "@/components/exam/ExamNav";
 import DashboardLayout from "@/components/layout/dashboard-layout";
 import { getActiveUser, isProfileActive } from "@/lib/auth";
+import { teacherHasEditGrant } from "@/lib/exam-access";
 
 export const metadata: Metadata = {
   title: "Kelola Soal - Guru",
@@ -27,8 +28,8 @@ export default async function TeacherExamQuestionsPage({
   if (!exam || exam.tipe_ujian !== "internal") {
     notFound();
   }
-  // Hanya PEMBUAT yang boleh kelola soal (ujian dibagikan = monitor & rekap saja).
-  if (exam.created_by !== session.user.id) {
+  // PEMBUAT atau guru yang diberi AKSES EDIT boleh kelola soal.
+  if (exam.created_by !== session.user.id && !(await teacherHasEditGrant(id, session.user.id))) {
     redirect("/teacher/exams");
   }
 
