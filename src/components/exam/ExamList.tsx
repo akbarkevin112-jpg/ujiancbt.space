@@ -15,6 +15,7 @@ import { DropdownMenu, DropdownItem } from "@/components/ui/dropdown-menu";
 import ConfirmDialog from "@/components/ui/confirm-dialog";
 import { useToast } from "@/components/ui/toast";
 import ExamAccessModal from "./ExamAccessModal";
+import BulkExamAccessModal from "./BulkExamAccessModal";
 
 interface ExamListProps {
   exams: Exam[];
@@ -244,6 +245,7 @@ export default function ExamList({ exams, basePath, initialCategory }: ExamListP
   const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
   const [isBulkProcessing, startBulk] = useTransition();
   const [accessExam, setAccessExam] = useState<Exam | null>(null);
+  const [bulkAccessOpen, setBulkAccessOpen] = useState(false);
 
   async function confirmDelete() {
     if (!pendingDelete) return;
@@ -484,6 +486,14 @@ export default function ExamList({ exams, basePath, initialCategory }: ExamListP
           </button>
           <button
             type="button"
+            onClick={() => setBulkAccessOpen(true)}
+            disabled={isBulkProcessing}
+            className="rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-1 text-xs font-semibold text-[var(--color-text)] transition-colors hover:border-[var(--color-primary-light)] disabled:opacity-50"
+          >
+            Atur Akses Rekap
+          </button>
+          <button
+            type="button"
             onClick={() => setBulkDeleteOpen(true)}
             disabled={isBulkProcessing}
             className="rounded-[var(--radius-md)] border border-[var(--color-danger)]/30 bg-[var(--color-danger-bg)] px-3 py-1 text-xs font-semibold text-[var(--color-danger-fg)] transition-colors hover:opacity-80 disabled:opacity-50"
@@ -659,6 +669,14 @@ export default function ExamList({ exams, basePath, initialCategory }: ExamListP
         examMapel={accessExam?.mapel ?? ""}
         open={accessExam !== null}
         onClose={() => setAccessExam(null)}
+      />
+
+      <BulkExamAccessModal
+        key={bulkAccessOpen ? "bulk-open" : "bulk-closed"}
+        examIds={[...selected]}
+        open={bulkAccessOpen}
+        onClose={() => setBulkAccessOpen(false)}
+        onDone={clearSelection}
       />
     </div>
   );

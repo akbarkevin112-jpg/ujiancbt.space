@@ -125,6 +125,81 @@ export async function getAssignableTeachers(
   return { data };
 }
 
+/** Semua guru aktif se-institusi (kecuali diri sendiri) — untuk modal massal. */
+export async function getInstitutionTeachers(): Promise<GrantedTeacher[]> {
+  const session = await getActiveUser();
+  if (!session) return [];
+  const svc = createServiceClient();
+  const { data } = await svc
+    .from("profiles")
+    .select("id, full_name")
+    .eq("role", "teacher")
+    .eq("status", "active")
+    .eq("institution_id", session.profile.institution_id ?? "")
+    .order("full_name", { ascending: true });
+  return (data || [])
+    .filter((t) => t.id !== session.user.id)
+    .map((t) => ({ teacher_id: t.id as string, full_name: (t.full_name as string) || "(tanpa nama)" }));
+}
+
+/**
+ * Beri akses rekap guru terpilih ke BANYAK ujian sekaligus (semantik TAMBAH:
+ * grant baru ditambahkan, grant lama tidak dihapus). Hanya ujian yang boleh
+ * diatur user (admin se-institusi / pembuat) yang diproses.
+ */
+export async function bulkSetExamAccess(
+  examIds: string[],
+  teacherIds: string[]
+): Promise<{ success?: boolean; applied?: number; error?: string }> {
+  const session = await getActiveUser();
+  if (!session) return { error: "Akses ditolak" };
+  if (!Array.isArray(examIds) || examIds.length === 0) return { error: "Tidak ada ujian dipilih" };
+
+  const svc = createServiceClient();
+  const { data: exams } = await svc
+    .from("exams")
+    .select("id, created_by, institution_id")
+    .in("id", examIds);
+  const manageable = (exams || []).filter((e) =>
+    session.profile.role === "admin"
+      ? !e.institution_id || e.institution_id === session.profile.institution_id
+      : e.created_by === session.user.id
+  );
+  if (manageable.length === 0) return { error: "Tidak ada ujian yang bisa Anda atur aksesnya" };
+
+  const wanted = Array.from(new Set((teacherIds || []).filter(Boolean)));
+  let validTeachers: string[] = [];
+  if (wanted.length > 0) {
+    const { data: t } = await svc
+      .from("profiles")
+      .select("id")
+      .in("id", wanted)
+      .eq("role", "teacher")
+      .eq("institution_id", session.profile.institution_id ?? "");
+    validTeachers = (t || []).map((x) => x.id as string);
+  }
+  if (validTeachers.length === 0) return { error: "Pilih minimal satu guru yang valid." };
+
+  const rows: { exam_id: string; teacher_id: string; granted_by: string }[] = [];
+  for (const e of manageable) {
+    for (const tid of validTeachers) {
+      if (tid !== e.created_by) rows.push({ exam_id: e.id as string, teacher_id: tid, granted_by: session.user.id });
+    }
+  }
+  if (rows.length > 0) {
+    const { error } = await svc
+      .from("exam_access")
+      .upsert(rows, { onConflict: "exam_id,teacher_id", ignoreDuplicates: true });
+    if (error) {
+      if (missingTable(error)) return { error: "Tabel akses belum ada. Jalankan migration_exam_access.sql di Supabase." };
+      return { error: "Gagal menyimpan akses" };
+    }
+  }
+
+  revalidatePath(`/${session.profile.role}/exams`);
+  return { success: true, applied: manageable.length };
+}
+
 /** Ujian yang DIBAGIKAN ke guru yang sedang login (bukan miliknya sendiri). */
 export async function getSharedExams(): Promise<Exam[]> {
   const session = await getActiveUser();
