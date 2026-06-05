@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { createServiceClient } from "@/lib/supabase/server";
 import { getActiveUser } from "@/lib/auth";
+import { isSuperAdmin } from "@/lib/super-admin";
 import { getEffectivePlan } from "@/lib/plan";
 import type { Institution, InstitutionStatus } from "@/types";
 
@@ -32,7 +33,8 @@ export interface PlatformStats {
 
 async function requireSuperAdmin(): Promise<{ ok: boolean; error?: string }> {
   const session = await getActiveUser();
-  if (!session || session.profile.role !== "super_admin") {
+  // Wajib role super_admin DAN email di allowlist (fail-closed).
+  if (!isSuperAdmin(session)) {
     return { ok: false, error: "Akses ditolak (khusus super admin)." };
   }
   return { ok: true };

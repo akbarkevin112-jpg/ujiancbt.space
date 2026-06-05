@@ -2,6 +2,7 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { getActiveUser } from "@/lib/auth";
+import { isSuperAdmin } from "@/lib/super-admin";
 import { getPlatformOverview } from "@/app/actions/platform";
 import { StatCard } from "@/components/ui/card";
 import LogoutButton from "@/components/ui/logout-button";
@@ -14,7 +15,7 @@ export const metadata: Metadata = { title: "Super Admin — Ujian CBT" };
 export default async function SuperAdminPage() {
   const session = await getActiveUser();
   if (!session) redirect("/login");
-  if (session.profile.role !== "super_admin") redirect("/unauthorized");
+  if (!isSuperAdmin(session)) redirect("/unauthorized");
 
   const { institutions, stats, error } = await getPlatformOverview();
 

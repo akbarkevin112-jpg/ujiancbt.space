@@ -1,5 +1,6 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import { isEmailSuperAdmin } from "@/lib/super-admin";
 
 /** Route yang membutuhkan login Supabase Auth */
 const PROTECTED_ROUTES = ["/admin", "/teacher", "/super-admin"];
@@ -84,7 +85,11 @@ export async function updateSession(request: NextRequest) {
       return NextResponse.redirect(new URL("/unauthorized", request.url));
     }
 
-    if (pathname.startsWith("/super-admin") && profile.role !== "super_admin") {
+    // Super admin: WAJIB role super_admin DAN email di allowlist (fail-closed).
+    if (
+      pathname.startsWith("/super-admin") &&
+      !(profile.role === "super_admin" && isEmailSuperAdmin(user.email))
+    ) {
       return NextResponse.redirect(new URL("/unauthorized", request.url));
     }
   }
