@@ -102,6 +102,29 @@ export async function setExamAccess(
   return { success: true };
 }
 
+/** Guru se-institusi yang bisa diberi akses (untuk pilihan di modal). */
+export async function getAssignableTeachers(
+  examId: string
+): Promise<{ data?: GrantedTeacher[]; error?: string }> {
+  const session = await getActiveUser();
+  if (!session) return { error: "Akses ditolak" };
+  const owned = await loadManageableExam(examId, session);
+  if (owned.error || !owned.exam) return { error: owned.error ?? "Ujian tidak ditemukan" };
+
+  const svc = createServiceClient();
+  const { data: teachers } = await svc
+    .from("profiles")
+    .select("id, full_name")
+    .eq("role", "teacher")
+    .eq("status", "active")
+    .eq("institution_id", owned.exam.institution_id ?? session.profile.institution_id ?? "")
+    .order("full_name", { ascending: true });
+  const data: GrantedTeacher[] = (teachers || [])
+    .filter((t) => t.id !== owned.exam!.created_by)
+    .map((t) => ({ teacher_id: t.id as string, full_name: (t.full_name as string) || "(tanpa nama)" }));
+  return { data };
+}
+
 /** Ujian yang DIBAGIKAN ke guru yang sedang login (bukan miliknya sendiri). */
 export async function getSharedExams(): Promise<Exam[]> {
   const session = await getActiveUser();
