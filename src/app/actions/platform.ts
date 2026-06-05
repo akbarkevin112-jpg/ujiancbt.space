@@ -155,13 +155,21 @@ export async function deleteInstitution(
     console.error("Gagal hapus ujian sekolah:", examErr);
     return { error: "Gagal menghapus ujian sekolah." };
   }
+  // Defensif: bersihkan sesi yatim (kalau ada) agar tak memblok hapus institusi.
+  await svc.from("student_sessions").delete().eq("institution_id", institutionId);
 
   // 2) Roster & undangan guru.
   await svc.from("student_roster").delete().eq("institution_id", institutionId);
   await svc.from("teacher_invites").delete().eq("institution_id", institutionId);
 
   // 3) Akun login (auth users) + profil admin/guru sekolah.
-  const { data: members } = await svc.from("profiles").select("id").eq("institution_id", institutionId);
+  //    PENGAMAN: JANGAN pernah hapus super_admin (lintas-tenant) walau
+  //    institution_id-nya kebetulan terisi sekolah ini.
+  const { data: members } = await svc
+    .from("profiles")
+    .select("id")
+    .eq("institution_id", institutionId)
+    .neq("role", "super_admin");
   for (const m of members || []) {
     try {
       await svc.auth.admin.deleteUser(m.id as string);
@@ -169,7 +177,15 @@ export async function deleteInstitution(
       console.error("Gagal hapus akun:", m.id, e);
     }
   }
-  await svc.from("profiles").delete().eq("institution_id", institutionId);
+  await svc.from("profiles").delete().eq("institution_id", institutionId).neq("role", "super_admin");
+
+  // Lepaskan super_admin dari sekolah ini (jangan dihapus) agar tak memblok
+  // penghapusan institusi & akun super admin tetap selamat.
+  await svc
+    .from("profiles")
+    .update({ institution_id: null })
+    .eq("institution_id", institutionId)
+    .eq("role", "super_admin");
 
   // 4) Institusi.
   const { error: instErr } = await svc.from("institutions").delete().eq("id", institutionId);
