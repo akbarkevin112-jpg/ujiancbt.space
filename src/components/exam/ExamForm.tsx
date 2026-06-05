@@ -402,7 +402,6 @@ function ExamScheduleSection({
           value={waktuMulai}
           onChange={onWaktuMulaiChange}
           required
-          step={300}
         />
         <DurationField value={durasiUjian} onChange={onDurationChange} />
         <DateTimeField
@@ -896,36 +895,79 @@ function DurationPresets({
   );
 }
 
+// Picker waktu: tanggal native + dropdown JAM (00–23) + dropdown MENIT kelipatan 5.
+// Pakai <select> (bukan step datetime-local native) agar interval 5 menit dijamin
+// di semua perangkat, termasuk HP yang sering mengabaikan atribut `step`.
+const MINUTE_STEP5 = ["00", "05", "10", "15", "20", "25", "30", "35", "40", "45", "50", "55"];
 function DateTimeField({
   id,
   label,
   value,
   onChange,
   required = false,
-  step,
 }: {
   id: string;
   label: string;
   value: string;
   onChange: (value: string) => void;
   required?: boolean;
-  /** Langkah detik untuk picker (mis. 300 = interval 5 menit). */
-  step?: number;
 }) {
+  // value: "YYYY-MM-DDTHH:MM" (datetime-local) atau "".
+  const [datePart = "", timePart = ""] = value ? value.split("T") : [];
+  const [hh = "", mm = ""] = timePart ? timePart.split(":") : [];
+
+  const pad = (n: number) => String(n).padStart(2, "0");
+  const now = new Date();
+  const today = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+
+  const compose = (d: string, h: string, m: string) =>
+    d ? `${d}T${(h || "00").padStart(2, "0")}:${(m || "00").padStart(2, "0")}` : "";
+
+  const hours = Array.from({ length: 24 }, (_, i) => pad(i));
+  // Sertakan menit non-kelipatan-5 (mis. dari hitung durasi) agar tetap tampil.
+  const minutes = mm && !MINUTE_STEP5.includes(mm) ? [...MINUTE_STEP5, mm].sort() : MINUTE_STEP5;
+
+  const selectCls =
+    "rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-2 py-2.5 text-sm text-[var(--color-text)] outline-none focus:border-[var(--color-primary-light)] focus:ring-1 focus:ring-[var(--color-primary-light)]";
+
   return (
     <div className="space-y-2">
       <label htmlFor={id} className="block text-sm font-semibold text-[var(--color-text)]">
         {label} {required && <span className="text-[var(--color-danger-fg)]">*</span>}
       </label>
-      <input
-        id={id}
-        type="datetime-local"
-        value={value}
-        onChange={(event) => onChange(event.target.value)}
-        required={required}
-        step={step}
-        className="w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2.5 text-sm text-[var(--color-text)] outline-none focus:border-[var(--color-primary-light)] focus:ring-1 focus:ring-[var(--color-primary-light)]"
-      />
+      <div className="flex items-center gap-2">
+        <input
+          id={id}
+          type="date"
+          value={datePart}
+          onChange={(e) => onChange(e.target.value ? compose(e.target.value, hh, mm) : "")}
+          required={required}
+          className="min-w-0 flex-1 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2.5 text-sm text-[var(--color-text)] outline-none focus:border-[var(--color-primary-light)] focus:ring-1 focus:ring-[var(--color-primary-light)]"
+        />
+        <select
+          aria-label={`${label} — jam`}
+          value={hh}
+          onChange={(e) => onChange(compose(datePart || today, e.target.value, mm))}
+          className={selectCls}
+        >
+          <option value="" disabled>jam</option>
+          {hours.map((h) => (
+            <option key={h} value={h}>{h}</option>
+          ))}
+        </select>
+        <span className="text-[var(--color-text-muted)]">:</span>
+        <select
+          aria-label={`${label} — menit`}
+          value={mm}
+          onChange={(e) => onChange(compose(datePart || today, hh, e.target.value))}
+          className={selectCls}
+        >
+          <option value="" disabled>menit</option>
+          {minutes.map((m) => (
+            <option key={m} value={m}>{m}</option>
+          ))}
+        </select>
+      </div>
     </div>
   );
 }
