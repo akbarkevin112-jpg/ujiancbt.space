@@ -183,7 +183,7 @@ export default function TeacherApprovalTable({
                   <TableCell>
                     <div className="min-w-52">
                       <p className="font-medium">
-                        {teacher.institution ?? "-"}
+                        {teacher.institution_name ?? teacher.institution ?? "-"}
                       </p>
                       <p className="mt-1 text-xs text-[var(--color-text-muted)]">
                         {teacher.subject ?? "-"}

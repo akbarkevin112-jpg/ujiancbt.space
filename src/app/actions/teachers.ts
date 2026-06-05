@@ -27,10 +27,13 @@ export type TeacherListItem = Pick<
   | "approved_at"
   | "rejected_at"
   | "suspended_at"
+  | "institution_id"
   | "created_at"
   | "updated_at"
 > & {
   email: string | null;
+  /** Nama sekolah (resolve dari institution_id) — tenant pemilik profil. */
+  institution_name: string | null;
 };
 
 export interface TeacherDirectory {
@@ -140,7 +143,7 @@ export async function getTeacherDirectory(options?: {
   const { data, error } = await supabase
     .from("profiles")
     .select(
-      "id, role, status, full_name, phone, institution, subject, approved_by, approved_at, rejected_at, suspended_at, created_at, updated_at"
+      "id, role, status, full_name, phone, institution, institution_id, subject, approved_by, approved_at, rejected_at, suspended_at, created_at, updated_at"
     )
     .eq("role", "teacher")
     .order("created_at", { ascending: false });
@@ -159,8 +162,18 @@ export async function getTeacherDirectory(options?: {
     };
   }
 
-  const teachers = (data || []) as TeacherListItem[];
+  const teachers = (data || []) as Omit<TeacherListItem, "email" | "institution_name">[];
   const serviceClient = createServiceClient();
+
+  // Resolve nama sekolah dari institution_id (tampilkan instansi yg sebenarnya,
+  // termasuk guru yang gabung via link undangan — institution teks bebas kosong).
+  const instIds = Array.from(new Set(teachers.map((t) => t.institution_id).filter(Boolean))) as string[];
+  const nameByInst = new Map<string, string>();
+  if (instIds.length > 0) {
+    const { data: insts } = await serviceClient.from("institutions").select("id, nama").in("id", instIds);
+    for (const i of insts || []) nameByInst.set(i.id as string, (i.nama as string) ?? "");
+  }
+
   const teachersWithEmail = await Promise.all(
     teachers.map(async (teacher) => {
       const { data: authUser } = await serviceClient.auth.admin.getUserById(
@@ -170,7 +183,9 @@ export async function getTeacherDirectory(options?: {
       return {
         ...teacher,
         email: authUser.user?.email ?? null,
-      };
+        institution_name:
+          (teacher.institution_id && nameByInst.get(teacher.institution_id)) || teacher.institution || null,
+      } as TeacherListItem;
     })
   );
   const stats = teachersWithEmail.reduce<TeacherDirectory["stats"]>(
