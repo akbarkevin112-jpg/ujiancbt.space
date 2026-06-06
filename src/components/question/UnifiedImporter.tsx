@@ -250,9 +250,9 @@ export default function UnifiedImporter({ examId, basePath }: UnifiedImporterPro
                       </div>
                     </td>
                     <td className="px-4 py-3 align-top">
-                      <div className="mb-2 max-w-md whitespace-pre-wrap font-medium">
+                      <div className="mb-2 max-w-md whitespace-pre-wrap font-medium [&_.cbt-table]:my-1 [&_.cbt-table]:text-xs">
                         {row.teks_soal ? (
-                          <MathText text={row.teks_soal} />
+                          <MathText text={row.teks_soal} html />
                         ) : row.gambar ? (
                           "(soal berupa gambar)"
                         ) : (
