@@ -7,6 +7,7 @@ import type {
   RaporStudentProfile,
   RaporEntry,
   RaporIndikatorNilai,
+  RaporNilai,
 } from "@/types";
 
 export type RaporReportType = "akademik" | "keasramaan";
@@ -55,6 +56,7 @@ export interface RaporModel {
   };
   semester: string;
   akademik: {
+    nilai: RaporNilai[];
     keputusan: string;
     catatan_tambahan: string;
     catatan_wali_kelas: string;
@@ -138,6 +140,11 @@ export function buildRaporModel(input: BuildRaporModelInput): RaporModel {
     },
     semester: str(input.semester),
     akademik: {
+      nilai: (e?.akademik_nilai ?? []).map((n) => ({
+        mapel: str(n.mapel),
+        nilai: str(n.nilai),
+        deskripsi: str(n.deskripsi),
+      })),
       keputusan: str(e?.akademik_keputusan),
       catatan_tambahan: str(e?.akademik_catatan_tambahan),
       catatan_wali_kelas: str(e?.akademik_catatan_wali_kelas),

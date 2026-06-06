@@ -58,7 +58,8 @@ create table if not exists public.rapor_entry (
   institution_id uuid not null references public.institutions(id) on delete cascade,
   roster_id uuid not null references public.student_roster(id) on delete cascade,
   semester text not null,
-  -- Akademik (hal. catatan/keputusan)
+  -- Akademik (nilai per mapel + catatan/keputusan)
+  akademik_nilai jsonb not null default '[]'::jsonb,
   akademik_keputusan text,
   akademik_catatan_tambahan text,
   akademik_catatan_wali_kelas text,
@@ -98,3 +99,8 @@ create policy rapor_entry_member_manage on public.rapor_entry
   for all
   using (institution_id = public.current_institution_id())
   with check (institution_id = public.current_institution_id());
+
+-- Tambahan: nilai per mapel pada rapor akademik (idempotent — untuk tabel yang
+-- mungkin sudah dibuat sebelum kolom ini ada).
+alter table public.rapor_entry
+  add column if not exists akademik_nilai jsonb not null default '[]'::jsonb;

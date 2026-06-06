@@ -235,12 +235,20 @@ export interface RaporIndikatorNilai {
   deskripsi: string;
 }
 
+/** Satu baris nilai mata pelajaran pada rapor akademik. */
+export interface RaporNilai {
+  mapel: string;
+  nilai: string;
+  deskripsi: string;
+}
+
 /** Isi rapor satu siswa untuk satu semester (akademik + keasramaan). */
 export interface RaporEntry {
   id: string;
   institution_id: string;
   roster_id: string;
   semester: string;
+  akademik_nilai: RaporNilai[];
   akademik_keputusan: string | null;
   akademik_catatan_tambahan: string | null;
   akademik_catatan_wali_kelas: string | null;

@@ -17,6 +17,7 @@ import type {
   RaporStudentRow,
   RaporEntry,
   RaporIndikatorNilai,
+  RaporNilai,
 } from "@/types";
 
 const MISSING_TABLE_CODE = "42P01"; // undefined_table (migrasi belum dijalankan)
@@ -479,6 +480,28 @@ function parseIndikator(raw: string): RaporIndikatorNilai[] {
     });
 }
 
+function parseNilai(raw: string): RaporNilai[] {
+  let arr: unknown;
+  try {
+    arr = JSON.parse(raw || "[]");
+  } catch {
+    return [];
+  }
+  if (!Array.isArray(arr)) return [];
+  return arr
+    .filter((x) => x && typeof x === "object")
+    .map((x) => {
+      const o = x as Record<string, unknown>;
+      return {
+        mapel: String(o.mapel ?? "").slice(0, 200),
+        nilai: String(o.nilai ?? "").slice(0, 50),
+        deskripsi: String(o.deskripsi ?? "").slice(0, 2000),
+      };
+    })
+    // Buang baris yang benar-benar kosong (tanpa mapel & nilai).
+    .filter((r) => r.mapel.trim() || r.nilai.trim());
+}
+
 export interface RaporEntryResult {
   ok: boolean;
   error?: string;
@@ -549,6 +572,7 @@ export async function upsertRaporEntry(
     institution_id: session.profile.institution_id,
     roster_id: rosterId,
     semester,
+    akademik_nilai: parseNilai(String(formData.get("akademik_nilai") ?? "")),
     keasramaan_indikator: parseIndikator(String(formData.get("keasramaan_indikator") ?? "")),
     updated_by: session.user.id,
     updated_at: new Date().toISOString(),

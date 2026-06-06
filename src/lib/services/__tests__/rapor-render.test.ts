@@ -52,6 +52,10 @@ const entry: RaporEntry = {
   institution_id: "inst-1",
   roster_id: "r1",
   semester: "Genap 2025/2026",
+  akademik_nilai: [
+    { mapel: "Bahasa Indonesia", nilai: "85", deskripsi: "Sangat baik dalam menulis." },
+    { mapel: "Matematika", nilai: "78", deskripsi: "" },
+  ],
   akademik_keputusan: "Naik ke kelas XI",
   akademik_catatan_tambahan: "Pertahankan prestasi.",
   akademik_catatan_wali_kelas: "Anak yang rajin.",
@@ -87,6 +91,9 @@ describe("buildRaporModel", () => {
     // Predikat tersimpan ditempatkan pada indikator yang benar.
     const disiplin = m.keasramaan.indikator.find((i) => i.indikator === "Kedisiplinan");
     expect(disiplin?.predikat).toBe("A");
+    // Nilai per mapel ikut terpetakan.
+    expect(m.akademik.nilai).toHaveLength(2);
+    expect(m.akademik.nilai[0]).toMatchObject({ mapel: "Bahasa Indonesia", nilai: "85" });
   });
 
   it("tahan terhadap profil/entry kosong", () => {

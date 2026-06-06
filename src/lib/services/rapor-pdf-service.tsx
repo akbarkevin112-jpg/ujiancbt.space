@@ -243,6 +243,33 @@ function CatatanAkademik({ model }: { model: RaporModel }) {
   );
 }
 
+function NilaiAkademik({ model }: { model: RaporModel }) {
+  const rows = model.akademik.nilai;
+  return (
+    <View>
+      <Text style={s.sectionTitle}>NILAI AKADEMIK</Text>
+      <View style={s.tHead} fixed>
+        <Text style={[s.th, { width: "45%" }]}>Mata Pelajaran</Text>
+        <Text style={[s.th, { width: "15%", textAlign: "center" }]}>Nilai</Text>
+        <Text style={[s.th, { width: "40%" }]}>Deskripsi</Text>
+      </View>
+      {rows.length === 0 ? (
+        <View style={s.tRow}>
+          <Text style={[s.td, { width: "100%", color: C.muted }]}>Belum ada nilai.</Text>
+        </View>
+      ) : (
+        rows.map((n, i) => (
+          <View key={i} style={s.tRow} wrap={false}>
+            <Text style={[s.td, { width: "45%" }]}>{D(n.mapel)}</Text>
+            <Text style={[s.td, { width: "15%", textAlign: "center", fontFamily: "Helvetica-Bold", color: C.ink }]}>{D(n.nilai)}</Text>
+            <Text style={[s.td, { width: "40%" }]}>{D(n.deskripsi)}</Text>
+          </View>
+        ))
+      )}
+    </View>
+  );
+}
+
 function Indikator({ model }: { model: RaporModel }) {
   return (
     <View>
@@ -294,6 +321,11 @@ function AkademikDoc({ models }: { models: RaporModel[] }) {
           <Page size="A4" style={s.page}>
             <Kop model={m} />
             <IdentitasSiswa model={m} />
+            <Footer model={m} />
+          </Page>
+          <Page size="A4" style={s.page}>
+            <Kop model={m} />
+            <NilaiAkademik model={m} />
             <Footer model={m} />
           </Page>
           <Page size="A4" style={s.page}>
