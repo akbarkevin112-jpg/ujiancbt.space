@@ -108,16 +108,33 @@ const STATUS_LABELS: Record<string, string> = {
   exit_verified: "Dikumpulkan",
 };
 
+/** Ubah satu blok <table> jadi grid teks: sel dipisah ' | ', baris dipisah ' / '. */
+function tableToText(tableHtml: string): string {
+  const rows = tableHtml.match(/<tr[\s\S]*?<\/tr>/gi) || [];
+  const lines = rows
+    .map((tr) => {
+      const cells = tr.match(/<(td|th)[\s\S]*?<\/(td|th)>/gi) || [];
+      return cells
+        .map((c) => c.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim())
+        .filter(Boolean)
+        .join(' | ');
+    })
+    .filter(Boolean);
+  return lines.join(' / ');
+}
+
 function stripHtml(html: string | null): string {
-  if (!html) return "";
-  return html
-    .replace(/<style[\s\S]*?<\/style>/gi, " ")
-    .replace(/<[^>]*>/g, " ")
-    .replace(/&nbsp;/g, " ")
-    .replace(/&amp;/g, "&")
-    .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">")
-    .replace(/\s+/g, " ")
+  if (!html) return '';
+  let s = html.replace(/<style[\s\S]*?<\/style>/gi, ' ');
+  // Tabel -> grid teks dulu agar struktur baris/kolom tak hilang saat diekspor.
+  s = s.replace(/<table[\s\S]*?<\/table>/gi, (tbl) => ` ${tableToText(tbl)} `);
+  return s
+    .replace(/<[^>]*>/g, ' ')
+    .replace(/&nbsp;/g, ' ')
+    .replace(/&amp;/g, '&')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/\s+/g, ' ')
     .trim();
 }
 
@@ -286,6 +303,14 @@ export async function buildReportModel(
     let kunci = "—";
     if (jenis === "essay") {
       kunci = "(dinilai manual)";
+    } else if (jenis === "matriks") {
+      // Matriks: tiap pernyataan -> kunci Benar/Salah.
+      const opts = optionsByQuestion.get(q.id) ?? [];
+      const parts = opts
+        .map((o) => ({ t: truncate(stripHtml(o.teks_pilihan), 40), c: o.is_correct }))
+        .filter((x) => x.t)
+        .map((x) => `${x.t}: ${x.c ? "Benar" : "Salah"}`);
+      if (parts.length > 0) kunci = parts.join("; ");
     } else {
       const opts = optionsByQuestion.get(q.id) ?? [];
       const correct = opts.filter((o) => o.is_correct).map((o) => stripHtml(o.teks_pilihan)).filter(Boolean);
