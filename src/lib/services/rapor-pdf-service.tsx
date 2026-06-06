@@ -331,7 +331,11 @@ function CatatanAkademik({ model }: { model: RaporModel }) {
   );
 }
 
-function Indikator({ model }: { model: RaporModel }) {
+function Indikator({ model, compact }: { model: RaporModel; compact: boolean }) {
+  // Mode "compact" = baris rapat (11 indikator muat 1 halaman).
+  // Mode template (default) = baris longgar sehingga terpecah 2 halaman.
+  const nameRowStyle = compact ? s.indNameRow : [s.indNameRow, { paddingVertical: 13 }];
+  const valRowStyle = compact ? s.tRow : [s.tRow, { minHeight: 36 }];
   return (
     <View>
       <SectionTitle>INDIKATOR SIKAP &amp; PERILAKU</SectionTitle>
@@ -343,10 +347,10 @@ function Indikator({ model }: { model: RaporModel }) {
         </View>
         {model.keasramaan.indikator.map((it, i) => (
           <View key={i} wrap={false}>
-            <View style={s.indNameRow}>
+            <View style={nameRowStyle}>
               <Text style={s.indName}>{it.indikator}</Text>
             </View>
-            <View style={s.tRow}>
+            <View style={valRowStyle}>
               <View style={[s.cellDivR, { width: "30%" }]} />
               <Text style={[s.td, s.cellDivR, { width: "15%", textAlign: "center", fontFamily: "Helvetica-Bold", color: INK }]}>{D(it.predikat)}</Text>
               <Text style={[s.td, { width: "55%" }]}>{D(it.deskripsi)}</Text>
@@ -392,14 +396,14 @@ function AkademikDoc({ models }: { models: RaporModel[] }) {
   );
 }
 
-function KeasramaanDoc({ models }: { models: RaporModel[] }) {
+function KeasramaanDoc({ models, compact }: { models: RaporModel[]; compact: boolean }) {
   return (
     <Document title="Rapor Keasramaan" author="Ujian CBT">
       {models.map((m, idx) => (
         <React.Fragment key={idx}>
           <PageWrap model={m}><IdentitasSekolah model={m} /></PageWrap>
           <PageWrap model={m}><IdentitasSiswa model={m} /></PageWrap>
-          <PageWrap model={m}><Indikator model={m} /></PageWrap>
+          <PageWrap model={m}><Indikator model={m} compact={compact} /></PageWrap>
           <PageWrap model={m}><CatatanAsrama model={m} /></PageWrap>
         </React.Fragment>
       ))}
@@ -412,7 +416,10 @@ export async function generateRaporAkademikBuffer(models: RaporModel[]): Promise
   return buf as Buffer;
 }
 
-export async function generateRaporKeasramaanBuffer(models: RaporModel[]): Promise<Buffer> {
-  const buf = await renderToBuffer(<KeasramaanDoc models={models} />);
+export async function generateRaporKeasramaanBuffer(
+  models: RaporModel[],
+  opts: { compact?: boolean } = {}
+): Promise<Buffer> {
+  const buf = await renderToBuffer(<KeasramaanDoc models={models} compact={opts.compact ?? false} />);
   return buf as Buffer;
 }

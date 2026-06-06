@@ -172,10 +172,11 @@ export async function GET(request: Request) {
     const { generateRaporAkademikBuffer, generateRaporKeasramaanBuffer } = await import(
       "@/lib/services/rapor-pdf-service"
     );
+    const compact = searchParams.get("padat") === "1";
     const buffer =
       type === "akademik"
         ? await generateRaporAkademikBuffer(models)
-        : await generateRaporKeasramaanBuffer(models);
+        : await generateRaporKeasramaanBuffer(models, { compact });
 
     const label = studentId ? rosterRows[0].nama : `kelas-${kelas}`;
     const filename = `rapor-${type}-${sanitize(label)}-${sanitize(semester)}.pdf`;

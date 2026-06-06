@@ -65,6 +65,7 @@ export default function RaporManager({
   const [importing, setImporting] = useState(false);
   const [editing, setEditing] = useState<RaporStudentRow | null>(null);
   const [editingEntry, setEditingEntry] = useState<RaporStudentRow | null>(null);
+  const [ringkasKeasramaan, setRingkasKeasramaan] = useState(false);
   const importRef = useRef<HTMLInputElement>(null);
 
   const isAdmin = role === "admin";
@@ -87,6 +88,7 @@ export default function RaporManager({
     const p = new URLSearchParams({ type, semester: selectedSemester });
     if (opts.student) p.set("student", opts.student);
     if (opts.kelas) p.set("kelas", opts.kelas);
+    if (type === "keasramaan" && ringkasKeasramaan) p.set("padat", "1");
     return `/api/rapor/export?${p.toString()}`;
   };
 
@@ -306,13 +308,24 @@ export default function RaporManager({
               <span className="font-normal text-[var(--color-text-muted)]">· {students.length} siswa · {selectedSemester}</span>
             </h3>
             {canExport && (
-              <div className="flex flex-wrap gap-2">
-                <a href={dl("akademik", { kelas: selectedKelas })} className={linkBtn}>
-                  Unduh Akademik sekelas
-                </a>
-                <a href={dl("keasramaan", { kelas: selectedKelas })} className={linkBtn}>
-                  Unduh Keasramaan sekelas
-                </a>
+              <div className="flex flex-col items-end gap-2">
+                <div className="flex flex-wrap gap-2">
+                  <a href={dl("akademik", { kelas: selectedKelas })} className={linkBtn}>
+                    Unduh Akademik sekelas
+                  </a>
+                  <a href={dl("keasramaan", { kelas: selectedKelas })} className={linkBtn}>
+                    Unduh Keasramaan sekelas
+                  </a>
+                </div>
+                <label className="flex cursor-pointer items-center gap-1.5 text-xs text-[var(--color-text-muted)]">
+                  <input
+                    type="checkbox"
+                    checked={ringkasKeasramaan}
+                    onChange={(e) => setRingkasKeasramaan(e.target.checked)}
+                    className="h-3.5 w-3.5 accent-[var(--color-primary)]"
+                  />
+                  Indikator keasramaan ringkas (1 halaman)
+                </label>
               </div>
             )}
           </div>
