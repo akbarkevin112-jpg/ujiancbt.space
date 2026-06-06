@@ -16,6 +16,7 @@ export interface RaporModel {
   reportType: RaporReportType;
   school: {
     nama: string;
+    logo: string;
     npsn: string;
     alamat: string;
     kode_pos: string;
@@ -76,6 +77,8 @@ const str = (v: unknown): string => (v == null ? "" : String(v).trim());
 export interface BuildRaporModelInput {
   reportType: RaporReportType;
   schoolName: string;
+  /** Logo sekolah sebagai data URI / URL (opsional). */
+  schoolLogo?: string;
   schoolProfile: RaporSchoolProfile | null;
   roster: { nama: string; kelas: string };
   profile: RaporStudentProfile | null;
@@ -100,6 +103,7 @@ export function buildRaporModel(input: BuildRaporModelInput): RaporModel {
     reportType: input.reportType,
     school: {
       nama: str(input.schoolName),
+      logo: str(input.schoolLogo),
       npsn: str(sp?.npsn),
       alamat: str(sp?.alamat),
       kode_pos: str(sp?.kode_pos),

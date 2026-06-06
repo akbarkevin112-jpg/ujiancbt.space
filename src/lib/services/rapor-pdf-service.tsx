@@ -1,6 +1,7 @@
-// Generator PDF Rapor (Akademik & Keasramaan) memakai @react-pdf/renderer
-// (server-side, tanpa headless browser). Tiap RaporModel = satu siswa; satu
-// Document bisa memuat banyak siswa (ekspor per-kelas).
+// Generator PDF Rapor (Akademik & Keasramaan) memakai @react-pdf/renderer.
+// Tata letak dibuat mengikuti template resmi (Helvetica, A4): logo kiri-atas,
+// judul navy rata-kiri, garis navy, header section dengan bar vertikal, tabel
+// label abu, kotak foto membulat, tanda tangan 2+1.
 
 import React from "react";
 import {
@@ -14,58 +15,66 @@ import {
 } from "@react-pdf/renderer";
 import { formatTanggalIndo, type RaporModel } from "./rapor-model";
 
-const C = {
-  ink: "#111827",
-  sub: "#374151",
-  muted: "#6B7280",
-  border: "#9CA3AF",
-  line: "#D1D5DB",
-  headBg: "#F3F4F6",
-  white: "#FFFFFF",
-};
+const NAVY = "#0F3D5E";
+const INK = "#1F2937";
+const SUB = "#374151";
+const MUTED = "#6B7280";
+const BORDER = "#E2E5E9";
+const HEADBG = "#EDEFF1";
+const LABELBG = "#ECEEF0";
+
+const DOTS = "................................";
 
 const s = StyleSheet.create({
   page: {
-    paddingTop: 28,
-    paddingBottom: 46,
-    paddingHorizontal: 36,
+    paddingTop: 116,
+    paddingBottom: 44,
+    paddingHorizontal: 40,
     fontFamily: "Helvetica",
     fontSize: 10,
-    color: C.sub,
+    color: SUB,
     lineHeight: 1.35,
   },
-  kop: { borderBottomWidth: 1.5, borderBottomColor: C.ink, paddingBottom: 8, marginBottom: 12 },
-  kopTitle: { fontFamily: "Helvetica-Bold", fontSize: 13, color: C.ink, textAlign: "center", letterSpacing: 1 },
-  kopMeta: { marginTop: 8 },
-  kopLine: { fontSize: 9.5, color: C.sub, marginBottom: 1 },
-  bold: { fontFamily: "Helvetica-Bold", color: C.ink },
-  sectionTitle: { fontFamily: "Helvetica-Bold", fontSize: 10.5, color: C.ink, marginTop: 6, marginBottom: 6, letterSpacing: 0.5 },
-  // Info table (2 kolom)
-  infoRow: { flexDirection: "row", borderWidth: 1, borderTopWidth: 0, borderColor: C.line },
+  // Kop (fixed, di area padding atas)
+  kop: { position: "absolute", top: 28, left: 40, right: 40 },
+  kopRow: { flexDirection: "row", alignItems: "center", paddingBottom: 8 },
+  logo: { width: 52, height: 52, marginRight: 12, objectFit: "contain" },
+  title: { fontFamily: "Helvetica-Bold", fontSize: 16.5, color: NAVY, lineHeight: 1.15, marginBottom: 4 },
+  metaLine: { fontSize: 9.5, color: SUB, marginTop: 1.5 },
+  kopRule: { borderBottomWidth: 2, borderBottomColor: NAVY },
+  // Section title
+  sectionRow: { flexDirection: "row", alignItems: "center", marginTop: 8, marginBottom: 8 },
+  sectionBar: { width: 4, height: 13, backgroundColor: NAVY, marginRight: 7 },
+  sectionText: { fontFamily: "Helvetica-Bold", fontSize: 11, color: NAVY },
+  // Info table (label/value)
+  infoRow: { flexDirection: "row", borderColor: BORDER, borderWidth: 1, borderTopWidth: 0 },
   infoRowFirst: { borderTopWidth: 1 },
-  infoLabel: { width: "38%", padding: 5, backgroundColor: C.headBg, fontSize: 9 },
-  infoValue: { width: "62%", padding: 5, fontSize: 9, fontFamily: "Helvetica-Bold", color: C.ink },
-  // Identitas siswa (bernomor)
-  idRow: { flexDirection: "row", borderBottomWidth: 1, borderColor: C.line },
-  idNo: { width: 22, padding: 4, fontSize: 9, color: C.muted },
-  idLabel: { width: "44%", padding: 4, fontSize: 9 },
-  idValue: { flex: 1, padding: 4, fontSize: 9, fontFamily: "Helvetica-Bold", color: C.ink },
-  fotoBox: { width: 75, height: 100, borderWidth: 1, borderColor: C.border, alignItems: "center", justifyContent: "center" },
-  // Tabel indikator
-  tHead: { flexDirection: "row", backgroundColor: C.headBg, borderWidth: 1, borderColor: C.border },
-  th: { fontFamily: "Helvetica-Bold", fontSize: 9, padding: 5, color: C.ink },
-  tRow: { flexDirection: "row", borderWidth: 1, borderTopWidth: 0, borderColor: C.line },
-  td: { fontSize: 9, padding: 5 },
+  infoLabel: { width: "38%", backgroundColor: LABELBG, padding: 6, fontFamily: "Helvetica-Bold", fontSize: 9, color: INK },
+  infoValue: { width: "62%", padding: 6, fontSize: 9, color: SUB },
+  // Foto
+  fotoBox: { width: 105, height: 130, borderWidth: 1, borderColor: "#C9CDD3", borderRadius: 6, alignItems: "center", justifyContent: "center", overflow: "hidden" },
+  // Tabel generik
+  tOuter: { borderWidth: 1, borderColor: BORDER },
+  tHeadRow: { flexDirection: "row", backgroundColor: HEADBG },
+  th: { fontFamily: "Helvetica-Bold", fontSize: 9, color: INK, padding: 6 },
+  tRow: { flexDirection: "row", borderTopWidth: 1, borderTopColor: BORDER },
+  td: { fontSize: 9, color: SUB, padding: 6 },
+  cellDivR: { borderRightWidth: 1, borderRightColor: BORDER },
+  indNameRow: { borderTopWidth: 1, borderTopColor: BORDER, padding: 6 },
+  indName: { fontFamily: "Helvetica-Bold", fontSize: 9, color: NAVY },
   // Kotak catatan
-  noteBox: { borderWidth: 1, borderColor: C.line, minHeight: 46, padding: 6, marginBottom: 10 },
+  noteBox: { borderWidth: 1, borderColor: "#D9DCE0", borderRadius: 6, minHeight: 58, padding: 8, marginBottom: 6 },
   // Tanda tangan
-  signWrap: { flexDirection: "row", justifyContent: "space-between", marginTop: 26 },
-  signCol: { width: "32%", alignItems: "center" },
-  signRole: { fontSize: 9, textAlign: "center", marginBottom: 44 },
-  signName: { fontSize: 9, fontFamily: "Helvetica-Bold", color: C.ink, textAlign: "center" },
-  signNip: { fontSize: 8, color: C.muted, textAlign: "center", marginTop: 1 },
-  footer: { position: "absolute", bottom: 22, left: 36, right: 36, flexDirection: "row", justifyContent: "space-between", borderTopWidth: 1, borderTopColor: C.line, paddingTop: 4 },
-  footerText: { fontSize: 7.5, color: C.muted },
+  signTopRow: { flexDirection: "row", marginTop: 18 },
+  signCol: { width: "50%", alignItems: "center" },
+  signCenter: { marginTop: 20, alignItems: "center" },
+  signRole: { fontSize: 9, color: SUB, textAlign: "center" },
+  signName: { fontFamily: "Helvetica-Bold", fontSize: 9.5, color: INK, textAlign: "center" },
+  signNip: { fontSize: 8, color: MUTED, textAlign: "center", marginTop: 1 },
+  signGap: { height: 46 },
+  // Footer
+  footer: { position: "absolute", bottom: 20, left: 40, right: 40, flexDirection: "row", justifyContent: "space-between", borderTopWidth: 1, borderTopColor: BORDER, paddingTop: 5 },
+  footText: { fontFamily: "Helvetica-Oblique", fontSize: 7.5, color: MUTED },
 });
 
 const D = (v: string | undefined | null) => (v && String(v).trim() ? String(v) : "-");
@@ -73,15 +82,20 @@ const D = (v: string | undefined | null) => (v && String(v).trim() ? String(v) :
 function Kop({ model }: { model: RaporModel }) {
   const title = model.reportType === "keasramaan" ? "RAPOR KEASRAMAAN" : "RAPOR PESERTA DIDIK";
   return (
-    <View style={s.kop}>
-      <Text style={s.kopTitle}>{title}</Text>
-      <View style={s.kopMeta}>
-        <Text style={s.kopLine}>
-          Nama Siswa: <Text style={s.bold}>{D(model.student.nama)}</Text>
-        </Text>
-        <Text style={s.kopLine}>Semester: {D(model.semester)}</Text>
-        <Text style={s.kopLine}>Nama Sekolah: {D(model.school.nama)}</Text>
+    <View style={s.kop} fixed>
+      <View style={s.kopRow}>
+        {model.school.logo ? (
+          // eslint-disable-next-line jsx-a11y/alt-text -- @react-pdf Image bukan <img> HTML
+          <Image src={model.school.logo} style={s.logo} />
+        ) : null}
+        <View style={{ flex: 1 }}>
+          <Text style={s.title}>{title}</Text>
+          <Text style={s.metaLine}>Nama Siswa: {D(model.student.nama)}</Text>
+          <Text style={s.metaLine}>Semester: {D(model.semester)}</Text>
+          <Text style={s.metaLine}>Nama Sekolah: {D(model.school.nama)}</Text>
+        </View>
       </View>
+      <View style={s.kopRule} />
     </View>
   );
 }
@@ -89,37 +103,68 @@ function Kop({ model }: { model: RaporModel }) {
 function Footer({ model }: { model: RaporModel }) {
   return (
     <View style={s.footer} fixed>
-      <Text style={s.footerText}>
-        {D(model.school.nama)} · Dicetak: {formatTanggalIndo(model.generatedAt)}
-      </Text>
-      <Text style={s.footerText} render={({ pageNumber, totalPages }) => `Halaman ${pageNumber} dari ${totalPages}`} />
+      <Text style={s.footText}>{D(model.school.nama)}</Text>
+      <Text
+        style={s.footText}
+        render={({ pageNumber, totalPages }) =>
+          `Dicetak: ${formatTanggalIndo(model.generatedAt)} | Halaman ${pageNumber} dari ${totalPages}`
+        }
+      />
     </View>
   );
 }
 
-function IdentitasSekolah({ model }: { model: RaporModel }) {
-  const sc = model.school;
-  const rows: [string, string][] = [
-    ["Nama Sekolah", sc.nama],
-    ["NPSN", sc.npsn],
-    ["Alamat Sekolah", sc.alamat],
-    ["Kode Pos", sc.kode_pos],
-    ["Desa/Kelurahan", sc.desa_kelurahan],
-    ["Kecamatan", sc.kecamatan],
-    ["Kabupaten/Kota", sc.kabupaten_kota],
-    ["Provinsi", sc.provinsi],
-    ["Website", sc.website],
-    ["Email", sc.email],
-  ];
+function SectionTitle({ children }: { children: string }) {
+  return (
+    <View style={s.sectionRow}>
+      <View style={s.sectionBar} />
+      <Text style={s.sectionText}>{children}</Text>
+    </View>
+  );
+}
+
+function InfoTable({ rows }: { rows: [string, string][] }) {
   return (
     <View>
-      <Text style={s.sectionTitle}>IDENTITAS SATUAN PENDIDIKAN</Text>
       {rows.map(([l, v], i) => (
         <View key={l} style={[s.infoRow, ...(i === 0 ? [s.infoRowFirst] : [])]}>
           <Text style={s.infoLabel}>{l}</Text>
           <Text style={s.infoValue}>{D(v)}</Text>
         </View>
       ))}
+    </View>
+  );
+}
+
+function PageWrap({ model, children }: { model: RaporModel; children: React.ReactNode }) {
+  return (
+    <Page size="A4" style={s.page}>
+      <Kop model={model} />
+      {children}
+      <Footer model={model} />
+    </Page>
+  );
+}
+
+function IdentitasSekolah({ model }: { model: RaporModel }) {
+  const sc = model.school;
+  return (
+    <View>
+      <SectionTitle>IDENTITAS SATUAN PENDIDIKAN</SectionTitle>
+      <InfoTable
+        rows={[
+          ["Nama Sekolah", sc.nama],
+          ["NPSN", sc.npsn],
+          ["Alamat Sekolah", sc.alamat],
+          ["Kode Pos", sc.kode_pos],
+          ["Desa/Kelurahan", sc.desa_kelurahan],
+          ["Kecamatan", sc.kecamatan],
+          ["Kabupaten/Kota", sc.kabupaten_kota],
+          ["Provinsi", sc.provinsi],
+          ["Website", sc.website],
+          ["Email", sc.email],
+        ]}
+      />
     </View>
   );
 }
@@ -153,62 +198,106 @@ function IdentitasSiswa({ model }: { model: RaporModel }) {
   ];
   return (
     <View>
-      <Text style={s.sectionTitle}>IDENTITAS PESERTA DIDIK</Text>
+      <SectionTitle>IDENTITAS PESERTA DIDIK</SectionTitle>
       <View style={{ flexDirection: "row" }}>
-        <View style={{ flex: 1, borderTopWidth: 1, borderColor: C.line }}>
+        <View style={{ width: "62%" }}>
           {rows.map(([l, v], i) => (
-            <View key={i} style={s.idRow}>
-              <Text style={s.idNo}>{i + 1}.</Text>
-              <Text style={s.idLabel}>{l}</Text>
-              <Text style={s.idValue}>{D(v)}</Text>
+            <View key={i} style={[s.infoRow, ...(i === 0 ? [s.infoRowFirst] : [])]}>
+              <Text style={s.infoLabel}>{`${i + 1}. ${l}`}</Text>
+              <Text style={s.infoValue}>{D(v)}</Text>
             </View>
           ))}
         </View>
-        <View style={{ width: 95, alignItems: "center", paddingTop: 4 }}>
-          <View style={s.fotoBox}>
-            {st.foto_url ? (
-              // eslint-disable-next-line jsx-a11y/alt-text -- @react-pdf Image bukan <img> HTML
-              <Image src={st.foto_url} style={{ width: 73, height: 98 }} />
-            ) : (
-              <Text style={{ fontSize: 8, color: C.muted }}>FOTO 3x4</Text>
-            )}
+        <View style={{ width: "38%", paddingLeft: 14, justifyContent: "space-between" }}>
+          <View style={{ alignItems: "center" }}>
+            <View style={s.fotoBox}>
+              {st.foto_url ? (
+                // eslint-disable-next-line jsx-a11y/alt-text -- @react-pdf Image bukan <img> HTML
+                <Image src={st.foto_url} style={{ width: 105, height: 130, objectFit: "cover" }} />
+              ) : (
+                <Text style={{ fontSize: 8, color: MUTED }}>FOTO 3x4</Text>
+              )}
+            </View>
+          </View>
+          <View style={{ alignItems: "center", paddingBottom: 6 }}>
+            <Text style={{ fontSize: 9, color: SUB }}>Kepala Sekolah</Text>
+            <Text style={[s.signName, { marginTop: 42 }]}>{D(sc.kepala_sekolah_nama)}</Text>
+            {sc.kepala_sekolah_nip ? <Text style={s.signNip}>NIP. {sc.kepala_sekolah_nip}</Text> : null}
           </View>
         </View>
       </View>
+    </View>
+  );
+}
 
-      <View style={{ alignItems: "flex-end", marginTop: 18 }} wrap={false}>
-        <Text style={{ fontSize: 9 }}>Kepala Sekolah</Text>
-        <Text style={[s.bold, { fontSize: 9, marginTop: 42 }]}>{D(sc.kepala_sekolah_nama)}</Text>
-        {sc.kepala_sekolah_nip ? (
-          <Text style={s.signNip}>NIP. {sc.kepala_sekolah_nip}</Text>
-        ) : null}
+function NilaiAkademik({ model }: { model: RaporModel }) {
+  const rows = model.akademik.nilai;
+  return (
+    <View>
+      <SectionTitle>NILAI AKADEMIK</SectionTitle>
+      <View style={s.tOuter}>
+        <View style={s.tHeadRow} fixed>
+          <Text style={[s.th, s.cellDivR, { width: "40%" }]}>Mata Pelajaran</Text>
+          <Text style={[s.th, s.cellDivR, { width: "15%", textAlign: "center" }]}>Nilai</Text>
+          <Text style={[s.th, { width: "45%" }]}>Deskripsi</Text>
+        </View>
+        {rows.length === 0 ? (
+          <View style={s.tRow}>
+            <Text style={[s.td, { width: "100%", color: MUTED }]}>Belum ada nilai.</Text>
+          </View>
+        ) : (
+          rows.map((n, i) => (
+            <View key={i} style={s.tRow} wrap={false}>
+              <Text style={[s.td, s.cellDivR, { width: "40%", color: INK }]}>{D(n.mapel)}</Text>
+              <Text style={[s.td, s.cellDivR, { width: "15%", textAlign: "center", fontFamily: "Helvetica-Bold", color: INK }]}>{D(n.nilai)}</Text>
+              <Text style={[s.td, { width: "45%" }]}>{D(n.deskripsi)}</Text>
+            </View>
+          ))
+        )}
       </View>
     </View>
   );
 }
 
-function NoteBox({ text }: { text: string }) {
-  return (
-    <View style={s.noteBox}>
-      <Text style={{ fontSize: 9, color: C.ink }}>{text && text.trim() ? text : "-"}</Text>
-    </View>
+function SignName({ name }: { name: string }) {
+  return name && name.trim() ? (
+    <Text style={s.signName}>{name}</Text>
+  ) : (
+    <Text style={{ fontSize: 9, color: INK, textAlign: "center" }}>{DOTS}</Text>
   );
 }
 
-function Signatures({
-  cols,
+function SignBlock2plus1({
+  left,
+  right,
+  kepsekNama,
+  kepsekNip,
 }: {
-  cols: { role: string; name: string; nip?: string }[];
+  left: { role: string; name: string };
+  right: { role: string; name: string };
+  kepsekNama: string;
+  kepsekNip: string;
 }) {
   return (
-    <View style={s.signWrap} wrap={false}>
-      {cols.map((c, i) => (
-        <View key={i} style={s.signCol}>
-          <Text style={s.signRole}>{c.role}</Text>
-          <Text style={s.signName}>{c.name && c.name.trim() ? c.name : "(........................)"}</Text>
-          {c.nip ? <Text style={s.signNip}>NIP. {c.nip}</Text> : null}
+    <View wrap={false}>
+      <View style={s.signTopRow}>
+        <View style={s.signCol}>
+          <Text style={s.signRole}>{left.role}</Text>
+          <View style={s.signGap} />
+          <SignName name={left.name} />
         </View>
-      ))}
+        <View style={s.signCol}>
+          <Text style={s.signRole}>{right.role}</Text>
+          <View style={s.signGap} />
+          <SignName name={right.name} />
+        </View>
+      </View>
+      <View style={s.signCenter}>
+        <Text style={s.signRole}>Kepala Sekolah</Text>
+        <View style={s.signGap} />
+        <Text style={s.signName}>{D(kepsekNama)}</Text>
+        {kepsekNip ? <Text style={s.signNip}>NIP. {kepsekNip}</Text> : null}
+      </View>
     </View>
   );
 }
@@ -219,53 +308,25 @@ function CatatanAkademik({ model }: { model: RaporModel }) {
   const ortuWali = model.student.wali_nama || model.student.ayah_nama;
   return (
     <View>
-      <Text style={s.sectionTitle}>CATATAN WALI KELAS</Text>
-      <NoteBox text={a.catatan_wali_kelas} />
-
-      <Text style={s.sectionTitle}>KEPUTUSAN KENAIKAN KELAS/KELULUSAN</Text>
-      <View style={[s.noteBox, { minHeight: 30 }]}>
-        <Text style={{ fontSize: 9, color: C.ink }}>
-          Status: <Text style={s.bold}>{D(a.keputusan)}</Text>
-        </Text>
-        <Text style={{ fontSize: 9, color: C.ink, marginTop: 4 }}>
-          Catatan Tambahan: {D(a.catatan_tambahan)}
-        </Text>
+      <SectionTitle>CATATAN WALI KELAS</SectionTitle>
+      <View style={s.noteBox}>
+        <Text style={{ fontSize: 9, color: INK }}>{a.catatan_wali_kelas?.trim() ? a.catatan_wali_kelas : ""}</Text>
       </View>
 
-      <Signatures
-        cols={[
-          { role: "Orang Tua/Wali", name: ortuWali },
-          { role: "Wali Kelas", name: a.wali_kelas_nama },
-          { role: "Mengetahui,\nKepala Sekolah", name: sc.kepala_sekolah_nama, nip: sc.kepala_sekolah_nip },
+      <SectionTitle>KEPUTUSAN KENAIKAN KELAS/KELULUSAN</SectionTitle>
+      <InfoTable
+        rows={[
+          ["Status", a.keputusan],
+          ["Catatan Tambahan", a.catatan_tambahan],
         ]}
       />
-    </View>
-  );
-}
 
-function NilaiAkademik({ model }: { model: RaporModel }) {
-  const rows = model.akademik.nilai;
-  return (
-    <View>
-      <Text style={s.sectionTitle}>NILAI AKADEMIK</Text>
-      <View style={s.tHead} fixed>
-        <Text style={[s.th, { width: "45%" }]}>Mata Pelajaran</Text>
-        <Text style={[s.th, { width: "15%", textAlign: "center" }]}>Nilai</Text>
-        <Text style={[s.th, { width: "40%" }]}>Deskripsi</Text>
-      </View>
-      {rows.length === 0 ? (
-        <View style={s.tRow}>
-          <Text style={[s.td, { width: "100%", color: C.muted }]}>Belum ada nilai.</Text>
-        </View>
-      ) : (
-        rows.map((n, i) => (
-          <View key={i} style={s.tRow} wrap={false}>
-            <Text style={[s.td, { width: "45%" }]}>{D(n.mapel)}</Text>
-            <Text style={[s.td, { width: "15%", textAlign: "center", fontFamily: "Helvetica-Bold", color: C.ink }]}>{D(n.nilai)}</Text>
-            <Text style={[s.td, { width: "40%" }]}>{D(n.deskripsi)}</Text>
-          </View>
-        ))
-      )}
+      <SignBlock2plus1
+        left={{ role: "Orang Tua/Wali", name: ortuWali }}
+        right={{ role: "Wali Kelas", name: a.wali_kelas_nama }}
+        kepsekNama={sc.kepala_sekolah_nama}
+        kepsekNip={sc.kepala_sekolah_nip}
+      />
     </View>
   );
 }
@@ -273,19 +334,26 @@ function NilaiAkademik({ model }: { model: RaporModel }) {
 function Indikator({ model }: { model: RaporModel }) {
   return (
     <View>
-      <Text style={s.sectionTitle}>INDIKATOR SIKAP &amp; PERILAKU</Text>
-      <View style={s.tHead} fixed>
-        <Text style={[s.th, { width: "45%" }]}>Indikator</Text>
-        <Text style={[s.th, { width: "15%", textAlign: "center" }]}>Predikat</Text>
-        <Text style={[s.th, { width: "40%" }]}>Deskripsi</Text>
-      </View>
-      {model.keasramaan.indikator.map((it, i) => (
-        <View key={i} style={s.tRow} wrap={false}>
-          <Text style={[s.td, { width: "45%" }]}>{it.indikator}</Text>
-          <Text style={[s.td, { width: "15%", textAlign: "center", fontFamily: "Helvetica-Bold", color: C.ink }]}>{D(it.predikat)}</Text>
-          <Text style={[s.td, { width: "40%" }]}>{D(it.deskripsi)}</Text>
+      <SectionTitle>INDIKATOR SIKAP &amp; PERILAKU</SectionTitle>
+      <View style={s.tOuter}>
+        <View style={s.tHeadRow} fixed>
+          <Text style={[s.th, s.cellDivR, { width: "30%" }]}>Indikator</Text>
+          <Text style={[s.th, s.cellDivR, { width: "15%", textAlign: "center" }]}>Predikat</Text>
+          <Text style={[s.th, { width: "55%" }]}>Deskripsi</Text>
         </View>
-      ))}
+        {model.keasramaan.indikator.map((it, i) => (
+          <View key={i} wrap={false}>
+            <View style={s.indNameRow}>
+              <Text style={s.indName}>{it.indikator}</Text>
+            </View>
+            <View style={s.tRow}>
+              <View style={[s.cellDivR, { width: "30%" }]} />
+              <Text style={[s.td, s.cellDivR, { width: "15%", textAlign: "center", fontFamily: "Helvetica-Bold", color: INK }]}>{D(it.predikat)}</Text>
+              <Text style={[s.td, { width: "55%" }]}>{D(it.deskripsi)}</Text>
+            </View>
+          </View>
+        ))}
+      </View>
     </View>
   );
 }
@@ -295,14 +363,15 @@ function CatatanAsrama({ model }: { model: RaporModel }) {
   const sc = model.school;
   return (
     <View>
-      <Text style={s.sectionTitle}>CATATAN WALI ASRAMA</Text>
-      <NoteBox text={k.catatan} />
-      <Signatures
-        cols={[
-          { role: "Wali Asuh", name: k.wali_asuh_nama },
-          { role: "Wali Asrama", name: k.wali_asrama_nama },
-          { role: "Mengetahui,\nKepala Sekolah", name: sc.kepala_sekolah_nama, nip: sc.kepala_sekolah_nip },
-        ]}
+      <SectionTitle>CATATAN WALI ASRAMA</SectionTitle>
+      <View style={s.noteBox}>
+        <Text style={{ fontSize: 9, color: INK }}>{k.catatan?.trim() ? k.catatan : ""}</Text>
+      </View>
+      <SignBlock2plus1
+        left={{ role: "Wali Asuh", name: k.wali_asuh_nama }}
+        right={{ role: "Wali Asrama", name: k.wali_asrama_nama }}
+        kepsekNama={sc.kepala_sekolah_nama}
+        kepsekNip={sc.kepala_sekolah_nip}
       />
     </View>
   );
@@ -313,26 +382,10 @@ function AkademikDoc({ models }: { models: RaporModel[] }) {
     <Document title="Rapor Akademik" author="Ujian CBT">
       {models.map((m, idx) => (
         <React.Fragment key={idx}>
-          <Page size="A4" style={s.page}>
-            <Kop model={m} />
-            <IdentitasSekolah model={m} />
-            <Footer model={m} />
-          </Page>
-          <Page size="A4" style={s.page}>
-            <Kop model={m} />
-            <IdentitasSiswa model={m} />
-            <Footer model={m} />
-          </Page>
-          <Page size="A4" style={s.page}>
-            <Kop model={m} />
-            <NilaiAkademik model={m} />
-            <Footer model={m} />
-          </Page>
-          <Page size="A4" style={s.page}>
-            <Kop model={m} />
-            <CatatanAkademik model={m} />
-            <Footer model={m} />
-          </Page>
+          <PageWrap model={m}><IdentitasSekolah model={m} /></PageWrap>
+          <PageWrap model={m}><IdentitasSiswa model={m} /></PageWrap>
+          <PageWrap model={m}><NilaiAkademik model={m} /></PageWrap>
+          <PageWrap model={m}><CatatanAkademik model={m} /></PageWrap>
         </React.Fragment>
       ))}
     </Document>
@@ -344,26 +397,10 @@ function KeasramaanDoc({ models }: { models: RaporModel[] }) {
     <Document title="Rapor Keasramaan" author="Ujian CBT">
       {models.map((m, idx) => (
         <React.Fragment key={idx}>
-          <Page size="A4" style={s.page}>
-            <Kop model={m} />
-            <IdentitasSekolah model={m} />
-            <Footer model={m} />
-          </Page>
-          <Page size="A4" style={s.page}>
-            <Kop model={m} />
-            <IdentitasSiswa model={m} />
-            <Footer model={m} />
-          </Page>
-          <Page size="A4" style={s.page}>
-            <Kop model={m} />
-            <Indikator model={m} />
-            <Footer model={m} />
-          </Page>
-          <Page size="A4" style={s.page}>
-            <Kop model={m} />
-            <CatatanAsrama model={m} />
-            <Footer model={m} />
-          </Page>
+          <PageWrap model={m}><IdentitasSekolah model={m} /></PageWrap>
+          <PageWrap model={m}><IdentitasSiswa model={m} /></PageWrap>
+          <PageWrap model={m}><Indikator model={m} /></PageWrap>
+          <PageWrap model={m}><CatatanAsrama model={m} /></PageWrap>
         </React.Fragment>
       ))}
     </Document>

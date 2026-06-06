@@ -101,11 +101,12 @@ export async function GET(request: Request) {
 
   // Identitas sekolah
   const [instRes, schoolRes] = await Promise.all([
-    supabase.from("institutions").select("nama").eq("id", institutionId).maybeSingle(),
+    supabase.from("institutions").select("nama, logo_url").eq("id", institutionId).maybeSingle(),
     supabase.from("rapor_school_profile").select("*").eq("institution_id", institutionId).maybeSingle(),
   ]);
   const schoolName = (instRes.data?.nama as string) ?? "";
   const schoolProfile = (schoolRes.data as RaporSchoolProfile | null) ?? null;
+  const schoolLogo = instRes.data?.logo_url ? await inlineFoto(instRes.data.logo_url as string) : "";
 
   // Daftar siswa target
   let rosterRows: { id: string; nama: string; kelas: string }[] = [];
@@ -156,6 +157,7 @@ export async function GET(request: Request) {
       return buildRaporModel({
         reportType: type,
         schoolName,
+        schoolLogo,
         schoolProfile,
         roster: { nama: r.nama, kelas: r.kelas },
         profile: profileForModel,
