@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { getEffectivePlan } from "@/lib/plan";
+import { getEffectivePlan, PLAN_LIMITS } from "@/lib/plan";
 
 const base = {
   plan: "gratis" as const,
@@ -19,32 +19,75 @@ describe("getEffectivePlan", () => {
     expect(p.isTrial).toBe(false);
   });
 
-  it("trial aktif → Pro dengan sisa hari", () => {
+  it("trial aktif → Pro dengan sisa hari (semua fitur terbuka)", () => {
     const p = getEffectivePlan({ ...base, status: "trial", trial_ends_at: inDays(2) });
     expect(p.plan).toBe("pro");
     expect(p.isTrial).toBe(true);
     expect(p.trialDaysLeft).toBeGreaterThan(0);
     expect(p.limits.maxConcurrentStudents).toBe(500);
+    expect(p.limits.canShareExam).toBe(true);
+    expect(p.limits.canMinigame).toBe(true);
+    expect(p.limits.maxActiveExams).toBeNull();
   });
 
-  it("trial habis → Gratis (cap 50)", () => {
+  it("trial habis → Gratis (cap 50, fitur berbayar terkunci)", () => {
     const p = getEffectivePlan({ ...base, status: "trial", trial_ends_at: inDays(-1) });
     expect(p.plan).toBe("gratis");
     expect(p.isTrial).toBe(false);
     expect(p.limits.maxConcurrentStudents).toBe(50);
     expect(p.limits.canImport).toBe(false);
+    expect(p.limits.maxActiveExams).toBe(1);
+    expect(p.limits.canExportDocs).toBe(false);
+    expect(p.limits.canRoster).toBe(false);
+    expect(p.limits.canShareExam).toBe(false);
+    expect(p.limits.canMinigame).toBe(false);
   });
 
-  it("berbayar (status active) → hormati plan tersimpan", () => {
+  it("berbayar (status active) → hormati plan tersimpan (Basic: roster/ekspor ya, share/minigame tidak)", () => {
     const p = getEffectivePlan({ ...base, status: "active", plan: "basic" });
     expect(p.plan).toBe("basic");
     expect(p.limits.maxConcurrentStudents).toBe(150);
     expect(p.limits.canImport).toBe(true);
+    expect(p.limits.maxActiveExams).toBeNull();
+    expect(p.limits.canExportDocs).toBe(true);
+    expect(p.limits.canRoster).toBe(true);
+    expect(p.limits.canShareExam).toBe(false);
+    expect(p.limits.canMinigame).toBe(false);
   });
 
   it("gratis (non-trial, non-founding) → cap 50", () => {
     const p = getEffectivePlan({ ...base, status: "canceled", plan: "gratis" });
     expect(p.plan).toBe("gratis");
     expect(p.limits.maxConcurrentStudents).toBe(50);
+  });
+});
+
+describe("PLAN_LIMITS — matriks gating fitur berbayar", () => {
+  it("maxActiveExams: hanya gratis dibatasi 1, sisanya tak terbatas", () => {
+    expect(PLAN_LIMITS.gratis.maxActiveExams).toBe(1);
+    expect(PLAN_LIMITS.basic.maxActiveExams).toBeNull();
+    expect(PLAN_LIMITS.pro.maxActiveExams).toBeNull();
+    expect(PLAN_LIMITS.institusi.maxActiveExams).toBeNull();
+  });
+
+  it("ekspor PDF/Word & roster: Basic ke atas", () => {
+    expect(PLAN_LIMITS.gratis.canExportDocs).toBe(false);
+    expect(PLAN_LIMITS.gratis.canRoster).toBe(false);
+    for (const tier of ["basic", "pro", "institusi"] as const) {
+      expect(PLAN_LIMITS[tier].canExportDocs).toBe(true);
+      expect(PLAN_LIMITS[tier].canRoster).toBe(true);
+    }
+  });
+
+  it("berbagi ujian & minigame: Pro ke atas", () => {
+    expect(PLAN_LIMITS.gratis.canShareExam).toBe(false);
+    expect(PLAN_LIMITS.basic.canShareExam).toBe(false);
+    expect(PLAN_LIMITS.pro.canShareExam).toBe(true);
+    expect(PLAN_LIMITS.institusi.canShareExam).toBe(true);
+
+    expect(PLAN_LIMITS.gratis.canMinigame).toBe(false);
+    expect(PLAN_LIMITS.basic.canMinigame).toBe(false);
+    expect(PLAN_LIMITS.pro.canMinigame).toBe(true);
+    expect(PLAN_LIMITS.institusi.canMinigame).toBe(true);
   });
 });
