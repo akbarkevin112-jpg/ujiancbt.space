@@ -32,7 +32,7 @@ export const STUDENT_STATUS_VALUES: StudentStatus[] = [
   "exit_verified",
 ];
 
-export type QuestionType = "pilihan_ganda" | "ganda_kompleks" | "essay" | "benar_salah" | "isian_singkat" | "menjodohkan";
+export type QuestionType = "pilihan_ganda" | "ganda_kompleks" | "essay" | "benar_salah" | "isian_singkat" | "menjodohkan" | "matriks";
 
 // === ENTITAS DATABASE ===
 

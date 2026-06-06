@@ -27,6 +27,7 @@ const questionTypeMeta: Record<QuestionType, { label: string; short: string; ton
   benar_salah: { label: "Benar / Salah", short: "B/S", tone: "neutral" },
   isian_singkat: { label: "Isian Singkat", short: "IS", tone: "success" },
   menjodohkan: { label: "Menjodohkan", short: "MJD", tone: "purple" },
+  matriks: { label: "Matriks Benar/Salah", short: "MTX", tone: "info" },
 };
 
 const filterOptions: Array<{ value: QuestionFilter; label: string }> = [
@@ -37,6 +38,7 @@ const filterOptions: Array<{ value: QuestionFilter; label: string }> = [
   { value: "benar_salah", label: "Benar / Salah" },
   { value: "isian_singkat", label: "Isian Singkat" },
   { value: "menjodohkan", label: "Menjodohkan" },
+  { value: "matriks", label: "Matriks Benar/Salah" },
 ];
 
 function stripText(value: string) {

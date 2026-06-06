@@ -57,6 +57,12 @@ const QUESTION_TYPES: Array<{
     helper: "Pasangan kiri dan kanan.",
   },
   {
+    value: "matriks",
+    label: "Matriks Benar/Salah",
+    shortLabel: "Matriks",
+    helper: "Banyak pernyataan, tiap baris Benar/Salah.",
+  },
+  {
     value: "essay",
     label: "Essay",
     shortLabel: "Essay",
@@ -93,7 +99,7 @@ function getInitialOptions(type: QuestionType): OptionDraft[] {
 }
 
 function getOptionLimit(type: QuestionType) {
-  return type === "isian_singkat" || type === "menjodohkan" ? 20 : 10;
+  return type === "isian_singkat" || type === "menjodohkan" || type === "matriks" ? 20 : 10;
 }
 
 function getOptionMinimum(type: QuestionType) {
@@ -130,6 +136,17 @@ function getGuide(type: QuestionType) {
         "Masukkan semua variasi jawaban yang dianggap benar.",
         "Pemeriksaan mengabaikan besar kecil huruf.",
         "Tambahkan angka dan bentuk kata bila keduanya valid.",
+      ],
+    };
+  }
+
+  if (type === "matriks") {
+    return {
+      title: "Matriks Benar/Salah",
+      items: [
+        "Tiap baris adalah satu pernyataan.",
+        "Tentukan kunci tiap baris: Benar atau Salah.",
+        "Siswa memilih Benar/Salah per baris; nilai parsial per baris yang benar.",
       ],
     };
   }
@@ -318,7 +335,7 @@ export default function QuestionForm({
       return;
     }
 
-    if (jenisSoal === "ganda_kompleks") {
+    if (jenisSoal === "ganda_kompleks" || jenisSoal === "matriks") {
       const newOptions = [...options];
       newOptions[index] = {
         ...newOptions[index],
@@ -992,6 +1009,7 @@ function getAnswerSectionTitle(type: QuestionType) {
   if (type === "essay") return "Essay tanpa opsi";
   if (type === "isian_singkat") return "Alternatif jawaban benar";
   if (type === "menjodohkan") return "Pasangan jawaban";
+  if (type === "matriks") return "Pernyataan (kunci Benar/Salah)";
   return "Opsi jawaban";
 }
 
@@ -1171,6 +1189,52 @@ function QuestionOptionRow({
           disabled={!canRemove}
           className="h-10 rounded-md border border-[var(--color-danger)]/30 text-lg font-bold text-[var(--color-danger-fg)] hover:bg-[var(--color-danger-bg)] disabled:cursor-not-allowed disabled:opacity-30"
           title="Hapus pasangan"
+        >
+          x
+        </button>
+      </div>
+    );
+  }
+
+  if (questionType === "matriks") {
+    const isBenar = Boolean(option.is_correct);
+    return (
+      <div className="grid gap-2 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] p-2 sm:grid-cols-[44px_minmax(0,1fr)_auto_40px]">
+        <div className="flex h-10 items-center justify-center rounded-md bg-[var(--color-surface-light)] text-sm font-bold text-[var(--color-text-muted)]">
+          {index + 1}
+        </div>
+        <input
+          type="text"
+          required
+          value={option.teks_pilihan || ""}
+          onChange={(event) => onTextChange(index, event.target.value)}
+          placeholder={`Pernyataan ${index + 1}`}
+          className="h-10 min-w-0 rounded-md border border-[var(--color-border)] bg-[var(--color-surface-light)] px-3 text-sm text-[var(--color-text)] outline-none focus:border-[var(--color-primary-light)] focus:ring-1 focus:ring-[var(--color-primary-light)]"
+        />
+        <div className="flex h-10 items-center gap-0.5 rounded-md border border-[var(--color-border)] p-0.5">
+          <button
+            type="button"
+            title="Kunci: Benar"
+            onClick={() => { if (!isBenar) onToggleCorrect(index); }}
+            className={`h-full rounded px-3 text-xs font-bold transition-colors ${isBenar ? "bg-[var(--color-success-bg)] text-[var(--color-success-fg)]" : "text-[var(--color-text-muted)] hover:bg-[var(--color-surface-light)]"}`}
+          >
+            Benar
+          </button>
+          <button
+            type="button"
+            title="Kunci: Salah"
+            onClick={() => { if (isBenar) onToggleCorrect(index); }}
+            className={`h-full rounded px-3 text-xs font-bold transition-colors ${!isBenar ? "bg-[var(--color-danger-bg)] text-[var(--color-danger-fg)]" : "text-[var(--color-text-muted)] hover:bg-[var(--color-surface-light)]"}`}
+          >
+            Salah
+          </button>
+        </div>
+        <button
+          type="button"
+          onClick={() => onRemove(index)}
+          disabled={!canRemove}
+          className="h-10 rounded-md border border-[var(--color-danger)]/30 text-lg font-bold text-[var(--color-danger-fg)] hover:bg-[var(--color-danger-bg)] disabled:cursor-not-allowed disabled:opacity-30"
+          title="Hapus pernyataan"
         >
           x
         </button>

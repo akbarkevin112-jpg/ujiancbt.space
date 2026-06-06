@@ -93,6 +93,17 @@ function AnswerSummary({
     );
   }
 
+  if (qType === "matriks") {
+    const map = typeof answer === "object" && !Array.isArray(answer) ? answer : {};
+    const count = Object.keys(map).length;
+    const total = question.options.length;
+    return (
+      <span className="text-xs font-semibold text-[var(--color-success-fg)]">
+        {count}/{total} pernyataan dijawab
+      </span>
+    );
+  }
+
   return <span className="text-xs text-[var(--color-success-fg)]">Dijawab</span>;
 }
 

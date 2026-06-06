@@ -371,6 +371,69 @@ export default function QuestionPanel({
           );
         })()}
 
+        {qType === "matriks" && (() => {
+          // currentAnswer: Record<pernyataan, "benar" | "salah">
+          const current =
+            currentAnswer && typeof currentAnswer === "object" && !Array.isArray(currentAnswer)
+              ? (currentAnswer as Record<string, string>)
+              : {};
+          const setRow = (stmt: string, val: "benar" | "salah") => {
+            onAnswerChange({ ...current, [stmt]: val });
+          };
+          return (
+            <div className="space-y-3">
+              <p className="text-xs text-[var(--color-text-muted)] mb-1 uppercase tracking-wider font-semibold">
+                Tentukan tiap pernyataan: Benar atau Salah
+              </p>
+              <div className="overflow-x-auto">
+                <table className="cbt-table w-full text-[0.875em]">
+                  <thead>
+                    <tr>
+                      <th className="text-left">Pernyataan</th>
+                      <th className="text-center w-20">Benar</th>
+                      <th className="text-center w-20">Salah</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {question.options.map((opt: SafeOption) => {
+                      const stmt = opt.teks_pilihan || "";
+                      const sel = current[stmt];
+                      const rowName = `mtx-${question.id}-${opt.id}`;
+                      return (
+                        <tr key={opt.id}>
+                          <td>
+                            <MathText as="span" text={stmt} className="text-[var(--color-text)]" />
+                          </td>
+                          <td className="text-center">
+                            <input
+                              type="radio"
+                              name={rowName}
+                              checked={sel === "benar"}
+                              disabled={disabled}
+                              onChange={() => setRow(stmt, "benar")}
+                              className="h-5 w-5 accent-[var(--color-primary)]"
+                            />
+                          </td>
+                          <td className="text-center">
+                            <input
+                              type="radio"
+                              name={rowName}
+                              checked={sel === "salah"}
+                              disabled={disabled}
+                              onChange={() => setRow(stmt, "salah")}
+                              className="h-5 w-5 accent-[var(--color-primary)]"
+                            />
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          );
+        })()}
+
         {qType === "essay" && (
           <div className="flex flex-col h-full min-h-[200px]">
             <p className="text-xs text-[var(--color-text-muted)] mb-2 uppercase tracking-wider font-semibold">Tuliskan jawaban Anda:</p>

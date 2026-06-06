@@ -172,6 +172,29 @@ export function evaluateQuestionScore(
     if (correctPairs > 0 && totalPairs > 0) {
       earnedBobot = (correctPairs / totalPairs) * question.bobot;
     }
+  } else if (question.jenis_soal === "matriks") {
+    // Matriks Benar/Salah: tiap opsi = pernyataan, is_correct=true berarti
+    // kunci "Benar". Jawaban siswa: { [pernyataan]: "benar" | "salah" }.
+    const studentMap =
+      answer.jawaban_json && typeof answer.jawaban_json === "object" && !Array.isArray(answer.jawaban_json)
+        ? (answer.jawaban_json as Record<string, string>)
+        : {};
+    let totalRows = 0;
+    let correctRows = 0;
+
+    for (const option of options) {
+      const stmt = (option.teks_pilihan ?? "").trim();
+      if (!stmt) continue;
+      totalRows++;
+      const expected = option.is_correct ? "benar" : "salah";
+      if (String(studentMap[stmt] ?? "").toLowerCase() === expected) {
+        correctRows++;
+      }
+    }
+
+    if (correctRows > 0 && totalRows > 0) {
+      earnedBobot = (correctRows / totalRows) * question.bobot;
+    }
   }
 
   const finalEarnedBobot = savedEarnedBobot !== null ? savedEarnedBobot : clampScore(earnedBobot, question.bobot);
