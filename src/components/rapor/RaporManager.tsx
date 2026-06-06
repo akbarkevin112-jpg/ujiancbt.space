@@ -1,12 +1,14 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import Button from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import EmptyState from "@/components/ui/empty-state";
 import { useToast } from "@/components/ui/toast";
-import { upsertRaporSchoolProfile } from "@/app/actions/rapor";
+import { importRaporExcel, upsertRaporSchoolProfile } from "@/app/actions/rapor";
+import RaporStudentForm from "@/components/rapor/RaporStudentForm";
+import RaporEntryForm from "@/components/rapor/RaporEntryForm";
 import { SCHOOL_PROFILE_FIELDS, SEMESTER_OPTIONS } from "@/lib/rapor/constants";
 import type { RaporSchoolProfile, RaporStudentRow } from "@/types";
 
@@ -58,6 +60,10 @@ export default function RaporManager({
   const toast = useToast();
   const router = useRouter();
   const [pending, startTransition] = useTransition();
+  const [importing, setImporting] = useState(false);
+  const [editing, setEditing] = useState<RaporStudentRow | null>(null);
+  const [editingEntry, setEditingEntry] = useState<RaporStudentRow | null>(null);
+  const importRef = useRef<HTMLInputElement>(null);
 
   const isAdmin = role === "admin";
   const [school, setSchool] = useState<Record<string, string>>(() => {
@@ -87,6 +93,30 @@ export default function RaporManager({
       toast.success("Identitas sekolah tersimpan.");
       router.refresh();
     });
+  };
+
+  const handleImport = async (file: File) => {
+    if (!canManage) {
+      toast.error("Panel rapor tersedia mulai paket Basic.");
+      return;
+    }
+    setImporting(true);
+    try {
+      const fd = new FormData();
+      fd.set("file", file);
+      const res = await importRaporExcel(fd);
+      if (res.error) {
+        toast.error(res.error);
+        return;
+      }
+      const a = res.added ?? 0;
+      const u = res.updated ?? 0;
+      const s = res.skipped ?? 0;
+      toast.success(`Impor selesai: ${a} ditambah, ${u} diperbarui${s > 0 ? `, ${s} dilewati` : ""}.`);
+      router.refresh();
+    } finally {
+      setImporting(false);
+    }
   };
 
   return (
@@ -202,6 +232,39 @@ export default function RaporManager({
             </select>
           </div>
         </div>
+
+        <div className="flex flex-wrap items-center gap-3 border-t border-[var(--color-border)] pt-4">
+          <input
+            ref={importRef}
+            type="file"
+            accept=".xlsx"
+            className="hidden"
+            onChange={(e) => {
+              const f = e.target.files?.[0];
+              if (f) handleImport(f);
+              e.target.value = "";
+            }}
+          />
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            loading={importing}
+            disabled={!canManage}
+            onClick={() => importRef.current?.click()}
+          >
+            Impor Identitas (Excel)
+          </Button>
+          <a
+            href="/api/rapor/export?template=identitas"
+            className="text-sm font-semibold text-[var(--color-primary-light)] hover:underline"
+          >
+            Unduh template Excel
+          </a>
+          <span className="text-xs text-[var(--color-text-muted)]">
+            Kolom <b>Kelas</b> &amp; <b>Nama</b> wajib. Nama baru otomatis ditambahkan ke roster.
+          </span>
+        </div>
       </Card>
 
       {/* Daftar siswa */}
@@ -237,6 +300,7 @@ export default function RaporManager({
                   <th className="py-2 pr-3 font-semibold">Nama</th>
                   <th className="py-2 pr-3 font-semibold">Identitas</th>
                   <th className="py-2 pr-3 font-semibold">Rapor</th>
+                  <th className="py-2 pr-3 text-right font-semibold">Aksi</th>
                 </tr>
               </thead>
               <tbody>
@@ -250,12 +314,61 @@ export default function RaporManager({
                     <td className="py-2 pr-3">
                       <StatusBadge ok={s.hasEntry} labelOk="Terisi" labelNo="Belum diisi" />
                     </td>
+                    <td className="py-2 pr-3">
+                      <div className="flex flex-wrap justify-end gap-2">
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="secondary"
+                          disabled={!canManage}
+                          onClick={() => setEditing(s)}
+                        >
+                          Edit Identitas
+                        </Button>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="secondary"
+                          disabled={!canManage}
+                          onClick={() => setEditingEntry(s)}
+                        >
+                          Edit Rapor
+                        </Button>
+                      </div>
+                    </td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
         </Card>
+      )}
+
+      {editing && (
+        <RaporStudentForm
+          rosterId={editing.roster_id}
+          nama={editing.nama}
+          kelas={editing.kelas}
+          onClose={() => setEditing(null)}
+          onSaved={() => {
+            setEditing(null);
+            router.refresh();
+          }}
+        />
+      )}
+
+      {editingEntry && (
+        <RaporEntryForm
+          rosterId={editingEntry.roster_id}
+          nama={editingEntry.nama}
+          kelas={editingEntry.kelas}
+          semester={selectedSemester}
+          onClose={() => setEditingEntry(null)}
+          onSaved={() => {
+            setEditingEntry(null);
+            router.refresh();
+          }}
+        />
       )}
     </div>
   );
