@@ -3,8 +3,8 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import Button from "@/components/ui/button";
 import ThemeToggle from "@/components/ui/theme-toggle";
+import CtaButton from "@/components/marketing/CtaButton";
 
 const LINKS = [
   { href: "#fitur", label: "Fitur" },
@@ -34,11 +34,11 @@ export default function MarketingNav() {
 
         <div className="flex items-center gap-2">
           <ThemeToggle />
-          <Link href="/login" className="hidden sm:block">
-            <Button variant="secondary" size="sm">Masuk</Button>
+          <Link href="/login" prefetch={false} className="hidden sm:block">
+            <CtaButton variant="secondary">Masuk</CtaButton>
           </Link>
-          <Link href="/register" className="hidden sm:block">
-            <Button size="sm">Coba Gratis</Button>
+          <Link href="/register" prefetch={false} className="hidden sm:block">
+            <CtaButton>Coba Gratis</CtaButton>
           </Link>
           <button
             onClick={() => setOpen((v) => !v)}
@@ -61,8 +61,8 @@ export default function MarketingNav() {
               </a>
             ))}
             <div className="mt-2 flex gap-2">
-              <Link href="/login" className="flex-1"><Button variant="secondary" size="sm" className="w-full">Masuk</Button></Link>
-              <Link href="/register" className="flex-1"><Button size="sm" className="w-full">Coba Gratis</Button></Link>
+              <Link href="/login" prefetch={false} className="flex-1"><CtaButton variant="secondary" className="w-full">Masuk</CtaButton></Link>
+              <Link href="/register" prefetch={false} className="flex-1"><CtaButton className="w-full">Coba Gratis</CtaButton></Link>
             </div>
           </div>
         </div>
