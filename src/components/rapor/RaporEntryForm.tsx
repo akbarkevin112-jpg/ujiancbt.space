@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useTransition } from "react";
+import { useEffect, useMemo, useState, useTransition } from "react";
 import Button from "@/components/ui/button";
 import { useToast } from "@/components/ui/toast";
 import { getRaporEntry, upsertRaporEntry } from "@/app/actions/rapor";
@@ -10,12 +10,48 @@ import type { RaporIndikatorNilai, RaporNilai } from "@/types";
 const inputCls =
   "w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2 text-sm outline-none focus:border-[var(--color-primary-light)]";
 
-const AKADEMIK_FIELDS: { key: string; label: string; type: "text" | "textarea"; placeholder?: string }[] = [
-  { key: "akademik_keputusan", label: "Keputusan Kenaikan Kelas/Kelulusan", type: "text", placeholder: "mis. Naik ke kelas XI" },
-  { key: "akademik_catatan_tambahan", label: "Catatan Tambahan", type: "textarea" },
-  { key: "akademik_catatan_wali_kelas", label: "Catatan Wali Kelas", type: "textarea" },
-  { key: "wali_kelas_nama", label: "Nama Wali Kelas", type: "text" },
+const KEPUTUSAN_SUGGESTIONS = [
+  "Naik ke kelas berikutnya",
+  "Tinggal di kelas yang sama",
+  "Lulus",
 ];
+
+// Warna predikat saat dipilih (token tema).
+const PREDIKAT_TONE: Record<string, string> = {
+  A: "border-[var(--color-success)] bg-[var(--color-success-bg)] text-[var(--color-success-fg)]",
+  B: "border-[var(--color-primary)] bg-[var(--color-primary)]/15 text-[var(--color-primary-light)]",
+  C: "border-[var(--color-warning)] bg-[var(--color-warning-bg)] text-[var(--color-warning-fg)]",
+  D: "border-[var(--color-danger)] bg-[var(--color-danger-bg)] text-[var(--color-danger-fg)]",
+};
+
+function PredikatPicker({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  return (
+    <div className="flex shrink-0 gap-1">
+      {PREDIKAT_OPTIONS.map((p) => {
+        const active = value === p;
+        return (
+          <button
+            key={p}
+            type="button"
+            onClick={() => onChange(active ? "" : p)}
+            aria-pressed={active}
+            className={`h-8 w-8 rounded-lg border text-sm font-bold transition-colors ${
+              active
+                ? PREDIKAT_TONE[p]
+                : "border-[var(--color-border)] text-[var(--color-text-muted)] hover:bg-[var(--color-surface-light)]"
+            }`}
+          >
+            {p}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+function FieldLabel({ children }: { children: string }) {
+  return <label className="mb-1 block text-xs font-semibold text-[var(--color-text-muted)]">{children}</label>;
+}
 
 export default function RaporEntryForm({
   rosterId,
@@ -35,6 +71,7 @@ export default function RaporEntryForm({
   const toast = useToast();
   const [loading, setLoading] = useState(true);
   const [pending, startTransition] = useTransition();
+  const [tab, setTab] = useState<"akademik" | "keasramaan">("akademik");
   const [akademik, setAkademik] = useState<Record<string, string>>({});
   const [nilai, setNilai] = useState<RaporNilai[]>([]);
   const [indikator, setIndikator] = useState<RaporIndikatorNilai[]>([]);
@@ -58,10 +95,8 @@ export default function RaporEntryForm({
         wali_asuh_nama: e?.wali_asuh_nama ?? "",
         wali_asrama_nama: e?.wali_asrama_nama ?? "",
       });
-      // Nilai per mapel: pakai yang tersimpan, atau satu baris kosong untuk mulai.
       const savedNilai = e?.akademik_nilai ?? [];
       setNilai(savedNilai.length > 0 ? savedNilai : [{ mapel: "", nilai: "", deskripsi: "" }]);
-      // Gabungkan 11 indikator tetap dengan nilai tersimpan (cocokkan by nama).
       const saved = new Map((e?.keasramaan_indikator ?? []).map((i) => [i.indikator, i]));
       setIndikator(
         KEASRAMAAN_INDIKATOR.map((name) => ({
@@ -78,14 +113,17 @@ export default function RaporEntryForm({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rosterId, semester]);
 
+  const setAk = (key: string, v: string) => setAkademik((a) => ({ ...a, [key]: v }));
   const setInd = (idx: number, patch: Partial<RaporIndikatorNilai>) =>
     setIndikator((prev) => prev.map((it, i) => (i === idx ? { ...it, ...patch } : it)));
-
   const setNilaiRow = (idx: number, patch: Partial<RaporNilai>) =>
     setNilai((prev) => prev.map((it, i) => (i === idx ? { ...it, ...patch } : it)));
   const addNilaiRow = () => setNilai((prev) => [...prev, { mapel: "", nilai: "", deskripsi: "" }]);
   const removeNilaiRow = (idx: number) =>
     setNilai((prev) => (prev.length <= 1 ? prev : prev.filter((_, i) => i !== idx)));
+
+  const indikatorTerisi = useMemo(() => indikator.filter((i) => i.predikat).length, [indikator]);
+  const nilaiTerisi = useMemo(() => nilai.filter((n) => n.mapel.trim()).length, [nilai]);
 
   const handleSave = () => {
     startTransition(async () => {
@@ -105,13 +143,38 @@ export default function RaporEntryForm({
     });
   };
 
+  const tabBtn = (id: "akademik" | "keasramaan", label: string, badge: string) => {
+    const active = tab === id;
+    return (
+      <button
+        type="button"
+        onClick={() => setTab(id)}
+        className={`flex items-center gap-2 border-b-2 px-4 py-2.5 text-sm font-semibold transition-colors ${
+          active
+            ? "border-[var(--color-primary)] text-[var(--color-primary-light)]"
+            : "border-transparent text-[var(--color-text-muted)] hover:text-[var(--color-text)]"
+        }`}
+      >
+        {label}
+        <span
+          className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold ${
+            active ? "bg-[var(--color-primary)]/15 text-[var(--color-primary-light)]" : "bg-[var(--color-surface-light)] text-[var(--color-text-muted)]"
+          }`}
+        >
+          {badge}
+        </span>
+      </button>
+    );
+  };
+
   return (
     <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/50 p-4 sm:p-6">
-      <div className="my-4 w-full max-w-3xl rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-[var(--color-surface)] shadow-token-lg">
-        <div className="flex items-center justify-between border-b border-[var(--color-border)] px-5 py-3">
-          <div>
+      <div className="my-4 flex max-h-[92vh] w-full max-w-3xl flex-col overflow-hidden rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-[var(--color-surface)] shadow-token-lg">
+        {/* Header */}
+        <div className="flex items-center justify-between gap-3 border-b border-[var(--color-border)] px-5 py-3">
+          <div className="min-w-0">
             <h2 className="text-base font-bold">Isi Rapor</h2>
-            <p className="text-xs text-[var(--color-text-muted)]">{nama} · {kelas} · {semester}</p>
+            <p className="truncate text-xs text-[var(--color-text-muted)]">{nama} · {kelas} · {semester}</p>
           </div>
           <button
             type="button"
@@ -124,158 +187,198 @@ export default function RaporEntryForm({
         </div>
 
         {loading ? (
-          <div className="px-5 py-10 text-center text-sm text-[var(--color-text-muted)]">Memuat…</div>
+          <div className="px-5 py-12 text-center text-sm text-[var(--color-text-muted)]">Memuat…</div>
         ) : (
           <>
-            <div className="max-h-[70vh] space-y-6 overflow-y-auto px-5 py-4">
-              {/* Akademik */}
-              <section className="space-y-3">
-                <h3 className="text-sm font-bold text-[var(--color-primary-light)]">Rapor Akademik</h3>
-
-                {/* Nilai per mapel */}
-                <div className="space-y-2">
-                  <p className="text-xs font-semibold text-[var(--color-text-muted)]">Nilai per Mata Pelajaran</p>
-                  <div className="space-y-2">
-                    {nilai.map((row, i) => (
-                      <div key={i} className="flex items-start gap-2">
-                        <input
-                          value={row.mapel}
-                          onChange={(e) => setNilaiRow(i, { mapel: e.target.value })}
-                          placeholder="Mata Pelajaran"
-                          className={`${inputCls} flex-[2]`}
-                          aria-label={`Mata pelajaran baris ${i + 1}`}
-                        />
-                        <input
-                          value={row.nilai}
-                          onChange={(e) => setNilaiRow(i, { nilai: e.target.value })}
-                          placeholder="Nilai"
-                          className={`${inputCls} w-20 shrink-0`}
-                          aria-label={`Nilai baris ${i + 1}`}
-                        />
-                        <input
-                          value={row.deskripsi}
-                          onChange={(e) => setNilaiRow(i, { deskripsi: e.target.value })}
-                          placeholder="Deskripsi (opsional)"
-                          className={`${inputCls} flex-[3]`}
-                          aria-label={`Deskripsi baris ${i + 1}`}
-                        />
-                        <button
-                          type="button"
-                          onClick={() => removeNilaiRow(i)}
-                          disabled={nilai.length <= 1}
-                          aria-label={`Hapus baris ${i + 1}`}
-                          className="mt-1.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[var(--color-text-muted)] transition-colors hover:bg-[var(--color-danger-bg)] hover:text-[var(--color-danger-fg)] disabled:opacity-40"
-                        >
-                          ×
-                        </button>
-                      </div>
-                    ))}
-                  </div>
-                  <button
-                    type="button"
-                    onClick={addNilaiRow}
-                    className="text-xs font-semibold text-[var(--color-primary-light)] hover:underline"
-                  >
-                    + Tambah mata pelajaran
-                  </button>
-                </div>
-
-                {AKADEMIK_FIELDS.map((f) => (
-                  <div key={f.key} className="space-y-1">
-                    <label htmlFor={`ak-${f.key}`} className="block text-xs font-semibold text-[var(--color-text-muted)]">
-                      {f.label}
-                    </label>
-                    {f.type === "textarea" ? (
-                      <textarea
-                        id={`ak-${f.key}`}
-                        rows={2}
-                        value={akademik[f.key] ?? ""}
-                        onChange={(e) => setAkademik((a) => ({ ...a, [f.key]: e.target.value }))}
-                        className={inputCls}
-                      />
-                    ) : (
-                      <input
-                        id={`ak-${f.key}`}
-                        value={akademik[f.key] ?? ""}
-                        placeholder={f.placeholder}
-                        onChange={(e) => setAkademik((a) => ({ ...a, [f.key]: e.target.value }))}
-                        className={inputCls}
-                      />
-                    )}
-                  </div>
-                ))}
-              </section>
-
-              {/* Keasramaan */}
-              <section className="space-y-3">
-                <h3 className="text-sm font-bold text-[var(--color-primary-light)]">Rapor Keasramaan — Indikator Sikap &amp; Perilaku</h3>
-                <div className="space-y-2">
-                  {indikator.map((it, i) => (
-                    <div key={it.indikator} className="rounded-lg border border-[var(--color-border)] p-3">
-                      <div className="flex items-start justify-between gap-3">
-                        <p className="text-sm font-medium">{it.indikator}</p>
-                        <select
-                          value={it.predikat}
-                          onChange={(e) => setInd(i, { predikat: e.target.value })}
-                          className="shrink-0 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-2 py-1 text-sm outline-none focus:border-[var(--color-primary-light)]"
-                          aria-label={`Predikat ${it.indikator}`}
-                        >
-                          <option value="">—</option>
-                          {PREDIKAT_OPTIONS.map((p) => (
-                            <option key={p} value={p}>{p}</option>
-                          ))}
-                        </select>
-                      </div>
-                      <input
-                        value={it.deskripsi}
-                        onChange={(e) => setInd(i, { deskripsi: e.target.value })}
-                        placeholder="Deskripsi (opsional)"
-                        className={`${inputCls} mt-2`}
-                      />
-                    </div>
-                  ))}
-                </div>
-
-                <div className="space-y-1">
-                  <label htmlFor="ke-catatan" className="block text-xs font-semibold text-[var(--color-text-muted)]">Catatan Wali Asrama</label>
-                  <textarea
-                    id="ke-catatan"
-                    rows={2}
-                    value={akademik.keasramaan_catatan ?? ""}
-                    onChange={(e) => setAkademik((a) => ({ ...a, keasramaan_catatan: e.target.value }))}
-                    className={inputCls}
-                  />
-                </div>
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <div className="space-y-1">
-                    <label htmlFor="ke-asuh" className="block text-xs font-semibold text-[var(--color-text-muted)]">Nama Wali Asuh</label>
-                    <input
-                      id="ke-asuh"
-                      value={akademik.wali_asuh_nama ?? ""}
-                      onChange={(e) => setAkademik((a) => ({ ...a, wali_asuh_nama: e.target.value }))}
-                      className={inputCls}
-                    />
-                  </div>
-                  <div className="space-y-1">
-                    <label htmlFor="ke-asrama" className="block text-xs font-semibold text-[var(--color-text-muted)]">Nama Wali Asrama</label>
-                    <input
-                      id="ke-asrama"
-                      value={akademik.wali_asrama_nama ?? ""}
-                      onChange={(e) => setAkademik((a) => ({ ...a, wali_asrama_nama: e.target.value }))}
-                      className={inputCls}
-                    />
-                  </div>
-                </div>
-              </section>
+            {/* Tabs */}
+            <div className="flex gap-1 border-b border-[var(--color-border)] px-3">
+              {tabBtn("akademik", "Akademik", `${nilaiTerisi} mapel`)}
+              {tabBtn("keasramaan", "Keasramaan", `${indikatorTerisi}/${indikator.length}`)}
             </div>
 
-            <div className="flex justify-end gap-2 border-t border-[var(--color-border)] px-5 py-3">
-              <Button type="button" variant="secondary" onClick={onClose} disabled={pending}>
-                Batal
-              </Button>
-              <Button type="button" onClick={handleSave} loading={pending}>
-                Simpan Rapor
-              </Button>
+            <div className="flex-1 overflow-y-auto px-5 py-4">
+              {tab === "akademik" ? (
+                <div className="space-y-5">
+                  {/* Nilai per mapel */}
+                  <section className="rounded-xl border border-[var(--color-border)] bg-[var(--color-surface-light)]/40 p-4">
+                    <div className="mb-3 flex items-center justify-between">
+                      <h3 className="text-sm font-bold">Nilai Mata Pelajaran</h3>
+                      <span className="text-xs text-[var(--color-text-muted)]">{nilaiTerisi} terisi</span>
+                    </div>
+
+                    <div className="mb-1.5 hidden grid-cols-[1fr_72px_1.4fr_28px] gap-2 px-1 text-[11px] font-semibold uppercase tracking-wide text-[var(--color-text-muted)] sm:grid">
+                      <span>Mata Pelajaran</span>
+                      <span className="text-center">Nilai</span>
+                      <span>Deskripsi</span>
+                      <span />
+                    </div>
+
+                    <div className="space-y-2">
+                      {nilai.map((row, i) => (
+                        <div key={i} className="grid grid-cols-[1fr_72px_1.4fr_28px] items-center gap-2">
+                          <input
+                            value={row.mapel}
+                            onChange={(e) => setNilaiRow(i, { mapel: e.target.value })}
+                            placeholder="mis. Matematika"
+                            className={inputCls}
+                            aria-label={`Mata pelajaran baris ${i + 1}`}
+                          />
+                          <input
+                            value={row.nilai}
+                            onChange={(e) => setNilaiRow(i, { nilai: e.target.value })}
+                            placeholder="0-100"
+                            className={`${inputCls} text-center`}
+                            aria-label={`Nilai baris ${i + 1}`}
+                          />
+                          <input
+                            value={row.deskripsi}
+                            onChange={(e) => setNilaiRow(i, { deskripsi: e.target.value })}
+                            placeholder="Deskripsi capaian (opsional)"
+                            className={inputCls}
+                            aria-label={`Deskripsi baris ${i + 1}`}
+                          />
+                          <button
+                            type="button"
+                            onClick={() => removeNilaiRow(i)}
+                            disabled={nilai.length <= 1}
+                            aria-label={`Hapus baris ${i + 1}`}
+                            className="flex h-7 w-7 items-center justify-center rounded-lg text-[var(--color-text-muted)] transition-colors hover:bg-[var(--color-danger-bg)] hover:text-[var(--color-danger-fg)] disabled:opacity-30"
+                          >
+                            ×
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={addNilaiRow}
+                      className="mt-3 w-full rounded-lg border border-dashed border-[var(--color-border)] py-2 text-xs font-semibold text-[var(--color-primary-light)] transition-colors hover:bg-[var(--color-surface-light)]"
+                    >
+                      + Tambah Mata Pelajaran
+                    </button>
+                  </section>
+
+                  {/* Keputusan & catatan */}
+                  <section className="space-y-3 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface-light)]/40 p-4">
+                    <h3 className="text-sm font-bold">Keputusan &amp; Catatan</h3>
+                    <div>
+                      <FieldLabel>Keputusan Kenaikan Kelas/Kelulusan</FieldLabel>
+                      <input
+                        list="keputusan-opsi"
+                        value={akademik.akademik_keputusan ?? ""}
+                        onChange={(e) => setAk("akademik_keputusan", e.target.value)}
+                        placeholder="mis. Naik ke kelas XI"
+                        className={inputCls}
+                      />
+                      <datalist id="keputusan-opsi">
+                        {KEPUTUSAN_SUGGESTIONS.map((o) => (
+                          <option key={o} value={o} />
+                        ))}
+                      </datalist>
+                    </div>
+                    <div>
+                      <FieldLabel>Catatan Tambahan</FieldLabel>
+                      <textarea
+                        rows={2}
+                        value={akademik.akademik_catatan_tambahan ?? ""}
+                        onChange={(e) => setAk("akademik_catatan_tambahan", e.target.value)}
+                        className={inputCls}
+                      />
+                    </div>
+                    <div>
+                      <FieldLabel>Catatan Wali Kelas</FieldLabel>
+                      <textarea
+                        rows={3}
+                        value={akademik.akademik_catatan_wali_kelas ?? ""}
+                        onChange={(e) => setAk("akademik_catatan_wali_kelas", e.target.value)}
+                        className={inputCls}
+                      />
+                    </div>
+                    <div className="sm:max-w-xs">
+                      <FieldLabel>Nama Wali Kelas</FieldLabel>
+                      <input
+                        value={akademik.wali_kelas_nama ?? ""}
+                        onChange={(e) => setAk("wali_kelas_nama", e.target.value)}
+                        placeholder="Tanda tangan rapor"
+                        className={inputCls}
+                      />
+                    </div>
+                  </section>
+                </div>
+              ) : (
+                <div className="space-y-5">
+                  {/* Indikator */}
+                  <section className="space-y-2">
+                    <div className="flex items-center justify-between">
+                      <h3 className="text-sm font-bold">Indikator Sikap &amp; Perilaku</h3>
+                      <span className="text-xs text-[var(--color-text-muted)]">{indikatorTerisi}/{indikator.length} dinilai</span>
+                    </div>
+                    <p className="text-xs text-[var(--color-text-muted)]">Pilih predikat (A terbaik → D), deskripsi opsional.</p>
+                    {indikator.map((it, i) => (
+                      <div key={it.indikator} className="rounded-xl border border-[var(--color-border)] p-3">
+                        <div className="flex items-center justify-between gap-3">
+                          <p className="text-sm font-semibold">{it.indikator}</p>
+                          <PredikatPicker value={it.predikat} onChange={(v) => setInd(i, { predikat: v })} />
+                        </div>
+                        <input
+                          value={it.deskripsi}
+                          onChange={(e) => setInd(i, { deskripsi: e.target.value })}
+                          placeholder="Deskripsi (opsional)"
+                          className={`${inputCls} mt-2`}
+                        />
+                      </div>
+                    ))}
+                  </section>
+
+                  {/* Catatan asrama */}
+                  <section className="space-y-3 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface-light)]/40 p-4">
+                    <h3 className="text-sm font-bold">Catatan &amp; Penanggung Jawab Asrama</h3>
+                    <div>
+                      <FieldLabel>Catatan Wali Asrama</FieldLabel>
+                      <textarea
+                        rows={3}
+                        value={akademik.keasramaan_catatan ?? ""}
+                        onChange={(e) => setAk("keasramaan_catatan", e.target.value)}
+                        className={inputCls}
+                      />
+                    </div>
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      <div>
+                        <FieldLabel>Nama Wali Asuh</FieldLabel>
+                        <input
+                          value={akademik.wali_asuh_nama ?? ""}
+                          onChange={(e) => setAk("wali_asuh_nama", e.target.value)}
+                          className={inputCls}
+                        />
+                      </div>
+                      <div>
+                        <FieldLabel>Nama Wali Asrama</FieldLabel>
+                        <input
+                          value={akademik.wali_asrama_nama ?? ""}
+                          onChange={(e) => setAk("wali_asrama_nama", e.target.value)}
+                          className={inputCls}
+                        />
+                      </div>
+                    </div>
+                  </section>
+                </div>
+              )}
+            </div>
+
+            {/* Footer */}
+            <div className="flex items-center justify-between gap-2 border-t border-[var(--color-border)] px-5 py-3">
+              <span className="hidden text-xs text-[var(--color-text-muted)] sm:block">
+                Akademik &amp; Keasramaan tersimpan bersama saat menekan Simpan.
+              </span>
+              <div className="flex gap-2">
+                <Button type="button" variant="secondary" onClick={onClose} disabled={pending}>
+                  Batal
+                </Button>
+                <Button type="button" onClick={handleSave} loading={pending}>
+                  Simpan Rapor
+                </Button>
+              </div>
             </div>
           </>
         )}
