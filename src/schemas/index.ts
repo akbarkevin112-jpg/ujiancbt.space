@@ -310,3 +310,25 @@ export const questionSchema = z
 
 export type OptionInput = z.infer<typeof optionSchema>;
 export type QuestionInput = z.infer<typeof questionSchema>;
+
+// === SKEMA VALIDASI: TESTIMONI (dikelola super admin) ===
+
+export const testimonialSchema = z.object({
+  school_name: z
+    .string()
+    .min(2, "Nama sekolah minimal 2 karakter")
+    .max(120, "Nama sekolah maksimal 120 karakter")
+    .trim(),
+  quote: z
+    .string()
+    .min(10, "Testimoni minimal 10 karakter")
+    .max(600, "Testimoni maksimal 600 karakter")
+    .trim(),
+  author_name: z.string().max(100, "Nama maksimal 100 karakter").trim().optional().or(z.literal("")),
+  author_role: z.string().max(80, "Peran maksimal 80 karakter").trim().optional().or(z.literal("")),
+  logo_url: z.string().url("URL logo tidak valid").nullable().optional(),
+  rating: z.number().int().min(1).max(5).nullable().optional(),
+  published: z.boolean().optional().default(false),
+});
+
+export type TestimonialInput = z.infer<typeof testimonialSchema>;

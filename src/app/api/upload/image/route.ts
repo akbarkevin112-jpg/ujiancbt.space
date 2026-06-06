@@ -26,7 +26,8 @@ function detectImageType(bytes: Uint8Array): string | null {
 export async function POST(request: Request) {
   try {
     const session = await getActiveUser();
-    if (!session || (session.profile.role !== "admin" && session.profile.role !== "teacher")) {
+    const allowedRoles = ["admin", "teacher", "super_admin"];
+    if (!session || !allowedRoles.includes(session.profile.role)) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 

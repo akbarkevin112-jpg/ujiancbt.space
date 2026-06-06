@@ -5,6 +5,8 @@ import Button from "@/components/ui/button";
 import MarketingNav from "@/components/marketing/MarketingNav";
 import PricingSection from "@/components/marketing/PricingSection";
 import FaqSection from "@/components/marketing/FaqSection";
+import TestimonialsSection from "@/components/marketing/TestimonialsSection";
+import { listPublishedTestimonials } from "@/app/actions/testimonials";
 import { FEATURES, STEPS, CONTACT } from "@/lib/marketing";
 
 export const metadata: Metadata = {
@@ -12,6 +14,11 @@ export const metadata: Metadata = {
   description:
     "Platform Computer-Based Test untuk sekolah: aman dengan Safe Exam Browser, pemantauan real-time, anti-cheat, beragam jenis soal, dan penilaian otomatis.",
 };
+
+// Landing tetap statis/ISR — testimoni dibaca cookieless (service client), jadi
+// halaman ter-cache & disegarkan tiap 5 menit; mutasi super admin memanggil
+// revalidatePath("/") untuk pembaruan instan.
+export const revalidate = 300;
 
 function Icon({ d }: { d: string }) {
   return (
@@ -40,7 +47,8 @@ const jsonLd = {
   ],
 };
 
-export default function HomePage() {
+export default async function HomePage() {
+  const testimonials = await listPublishedTestimonials();
   return (
     <div className="flex min-h-screen flex-col">
       <script
@@ -174,6 +182,9 @@ export default function HomePage() {
             lalu membukanya agar sekolah lain di seluruh Indonesia bisa ikut merasakannya.
           </p>
         </section>
+
+        {/* ── Testimoni (dikelola super admin) ── */}
+        <TestimonialsSection items={testimonials} />
 
         {/* ── FAQ ── */}
         <FaqSection />
