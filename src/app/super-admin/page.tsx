@@ -12,6 +12,7 @@ import PlatformTable from "@/components/superadmin/PlatformTable";
 import AttentionPanel from "@/components/superadmin/AttentionPanel";
 import PlatformCharts from "@/components/superadmin/PlatformCharts";
 import AuditLogPanel from "@/components/superadmin/AuditLogPanel";
+import CapacityCalculator from "@/components/superadmin/CapacityCalculator";
 
 export const metadata: Metadata = { title: "Super Admin — Ujian CBT" };
 
@@ -117,6 +118,9 @@ export default async function SuperAdminPage() {
 
             {/* Tren */}
             <PlatformCharts trend={trend} />
+
+            {/* Kalkulator kapasitas — kapan harus naik dari free tier */}
+            <CapacityCalculator />
 
             {/* Tabel sekolah */}
             <div>
