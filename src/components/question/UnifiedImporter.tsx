@@ -10,6 +10,7 @@ import {
 } from "@/lib/importers/validate-import";
 import { importQuestionsFinal } from "@/app/actions/import";
 import MathText from "@/components/ui/MathText";
+import { useToast } from "@/components/ui/toast";
 
 import CsvParser from "./CsvParser";
 import WordParser from "./WordParser";
@@ -50,6 +51,7 @@ function kunciDisplay(row: PreviewRow): string {
 
 export default function UnifiedImporter({ examId, basePath }: UnifiedImporterProps) {
   const router = useRouter();
+  const toast = useToast();
 
   const [activeTab, setActiveTab] = useState<"csv" | "word" | "pdf">("word");
   const [previewData, setPreviewData] = useState<PreviewRow[]>([]);
@@ -103,6 +105,11 @@ export default function UnifiedImporter({ examId, basePath }: UnifiedImporterPro
     if (result.error) {
       setSubmitError(result.error);
     } else {
+      const parts: string[] = [];
+      if (result.added) parts.push(`${result.added} ditambah`);
+      if (result.replaced) parts.push(`${result.replaced} diganti`);
+      if (result.skipped) parts.push(`${result.skipped} dilewati (sama persis)`);
+      toast.success(parts.length ? `Impor selesai: ${parts.join(", ")}.` : "Impor selesai.");
       router.push(basePath);
     }
   };

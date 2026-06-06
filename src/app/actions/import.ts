@@ -62,7 +62,7 @@ function buildOptionsForRow(row: PreviewRow): OptionInsert[] {
 export async function importQuestionsFinal(
   examId: string,
   questions: ParsedQuestion[]
-): Promise<{ success?: boolean; error?: string }> {
+): Promise<{ success?: boolean; error?: string; added?: number; replaced?: number; skipped?: number }> {
   if (!questions || questions.length === 0) {
     return { error: "Tidak ada data soal yang valid untuk diimpor." };
   }
@@ -110,67 +110,148 @@ export async function importQuestionsFinal(
     };
   }
 
-  // 2. Persiapkan Data Insert Questions (set jenis_soal + gambar)
-  const questionsToInsert = validatedRows.map((q) => ({
-    exam_id: examId,
-    order_num: q.nomor as number,
-    teks_soal: sanitizeRichText(q.teks_soal.trim()),
-    bobot: q.bobot || 0,
-    jenis_soal: (q.jenis ?? "pilihan_ganda") as ParsedJenis,
-    gambar: q.gambar ?? null,
-  }));
+  // 2. Siapkan payload tersanitasi + signature isi per baris (untuk dedup).
+  const norm = (s: string | null | undefined) => (s ?? "").replace(/\s+/g, " ").trim();
+  const signatureOf = (
+    jenis: string,
+    teks: string | null,
+    opts: { teks_pilihan: string | null; is_correct: boolean }[]
+  ) =>
+    `${jenis}::${norm(teks)}::${opts
+      .map((o) => `${norm(o.teks_pilihan)}#${o.is_correct ? 1 : 0}`)
+      .sort()
+      .join("|")}`;
 
-  // 3. Insert Questions & Kembalikan IDs
+  interface Prepared {
+    order_num: number;
+    teks_soal: string;
+    bobot: number;
+    jenis_soal: ParsedJenis;
+    gambar: string | null;
+    options: OptionInsert[];
+    sig: string;
+  }
+  const prepared: Prepared[] = validatedRows.map((q) => {
+    const jenis = (q.jenis ?? "pilihan_ganda") as ParsedJenis;
+    const teks_soal = sanitizeRichText(q.teks_soal.trim());
+    const options = buildOptionsForRow(q).map((o) => ({ ...o, teks_pilihan: sanitizeRichText(o.teks_pilihan) }));
+    return {
+      order_num: q.nomor as number,
+      teks_soal,
+      bobot: q.bobot || 0,
+      jenis_soal: jenis,
+      gambar: q.gambar ?? null,
+      options,
+      sig: signatureOf(jenis, teks_soal, options),
+    };
+  });
+
+  // 3. Ambil soal eksisting (+ opsi) untuk deteksi duplikat & nomor bentrok.
+  const { data: existingQs, error: existErr } = await supabase
+    .from("questions")
+    .select("id, order_num, teks_soal, jenis_soal, options(teks_pilihan, is_correct)")
+    .eq("exam_id", examId);
+  if (existErr) {
+    console.error("Gagal membaca soal eksisting:", existErr);
+    return { error: "Gagal memeriksa soal yang sudah ada." };
+  }
+
+  const existingSigs = new Set<string>();
+  const existingIdByNum = new Map<number, string>();
+  for (const eq of (existingQs ?? []) as Array<{
+    id: string;
+    order_num: number;
+    teks_soal: string | null;
+    jenis_soal: string | null;
+    options: { teks_pilihan: string | null; is_correct: boolean }[] | null;
+  }>) {
+    existingIdByNum.set(eq.order_num, eq.id);
+    existingSigs.add(signatureOf(eq.jenis_soal ?? "pilihan_ganda", eq.teks_soal, eq.options ?? []));
+  }
+
+  // 4. Partisi: lewati soal identik (biarkan yang lama). Sisanya di-insert; bila
+  // nomornya sudah dipakai soal lain (isi beda) → soal lama itu diganti.
+  const toInsert: Prepared[] = [];
+  const toReplaceIds = new Set<string>();
+  let skipped = 0;
+  for (const p of prepared) {
+    if (existingSigs.has(p.sig)) {
+      skipped++; // sama persis → tak digandakan, soal lama dipertahankan
+      continue;
+    }
+    toInsert.push(p);
+    const collidingId = existingIdByNum.get(p.order_num);
+    if (collidingId) toReplaceIds.add(collidingId);
+  }
+  const replaced = toReplaceIds.size;
+  const added = toInsert.length - replaced;
+
+  // 5. Hapus soal lama yang akan diganti (opsi dihapus eksplisit agar aman).
+  if (toReplaceIds.size > 0) {
+    const ids = [...toReplaceIds];
+    await supabase.from("options").delete().in("question_id", ids);
+    const { error: delErr } = await supabase.from("questions").delete().in("id", ids);
+    if (delErr) {
+      console.error("Gagal mengganti soal lama:", delErr);
+      return { error: "Gagal mengganti soal lama yang bernomor sama." };
+    }
+  }
+
+  // 6. Bila semua soal identik (tak ada yang perlu di-insert) → selesai.
+  if (toInsert.length === 0) {
+    revalidatePath(`/${session.profile.role}/exams/${examId}/questions`);
+    return { success: true, added: 0, replaced, skipped };
+  }
+
+  // 7. Insert soal baru/pengganti.
   const { data: insertedQuestions, error: insertQErr } = await supabase
     .from("questions")
-    .insert(questionsToInsert)
+    .insert(
+      toInsert.map((p) => ({
+        exam_id: examId,
+        order_num: p.order_num,
+        teks_soal: p.teks_soal,
+        bobot: p.bobot,
+        jenis_soal: p.jenis_soal,
+        gambar: p.gambar,
+      }))
+    )
     .select("id, order_num");
 
   if (insertQErr || !insertedQuestions) {
     console.error("Gagal insert questions bulk:", insertQErr);
     if (insertQErr?.code === "23505") {
-      return { error: "Sebagian nomor soal sudah ada di database ujian ini. Hapus soal lama terlebih dahulu jika ingin mereplace." };
+      return { error: "Sebagian nomor soal masih bentrok di database. Coba ulangi impor." };
     }
     return { error: "Gagal menyimpan soal ke database." };
   }
 
-  // 4. Susun Opsi per jenis berdasarkan ID soal yang baru disimpan
+  // 8. Susun opsi (sudah tersanitasi di `prepared`).
   const optionsToInsert: Array<{
     question_id: string;
     teks_pilihan: string;
     gambar: string | null;
     is_correct: boolean;
   }> = [];
-
   for (const inserted of insertedQuestions) {
-    const row = validatedRows.find((r) => r.nomor === inserted.order_num);
-    if (!row) continue;
-    for (const opt of buildOptionsForRow(row)) {
-      optionsToInsert.push({
-        question_id: inserted.id,
-        ...opt,
-        teks_pilihan: sanitizeRichText(opt.teks_pilihan),
-      });
+    const p = toInsert.find((x) => x.order_num === inserted.order_num);
+    if (!p) continue;
+    for (const opt of p.options) {
+      optionsToInsert.push({ question_id: inserted.id, teks_pilihan: opt.teks_pilihan, gambar: opt.gambar, is_correct: opt.is_correct });
     }
   }
 
-  // 5. Insert Options (lewati bila tak ada, mis. essay)
+  // 9. Insert opsi (lewati bila tak ada, mis. essay) + rollback bila gagal.
   if (optionsToInsert.length > 0) {
-    const { error: insertOptErr } = await supabase
-      .from("options")
-      .insert(optionsToInsert);
-
-    // 6. Manual Rollback jika Options gagal
+    const { error: insertOptErr } = await supabase.from("options").insert(optionsToInsert);
     if (insertOptErr) {
       console.error("Gagal insert options bulk:", insertOptErr);
-      const insertedIds = insertedQuestions.map((q) => q.id);
-      await supabase.from("questions").delete().in("id", insertedIds);
-
+      await supabase.from("questions").delete().in("id", insertedQuestions.map((q) => q.id));
       return { error: "Gagal menyimpan opsi jawaban. Proses di-rollback." };
     }
   }
 
-  // 7. Berhasil
+  // 10. Berhasil.
   revalidatePath(`/${session.profile.role}/exams/${examId}/questions`);
-  return { success: true };
+  return { success: true, added, replaced, skipped };
 }
