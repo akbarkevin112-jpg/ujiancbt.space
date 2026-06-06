@@ -10,6 +10,7 @@ import Color from "@tiptap/extension-color";
 import Highlight from "@tiptap/extension-highlight";
 import Subscript from "@tiptap/extension-subscript";
 import Superscript from "@tiptap/extension-superscript";
+import { Table, TableRow, TableHeader, TableCell } from "@tiptap/extension-table";
 import clsx from "clsx";
 
 interface RichTextEditorProps {
@@ -26,12 +27,15 @@ function ToolBtn({
   active,
   disabled,
   title,
+  wide,
   children,
 }: {
   onClick: () => void;
   active?: boolean;
   disabled?: boolean;
   title: string;
+  /** true → lebar otomatis (untuk tombol berlabel teks, mis. operasi tabel). */
+  wide?: boolean;
   children: React.ReactNode;
 }) {
   return (
@@ -44,7 +48,8 @@ function ToolBtn({
       disabled={disabled}
       title={title}
       className={clsx(
-        "flex h-7 w-7 items-center justify-center rounded text-xs font-semibold transition-colors",
+        "flex h-7 items-center justify-center rounded text-xs font-semibold transition-colors",
+        wide ? "w-auto px-2" : "w-7",
         active
           ? "bg-[var(--color-accent-bg)] text-[var(--color-accent-fg)]"
           : "text-[var(--color-text-muted)] hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-text)]",
@@ -81,6 +86,10 @@ export default function RichTextEditor({
       Highlight.configure({ multicolor: true }),
       Subscript,
       Superscript,
+      Table.configure({ resizable: false, HTMLAttributes: { class: "cbt-table" } }),
+      TableRow,
+      TableHeader,
+      TableCell,
     ],
     content: value,
     editable: !disabled,
@@ -292,6 +301,42 @@ export default function RichTextEditor({
               }
             />
           </label>
+
+          <Divider />
+
+          {/* Tabel */}
+          <ToolBtn
+            title="Sisipkan tabel (3×3)"
+            wide
+            onClick={() =>
+              editor.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run()
+            }
+          >
+            <span className="flex items-center gap-1">
+              <svg viewBox="0 0 20 20" fill="currentColor" className="h-3.5 w-3.5">
+                <path fillRule="evenodd" d="M3 4.5A1.5 1.5 0 0 1 4.5 3h11A1.5 1.5 0 0 1 17 4.5v11a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 3 15.5v-11ZM4.5 8.5V11h3V8.5h-3Zm4.5 0V11h6.5V8.5H9Zm6.5-1.5V4.5H9V7h6.5ZM7.5 4.5h-3V7h3V4.5Zm-3 8V15.5h3V12.5h-3Zm4.5 0V15.5h6.5V12.5H9Z" clipRule="evenodd" />
+              </svg>
+              Tabel
+            </span>
+          </ToolBtn>
+          <ToolBtn title="Tambah baris" wide onClick={() => editor.chain().focus().addRowAfter().run()} disabled={!editor.can().addRowAfter()}>
+            +Baris
+          </ToolBtn>
+          <ToolBtn title="Hapus baris" wide onClick={() => editor.chain().focus().deleteRow().run()} disabled={!editor.can().deleteRow()}>
+            −Baris
+          </ToolBtn>
+          <ToolBtn title="Tambah kolom" wide onClick={() => editor.chain().focus().addColumnAfter().run()} disabled={!editor.can().addColumnAfter()}>
+            +Kolom
+          </ToolBtn>
+          <ToolBtn title="Hapus kolom" wide onClick={() => editor.chain().focus().deleteColumn().run()} disabled={!editor.can().deleteColumn()}>
+            −Kolom
+          </ToolBtn>
+          <ToolBtn title="Jadikan/lepas baris header" wide onClick={() => editor.chain().focus().toggleHeaderRow().run()} disabled={!editor.can().toggleHeaderRow()}>
+            Header
+          </ToolBtn>
+          <ToolBtn title="Hapus tabel" wide onClick={() => editor.chain().focus().deleteTable().run()} disabled={!editor.can().deleteTable()}>
+            <span className="text-[var(--color-danger-fg)]">Hapus</span>
+          </ToolBtn>
 
           <Divider />
 

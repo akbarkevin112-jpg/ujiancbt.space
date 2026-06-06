@@ -258,3 +258,39 @@ img, video, svg, canvas,
   }
   .skeleton { animation: none; }
 }
+
+/* ── Tabel konten soal (editor + semua tampilan render) ──
+   Tabel buatan editor membawa class .cbt-table (dipertahankan sanitizer), jadi
+   gaya ini berlaku otomatis di editor, layar siswa, daftar soal, review, & grading. */
+.cbt-table {
+  border-collapse: collapse;
+  margin: 0.5rem 0;
+  width: auto;
+  max-width: 100%;
+  font-size: 0.95em;
+}
+.cbt-table td,
+.cbt-table th {
+  border: 1px solid var(--color-border);
+  padding: 0.375rem 0.625rem;
+  vertical-align: top;
+  text-align: left;
+}
+.cbt-table th {
+  background: var(--color-surface-light);
+  font-weight: 700;
+}
+/* Saat diedit di dalam editor: beri ruang minimum & tandai sel terpilih. */
+.prose-editor .cbt-table td,
+.prose-editor .cbt-table th {
+  position: relative;
+  min-width: 3rem;
+}
+.prose-editor .selectedCell::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--color-accent-bg);
+  opacity: 0.35;
+  pointer-events: none;
+}
