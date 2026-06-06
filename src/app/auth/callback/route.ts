@@ -55,13 +55,18 @@ export async function GET(request: NextRequest) {
   // Belum punya profil. Jika datang dari undangan guru → gabung ke sekolah pengundang.
   if (inviteToken) {
     const svc = createServiceClient();
+    // select * agar aman bila kolom reusable/redeemed_count belum dimigrasi.
     const { data: invite } = await svc
       .from("teacher_invites")
-      .select("id, institution_id, expires_at, used_at")
+      .select("*")
       .eq("token", inviteToken)
       .maybeSingle();
 
-    const valid = !!invite && !invite.used_at && new Date(invite.expires_at).getTime() >= Date.now();
+    // Link permanen (reusable): valid berkali-kali, tanpa kedaluwarsa.
+    // expires_at null = tanpa batas waktu (jangan dianggap kedaluwarsa).
+    const reusable = invite?.reusable === true;
+    const notExpired = !invite?.expires_at || new Date(invite.expires_at).getTime() >= Date.now();
+    const valid = !!invite && (reusable || !invite.used_at) && notExpired;
     if (valid && invite) {
       const meta = user.user_metadata as { full_name?: string; name?: string } | null;
       const fullName = meta?.full_name || meta?.name || user.email || "Guru";
@@ -73,10 +78,18 @@ export async function GET(request: NextRequest) {
         institution_id: invite.institution_id,
       });
       if (!profErr) {
-        await svc
-          .from("teacher_invites")
-          .update({ used_at: new Date().toISOString(), used_by: user.id })
-          .eq("id", invite.id);
+        if (reusable) {
+          // Link permanen: JANGAN tandai terpakai — biarkan dipakai guru berikutnya.
+          await svc
+            .from("teacher_invites")
+            .update({ redeemed_count: (Number(invite.redeemed_count) || 0) + 1 })
+            .eq("id", invite.id);
+        } else {
+          await svc
+            .from("teacher_invites")
+            .update({ used_at: new Date().toISOString(), used_by: user.id })
+            .eq("id", invite.id);
+        }
         await recordAuditEvent({
           eventType: "teacher_joined_via_invite",
           actorUserId: user.id,

@@ -15,15 +15,21 @@ async function resolveInvite(token?: string): Promise<{ schoolName: string | nul
     return { schoolName: null, invalidReason: "Link undangan tidak lengkap. Minta link baru ke admin sekolah Anda." };
   }
   const svc = createServiceClient();
+  // select * agar aman bila kolom reusable belum dimigrasi.
   const { data: invite } = await svc
     .from("teacher_invites")
-    .select("institution_id, expires_at, used_at")
+    .select("*")
     .eq("token", token)
     .maybeSingle();
 
   if (!invite) return { schoolName: null, invalidReason: "Undangan tidak ditemukan." };
-  if (invite.used_at) return { schoolName: null, invalidReason: "Undangan ini sudah digunakan." };
-  if (new Date(invite.expires_at).getTime() < Date.now()) {
+  // Link permanen (reusable) boleh dipakai berkali-kali → jangan tolak walau used_at terisi.
+  const reusable = invite.reusable === true;
+  if (!reusable && invite.used_at) {
+    return { schoolName: null, invalidReason: "Undangan ini sudah digunakan." };
+  }
+  // expires_at null = permanen (tanpa kedaluwarsa). Hanya cek bila ada tanggalnya.
+  if (invite.expires_at && new Date(invite.expires_at).getTime() < Date.now()) {
     return { schoolName: null, invalidReason: "Undangan sudah kedaluwarsa. Minta link baru ke admin." };
   }
   const { data: inst } = await svc.from("institutions").select("nama").eq("id", invite.institution_id).single();
