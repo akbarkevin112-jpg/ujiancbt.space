@@ -39,3 +39,46 @@ describe("parseTextToQuestions — stimulus tabel", () => {
     expect(byNo(51)?.teks_soal).toContain("Soal lain");
   });
 });
+
+describe("parseTextToQuestions — stimulus teks (mis. dialog) pasca-opsi", () => {
+  const text = [
+    "1. Pertanyaan pertama adalah ....",
+    "A. a1",
+    "B. a2",
+    "E. a5",
+    "Perhatikan teks berikut!", // pembuka stimulus SETELAH opsi → milik soal 2
+    "Tokoh A: halo",
+    "Tokoh B: hai",
+    "2. Berdasarkan teks di atas, jawaban yang tepat adalah ....",
+    "A. b1",
+    "B. b2",
+    "3. Maksud dialog tersebut adalah ....",
+    "A. c1",
+    "B. c2",
+    "4. Soal umum yang tak terkait adalah ....",
+    "A. d1",
+    "B. d2",
+  ].join("\n");
+
+  const qs = parseTextToQuestions(text, "docx");
+  const byNo = (n: number) => qs.find((q) => q.nomor === n);
+
+  it("stimulus teks TIDAK tertelan ke opsi terakhir soal 1", () => {
+    expect(byNo(1)?.options.find((o) => o.key === "E")?.teks).toBe("a5");
+    expect(byNo(1)?.teks_soal).not.toContain("Tokoh A");
+  });
+
+  it("stimulus jadi stem soal berikutnya (soal 2)", () => {
+    expect(byNo(2)?.teks_soal).toContain("Tokoh A: halo");
+    expect(byNo(2)?.teks_soal).toContain("Tokoh B: hai");
+  });
+
+  it("sticky: soal yang merujuk ('dialog tersebut') ikut dapat", () => {
+    expect(byNo(3)?.teks_soal).toContain("Tokoh A: halo");
+  });
+
+  it("berhenti pada soal yang tak merujuk stimulus", () => {
+    expect(byNo(4)?.teks_soal).not.toContain("Tokoh A");
+    expect(byNo(4)?.teks_soal).toContain("Soal umum");
+  });
+});

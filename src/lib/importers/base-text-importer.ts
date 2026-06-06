@@ -11,8 +11,12 @@ const pairRegex = /^(.+?)\s*=>?\s*(.+)$/;
 const imgRegex = /\[\[IMG:(\d+)\]\]/g;
 // Penanda tabel (hasil ekstraksi Fase 2) yang berdiri sendiri di satu baris.
 const tblLineRegex = /^\[\[TBL:\d+\]\]$/;
-// Soal yang masih merujuk tabel stimulus sebelumnya (mis. "isi rumpang", "tabel").
-const tableRefRegex = /tabel|rumpang/i;
+// Pembuka blok STIMULUS yang muncul SETELAH opsi → milik soal berikutnya, bukan
+// lanjutan opsi terakhir (mis. "Perhatikan teks berikut!", "Bacalah ...").
+const stimulusOpenerRegex = /^(perhatikan|bacalah|baca|cermati|simak|amati|tirukan|lengkapi)\b|berikut\s*!?$/i;
+// Soal yang merujuk balik ke stimulus sebelumnya (tabel/teks/dialog) → ikut
+// menerima stimulus yang sama (stimulus dipakai beberapa soal berurutan).
+const stimulusRefRegex = /\btabel\b|\brumpang\b|\btersebut\b|\bdi atas\b|\bdi bawah\b|\bdialog\b|\bkutipan\b|\bparagraf\b|\bwacana\b/i;
 
 interface PairRaw {
   left: string;
@@ -69,12 +73,14 @@ export function parseTextToQuestions(text: string, source: ImportSource): Parsed
   const lines = text.split(/\r?\n/);
   const questions: ParsedQuestion[] = [];
   let b: Building | null = null;
-  // Tabel stimulus: ditahan agar tak tertelan ke opsi, lalu di-prepend sebagai
-  // stem soal berikutnya. `sticky` diwariskan ke soal lanjutan yang masih
-  // merujuk tabel (mis. "rumpang nomor 4") agar satu tabel bisa dipakai
-  // beberapa soal sekaligus.
-  let pendingTables: string[] = [];
-  let stickyTables: string[] = [];
+  // STIMULUS (tabel ATAU teks spt dialog) yang muncul SETELAH opsi: ditahan agar
+  // tak tertelan ke opsi terakhir, lalu di-prepend sebagai stem soal berikutnya.
+  // `sticky` diwariskan ke soal-soal lanjutan yang masih merujuk stimulus itu
+  // (mis. "dialog tersebut", "tabel rumpang") agar satu stimulus dipakai beberapa
+  // soal berurutan. `capturing` = sedang menampung baris-baris stimulus.
+  let pendingStimulus: string[] = [];
+  let stickyStimulus: string[] = [];
+  let capturing = false;
 
   const routeRef = (ref: number | null) => {
     if (ref === null || !b) return;
@@ -94,18 +100,19 @@ export function parseTextToQuestions(text: string, source: ImportSource): Parsed
     const soalMatch = line.match(soalRegex);
     if (soalMatch) {
       if (b) questions.push(finalizeQuestion(b));
+      capturing = false; // soal baru mulai → berhenti menampung stimulus
       const { text: stem, ref } = extractImageRef(soalMatch[2]);
-      // Stimulus tabel di awal stem: tabel sebelum soal ini, atau tabel sticky
-      // bila soal ini masih merujuk tabel yang sama.
+      // Stimulus di awal stem: stimulus tepat sebelum soal ini, ATAU stimulus
+      // sticky bila soal ini masih merujuknya ("dialog tersebut"/"tabel").
       const lead: string[] = [];
-      if (pendingTables.length > 0) {
-        lead.push(...pendingTables);
-        stickyTables = [...pendingTables];
-        pendingTables = [];
-      } else if (stickyTables.length > 0 && tableRefRegex.test(soalMatch[2])) {
-        lead.push(...stickyTables);
+      if (pendingStimulus.length > 0) {
+        lead.push(...pendingStimulus);
+        stickyStimulus = [...pendingStimulus];
+        pendingStimulus = [];
+      } else if (stickyStimulus.length > 0 && stimulusRefRegex.test(soalMatch[2])) {
+        lead.push(...stickyStimulus);
       } else {
-        stickyTables = [];
+        stickyStimulus = [];
       }
       b = {
         nomor: parseInt(soalMatch[1], 10),
@@ -125,6 +132,13 @@ export function parseTextToQuestions(text: string, source: ImportSource): Parsed
     }
 
     if (!b) continue;
+
+    // Sedang menampung stimulus pasca-opsi (mis. dialog) → tahan semua baris ke
+    // buffer sampai soal berikutnya. Nomor soal sudah ditangani di atas.
+    if (capturing) {
+      pendingStimulus.push(line);
+      continue;
+    }
 
     // Penanda Tipe
     const tipeMatch = line.match(tipeRegex);
@@ -191,10 +205,19 @@ export function parseTextToQuestions(text: string, source: ImportSource): Parsed
       continue;
     }
 
-    // Penanda tabel berdiri sendiri: JANGAN ditelan ke opsi/stem soal ini.
-    // Tahan untuk dijadikan stimulus (stem) soal berikutnya.
+    // Penanda tabel berdiri sendiri: JANGAN ditelan ke opsi. Tahan sbg stimulus
+    // soal berikutnya, dan mulai menampung (tabel bisa diikuti teks penjelas).
     if (tblLineRegex.test(line)) {
-      pendingTables.push(line);
+      pendingStimulus.push(line);
+      capturing = true;
+      continue;
+    }
+
+    // Pembuka stimulus SETELAH opsi (mis. "Perhatikan teks berikut!" + dialog):
+    // ini milik soal BERIKUTNYA, bukan lanjutan opsi terakhir. Mulai menampung.
+    if (b.context === "opsi" && stimulusOpenerRegex.test(line)) {
+      pendingStimulus.push(line);
+      capturing = true;
       continue;
     }
 
