@@ -6,6 +6,7 @@ import MarketingNav from "@/components/marketing/MarketingNav";
 import PricingSection from "@/components/marketing/PricingSection";
 import FaqSection from "@/components/marketing/FaqSection";
 import TestimonialsSection from "@/components/marketing/TestimonialsSection";
+import CtaButton from "@/components/marketing/CtaButton";
 import { listPublishedTestimonials } from "@/app/actions/testimonials";
 import { FEATURES, STEPS, CONTACT } from "@/lib/marketing";
 
@@ -75,8 +76,8 @@ export default async function HomePage() {
               Safe Exam Browser, anti-cheat, dan pemantauan langsung untuk pengawas.
             </p>
             <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
-              <Link href="/register" className="w-full sm:w-auto">
-                <Button size="lg" className="w-full min-w-[200px] sm:w-auto">Coba Gratis</Button>
+              <Link href="/register" prefetch={false} className="w-full sm:w-auto">
+                <CtaButton size="lg" className="w-full min-w-[200px] sm:w-auto">Coba Gratis</CtaButton>
               </Link>
               <a href="#harga" className="w-full sm:w-auto">
                 <Button variant="secondary" size="lg" className="w-full min-w-[200px] sm:w-auto">Lihat Paket</Button>
@@ -197,10 +198,10 @@ export default async function HomePage() {
               Coba gratis sekarang, atau hubungi kami untuk demo dan paket Institusi.
             </p>
             <div className="mt-7 flex flex-col items-center justify-center gap-3 sm:flex-row">
-              <Link href="/register">
-                <Button size="lg" variant="secondary" className="min-w-[180px] !bg-white !text-[var(--color-primary)] hover:!bg-white/90">
+              <Link href="/register" prefetch={false}>
+                <CtaButton size="lg" variant="secondary" className="min-w-[180px] !bg-white !text-[var(--color-primary)] hover:!bg-white/90">
                   Coba Gratis
-                </Button>
+                </CtaButton>
               </Link>
               <a href={`mailto:${CONTACT.email}`}>
                 <Button size="lg" className="min-w-[180px] border border-white/40 !bg-white/10 text-white hover:!bg-white/20">
