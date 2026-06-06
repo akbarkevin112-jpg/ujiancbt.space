@@ -183,13 +183,16 @@ export async function joinTeacherAction(
   const svc = createServiceClient();
   const { data: invite } = await svc
     .from("teacher_invites")
-    .select("id, institution_id, expires_at, used_at")
+    .select("*")
     .eq("token", token)
     .maybeSingle();
 
   if (!invite) return { error: "Undangan tidak ditemukan atau sudah tidak berlaku." };
-  if (invite.used_at) return { error: "Undangan ini sudah digunakan." };
-  if (new Date(invite.expires_at).getTime() < Date.now()) return { error: "Undangan sudah kedaluwarsa. Minta link baru ke admin." };
+  const reusable = invite.reusable === true;
+  if (!reusable && invite.used_at) return { error: "Undangan ini sudah digunakan." };
+  if (invite.expires_at && new Date(invite.expires_at).getTime() < Date.now()) {
+    return { error: "Undangan sudah kedaluwarsa. Minta link baru ke admin." };
+  }
 
   const origin = await getOrigin();
   const supabase = await createClient();
@@ -218,10 +221,18 @@ export async function joinTeacherAction(
     return { error: "Gagal menyiapkan akun guru. Coba lagi." };
   }
 
-  await svc
-    .from("teacher_invites")
-    .update({ used_at: new Date().toISOString(), used_by: signUp.user.id })
-    .eq("id", invite.id);
+  if (reusable) {
+    // Link permanen: JANGAN tandai terpakai — biarkan dipakai guru berikutnya.
+    await svc
+      .from("teacher_invites")
+      .update({ redeemed_count: (Number(invite.redeemed_count) || 0) + 1 })
+      .eq("id", invite.id);
+  } else {
+    await svc
+      .from("teacher_invites")
+      .update({ used_at: new Date().toISOString(), used_by: signUp.user.id })
+      .eq("id", invite.id);
+  }
 
   await recordAuditEvent({
     eventType: "teacher_joined_via_invite",
