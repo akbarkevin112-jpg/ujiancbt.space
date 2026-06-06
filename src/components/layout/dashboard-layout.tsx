@@ -8,6 +8,7 @@ import clsx from "clsx";
 import LogoutButton from "@/components/ui/logout-button";
 import Badge from "@/components/ui/badge";
 import ThemeToggle from "@/components/ui/theme-toggle";
+import NotificationBell from "@/components/layout/NotificationBell";
 
 interface DashboardLayoutProps {
   children: React.ReactNode;
@@ -342,6 +343,7 @@ export default function DashboardLayout({ children, role, userName }: DashboardL
                 </Badge>
               </div>
             </div>
+            {role === "teacher" && <NotificationBell />}
             <ThemeToggle />
             <LogoutButton />
           </div>

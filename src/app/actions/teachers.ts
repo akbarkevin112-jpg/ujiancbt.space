@@ -4,7 +4,35 @@ import { revalidatePath } from "next/cache";
 import { createClient, createServiceClient } from "@/lib/supabase/server";
 import { getActiveUser, isProfileActive } from "@/lib/auth";
 import { recordAuditEvent } from "@/lib/security/audit-log";
+import { notify } from "@/lib/notify";
 import type { Profile, ProfileStatus } from "@/types";
+
+/** Pesan notifikasi untuk guru saat admin mengubah status akunnya. */
+const TEACHER_STATUS_NOTICE: Record<
+  TeacherStatusAction,
+  { title: string; body: string; href: string | null }
+> = {
+  approve: {
+    title: "Akun guru disetujui",
+    body: "Admin menyetujui akun Anda. Dashboard guru kini bisa digunakan.",
+    href: "/teacher",
+  },
+  reactivate: {
+    title: "Akun diaktifkan kembali",
+    body: "Admin mengaktifkan kembali akun Anda. Selamat datang kembali.",
+    href: "/teacher",
+  },
+  reject: {
+    title: "Pengajuan akun ditolak",
+    body: "Pengajuan akun guru Anda ditolak admin. Hubungi admin sekolah untuk info lanjut.",
+    href: null,
+  },
+  suspend: {
+    title: "Akun dinonaktifkan",
+    body: "Akun Anda dinonaktifkan sementara oleh admin. Hubungi admin sekolah.",
+    href: null,
+  },
+};
 
 export type TeacherStatusFilter = ProfileStatus | "all";
 
@@ -265,6 +293,17 @@ export async function updateTeacherStatus(formData: FormData) {
       next_status: patch.status,
       action: typedAction,
     },
+  });
+
+  // Beri tahu guru ybs (in-app). Same-tenant: institusi guru = institusi admin.
+  const notice = TEACHER_STATUS_NOTICE[typedAction];
+  await notify({
+    userId: teacherId,
+    institutionId: session.profile.institution_id ?? null,
+    type: "account",
+    title: notice.title,
+    body: notice.body,
+    href: notice.href,
   });
 
   revalidatePath("/admin/teachers");

@@ -3,7 +3,35 @@
 import { revalidatePath } from "next/cache";
 import { createServiceClient } from "@/lib/supabase/server";
 import { getActiveUser } from "@/lib/auth";
+import { notifyMany } from "@/lib/notify";
 import type { Exam } from "@/types";
+
+/**
+ * Beri tahu guru yang baru di-grant akses sebuah ujian. Idempoten via dedupe_key
+ * (exam-access:{examId}:{teacherId}:{level}) → satu kali per pasangan, tak spam
+ * saat daftar akses disimpan ulang. Fail-open.
+ */
+async function notifyGranted(
+  svc: Svc,
+  exam: { id: string; institution_id: string | null },
+  mapel: string,
+  teacherIds: string[],
+  level: "rekap" | "edit"
+): Promise<void> {
+  if (teacherIds.length === 0) return;
+  const levelLabel = level === "edit" ? "akses edit (ubah ujian & soal)" : "akses rekap (monitor & nilai)";
+  await notifyMany(
+    teacherIds.map((teacherId) => ({
+      userId: teacherId,
+      institutionId: exam.institution_id,
+      type: "exam_access" as const,
+      title: "Ujian dibagikan ke Anda",
+      body: `Anda diberi ${levelLabel} untuk ujian "${mapel}".`,
+      href: "/teacher/shared",
+      dedupeKey: `exam-access:${exam.id}:${teacherId}:${level}`,
+    }))
+  );
+}
 
 export interface GrantedTeacher {
   teacher_id: string;
@@ -129,6 +157,8 @@ export async function setExamAccess(
       .from("exam_access")
       .insert(valid.map((teacher_id) => ({ exam_id: examId, teacher_id, granted_by: session.user.id })));
     if (insErr) return { error: "Gagal menyimpan akses guru" };
+    const { data: examRow } = await svc.from("exams").select("mapel").eq("id", examId).maybeSingle();
+    await notifyGranted(svc, exam, (examRow?.mapel as string) ?? "Ujian", valid, "rekap");
   }
 
   revalidatePath(`/${session.profile.role}/exams`);
@@ -231,7 +261,7 @@ export async function bulkSetExamAccess(
   const svc = createServiceClient();
   const { data: exams } = await svc
     .from("exams")
-    .select("id, created_by, institution_id")
+    .select("id, created_by, institution_id, mapel")
     .in("id", examIds);
   const manageable = (exams || []).filter((e) =>
     session.profile.role === "admin"
@@ -267,6 +297,22 @@ export async function bulkSetExamAccess(
       if (missingTable(error)) return { error: "Tabel akses belum ada. Jalankan migration_exam_access.sql di Supabase." };
       return { error: "Gagal menyimpan akses" };
     }
+    // Notif ke tiap guru per ujian (dedupe per pasangan → tak spam saat diulang).
+    await notifyMany(
+      manageable.flatMap((e) =>
+        validTeachers
+          .filter((tid) => tid !== e.created_by)
+          .map((teacherId) => ({
+            userId: teacherId,
+            institutionId: e.institution_id,
+            type: "exam_access" as const,
+            title: "Ujian dibagikan ke Anda",
+            body: `Anda diberi akses rekap (monitor & nilai) untuk ujian "${e.mapel}".`,
+            href: "/teacher/shared",
+            dedupeKey: `exam-access:${e.id}:${teacherId}:rekap`,
+          }))
+      )
+    );
   }
 
   revalidatePath(`/${session.profile.role}/exams`);
@@ -375,6 +421,8 @@ export async function setExamEditAccess(
       if (missingColumn(insErr)) return { error: "Kolom akses edit belum ada. Jalankan migration_exam_edit_access.sql di Supabase." };
       return { error: "Gagal menyimpan akses edit guru" };
     }
+    const { data: examRow } = await svc.from("exams").select("mapel").eq("id", examId).maybeSingle();
+    await notifyGranted(svc, exam, (examRow?.mapel as string) ?? "Ujian", valid, "edit");
   }
 
   revalidatePath(`/${session.profile.role}/exams`);

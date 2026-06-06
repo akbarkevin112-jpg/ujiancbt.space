@@ -72,6 +72,23 @@ export interface Profile {
   updated_at: string;
 }
 
+/** Jenis notifikasi in-app (menentukan ikon & pengelompokan di panel). */
+export type NotificationType = "account" | "exam_access" | "exam_reminder" | "system";
+
+/** Notifikasi in-app untuk seorang user (saat ini: guru terdaftar). */
+export interface AppNotification {
+  id: string;
+  user_id: string;
+  institution_id: string | null;
+  type: NotificationType;
+  title: string;
+  body: string | null;
+  /** Tautan dalam-aplikasi yang dibuka saat notif diklik (mis. /teacher/exams). */
+  href: string | null;
+  read_at: string | null;
+  created_at: string;
+}
+
 /** Kategori/jenis penilaian sebuah ujian. */
 export type ExamCategory = "ulangan_harian" | "sts" | "sas";
 
