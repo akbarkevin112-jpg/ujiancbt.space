@@ -179,6 +179,89 @@ export interface StudentAnswer {
   waktu_dijawab: string;
 }
 
+// === RAPOR (panel rapor akademik & keasramaan) ===
+
+/** Identitas Satuan Pendidikan + kepala sekolah (1:1 dengan institusi). */
+export interface RaporSchoolProfile {
+  institution_id: string;
+  npsn: string | null;
+  alamat: string | null;
+  kode_pos: string | null;
+  desa_kelurahan: string | null;
+  kecamatan: string | null;
+  kabupaten_kota: string | null;
+  provinsi: string | null;
+  website: string | null;
+  email: string | null;
+  kepala_sekolah_nama: string | null;
+  kepala_sekolah_nip: string | null;
+  updated_at?: string;
+}
+
+/** Identitas Peserta Didik (1:1 dengan baris roster). */
+export interface RaporStudentProfile {
+  id: string;
+  institution_id: string;
+  roster_id: string;
+  nisn: string | null;
+  tempat_lahir: string | null;
+  tanggal_lahir: string | null;
+  jenis_kelamin: string | null;
+  agama: string | null;
+  status_keluarga: string | null;
+  anak_ke: string | null;
+  alamat: string | null;
+  no_telp: string | null;
+  diterima_kelas: string | null;
+  diterima_tanggal: string | null;
+  ayah_nama: string | null;
+  ibu_nama: string | null;
+  alamat_ortu: string | null;
+  telp_ortu: string | null;
+  ayah_pekerjaan: string | null;
+  ibu_pekerjaan: string | null;
+  wali_nama: string | null;
+  wali_alamat: string | null;
+  wali_telp: string | null;
+  wali_pekerjaan: string | null;
+  foto_url: string | null;
+  updated_at?: string;
+}
+
+/** Satu indikator keasramaan beserta predikat & deskripsinya. */
+export interface RaporIndikatorNilai {
+  indikator: string;
+  predikat: string; // A | B | C | D | ""
+  deskripsi: string;
+}
+
+/** Isi rapor satu siswa untuk satu semester (akademik + keasramaan). */
+export interface RaporEntry {
+  id: string;
+  institution_id: string;
+  roster_id: string;
+  semester: string;
+  akademik_keputusan: string | null;
+  akademik_catatan_tambahan: string | null;
+  akademik_catatan_wali_kelas: string | null;
+  wali_kelas_nama: string | null;
+  keasramaan_indikator: RaporIndikatorNilai[];
+  keasramaan_catatan: string | null;
+  wali_asuh_nama: string | null;
+  wali_asrama_nama: string | null;
+  updated_at?: string;
+}
+
+/** Baris siswa pada list panel rapor: roster + status kelengkapan data. */
+export interface RaporStudentRow {
+  roster_id: string;
+  nama: string;
+  kelas: string;
+  hasProfile: boolean;
+  /** true bila sudah ada rapor_entry untuk semester yang dipilih. */
+  hasEntry: boolean;
+}
+
 // === TIPE TURUNAN (Safe for client) ===
 
 /** Option tanpa kunci jawaban — aman dikirim ke browser siswa */
