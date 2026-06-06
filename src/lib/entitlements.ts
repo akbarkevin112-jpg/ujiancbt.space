@@ -4,7 +4,7 @@
 
 import { createServiceClient } from "@/lib/supabase/server";
 import { getActiveUser } from "@/lib/auth";
-import { getEffectivePlan, type EffectivePlan, type PlanLimits } from "@/lib/plan";
+import { getEffectivePlan, PLAN_LIMITS, type EffectivePlan, type PlanLimits } from "@/lib/plan";
 
 /** Entitlement efektif sebuah institusi (by id). null bila institusi tak ada. */
 export async function getEntitlementsFor(
@@ -28,7 +28,6 @@ export async function getLimitsFor(
   const eff = await getEntitlementsFor(institutionId);
   if (eff) return eff.limits;
   // Fail-closed: tanpa institusi → batas paling ketat (gratis).
-  const { PLAN_LIMITS } = await import("@/lib/plan");
   return PLAN_LIMITS.gratis;
 }
 
