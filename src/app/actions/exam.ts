@@ -5,8 +5,39 @@ import { redirect } from "next/navigation";
 import { createClient, createServiceClient } from "@/lib/supabase/server";
 import { getActiveUser } from "@/lib/auth";
 import { getGuardedExam } from "@/lib/exam-access";
+import { getLimitsFor } from "@/lib/entitlements";
 import { recordAuditEvent } from "@/lib/security/audit-log";
 import { examConfigSchema } from "@/schemas";
+
+/**
+ * Hitung jumlah ujian "aktif" (belum selesai & tidak diarsipkan, bukan bank) di
+ * sebuah institusi — untuk menegakkan batas paket. Memakai service-role agar
+ * tak terbatas RLS (hitung lintas-guru se-institusi). Fail-open: bila query
+ * gagal (mis. kolom archived_at belum dimigrasi) → kembalikan 0 (tak memblok).
+ */
+async function countActiveExams(institutionId: string): Promise<number> {
+  try {
+    const svc = createServiceClient();
+    const nowIso = new Date().toISOString();
+    const base = () =>
+      svc
+        .from("exams")
+        .select("id", { count: "exact", head: true })
+        .eq("institution_id", institutionId)
+        .neq("tipe_ujian", "bank")
+        .gt("waktu_selesai", nowIso);
+    const res = await base().is("archived_at", null);
+    if (res.error) {
+      // Kolom archived_at belum ada → ulangi tanpa filter arsip.
+      const fb = await base();
+      if (fb.error) return 0;
+      return fb.count ?? 0;
+    }
+    return res.count ?? 0;
+  } catch {
+    return 0;
+  }
+}
 
 export interface ActionResponse {
   error?: string;
@@ -54,9 +85,11 @@ function scopeExamMutation<Q>(
 async function applyPesertaMode(
   supabase: Awaited<ReturnType<typeof createClient>>,
   examId: string,
-  raw: FormDataEntryValue | null
+  raw: FormDataEntryValue | null,
+  allowed: boolean
 ) {
-  const mode = String(raw ?? "") === "roster" ? "roster" : "bebas";
+  // Gating paket: mode 'roster' hanya untuk paket berbayar; selain itu 'bebas'.
+  const mode = allowed && String(raw ?? "") === "roster" ? "roster" : "bebas";
   const { error } = await supabase.from("exams").update({ peserta_mode: mode }).eq("id", examId);
   // Kolom belum ada (migrasi belum jalan) → diam-diam dilewati.
   if (error && !isUndefinedColumnError(error)) {
@@ -71,11 +104,14 @@ async function applyPesertaMode(
 async function applyKkm(
   supabase: Awaited<ReturnType<typeof createClient>>,
   examId: string,
-  raw: FormDataEntryValue | null
+  raw: FormDataEntryValue | null,
+  allowed: boolean
 ) {
   let kkm = Number(raw);
   if (!Number.isFinite(kkm)) kkm = 75;
   kkm = Math.max(0, Math.min(100, Math.round(kkm)));
+  // Gating paket: KKM custom termasuk paket roster — paket gratis dikunci ke 75.
+  if (!allowed) kkm = 75;
   const { error } = await supabase.from("exams").update({ kkm }).eq("id", examId);
   if (error && !isUndefinedColumnError(error)) {
     console.error("Gagal menyimpan KKM:", error);
@@ -108,9 +144,11 @@ async function applyKategori(
 async function applyMinigame(
   supabase: Awaited<ReturnType<typeof createClient>>,
   examId: string,
-  raw: FormDataEntryValue | null
+  raw: FormDataEntryValue | null,
+  allowed: boolean
 ) {
-  const allow = String(raw ?? "") === "true";
+  // Gating paket: minigame ruang tunggu hanya untuk paket Pro ke atas.
+  const allow = allowed && String(raw ?? "") === "true";
   const { error } = await supabase.from("exams").update({ allow_minigame: allow }).eq("id", examId);
   if (error && !isUndefinedColumnError(error)) {
     console.error("Gagal menyimpan setelan minigame:", error);
@@ -330,6 +368,18 @@ export async function createExam(
     return { error: "Akun belum terhubung ke sekolah. Hubungi admin." };
   }
 
+  // Gating paket: batasi jumlah ujian aktif (paket gratis = 1). Cegah pembuatan
+  // ujian baru bila kuota aktif sudah penuh (ujian lama tetap utuh).
+  const limits = await getLimitsFor(session.profile.institution_id);
+  if (limits.maxActiveExams != null) {
+    const active = await countActiveExams(session.profile.institution_id);
+    if (active >= limits.maxActiveExams) {
+      return {
+        error: `Paket Anda dibatasi ${limits.maxActiveExams} ujian aktif. Selesaikan atau arsipkan ujian yang masih berjalan, atau upgrade paket untuk ujian tanpa batas.`,
+      };
+    }
+  }
+
   const supabase = await createClient();
   const { data: created, error } = await supabase
     .from("exams")
@@ -351,10 +401,10 @@ export async function createExam(
   }
 
   if (created?.id) {
-    await applyPesertaMode(supabase, created.id, formData.get("peserta_mode"));
-    await applyKkm(supabase, created.id, formData.get("kkm"));
+    await applyPesertaMode(supabase, created.id, formData.get("peserta_mode"), limits.canRoster);
+    await applyKkm(supabase, created.id, formData.get("kkm"), limits.canRoster);
     await applyKategori(supabase, created.id, formData.get("kategori"));
-    await applyMinigame(supabase, created.id, formData.get("allow_minigame"));
+    await applyMinigame(supabase, created.id, formData.get("allow_minigame"), limits.canMinigame);
   }
 
   revalidatePath(`/${session.profile.role}/exams`);
@@ -428,10 +478,12 @@ export async function updateExam(
     return { error: "Gagal menyimpan perubahan" };
   }
 
-  await applyPesertaMode(supabase, id, formData.get("peserta_mode"));
-  await applyKkm(supabase, id, formData.get("kkm"));
+  // Gating paket mengikuti institusi pemilik ujian (bukan editor yang di-grant).
+  const limits = await getLimitsFor(guarded.institution_id);
+  await applyPesertaMode(supabase, id, formData.get("peserta_mode"), limits.canRoster);
+  await applyKkm(supabase, id, formData.get("kkm"), limits.canRoster);
   await applyKategori(supabase, id, formData.get("kategori"));
-  await applyMinigame(supabase, id, formData.get("allow_minigame"));
+  await applyMinigame(supabase, id, formData.get("allow_minigame"), limits.canMinigame);
 
   revalidatePath(`/${session.profile.role}/exams`);
   // Guru yang di-grant edit (bukan pembuat) → kembalikan ke "Ujian Dibagikan"

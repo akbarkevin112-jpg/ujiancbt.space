@@ -48,6 +48,7 @@ export interface ExamResultsPayload {
     tipe_ujian: string;
     kkm: number;
     created_by: string | null;
+    institution_id: string | null;
     waktu_mulai?: string | null;
     waktu_selesai?: string | null;
   };
@@ -102,6 +103,7 @@ export async function getExamResults(examId: string): Promise<{ data?: ExamResul
     tipe_ujian: exam.tipe_ujian,
     kkm,
     created_by: exam.created_by ?? null,
+    institution_id: exam.institution_id ?? null,
     waktu_mulai: exam.waktu_mulai,
     waktu_selesai: exam.waktu_selesai,
   };

@@ -3,8 +3,12 @@
 import { revalidatePath } from "next/cache";
 import { createServiceClient } from "@/lib/supabase/server";
 import { getActiveUser } from "@/lib/auth";
+import { getLimitsFor } from "@/lib/entitlements";
 import { notifyMany } from "@/lib/notify";
 import type { Exam } from "@/types";
+
+const SHARE_PLAN_HINT =
+  "Berbagi & beri akses edit ujian tersedia mulai paket Pro. Upgrade paket untuk mengaktifkannya.";
 
 /**
  * Beri tahu guru yang baru di-grant akses sebuah ujian. Idempoten via dedupe_key
@@ -141,6 +145,12 @@ export async function setExamAccess(
     valid = (teachers || []).map((t) => t.id as string).filter((id) => id !== exam.created_by);
   }
 
+  // Gating paket: berbagi ujian hanya untuk paket Pro+ (super_admin dikecualikan).
+  if (session.profile.role !== "super_admin") {
+    const limits = await getLimitsFor(exam.institution_id);
+    if (!limits.canShareExam) return { error: SHARE_PLAN_HINT };
+  }
+
   // Hapus grant REKAP lama saja — JANGAN sentuh grant edit (kelola terpisah).
   const delRes = await svc.from("exam_access").delete().eq("exam_id", examId).neq("access_level", "edit");
   let delErr = delRes.error;
@@ -269,6 +279,12 @@ export async function bulkSetExamAccess(
       : e.created_by === session.user.id
   );
   if (manageable.length === 0) return { error: "Tidak ada ujian yang bisa Anda atur aksesnya" };
+
+  // Gating paket: berbagi ujian hanya untuk paket Pro+ (super_admin dikecualikan).
+  if (session.profile.role !== "super_admin") {
+    const limits = await getLimitsFor(session.profile.institution_id);
+    if (!limits.canShareExam) return { error: SHARE_PLAN_HINT };
+  }
 
   const wanted = Array.from(new Set((teacherIds || []).filter(Boolean)));
   let validTeachers: string[] = [];
@@ -402,6 +418,12 @@ export async function setExamEditAccess(
       .eq("role", "teacher")
       .eq("institution_id", exam.institution_id ?? session.profile.institution_id ?? "");
     valid = (teachers || []).map((t) => t.id as string).filter((id) => id !== exam.created_by);
+  }
+
+  // Gating paket: berbagi ujian hanya untuk paket Pro+ (super_admin dikecualikan).
+  if (session.profile.role !== "super_admin") {
+    const limits = await getLimitsFor(exam.institution_id);
+    if (!limits.canShareExam) return { error: SHARE_PLAN_HINT };
   }
 
   // Hapus grant EDIT lama (jaga grant rekap).

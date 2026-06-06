@@ -11,13 +11,23 @@ export interface PlanLimits {
   canAllExtensions: boolean;
   bankSoalLimit: number | null; // null = tak terbatas
   teacherLimit: number | null;
+  /** Maks ujian "aktif" (belum selesai & tidak diarsipkan). null = tak terbatas. */
+  maxActiveExams: number | null;
+  /** Ekspor hasil ke PDF & Word (CSV/Excel selalu tersedia untuk semua paket). */
+  canExportDocs: boolean;
+  /** Roster peserta, KKM, & remedial (mode peserta 'roster' + KKM custom). */
+  canRoster: boolean;
+  /** Berbagi ujian & beri akses edit antar guru. */
+  canShareExam: boolean;
+  /** Minigame di layar ruang tunggu. */
+  canMinigame: boolean;
 }
 
 export const PLAN_LIMITS: Record<InstitutionPlan, PlanLimits> = {
-  gratis: { maxConcurrentStudents: 50, canImport: false, canRandomize: false, canAnalytics: false, canAllExtensions: false, bankSoalLimit: 50, teacherLimit: 1 },
-  basic: { maxConcurrentStudents: 150, canImport: true, canRandomize: true, canAnalytics: false, canAllExtensions: false, bankSoalLimit: 1000, teacherLimit: 5 },
-  pro: { maxConcurrentStudents: 500, canImport: true, canRandomize: true, canAnalytics: true, canAllExtensions: true, bankSoalLimit: null, teacherLimit: null },
-  institusi: { maxConcurrentStudents: 1000, canImport: true, canRandomize: true, canAnalytics: true, canAllExtensions: true, bankSoalLimit: null, teacherLimit: null },
+  gratis: { maxConcurrentStudents: 50, canImport: false, canRandomize: false, canAnalytics: false, canAllExtensions: false, bankSoalLimit: 50, teacherLimit: 1, maxActiveExams: 1, canExportDocs: false, canRoster: false, canShareExam: false, canMinigame: false },
+  basic: { maxConcurrentStudents: 150, canImport: true, canRandomize: true, canAnalytics: false, canAllExtensions: false, bankSoalLimit: 1000, teacherLimit: 5, maxActiveExams: null, canExportDocs: true, canRoster: true, canShareExam: false, canMinigame: false },
+  pro: { maxConcurrentStudents: 500, canImport: true, canRandomize: true, canAnalytics: true, canAllExtensions: true, bankSoalLimit: null, teacherLimit: null, maxActiveExams: null, canExportDocs: true, canRoster: true, canShareExam: true, canMinigame: true },
+  institusi: { maxConcurrentStudents: 1000, canImport: true, canRandomize: true, canAnalytics: true, canAllExtensions: true, bankSoalLimit: null, teacherLimit: null, maxActiveExams: null, canExportDocs: true, canRoster: true, canShareExam: true, canMinigame: true },
 };
 
 export interface EffectivePlan {

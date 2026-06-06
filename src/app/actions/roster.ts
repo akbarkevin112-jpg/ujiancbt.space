@@ -3,7 +3,11 @@
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { getActiveUser } from "@/lib/auth";
+import { getLimitsFor } from "@/lib/entitlements";
 import { normalizeRosterName, parseRosterNames } from "@/lib/roster";
+
+const ROSTER_PLAN_HINT =
+  "Fitur roster peserta tersedia mulai paket Basic. Upgrade paket untuk mengaktifkannya.";
 
 const MISSING_TABLE_CODE = "42P01"; // undefined_table (migrasi E2 belum dijalankan)
 const ROSTER_MIGRATION_HINT =
@@ -71,6 +75,10 @@ export async function importRoster(
   if (!session.profile.institution_id) {
     return { error: "Akun belum terhubung ke sekolah. Hubungi admin." };
   }
+
+  // Gating paket: roster peserta hanya untuk paket berbayar (Basic ke atas).
+  const limits = await getLimitsFor(session.profile.institution_id);
+  if (!limits.canRoster) return { error: ROSTER_PLAN_HINT };
 
   const kelas = String(formData.get("kelas") ?? "").trim().replace(/\s+/g, " ");
   const namesText = String(formData.get("names") ?? "");

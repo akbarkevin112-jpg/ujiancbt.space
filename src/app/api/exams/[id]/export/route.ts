@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getExamResults } from "@/app/actions/results";
 import { getActiveUser } from "@/lib/auth";
+import { getLimitsFor } from "@/lib/entitlements";
 import { generateExamExcelBuffer } from "@/lib/services/excel-service";
 import { buildReportModel } from "@/lib/services/report-model";
 
@@ -44,6 +45,18 @@ export async function GET(
         { error: "Export tidak tersedia untuk tipe ujian eksternal." },
         { status: 400 }
       );
+    }
+
+    // Gating paket: PDF & Word hanya untuk paket berbayar. CSV/Excel tetap
+    // tersedia untuk semua paket sebagai jaring aman.
+    if (format === "pdf" || format === "docx") {
+      const limits = await getLimitsFor(exam.institution_id);
+      if (!limits.canExportDocs) {
+        return NextResponse.json(
+          { error: "Ekspor PDF & Word hanya tersedia di paket Basic ke atas. Gunakan Excel/CSV, atau upgrade paket." },
+          { status: 403 }
+        );
+      }
     }
 
     const session = await getActiveUser();
