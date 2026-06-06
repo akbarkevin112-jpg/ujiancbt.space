@@ -9,6 +9,10 @@ const pasanganRegex = /^pasangan\s*:\s*(.*)$/i;
 const kunciRegex = /^(?:kunci|jawaban|answer)\s*:\s*(.*)$/i;
 const pairRegex = /^(.+?)\s*=>?\s*(.+)$/;
 const imgRegex = /\[\[IMG:(\d+)\]\]/g;
+// Penanda tabel (hasil ekstraksi Fase 2) yang berdiri sendiri di satu baris.
+const tblLineRegex = /^\[\[TBL:\d+\]\]$/;
+// Soal yang masih merujuk tabel stimulus sebelumnya (mis. "isi rumpang", "tabel").
+const tableRefRegex = /tabel|rumpang/i;
 
 interface PairRaw {
   left: string;
@@ -65,6 +69,12 @@ export function parseTextToQuestions(text: string, source: ImportSource): Parsed
   const lines = text.split(/\r?\n/);
   const questions: ParsedQuestion[] = [];
   let b: Building | null = null;
+  // Tabel stimulus: ditahan agar tak tertelan ke opsi, lalu di-prepend sebagai
+  // stem soal berikutnya. `sticky` diwariskan ke soal lanjutan yang masih
+  // merujuk tabel (mis. "rumpang nomor 4") agar satu tabel bisa dipakai
+  // beberapa soal sekaligus.
+  let pendingTables: string[] = [];
+  let stickyTables: string[] = [];
 
   const routeRef = (ref: number | null) => {
     if (ref === null || !b) return;
@@ -85,10 +95,22 @@ export function parseTextToQuestions(text: string, source: ImportSource): Parsed
     if (soalMatch) {
       if (b) questions.push(finalizeQuestion(b));
       const { text: stem, ref } = extractImageRef(soalMatch[2]);
+      // Stimulus tabel di awal stem: tabel sebelum soal ini, atau tabel sticky
+      // bila soal ini masih merujuk tabel yang sama.
+      const lead: string[] = [];
+      if (pendingTables.length > 0) {
+        lead.push(...pendingTables);
+        stickyTables = [...pendingTables];
+        pendingTables = [];
+      } else if (stickyTables.length > 0 && tableRefRegex.test(soalMatch[2])) {
+        lead.push(...stickyTables);
+      } else {
+        stickyTables = [];
+      }
       b = {
         nomor: parseInt(soalMatch[1], 10),
         source,
-        teksParts: stem ? [stem] : [],
+        teksParts: [...lead, ...(stem ? [stem] : [])],
         gambarRef: ref ?? undefined,
         tipeRaw: null,
         bobot: null,
@@ -166,6 +188,13 @@ export function parseTextToQuestions(text: string, source: ImportSource): Parsed
       }
       b.context = "opsi";
       b.currentOptionKey = key;
+      continue;
+    }
+
+    // Penanda tabel berdiri sendiri: JANGAN ditelan ke opsi/stem soal ini.
+    // Tahan untuk dijadikan stimulus (stem) soal berikutnya.
+    if (tblLineRegex.test(line)) {
+      pendingTables.push(line);
       continue;
     }
 
