@@ -1,14 +1,38 @@
 import { NextResponse } from "next/server";
 import { getActiveUser } from "@/lib/auth";
-import { RAPOR_IMPORT_COLUMNS } from "@/lib/rapor/constants";
+import { getLimitsFor } from "@/lib/entitlements";
+import { createClient } from "@/lib/supabase/server";
+import { RAPOR_IMPORT_COLUMNS, DEFAULT_SEMESTER } from "@/lib/rapor/constants";
+import { buildRaporModel, type RaporReportType } from "@/lib/services/rapor-model";
+import type { RaporSchoolProfile, RaporStudentProfile, RaporEntry } from "@/types";
 
-const XLSX_TYPE =
-  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+const XLSX_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+
+function sanitize(name: string) {
+  return name.replace(/[^a-z0-9_-]+/gi, "_").replace(/^_+|_+$/g, "").toLowerCase() || "rapor";
+}
+
+/** Unduh gambar foto → data URI base64; "" bila gagal (agar batch tak gagal total). */
+async function inlineFoto(url: string): Promise<string> {
+  if (!url || !/^https?:\/\//i.test(url)) return "";
+  try {
+    const res = await fetch(url);
+    if (!res.ok) return "";
+    const ct = res.headers.get("content-type") || "image/jpeg";
+    if (!ct.startsWith("image/")) return "";
+    const buf = Buffer.from(await res.arrayBuffer());
+    if (buf.length === 0 || buf.length > 4 * 1024 * 1024) return "";
+    return `data:${ct};base64,${buf.toString("base64")}`;
+  } catch {
+    return "";
+  }
+}
 
 /**
- * Endpoint unduh untuk fitur Rapor.
- * Fase 2: `?template=identitas` → template Excel impor identitas siswa.
- * (Cabang ekspor PDF akademik/keasramaan ditambahkan pada fase berikutnya.)
+ * Endpoint unduh untuk fitur Rapor:
+ * - `?template=identitas` → template Excel impor identitas siswa.
+ * - `?type=akademik|keasramaan&semester=…&student=<roster_id>` → PDF 1 siswa.
+ * - `?type=…&semester=…&kelas=<kelas>` → PDF gabungan satu kelas.
  */
 export async function GET(request: Request) {
   const session = await getActiveUser();
@@ -17,9 +41,9 @@ export async function GET(request: Request) {
   }
 
   const { searchParams } = new URL(request.url);
-  const template = searchParams.get("template");
 
-  if (template === "identitas") {
+  // ── Template Excel impor ──
+  if (searchParams.get("template") === "identitas") {
     const ExcelJS = (await import("exceljs")).default;
     const wb = new ExcelJS.Workbook();
     const ws = wb.addWorksheet("Identitas Siswa");
@@ -38,7 +62,6 @@ export async function GET(request: Request) {
       jenis_kelamin: "Laki-laki",
       agama: "Islam",
     });
-
     const buf = await wb.xlsx.writeBuffer();
     return new NextResponse(buf as unknown as BodyInit, {
       status: 200,
@@ -50,5 +73,121 @@ export async function GET(request: Request) {
     });
   }
 
-  return NextResponse.json({ error: "Parameter tidak dikenali" }, { status: 400 });
+  // ── PDF rapor ──
+  const type = searchParams.get("type") as RaporReportType | null;
+  if (type !== "akademik" && type !== "keasramaan") {
+    return NextResponse.json({ error: "Parameter tidak dikenali" }, { status: 400 });
+  }
+
+  const institutionId = session.profile.institution_id;
+  if (!institutionId) {
+    return NextResponse.json({ error: "Akun belum terhubung ke sekolah." }, { status: 400 });
+  }
+
+  // Gating paket: ekspor PDF mulai paket Basic (konsisten dgn ekspor dokumen ujian).
+  const limits = await getLimitsFor(institutionId);
+  if (!limits.canExportDocs) {
+    return NextResponse.json(
+      { error: "Ekspor PDF rapor tersedia mulai paket Basic. Upgrade paket untuk mengaktifkannya." },
+      { status: 403 }
+    );
+  }
+
+  const semester = searchParams.get("semester") || DEFAULT_SEMESTER;
+  const studentId = searchParams.get("student");
+  const kelas = searchParams.get("kelas");
+
+  const supabase = await createClient();
+
+  // Identitas sekolah
+  const [instRes, schoolRes] = await Promise.all([
+    supabase.from("institutions").select("nama").eq("id", institutionId).maybeSingle(),
+    supabase.from("rapor_school_profile").select("*").eq("institution_id", institutionId).maybeSingle(),
+  ]);
+  const schoolName = (instRes.data?.nama as string) ?? "";
+  const schoolProfile = (schoolRes.data as RaporSchoolProfile | null) ?? null;
+
+  // Daftar siswa target
+  let rosterRows: { id: string; nama: string; kelas: string }[] = [];
+  if (studentId) {
+    const { data } = await supabase
+      .from("student_roster")
+      .select("id, nama, kelas, institution_id")
+      .eq("id", studentId)
+      .maybeSingle();
+    if (!data || data.institution_id !== institutionId) {
+      return NextResponse.json({ error: "Siswa tidak ditemukan." }, { status: 404 });
+    }
+    rosterRows = [{ id: data.id, nama: data.nama, kelas: data.kelas }];
+  } else if (kelas) {
+    const { data } = await supabase
+      .from("student_roster")
+      .select("id, nama, kelas")
+      .eq("institution_id", institutionId)
+      .ilike("kelas", kelas)
+      .order("nama", { ascending: true });
+    rosterRows = (data ?? []).map((r) => ({ id: r.id, nama: r.nama, kelas: r.kelas }));
+  } else {
+    return NextResponse.json({ error: "Pilih siswa atau kelas." }, { status: 400 });
+  }
+
+  if (rosterRows.length === 0) {
+    return NextResponse.json({ error: "Tidak ada siswa untuk dicetak." }, { status: 404 });
+  }
+
+  const rosterIds = rosterRows.map((r) => r.id);
+  const [profRes, entryRes] = await Promise.all([
+    supabase.from("rapor_student_profile").select("*").in("roster_id", rosterIds),
+    supabase.from("rapor_entry").select("*").eq("semester", semester).in("roster_id", rosterIds),
+  ]);
+  const profByRoster = new Map(
+    (profRes.data ?? []).map((p) => [p.roster_id as string, p as RaporStudentProfile])
+  );
+  const entryByRoster = new Map(
+    (entryRes.data ?? []).map((e) => [e.roster_id as string, e as RaporEntry])
+  );
+
+  const generatedAt = new Date().toISOString();
+  const models = await Promise.all(
+    rosterRows.map(async (r) => {
+      const profile = profByRoster.get(r.id) ?? null;
+      const fotoData = profile?.foto_url ? await inlineFoto(profile.foto_url) : "";
+      const profileForModel = profile ? { ...profile, foto_url: fotoData } : null;
+      return buildRaporModel({
+        reportType: type,
+        schoolName,
+        schoolProfile,
+        roster: { nama: r.nama, kelas: r.kelas },
+        profile: profileForModel,
+        entry: entryByRoster.get(r.id) ?? null,
+        semester,
+        generatedAt,
+      });
+    })
+  );
+
+  try {
+    const { generateRaporAkademikBuffer, generateRaporKeasramaanBuffer } = await import(
+      "@/lib/services/rapor-pdf-service"
+    );
+    const buffer =
+      type === "akademik"
+        ? await generateRaporAkademikBuffer(models)
+        : await generateRaporKeasramaanBuffer(models);
+
+    const label = studentId ? rosterRows[0].nama : `kelas-${kelas}`;
+    const filename = `rapor-${type}-${sanitize(label)}-${sanitize(semester)}.pdf`;
+
+    return new NextResponse(buffer as unknown as BodyInit, {
+      status: 200,
+      headers: {
+        "Content-Type": "application/pdf",
+        "Content-Disposition": `attachment; filename="${filename}"`,
+        "Cache-Control": "no-cache, no-store, must-revalidate",
+      },
+    });
+  } catch (err) {
+    console.error("Rapor PDF Error:", err);
+    return NextResponse.json({ error: "Gagal membuat PDF rapor." }, { status: 500 });
+  }
 }

@@ -24,6 +24,7 @@ interface RaporManagerProps {
   selectedKelas: string;
   selectedSemester: string;
   canManage: boolean;
+  canExport: boolean;
 }
 
 const inputCls =
@@ -56,6 +57,7 @@ export default function RaporManager({
   selectedKelas,
   selectedSemester,
   canManage,
+  canExport,
 }: RaporManagerProps) {
   const toast = useToast();
   const router = useRouter();
@@ -80,6 +82,16 @@ export default function RaporManager({
     if (semester) params.set("semester", semester);
     router.push(`${basePath}?${params.toString()}`);
   };
+
+  const dl = (type: "akademik" | "keasramaan", opts: { student?: string; kelas?: string }) => {
+    const p = new URLSearchParams({ type, semester: selectedSemester });
+    if (opts.student) p.set("student", opts.student);
+    if (opts.kelas) p.set("kelas", opts.kelas);
+    return `/api/rapor/export?${p.toString()}`;
+  };
+
+  const linkBtn =
+    "rounded-md border border-[var(--color-border)] px-2 py-1 text-xs font-semibold text-[var(--color-primary-light)] transition-colors hover:bg-[var(--color-surface-light)]";
 
   const handleSaveSchool = () => {
     startTransition(async () => {
@@ -288,10 +300,22 @@ export default function RaporManager({
         </Card>
       ) : (
         <Card className="space-y-3">
-          <h3 className="text-sm font-bold">
-            Kelas {selectedKelas}{" "}
-            <span className="font-normal text-[var(--color-text-muted)]">· {students.length} siswa · {selectedSemester}</span>
-          </h3>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h3 className="text-sm font-bold">
+              Kelas {selectedKelas}{" "}
+              <span className="font-normal text-[var(--color-text-muted)]">· {students.length} siswa · {selectedSemester}</span>
+            </h3>
+            {canExport && (
+              <div className="flex flex-wrap gap-2">
+                <a href={dl("akademik", { kelas: selectedKelas })} className={linkBtn}>
+                  Unduh Akademik sekelas
+                </a>
+                <a href={dl("keasramaan", { kelas: selectedKelas })} className={linkBtn}>
+                  Unduh Keasramaan sekelas
+                </a>
+              </div>
+            )}
+          </div>
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
@@ -315,25 +339,37 @@ export default function RaporManager({
                       <StatusBadge ok={s.hasEntry} labelOk="Terisi" labelNo="Belum diisi" />
                     </td>
                     <td className="py-2 pr-3">
-                      <div className="flex flex-wrap justify-end gap-2">
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="secondary"
-                          disabled={!canManage}
-                          onClick={() => setEditing(s)}
-                        >
-                          Edit Identitas
-                        </Button>
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="secondary"
-                          disabled={!canManage}
-                          onClick={() => setEditingEntry(s)}
-                        >
-                          Edit Rapor
-                        </Button>
+                      <div className="flex flex-col items-end gap-1.5">
+                        <div className="flex flex-wrap justify-end gap-2">
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="secondary"
+                            disabled={!canManage}
+                            onClick={() => setEditing(s)}
+                          >
+                            Edit Identitas
+                          </Button>
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="secondary"
+                            disabled={!canManage}
+                            onClick={() => setEditingEntry(s)}
+                          >
+                            Edit Rapor
+                          </Button>
+                        </div>
+                        {canExport && (
+                          <div className="flex flex-wrap justify-end gap-2">
+                            <a href={dl("akademik", { student: s.roster_id })} className={linkBtn}>
+                              PDF Akademik
+                            </a>
+                            <a href={dl("keasramaan", { student: s.roster_id })} className={linkBtn}>
+                              PDF Keasramaan
+                            </a>
+                          </div>
+                        )}
                       </div>
                     </td>
                   </tr>

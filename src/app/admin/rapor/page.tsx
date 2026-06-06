@@ -56,6 +56,7 @@ export default async function AdminRaporPage({
         selectedKelas={kelas}
         selectedSemester={semester}
         canManage={limits.canRoster}
+        canExport={limits.canExportDocs}
       />
     </DashboardLayout>
   );
