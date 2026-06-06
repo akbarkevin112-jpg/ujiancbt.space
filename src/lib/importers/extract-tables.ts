@@ -51,3 +51,68 @@ export function reinsertTablesIntoQuestions<
     }
   }
 }
+
+/** Teks polos tiap sel sebuah tabel HTML (urut). */
+function tableCellValues(tableHtml: string): string[] {
+  const cells = tableHtml.match(/<(td|th)\b[\s\S]*?<\/(td|th)>/gi) || [];
+  return cells.map((c) =>
+    c
+      .replace(/<[^>]*>/g, " ")
+      .replace(/&nbsp;/gi, " ")
+      .replace(/&amp;/gi, "&")
+      .replace(/\s+/g, " ")
+      .trim()
+  );
+}
+
+/**
+ * Parse "tabel kunci jawaban" (mis. kolom No. | Jawaban berulang) menjadi peta
+ * { nomorSoal -> huruf }. Mendukung tata-letak banyak kolom: sel diratakan lalu
+ * tiap pasangan (angka, huruf A–E berurutan) diambil. Mengembalikan {} bila
+ * tabel ini bukan tabel kunci.
+ */
+export function parseAnswerKeyTable(tableHtml: string): Record<number, string> {
+  const vals = tableCellValues(tableHtml);
+  const map: Record<number, string> = {};
+  for (let i = 0; i < vals.length - 1; i++) {
+    if (/^\d{1,3}$/.test(vals[i]) && /^[A-Ea-e]$/.test(vals[i + 1])) {
+      map[parseInt(vals[i], 10)] = vals[i + 1].toUpperCase();
+    }
+  }
+  return map;
+}
+
+interface KeyedQuestion {
+  nomor: number | null;
+  kunci: string | null;
+  kunci_list?: string[];
+  options: { key: string; is_correct?: boolean }[];
+}
+
+/**
+ * Cari tabel kunci jawaban di antara tabel terekstrak, terapkan kuncinya ke soal
+ * (HANYA soal yang BELUM punya kunci — tak menimpa kunci dari teks), lalu kosongkan
+ * tabel kunci agar tak ikut disisipkan sebagai konten soal. Aman: tabel non-kunci
+ * (mis. tabel stimulus) tak tersentuh. Mengembalikan jumlah kunci yang diterapkan.
+ */
+export function applyAnswerKeyFromTables(questions: KeyedQuestion[], tables: string[]): number {
+  let applied = 0;
+  for (let t = 0; t < tables.length; t++) {
+    const map = parseAnswerKeyTable(tables[t]);
+    if (Object.keys(map).length < 5) continue; // bukan tabel kunci (ambang aman)
+
+    tables[t] = ""; // jangan sisipkan tabel kunci sebagai konten
+    for (const q of questions) {
+      if (q.nomor == null) continue;
+      const letter = map[q.nomor];
+      if (!letter) continue;
+      const hasKey = !!q.kunci || (q.kunci_list?.length ?? 0) > 0;
+      if (hasKey) continue; // hormati kunci yang sudah terbaca dari teks
+      if (!q.options.some((o) => o.key === letter)) continue; // hanya tipe berbasis huruf
+      q.kunci = letter;
+      for (const o of q.options) o.is_correct = o.key === letter;
+      applied++;
+    }
+  }
+  return applied;
+}

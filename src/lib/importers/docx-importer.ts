@@ -4,7 +4,7 @@ import { parseDocxStructured } from "./docx-structured";
 import { htmlToTextWithMarkers } from "./html-to-text";
 import { uploadImportImage } from "./upload-image";
 import { docxXmlToHtml } from "./docx-xml";
-import { extractTablesToMarkers, reinsertTablesIntoQuestions } from "./extract-tables";
+import { extractTablesToMarkers, reinsertTablesIntoQuestions, applyAnswerKeyFromTables } from "./extract-tables";
 import type { ParsedQuestion } from "./types";
 
 /**
@@ -85,6 +85,7 @@ export async function parseDocxBuffer(buffer: Buffer): Promise<{ data?: ParsedQu
       const { html: htmlNoTables, tables } = extractTablesToMarkers(mathResult.html);
       const questions = htmlToQuestions(htmlNoTables);
       if (questions.length > 0) {
+        applyAnswerKeyFromTables(questions, tables); // tabel kunci → kunci soal
         reinsertTablesIntoQuestions(questions, tables);
         await resolveImageRefs(questions, mathResult.images);
         return { data: questions };
@@ -117,6 +118,8 @@ export async function parseDocxBuffer(buffer: Buffer): Promise<{ data?: ParsedQu
       return { error: "Tidak ada soal terdeteksi. Pastikan format penomoran sesuai (misal: 1. Teks Soal)." };
     }
 
+    // Kunci jawaban dari tabel khusus (mis. "KUNCI JAWABAN") → set kunci soal.
+    applyAnswerKeyFromTables(questions, tables);
     // Swap penanda kembali jadi HTML tabel di teks_soal/opsi.
     reinsertTablesIntoQuestions(questions, tables);
     await resolveImageRefs(questions, images);
