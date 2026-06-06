@@ -9,6 +9,7 @@ import { useToast } from "@/components/ui/toast";
 import { importRaporExcel, upsertRaporSchoolProfile } from "@/app/actions/rapor";
 import RaporStudentForm from "@/components/rapor/RaporStudentForm";
 import RaporEntryForm from "@/components/rapor/RaporEntryForm";
+import RaporPreview from "@/components/rapor/RaporPreview";
 import { SCHOOL_PROFILE_FIELDS, SEMESTER_OPTIONS } from "@/lib/rapor/constants";
 import type { RaporSchoolProfile, RaporStudentRow } from "@/types";
 
@@ -66,6 +67,7 @@ export default function RaporManager({
   const [editing, setEditing] = useState<RaporStudentRow | null>(null);
   const [editingEntry, setEditingEntry] = useState<RaporStudentRow | null>(null);
   const [ringkasKeasramaan, setRingkasKeasramaan] = useState(false);
+  const [preview, setPreview] = useState<{ student?: { rosterId: string; nama: string }; kelas?: string } | null>(null);
   const importRef = useRef<HTMLInputElement>(null);
 
   const isAdmin = role === "admin";
@@ -310,6 +312,9 @@ export default function RaporManager({
             {canExport && (
               <div className="flex flex-col items-end gap-2">
                 <div className="flex flex-wrap gap-2">
+                  <button type="button" onClick={() => setPreview({ kelas: selectedKelas })} className={linkBtn}>
+                    Pratinjau sekelas
+                  </button>
                   <a href={dl("akademik", { kelas: selectedKelas })} className={linkBtn}>
                     Unduh Akademik sekelas
                   </a>
@@ -374,14 +379,14 @@ export default function RaporManager({
                           </Button>
                         </div>
                         {canExport && (
-                          <div className="flex flex-wrap justify-end gap-2">
-                            <a href={dl("akademik", { student: s.roster_id })} className={linkBtn}>
-                              PDF Akademik
-                            </a>
-                            <a href={dl("keasramaan", { student: s.roster_id })} className={linkBtn}>
-                              PDF Keasramaan
-                            </a>
-                          </div>
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="secondary"
+                            onClick={() => setPreview({ student: { rosterId: s.roster_id, nama: s.nama } })}
+                          >
+                            Pratinjau &amp; Unduh
+                          </Button>
                         )}
                       </div>
                     </td>
@@ -417,6 +422,16 @@ export default function RaporManager({
             setEditingEntry(null);
             router.refresh();
           }}
+        />
+      )}
+
+      {preview && (
+        <RaporPreview
+          semester={selectedSemester}
+          ringkasKeasramaan={ringkasKeasramaan}
+          student={preview.student}
+          kelas={preview.kelas}
+          onClose={() => setPreview(null)}
         />
       )}
     </div>

@@ -180,12 +180,13 @@ export async function GET(request: Request) {
 
     const label = studentId ? rosterRows[0].nama : `kelas-${kelas}`;
     const filename = `rapor-${type}-${sanitize(label)}-${sanitize(semester)}.pdf`;
+    const inline = searchParams.get("inline") === "1";
 
     return new NextResponse(buffer as unknown as BodyInit, {
       status: 200,
       headers: {
         "Content-Type": "application/pdf",
-        "Content-Disposition": `attachment; filename="${filename}"`,
+        "Content-Disposition": `${inline ? "inline" : "attachment"}; filename="${filename}"`,
         "Cache-Control": "no-cache, no-store, must-revalidate",
       },
     });
