@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import Link from "next/link";
 import { getActiveUser } from "@/lib/auth";
+import { getLimitsFor } from "@/lib/entitlements";
 import { getExamResults } from "@/app/actions/results";
 import ResultsTable from "@/components/monitor/ResultsTable";
 import ExamNav from "@/components/exam/ExamNav";
@@ -42,6 +43,7 @@ export default async function AdminResultsPage({
   }
 
   const { exam, results } = result.data;
+  const limits = await getLimitsFor(exam.institution_id);
 
   return (
     <main className="flex flex-1 flex-col p-6">
@@ -63,7 +65,7 @@ export default async function AdminResultsPage({
         </div>
         <div className="flex gap-2">
           {exam.tipe_ujian === "internal" && results.length > 0 && (
-            <ExportMenu examId={exam.id} />
+            <ExportMenu examId={exam.id} canExportDocs={limits.canExportDocs} />
           )}
         </div>
       </div>

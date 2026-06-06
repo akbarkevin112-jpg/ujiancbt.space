@@ -16,6 +16,22 @@ const generateRandomCode = () => {
 interface ExamFormProps {
   initialData?: Exam;
   basePath: string;
+  /** Gating paket: roster peserta + KKM custom (Basic+). Default true. */
+  canRoster?: boolean;
+  /** Gating paket: minigame ruang tunggu (Pro+). Default true. */
+  canMinigame?: boolean;
+}
+
+/** Badge kecil penanda fitur terkunci paket (mis. "Basic" / "Pro"). */
+function PlanLockBadge({ plan }: { plan: string }) {
+  return (
+    <span className="inline-flex items-center gap-0.5 rounded-full bg-[var(--color-surface)] px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide text-[var(--color-text-muted)]">
+      <svg viewBox="0 0 20 20" fill="currentColor" className="h-2.5 w-2.5" aria-hidden="true">
+        <path fillRule="evenodd" d="M10 1a4.5 4.5 0 0 0-4.5 4.5V9H5a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6a2 2 0 0 0-2-2h-.5V5.5A4.5 4.5 0 0 0 10 1zm3 8V5.5a3 3 0 1 0-6 0V9h6z" clipRule="evenodd" />
+      </svg>
+      {plan}
+    </span>
+  );
 }
 
 function formatLocalToDatetimeLocal(date: Date) {
@@ -44,7 +60,7 @@ function getInitialDuration(initialData?: Exam) {
   return 120;
 }
 
-export default function ExamForm({ initialData, basePath }: ExamFormProps) {
+export default function ExamForm({ initialData, basePath, canRoster = true, canMinigame = true }: ExamFormProps) {
   const isEditing = !!initialData;
   const action = isEditing ? updateExam.bind(null, initialData.id) : createExam;
   const [state, formAction, isPending] = useActionState<ActionResponse, FormData>(action, {});
@@ -123,6 +139,8 @@ export default function ExamForm({ initialData, basePath }: ExamFormProps) {
         errorMsg={state.error}
         isEditing={isEditing}
         initialData={initialData}
+        canRoster={canRoster}
+        canMinigame={canMinigame}
         mapel={mapel}
         tipeUjian={tipeUjian}
         token={token}
@@ -201,6 +219,8 @@ function ExamMainColumn({
   errorMsg,
   isEditing,
   initialData,
+  canRoster,
+  canMinigame,
   mapel,
   tipeUjian,
   token,
@@ -228,6 +248,8 @@ function ExamMainColumn({
   errorMsg?: string;
   isEditing: boolean;
   initialData?: Exam;
+  canRoster: boolean;
+  canMinigame: boolean;
   mapel: string;
   tipeUjian: ExamType;
   token: string;
@@ -293,11 +315,11 @@ function ExamMainColumn({
 
       <KategoriField initialValue={initialData?.kategori ?? "ulangan_harian"} />
 
-      <PesertaModeSection initialValue={initialData?.peserta_mode ?? "bebas"} />
+      <PesertaModeSection initialValue={initialData?.peserta_mode ?? "bebas"} locked={!canRoster} />
 
-      <KkmField initialValue={initialData?.kkm ?? 75} />
+      <KkmField initialValue={initialData?.kkm ?? 75} locked={!canRoster} />
 
-      <MinigameField initialValue={initialData?.allow_minigame ?? false} />
+      <MinigameField initialValue={initialData?.allow_minigame ?? false} locked={!canMinigame} />
 
       <ExamExtensionsSection
         extensionsOpen={extensionsOpen}
@@ -506,8 +528,9 @@ function ExamSecuritySection({
   );
 }
 
-function PesertaModeSection({ initialValue }: { initialValue: "bebas" | "roster" }) {
-  const [mode, setMode] = useState<"bebas" | "roster">(initialValue);
+function PesertaModeSection({ initialValue, locked = false }: { initialValue: "bebas" | "roster"; locked?: boolean }) {
+  // Paket gratis: mode 'roster' dikunci → paksa 'bebas'.
+  const [mode, setMode] = useState<"bebas" | "roster">(locked ? "bebas" : initialValue);
 
   const options: { value: "bebas" | "roster"; title: string; description: string }[] = [
     {
@@ -532,19 +555,25 @@ function PesertaModeSection({ initialValue }: { initialValue: "bebas" | "roster"
       <div className="grid gap-3 sm:grid-cols-2">
         {options.map((option) => {
           const active = mode === option.value;
+          const optLocked = locked && option.value === "roster";
           return (
             <button
               key={option.value}
               type="button"
-              onClick={() => setMode(option.value)}
-              className={`rounded-lg border p-4 text-left transition-colors ${
+              disabled={optLocked}
+              title={optLocked ? "Tersedia mulai paket Basic" : undefined}
+              onClick={() => !optLocked && setMode(option.value)}
+              className={`rounded-lg border p-4 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-60 ${
                 active
                   ? "border-[var(--color-primary-light)] bg-[var(--color-accent-bg)]"
                   : "border-[var(--color-border)] bg-[var(--color-surface)] hover:border-[var(--color-primary-light)]/50"
               }`}
             >
               <div className="flex items-center justify-between gap-2">
-                <span className="text-sm font-bold">{option.title}</span>
+                <span className="flex items-center gap-1.5 text-sm font-bold">
+                  {option.title}
+                  {optLocked && <PlanLockBadge plan="Basic" />}
+                </span>
                 <span
                   className={`flex h-4 w-4 items-center justify-center rounded-full border ${
                     active
@@ -563,7 +592,13 @@ function PesertaModeSection({ initialValue }: { initialValue: "bebas" | "roster"
         })}
       </div>
 
-      {mode === "roster" && (
+      {locked && (
+        <p className="mt-3 text-xs text-[var(--color-text-muted)]">
+          Mode roster (kunci nama peserta ke daftar kelas) tersedia mulai paket{" "}
+          <span className="font-semibold">Basic</span>. Upgrade paket untuk mengaktifkannya.
+        </p>
+      )}
+      {!locked && mode === "roster" && (
         <p className="mt-3 text-xs text-[var(--color-text-muted)]">
           Pastikan roster kelas sudah diisi lewat menu <span className="font-semibold">Roster</span> di sidebar.
           Nama yang tidak terdaftar tidak bisa masuk ujian ini.
@@ -573,8 +608,9 @@ function PesertaModeSection({ initialValue }: { initialValue: "bebas" | "roster"
   );
 }
 
-function MinigameField({ initialValue }: { initialValue: boolean }) {
-  const [on, setOn] = useState(initialValue);
+function MinigameField({ initialValue, locked = false }: { initialValue: boolean; locked?: boolean }) {
+  // Paket non-Pro: minigame dikunci → paksa nonaktif.
+  const [on, setOn] = useState(locked ? false : initialValue);
   return (
     <section className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface-light)] p-5">
       <input type="hidden" name="allow_minigame" value={on ? "true" : "false"} />
@@ -583,19 +619,25 @@ function MinigameField({ initialValue }: { initialValue: boolean }) {
       </div>
       <div className="flex items-start justify-between gap-4">
         <div className="min-w-0">
-          <p className="text-sm font-semibold text-[var(--color-text)]">Izinkan minigame di layar tunggu</p>
+          <p className="flex items-center gap-1.5 text-sm font-semibold text-[var(--color-text)]">
+            Izinkan minigame di layar tunggu
+            {locked && <PlanLockBadge plan="Pro" />}
+          </p>
           <p className="mt-1 text-xs leading-relaxed text-[var(--color-text-muted)]">
-            Setelah mengumpulkan, siswa boleh main game ringan (2048, Snake, dll.) sambil menunggu kode keluar SEB.
-            Murni hiburan & berjalan lokal di perangkat — tidak memengaruhi nilai atau server. Default: nonaktif.
+            {locked
+              ? "Minigame ruang tunggu tersedia mulai paket Pro. Upgrade paket untuk mengaktifkannya."
+              : "Setelah mengumpulkan, siswa boleh main game ringan (2048, Snake, dll.) sambil menunggu kode keluar SEB. Murni hiburan & berjalan lokal di perangkat — tidak memengaruhi nilai atau server. Default: nonaktif."}
           </p>
         </div>
         <button
           type="button"
           role="switch"
           aria-checked={on}
+          disabled={locked}
           aria-label="Izinkan minigame saat menunggu"
-          onClick={() => setOn((v) => !v)}
-          className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors ${on ? "bg-emerald-600" : "bg-[var(--color-border)]"}`}
+          title={locked ? "Tersedia mulai paket Pro" : undefined}
+          onClick={() => !locked && setOn((v) => !v)}
+          className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors disabled:cursor-not-allowed disabled:opacity-60 ${on ? "bg-emerald-600" : "bg-[var(--color-border)]"}`}
         >
           <span className={`inline-block h-5 w-5 transform rounded-full bg-white shadow transition-transform ${on ? "translate-x-[22px]" : "translate-x-0.5"}`} />
         </button>
@@ -604,12 +646,14 @@ function MinigameField({ initialValue }: { initialValue: boolean }) {
   );
 }
 
-function KkmField({ initialValue }: { initialValue: number }) {
-  const [kkm, setKkm] = useState<number | "">(initialValue);
+function KkmField({ initialValue, locked = false }: { initialValue: number; locked?: boolean }) {
+  // Paket gratis: KKM custom dikunci → tetap default 75.
+  const [kkm, setKkm] = useState<number | "">(locked ? 75 : initialValue);
   return (
     <section className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface-light)] p-5">
-      <div className="mb-4 border-b border-[var(--color-border)] pb-4">
+      <div className="mb-4 flex items-center gap-2 border-b border-[var(--color-border)] pb-4">
         <SectionTitle eyebrow="Penilaian" title="KKM (Batas Lulus)" />
+        {locked && <PlanLockBadge plan="Basic" />}
       </div>
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-4">
         <input
@@ -618,13 +662,25 @@ function KkmField({ initialValue }: { initialValue: number }) {
           min={0}
           max={100}
           value={kkm}
+          disabled={locked}
+          title={locked ? "Atur KKM custom mulai paket Basic" : undefined}
           onChange={(event) => setKkm(event.target.value === "" ? "" : Number(event.target.value))}
           onWheel={(event) => event.currentTarget.blur()}
-          className="h-12 w-24 shrink-0 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3 text-center text-2xl font-bold text-[var(--color-text)] outline-none focus:border-[var(--color-primary-light)] focus:ring-1 focus:ring-[var(--color-primary-light)]"
+          className="h-12 w-24 shrink-0 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3 text-center text-2xl font-bold text-[var(--color-text)] outline-none focus:border-[var(--color-primary-light)] focus:ring-1 focus:ring-[var(--color-primary-light)] disabled:cursor-not-allowed disabled:opacity-60"
         />
         <p className="text-xs leading-relaxed text-[var(--color-text-muted)]">
-          Kriteria Ketuntasan Minimal (0–100). Skor di bawah nilai ini ditandai{" "}
-          <span className="font-semibold text-[var(--color-danger-fg)]">Remedial</span> di rekap &amp; export Excel. Default 75.
+          {locked ? (
+            <>
+              Kriteria Ketuntasan Minimal dikunci di <span className="font-semibold">75</span> pada paket gratis.
+              Atur KKM custom &amp; tandai <span className="font-semibold text-[var(--color-danger-fg)]">Remedial</span>{" "}
+              mulai paket <span className="font-semibold">Basic</span>.
+            </>
+          ) : (
+            <>
+              Kriteria Ketuntasan Minimal (0–100). Skor di bawah nilai ini ditandai{" "}
+              <span className="font-semibold text-[var(--color-danger-fg)]">Remedial</span> di rekap &amp; export Excel. Default 75.
+            </>
+          )}
         </p>
       </div>
     </section>

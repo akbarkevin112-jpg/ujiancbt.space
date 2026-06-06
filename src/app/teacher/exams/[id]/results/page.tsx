@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import Link from "next/link";
 import { getActiveUser } from "@/lib/auth";
 import { teacherHasEditGrant } from "@/lib/exam-access";
+import { getLimitsFor } from "@/lib/entitlements";
 import { getExamResults } from "@/app/actions/results";
 import ResultsTable from "@/components/monitor/ResultsTable";
 import ExamNav from "@/components/exam/ExamNav";
@@ -45,6 +46,7 @@ export default async function TeacherResultsPage({
   const { exam, results } = result.data;
   const canManage =
     exam.created_by === session.user.id || (await teacherHasEditGrant(exam.id, session.user.id));
+  const limits = await getLimitsFor(exam.institution_id);
   const pendingEssay = results.filter((r) => r.has_pending_essay).length;
 
   return (
@@ -75,7 +77,7 @@ export default async function TeacherResultsPage({
             </Link>
           )}
           {exam.tipe_ujian === "internal" && results.length > 0 && (
-            <ExportMenu examId={exam.id} />
+            <ExportMenu examId={exam.id} canExportDocs={limits.canExportDocs} />
           )}
         </div>
       </div>

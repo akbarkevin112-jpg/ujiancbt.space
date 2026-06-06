@@ -15,7 +15,7 @@ import {
 } from "@/app/actions/roster";
 import { parseRosterNames } from "@/lib/roster";
 
-export default function RosterManager({ initial }: { initial: RosterData }) {
+export default function RosterManager({ initial, locked = false }: { initial: RosterData; locked?: boolean }) {
   const toast = useToast();
   const router = useRouter();
   const [kelas, setKelas] = useState("");
@@ -27,6 +27,10 @@ export default function RosterManager({ initial }: { initial: RosterData }) {
   const previewCount = parseRosterNames(names).length;
 
   const handleImport = () => {
+    if (locked) {
+      toast.error("Fitur roster tersedia mulai paket Basic. Upgrade paket untuk mengaktifkannya.");
+      return;
+    }
     startTransition(async () => {
       const fd = new FormData();
       fd.set("kelas", kelas);
@@ -88,6 +92,21 @@ export default function RosterManager({ initial }: { initial: RosterData }) {
         </div>
       )}
 
+      {locked && (
+        <div className="flex items-start gap-3 rounded-[var(--radius-lg)] border border-[var(--color-primary)]/30 bg-[var(--color-primary)]/10 px-4 py-3 text-sm">
+          <svg viewBox="0 0 20 20" fill="currentColor" className="mt-0.5 h-5 w-5 shrink-0 text-[var(--color-primary-light)]" aria-hidden="true">
+            <path fillRule="evenodd" d="M10 1a4.5 4.5 0 0 0-4.5 4.5V9H5a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6a2 2 0 0 0-2-2h-.5V5.5A4.5 4.5 0 0 0 10 1zm3 8V5.5a3 3 0 1 0-6 0V9h6z" clipRule="evenodd" />
+          </svg>
+          <div>
+            <p className="font-semibold text-[var(--color-text)]">Roster peserta terkunci di paket gratis</p>
+            <p className="mt-0.5 text-[var(--color-text-muted)]">
+              Standarkan nama siswa per kelas, kunci peserta ujian ke daftar, &amp; bebas typo di rekap —
+              tersedia mulai paket <span className="font-semibold">Basic</span>. Upgrade paket untuk mengaktifkannya.
+            </p>
+          </div>
+        </div>
+      )}
+
       {/* Impor */}
       <Card className="space-y-4">
         <div>
@@ -109,7 +128,8 @@ export default function RosterManager({ initial }: { initial: RosterData }) {
               onChange={(e) => setKelas(e.target.value)}
               placeholder="Contoh: XII IPA 1"
               list="roster-kelas-options"
-              className="w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2 text-sm outline-none focus:border-[var(--color-primary-light)]"
+              disabled={locked}
+              className="w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2 text-sm outline-none focus:border-[var(--color-primary-light)] disabled:cursor-not-allowed disabled:opacity-60"
             />
             <datalist id="roster-kelas-options">
               {initial.classes.map((c) => (
@@ -128,7 +148,8 @@ export default function RosterManager({ initial }: { initial: RosterData }) {
               onChange={(e) => setNames(e.target.value)}
               rows={6}
               placeholder={"Andi Saputra\nBudi Santoso\nCitra Lestari"}
-              className="w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2 text-sm outline-none focus:border-[var(--color-primary-light)]"
+              disabled={locked}
+              className="w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2 text-sm outline-none focus:border-[var(--color-primary-light)] disabled:cursor-not-allowed disabled:opacity-60"
             />
           </div>
         </div>
@@ -138,7 +159,7 @@ export default function RosterManager({ initial }: { initial: RosterData }) {
             type="button"
             onClick={handleImport}
             loading={pending && deletingId === null && pendingDeleteClass === null}
-            disabled={!kelas.trim() || previewCount === 0}
+            disabled={locked || !kelas.trim() || previewCount === 0}
           >
             Tambah ke Roster
           </Button>

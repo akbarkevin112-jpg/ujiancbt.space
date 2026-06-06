@@ -5,6 +5,7 @@ import { getExamById } from "@/app/actions/exam";
 import ExamNav from "@/components/exam/ExamNav";
 import DashboardLayout from "@/components/layout/dashboard-layout";
 import { getActiveUser, isProfileActive } from "@/lib/auth";
+import { getLimitsFor } from "@/lib/entitlements";
 import { teacherHasEditGrant } from "@/lib/exam-access";
 
 export const metadata: Metadata = {
@@ -33,6 +34,8 @@ export default async function TeacherEditExamPage({
     redirect("/teacher/exams");
   }
 
+  const limits = await getLimitsFor(exam.institution_id ?? session.profile.institution_id);
+
   return (
     <DashboardLayout role="teacher" userName={session.profile.full_name}>
       <ExamNav examId={id} basePath="/teacher/exams" isInternal={exam.tipe_ujian === "internal"} />
@@ -47,7 +50,7 @@ export default async function TeacherEditExamPage({
         </p>
       </div>
 
-      <ExamForm initialData={exam} basePath="/teacher/exams" />
+      <ExamForm initialData={exam} basePath="/teacher/exams" canRoster={limits.canRoster} canMinigame={limits.canMinigame} />
     </DashboardLayout>
   );
 }

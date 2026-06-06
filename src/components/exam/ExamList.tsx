@@ -23,6 +23,8 @@ interface ExamListProps {
   basePath: string;
   /** Kategori awal dari URL (?kategori=...) untuk filter. */
   initialCategory?: string;
+  /** Gating paket: berbagi & akses edit ujian (Pro+). Default true. */
+  canShareExam?: boolean;
 }
 
 const CHECKBOX_CLASS =
@@ -188,6 +190,7 @@ function CategoryBadge({ kategori }: { kategori: ExamCategory }) {
 function RowActions({
   exam,
   basePath,
+  canShareExam,
   onRequestDelete,
   onToggleArchive,
   onManageAccess,
@@ -197,6 +200,7 @@ function RowActions({
 }: {
   exam: Exam;
   basePath: string;
+  canShareExam: boolean;
   onRequestDelete: (exam: Exam) => void;
   onToggleArchive: (exam: Exam) => void;
   onManageAccess: (exam: Exam) => void;
@@ -215,8 +219,12 @@ function RowActions({
           <DropdownItem href={`${basePath}/${exam.id}/questions`}>Kelola Soal</DropdownItem>
         )}
         <DropdownItem href={`${basePath}/${exam.id}/results`}>Rekap Hasil</DropdownItem>
-        <DropdownItem onClick={() => onManageAccess(exam)}>Atur Akses Rekap</DropdownItem>
-        <DropdownItem onClick={() => onManageEditAccess(exam)}>Atur Akses Edit</DropdownItem>
+        {canShareExam && (
+          <>
+            <DropdownItem onClick={() => onManageAccess(exam)}>Atur Akses Rekap</DropdownItem>
+            <DropdownItem onClick={() => onManageEditAccess(exam)}>Atur Akses Edit</DropdownItem>
+          </>
+        )}
         <DropdownItem href={`${basePath}/${exam.id}/edit`}>Edit Ujian</DropdownItem>
         <DropdownItem onClick={() => onToggleArchive(exam)} disabled={isArchiving}>
           {archived ? "Pulihkan dari Arsip" : "Arsipkan Ujian"}
@@ -229,7 +237,7 @@ function RowActions({
   );
 }
 
-export default function ExamList({ exams, basePath, initialCategory }: ExamListProps) {
+export default function ExamList({ exams, basePath, initialCategory, canShareExam = true }: ExamListProps) {
   const toast = useToast();
   const [isDeleting, setIsDeleting] = useState<string | null>(null);
   const [pendingDelete, setPendingDelete] = useState<Exam | null>(null);
@@ -489,14 +497,16 @@ export default function ExamList({ exams, basePath, initialCategory }: ExamListP
           >
             {showArchived ? "Pulihkan" : "Arsipkan"}
           </button>
-          <button
-            type="button"
-            onClick={() => setBulkAccessOpen(true)}
-            disabled={isBulkProcessing}
-            className="rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-1 text-xs font-semibold text-[var(--color-text)] transition-colors hover:border-[var(--color-primary-light)] disabled:opacity-50"
-          >
-            Atur Akses Rekap
-          </button>
+          {canShareExam && (
+            <button
+              type="button"
+              onClick={() => setBulkAccessOpen(true)}
+              disabled={isBulkProcessing}
+              className="rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-1 text-xs font-semibold text-[var(--color-text)] transition-colors hover:border-[var(--color-primary-light)] disabled:opacity-50"
+            >
+              Atur Akses Rekap
+            </button>
+          )}
           <button
             type="button"
             onClick={() => setBulkDeleteOpen(true)}
@@ -563,7 +573,7 @@ export default function ExamList({ exams, basePath, initialCategory }: ExamListP
                       </div>
                     </div>
                   </div>
-                  <RowActions exam={exam} basePath={basePath} onRequestDelete={setPendingDelete} onToggleArchive={(e) => handleArchive([e.id], !isArchived(e))} onManageAccess={setAccessExam} onManageEditAccess={setEditAccessExam} isDeleting={isDeleting === exam.id} isArchiving={isBulkProcessing} />
+                  <RowActions exam={exam} basePath={basePath} canShareExam={canShareExam} onRequestDelete={setPendingDelete} onToggleArchive={(e) => handleArchive([e.id], !isArchived(e))} onManageAccess={setAccessExam} onManageEditAccess={setEditAccessExam} isDeleting={isDeleting === exam.id} isArchiving={isBulkProcessing} />
                 </div>
                 <div className="mt-3 flex flex-wrap gap-2">
                   <ExamCode label="Masuk" value={exam.token} />
@@ -634,7 +644,7 @@ export default function ExamList({ exams, basePath, initialCategory }: ExamListP
                       <div>s/d {formatDateTime(exam.waktu_selesai)}</div>
                     </TableCell>
                     <TableCell className="sticky right-0 z-10 bg-[var(--color-surface-light)] text-right shadow-[-8px_0_12px_-8px_rgba(0,0,0,0.25)]">
-                      <RowActions exam={exam} basePath={basePath} onRequestDelete={setPendingDelete} onToggleArchive={(e) => handleArchive([e.id], !isArchived(e))} onManageAccess={setAccessExam} onManageEditAccess={setEditAccessExam} isDeleting={isDeleting === exam.id} isArchiving={isBulkProcessing} />
+                      <RowActions exam={exam} basePath={basePath} canShareExam={canShareExam} onRequestDelete={setPendingDelete} onToggleArchive={(e) => handleArchive([e.id], !isArchived(e))} onManageAccess={setAccessExam} onManageEditAccess={setEditAccessExam} isDeleting={isDeleting === exam.id} isArchiving={isBulkProcessing} />
                     </TableCell>
                   </TableRow>
                 ))}

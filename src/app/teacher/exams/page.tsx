@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { getActiveUser } from "@/lib/auth";
+import { getLimitsFor } from "@/lib/entitlements";
 import { getExams } from "@/app/actions/exam";
 import DashboardLayout from "@/components/layout/dashboard-layout";
 import ExamList from "@/components/exam/ExamList";
@@ -21,6 +22,7 @@ export default async function TeacherExamsPage({
 
   const { kategori } = await searchParams;
   const exams = await getExams();
+  const limits = await getLimitsFor(session.profile.institution_id);
 
   return (
     <DashboardLayout role="teacher" userName={session.profile.full_name}>
@@ -37,7 +39,7 @@ export default async function TeacherExamsPage({
         />
       </div>
 
-      <ExamList key={kategori ?? "all"} exams={exams} basePath="/teacher/exams" initialCategory={kategori} />
+      <ExamList key={kategori ?? "all"} exams={exams} basePath="/teacher/exams" initialCategory={kategori} canShareExam={limits.canShareExam} />
     </DashboardLayout>
   );
 }

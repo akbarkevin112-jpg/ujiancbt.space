@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { getActiveUser, isProfileActive } from "@/lib/auth";
+import { getLimitsFor } from "@/lib/entitlements";
 import { getRoster } from "@/app/actions/roster";
 import DashboardLayout from "@/components/layout/dashboard-layout";
 import RosterManager from "@/components/roster/RosterManager";
@@ -16,6 +17,7 @@ export default async function TeacherRosterPage() {
   if (session.profile.role !== "teacher") redirect("/unauthorized");
 
   const roster = await getRoster();
+  const limits = await getLimitsFor(session.profile.institution_id);
 
   return (
     <DashboardLayout role="teacher" userName={session.profile.full_name}>
@@ -30,7 +32,7 @@ export default async function TeacherRosterPage() {
         </p>
       </div>
 
-      <RosterManager initial={roster} />
+      <RosterManager initial={roster} locked={!limits.canRoster} />
     </DashboardLayout>
   );
 }

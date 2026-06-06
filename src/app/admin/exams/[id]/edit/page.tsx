@@ -5,6 +5,7 @@ import { getExamById } from "@/app/actions/exam";
 import ExamNav from "@/components/exam/ExamNav";
 import DashboardLayout from "@/components/layout/dashboard-layout";
 import { getActiveUser, isProfileActive } from "@/lib/auth";
+import { getLimitsFor } from "@/lib/entitlements";
 
 export const metadata: Metadata = {
   title: "Edit Ujian - Admin",
@@ -27,6 +28,8 @@ export default async function AdminEditExamPage({
     notFound();
   }
 
+  const limits = await getLimitsFor(exam.institution_id ?? session.profile.institution_id);
+
   return (
     <DashboardLayout role="admin" userName={session.profile.full_name}>
       <ExamNav examId={id} basePath="/admin/exams" isInternal={exam.tipe_ujian === "internal"} />
@@ -41,7 +44,7 @@ export default async function AdminEditExamPage({
         </p>
       </div>
 
-      <ExamForm initialData={exam} basePath="/admin/exams" />
+      <ExamForm initialData={exam} basePath="/admin/exams" canRoster={limits.canRoster} canMinigame={limits.canMinigame} />
     </DashboardLayout>
   );
 }

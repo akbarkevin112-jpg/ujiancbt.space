@@ -41,7 +41,17 @@ function filenameFromHeader(cd: string | null, fallback: string): string {
   return plain ? plain[1] : fallback;
 }
 
-export default function ExportMenu({ examId }: { examId: string }) {
+/** Format yang termasuk paket berbayar (PDF & Word). CSV/Excel selalu terbuka. */
+const PAID_FORMATS = new Set(["pdf", "docx"]);
+
+export default function ExportMenu({
+  examId,
+  canExportDocs = true,
+}: {
+  examId: string;
+  /** false → item PDF & Word dikunci (paket gratis). */
+  canExportDocs?: boolean;
+}) {
   const toast = useToast();
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState<string | null>(null);
@@ -68,6 +78,10 @@ export default function ExportMenu({ examId }: { examId: string }) {
 
   async function handleExport(item: ExportItem) {
     if (loading) return;
+    if (!canExportDocs && PAID_FORMATS.has(item.format)) {
+      toast.error("Ekspor PDF & Word tersedia mulai paket Basic. Gunakan Excel/CSV, atau upgrade paket.");
+      return;
+    }
     setLoading(item.format);
     try {
       const res = await fetch(`${base}?format=${item.format}`, { credentials: "same-origin" });
@@ -137,14 +151,16 @@ export default function ExportMenu({ examId }: { examId: string }) {
           <p className="px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-[var(--color-text-muted)]">Unduh sebagai</p>
           {ITEMS.map((it) => {
             const isLoading = loading === it.format;
+            const locked = !canExportDocs && PAID_FORMATS.has(it.format);
             return (
               <button
                 key={it.format}
                 type="button"
                 onClick={() => handleExport(it)}
-                disabled={!!loading}
+                disabled={!!loading || locked}
                 role="menuitem"
                 aria-busy={isLoading}
+                title={locked ? "Tersedia mulai paket Basic" : undefined}
                 className="flex w-full items-center gap-3 px-3 py-2 text-left transition-colors hover:bg-[var(--color-surface-hover)] disabled:cursor-not-allowed disabled:opacity-60"
               >
                 <span
@@ -154,9 +170,19 @@ export default function ExportMenu({ examId }: { examId: string }) {
                   {isLoading ? <Spinner className="h-4 w-4" /> : it.ext}
                 </span>
                 <span className="min-w-0">
-                  <span className="block text-sm font-semibold text-[var(--color-text)]">{it.label}</span>
+                  <span className="flex items-center gap-1.5 text-sm font-semibold text-[var(--color-text)]">
+                    {it.label}
+                    {locked && (
+                      <span className="inline-flex items-center gap-0.5 rounded-full bg-[var(--color-surface)] px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide text-[var(--color-text-muted)]">
+                        <svg viewBox="0 0 20 20" fill="currentColor" className="h-2.5 w-2.5" aria-hidden="true">
+                          <path fillRule="evenodd" d="M10 1a4.5 4.5 0 0 0-4.5 4.5V9H5a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6a2 2 0 0 0-2-2h-.5V5.5A4.5 4.5 0 0 0 10 1zm3 8V5.5a3 3 0 1 0-6 0V9h6z" clipRule="evenodd" />
+                        </svg>
+                        Basic
+                      </span>
+                    )}
+                  </span>
                   <span className="block truncate text-xs text-[var(--color-text-muted)]">
-                    {isLoading ? "Memproses & menyiapkan unduhan…" : it.desc}
+                    {isLoading ? "Memproses & menyiapkan unduhan…" : locked ? "Upgrade paket untuk membuka format ini" : it.desc}
                   </span>
                 </span>
               </button>

@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import ExamForm from "@/components/exam/ExamForm";
 import DashboardLayout from "@/components/layout/dashboard-layout";
 import { getActiveUser, isProfileActive } from "@/lib/auth";
+import { getLimitsFor } from "@/lib/entitlements";
 
 export const metadata: Metadata = {
   title: "Buat Ujian Baru - Admin",
@@ -13,6 +14,8 @@ export default async function AdminCreateExamPage() {
   if (!session) redirect("/login");
   if (!isProfileActive(session.profile)) redirect("/pending-approval");
   if (session.profile.role !== "admin") redirect("/unauthorized");
+
+  const limits = await getLimitsFor(session.profile.institution_id);
 
   return (
     <DashboardLayout role="admin" userName={session.profile.full_name}>
@@ -27,7 +30,7 @@ export default async function AdminCreateExamPage() {
         </p>
       </div>
 
-      <ExamForm basePath="/admin/exams" />
+      <ExamForm basePath="/admin/exams" canRoster={limits.canRoster} canMinigame={limits.canMinigame} />
     </DashboardLayout>
   );
 }
