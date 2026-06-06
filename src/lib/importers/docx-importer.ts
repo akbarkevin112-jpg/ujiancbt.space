@@ -4,6 +4,7 @@ import { parseDocxStructured } from "./docx-structured";
 import { htmlToTextWithMarkers } from "./html-to-text";
 import { uploadImportImage } from "./upload-image";
 import { docxXmlToHtml } from "./docx-xml";
+import { extractTablesToMarkers, reinsertTablesIntoQuestions } from "./extract-tables";
 import type { ParsedQuestion } from "./types";
 
 /**
@@ -81,8 +82,10 @@ export async function parseDocxBuffer(buffer: Buffer): Promise<{ data?: ParsedQu
       mathResult = null;
     }
     if (mathResult) {
-      const questions = htmlToQuestions(mathResult.html);
+      const { html: htmlNoTables, tables } = extractTablesToMarkers(mathResult.html);
+      const questions = htmlToQuestions(htmlNoTables);
       if (questions.length > 0) {
+        reinsertTablesIntoQuestions(questions, tables);
         await resolveImageRefs(questions, mathResult.images);
         return { data: questions };
       }
@@ -106,12 +109,16 @@ export async function parseDocxBuffer(buffer: Buffer): Promise<{ data?: ParsedQu
       return { error: "Dokumen Word kosong atau tidak dapat dibaca teksnya." };
     }
 
-    const questions = htmlToQuestions(html);
+    // Pertahankan tabel: ganti <table> dengan penanda [[TBL:n]] sebelum dipipihkan.
+    const { html: htmlNoTables, tables } = extractTablesToMarkers(html);
+    const questions = htmlToQuestions(htmlNoTables);
 
     if (questions.length === 0) {
       return { error: "Tidak ada soal terdeteksi. Pastikan format penomoran sesuai (misal: 1. Teks Soal)." };
     }
 
+    // Swap penanda kembali jadi HTML tabel di teks_soal/opsi.
+    reinsertTablesIntoQuestions(questions, tables);
     await resolveImageRefs(questions, images);
 
     return { data: questions };
