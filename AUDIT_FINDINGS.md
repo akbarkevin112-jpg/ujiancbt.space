@@ -25,12 +25,18 @@ Status: 🔴 belum · 🟡 sedang · ✅ selesai · ⏸️ tunggu keputusan user
 ## Fase 2 — Korektnes runtime & bug
 | # | Sev | Lokasi | Temuan | Perbaikan | Status |
 |---|-----|--------|--------|-----------|--------|
-| _menunggu audit_ | | | | | |
+| 2.1 | ✅ | DashboardLayout hot-path | Semua reader defensif thd migrasi PENDING: `getPlatformSettings` (default), `getActiveAnnouncement` (null on error), `getWelcomeState` (show:false), `getChatBootstrap` (baca `profiles` saja), `listConversations` (error→[]). Dashboard tak crash walau tabel belum ada. | — | ✅ verified |
+| 2.2 | ✅ | `(student)/exam/[sessionId]/actions.ts` `submitExam` | Idempoten (short-circuit status sudah selesai), validasi jawaban lengkap, scoring server-side. | — | ✅ verified |
+| 2.3 | P3 | `submitExam` | Race TOCTOU double-submit (dua panggilan serempak lolos cek status sebelum update). Dampak benign: skor deterministik sama ditulis 2×, tak ada korupsi. | (opsional) jadikan update bersyarat `.eq("status","in_progress")`. Tak diubah. | 🟡 noted |
+| 2.4 | P3 | `actions/platform.ts` `getInstitutionDetail` (`emailForUser`/profil), `actions/teachers.ts` (`getUserById`/guru) | N+1: panggil admin API per akun. Hanya jalur super-admin/admin (kardinalitas rendah). | (opsional) batch via `listUsers`. Tak diubah (nilai rendah, risiko churn). | 🟡 noted |
+| 2.5 | ✅ | pola Next 16 | tsc + build hijau → `params`/`searchParams` Promise di-await benar, `useSearchParams` di Suspense, `"use server"` hanya fungsi async, route handler mandiri. | — | ✅ verified |
 
 ## Fase 3 — Migrasi & drift DB
 | # | Sev | Lokasi | Temuan | Perbaikan | Status |
 |---|-----|--------|--------|-----------|--------|
-| _menunggu audit_ | | | | | |
+| 3.1 | ✅ | semua `migration_*.sql` | Idempoten: 26/26 `create table if not exists`, 37/37 `add column if not exists`, `drop policy if exists` (62) ≥ `create policy` (48), fungsi `create or replace`, index `if not exists`. Tak ada DDL destruktif. | — | ✅ verified |
+| 3.2 | ✅ | schema↔kode | Kolom/fungsi yang dirujuk kode ADA di migrasi: `max_students_override`, `welcomed_at`, `peserta_mode`, `archived_at`, `is_conversation_participant`, `platform_db_size`. | — | ✅ verified |
+| 3.3 | ✅ | drift tooling | Skrip `audit_db_drift_check.sql` (read-only) untuk cek tabel/kolom/fungsi/trigger/RLS yang sudah ada di DB + integritas tenant. | jalankan di Supabase | ✅ delivered |
 
 ## Fase 4 — Type, lint, config & DX
 | # | Sev | Lokasi | Temuan | Perbaikan | Status |
@@ -43,4 +49,26 @@ Status: 🔴 belum · 🟡 sedang · ✅ selesai · ⏸️ tunggu keputusan user
 - _belum ada_
 
 ## Daftar migrasi untuk dijalankan di Supabase (rekonsiliasi Fase 3)
-- _disusun di Fase 3_
+1. Jalankan **`audit_db_drift_check.sql`** dulu → lihat objek mana yang `ada=false`.
+2. Jalankan migrasi yang kurang, **urut dependensi** di bawah. Semua idempoten →
+   yang sudah pernah dijalankan aman diulang (no-op).
+
+Urutan aman (foundational → fitur → keamanan):
+```
+migration_e2_roster.sql            -- student_roster (dipakai rapor)
+migration_invite_reusable.sql
+migration_testimonials.sql
+migration_notifications.sql
+migration_rapor.sql                -- butuh student_roster
+migration_penilaian.sql            -- butuh roster/rapor
+migration_welcome_chat.sql         -- welcomed_at + tabel chat
+migration_chat_rls_fix.sql         -- sesudah welcome_chat
+migration_superadmin_overrides.sql
+migration_platform_announcements.sql
+migration_platform_settings.sql    -- WAJIB utk editor harga (fase 9 pakai key "pricing")
+migration_platform_health.sql
+migration_billing_records.sql
+migration_fix_profile_priv_esc.sql -- BARU: fix keamanan P1 (audit)
+```
+> Tabel fondasi (f1_multitenancy, teacher_registration, exam_access, dst) diasumsikan
+> sudah live. Kalau drift-check menunjukkan ada yang `false`, jalankan juga.
