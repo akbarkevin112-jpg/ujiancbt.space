@@ -11,6 +11,13 @@ const nextConfig: NextConfig = {
   // eksternal agar tak dibundel webpack (sebagian pakai dynamic require) — di-load
   // saat runtime dari node_modules. Aman di serverless Node.
   serverExternalPackages: ["pdf-parse", "omml2mathml", "mathml-to-latex", "@xmldom/xmldom"],
+  // Impor soal Word/PDF mengunggah file via Server Action. Default Next = 1MB →
+  // file 1–5MB (mis. dokumen ber-gambar/tabel) DITOLAK diam-diam di level
+  // framework SEBELUM action jalan, bikin importer "nyangkut". Samakan dengan
+  // batas action (5MB) + sedikit overhead multipart.
+  experimental: {
+    serverActions: { bodySizeLimit: "6mb" },
+  },
 };
 
 export default nextConfig;

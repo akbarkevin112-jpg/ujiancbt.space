@@ -3,6 +3,7 @@
 import React, { useRef, useState } from "react";
 import type { ParsedQuestion } from "@/lib/importers/types";
 import { parsePdfFile } from "@/app/actions/parsePdf";
+import { withTimeout } from "@/lib/promise-timeout";
 import FormatGuideModal from "./FormatGuideModal";
 
 interface PdfParserProps {
@@ -29,18 +30,33 @@ export default function PdfParser({ examId, onParsed, onError }: PdfParserProps)
     setFileName(file.name);
     setIsProcessing(true);
 
-    const formData = new FormData();
-    formData.append("file", file);
+    if (file.size > 5 * 1024 * 1024) {
+      setIsProcessing(false);
+      if (fileInputRef.current) fileInputRef.current.value = "";
+      onError("Ukuran file maksimal 5 MB. Kompres dokumen lalu coba lagi.");
+      return;
+    }
 
-    const result = await parsePdfFile(examId, formData);
-    setIsProcessing(false);
-
-    if (fileInputRef.current) fileInputRef.current.value = "";
-
-    if (result.error) {
-      onError(result.error);
-    } else if (result.data) {
-      onParsed(result.data);
+    try {
+      const formData = new FormData();
+      formData.append("file", file);
+      const result = await withTimeout(
+        parsePdfFile(examId, formData),
+        120000,
+        "Proses impor terlalu lama / koneksi terputus. Coba lagi."
+      );
+      if (result.error) onError(result.error);
+      else if (result.data) onParsed(result.data);
+    } catch (err) {
+      console.error("PDF import gagal:", err);
+      onError(
+        err instanceof Error && err.message.includes("terlalu lama")
+          ? err.message
+          : "Gagal memproses file (koneksi terputus atau server sedang diperbarui). Coba lagi sebentar."
+      );
+    } finally {
+      setIsProcessing(false);
+      if (fileInputRef.current) fileInputRef.current.value = "";
     }
   };
 
