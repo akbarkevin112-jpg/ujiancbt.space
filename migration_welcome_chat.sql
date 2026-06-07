@@ -56,9 +56,12 @@ create policy conversations_select on public.conversations for select using (
   public.is_super_admin() or public.is_conversation_participant(id)
 );
 
+-- Peserta hanya boleh melihat baris-keanggotaannya sendiri (super admin: semua).
+-- Tidak mengekspos UUID co-participant (penting utk broadcast lintas-sekolah).
+-- Daftar peserta dibaca aplikasi via server action service-role.
 drop policy if exists conv_participants_select on public.conversation_participants;
 create policy conv_participants_select on public.conversation_participants for select using (
-  public.is_super_admin() or profile_id = auth.uid() or public.is_conversation_participant(conversation_id)
+  public.is_super_admin() or profile_id = auth.uid()
 );
 
 drop policy if exists messages_select on public.messages;
