@@ -4,12 +4,38 @@ const EVENT_LABELS: Record<string, string> = {
   institution_status_changed: "Status sekolah diubah",
   institution_trial_extended: "Trial diperpanjang",
   institution_plan_changed: "Paket sekolah diubah",
+  institution_overrides_changed: "Override sekolah diubah",
   institution_deleted: "Sekolah dihapus",
+  school_registered: "Sekolah mendaftar",
+  school_registered_oauth: "Sekolah mendaftar (Google)",
+  teacher_joined_via_invite: "Guru bergabung",
+  member_status_changed: "Status akun diubah",
+  member_role_changed: "Peran akun diubah",
+  member_password_reset: "Sandi akun direset",
+  member_deleted: "Akun dihapus",
+  invite_revoked: "Undangan dicabut",
   seb_quit_code_generated: "Kode keluar SEB dibuat",
   seb_quit_code_revoked: "Kode keluar SEB dicabut",
   exam_access_granted: "Akses rekap diberikan",
   exam_access_revoked: "Akses rekap dicabut",
 };
+
+/** Jenis event audit yang dikenal (untuk filter UI). Modul biasa (client-safe). */
+export const AUDIT_EVENT_TYPES = [
+  "school_registered",
+  "school_registered_oauth",
+  "teacher_joined_via_invite",
+  "institution_status_changed",
+  "institution_trial_extended",
+  "institution_plan_changed",
+  "institution_overrides_changed",
+  "institution_deleted",
+  "member_status_changed",
+  "member_role_changed",
+  "member_password_reset",
+  "member_deleted",
+  "invite_revoked",
+] as const;
 
 export function eventLabel(type: string): string {
   if (EVENT_LABELS[type]) return EVENT_LABELS[type];

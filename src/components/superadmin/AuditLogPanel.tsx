@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { Card } from "@/components/ui/card";
 import Badge from "@/components/ui/badge";
 import { eventLabel, eventTone, relativeTime } from "./format";
@@ -8,7 +9,9 @@ export default function AuditLogPanel({ entries }: { entries: AuditLogEntry[] })
     <Card padding="sm">
       <div className="mb-3 flex items-center justify-between">
         <h2 className="text-sm font-bold">Aktivitas Terbaru</h2>
-        <span className="text-xs text-[var(--color-text-muted)]">audit log platform</span>
+        <Link href="/super-admin/audit" className="text-xs font-semibold text-[var(--color-accent-fg)] hover:underline">
+          Lihat semua →
+        </Link>
       </div>
       {entries.length === 0 ? (
         <p className="py-6 text-center text-xs text-[var(--color-text-muted)]">Belum ada aktivitas tercatat.</p>

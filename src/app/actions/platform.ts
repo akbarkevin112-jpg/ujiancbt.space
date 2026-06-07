@@ -837,6 +837,63 @@ function isMissingTable(error: { code?: string; message?: string } | null): bool
   return error.code === "42P01" || (error.message ?? "").includes("security_audit_events");
 }
 
+export interface AuditLogPage {
+  entries: AuditLogEntry[];
+  total: number;
+  error?: string;
+}
+
+async function attachActorNames(svc: Svc, rows: { actor_user_id: string | null }[]): Promise<Map<string, string>> {
+  const ids = Array.from(new Set(rows.map((r) => r.actor_user_id).filter((x): x is string => !!x)));
+  const map = new Map<string, string>();
+  if (ids.length) {
+    const { data } = await svc.from("profiles").select("id, full_name").in("id", ids);
+    for (const p of (data || []) as { id: string; full_name: string | null }[]) if (p.full_name) map.set(p.id, p.full_name);
+  }
+  return map;
+}
+
+/** Audit log lengkap dengan filter + paginasi. */
+export async function getPlatformAuditLogFull(opts: {
+  eventType?: string;
+  from?: string;
+  to?: string;
+  page?: number;
+  pageSize?: number;
+}): Promise<AuditLogPage> {
+  const guard = await requireSuperAdmin();
+  if (!guard.ok) return { entries: [], total: 0, error: guard.error };
+
+  const svc = createServiceClient();
+  const pageSize = Math.min(Math.max(opts.pageSize ?? 50, 1), 200);
+  const page = Math.max(opts.page ?? 1, 1);
+
+  let q = svc
+    .from("security_audit_events")
+    .select("id, event_type, actor_user_id, metadata, created_at", { count: "exact" })
+    .order("created_at", { ascending: false });
+  if (opts.eventType) q = q.eq("event_type", opts.eventType);
+  if (opts.from) q = q.gte("created_at", opts.from);
+  if (opts.to) q = q.lte("created_at", opts.to);
+  q = q.range((page - 1) * pageSize, page * pageSize - 1);
+
+  const { data, count, error } = await q;
+  if (error) {
+    if (isMissingTable(error)) return { entries: [], total: 0 };
+    return { entries: [], total: 0, error: "Gagal memuat audit log." };
+  }
+  const rows = (data || []) as { id: string; event_type: string; actor_user_id: string | null; metadata: Record<string, unknown> | null; created_at: string }[];
+  const actorName = await attachActorNames(svc, rows);
+  const entries: AuditLogEntry[] = rows.map((r) => ({
+    id: r.id,
+    eventType: r.event_type,
+    createdAt: r.created_at,
+    actorName: r.actor_user_id ? actorName.get(r.actor_user_id) ?? null : null,
+    institutionName: r.metadata && typeof r.metadata.institutionName === "string" ? r.metadata.institutionName : null,
+  }));
+  return { entries, total: count ?? 0 };
+}
+
 export async function getPlatformAuditLog(limit = 20): Promise<{ entries: AuditLogEntry[]; error?: string }> {
   const guard = await requireSuperAdmin();
   if (!guard.ok) return { entries: [], error: guard.error };
