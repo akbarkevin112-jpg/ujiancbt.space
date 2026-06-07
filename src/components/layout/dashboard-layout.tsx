@@ -1,7 +1,7 @@
 /* eslint-disable @next/next/no-img-element */
 "use client";
 
-import React, { useState } from "react";
+import React, { Suspense, useState } from "react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import clsx from "clsx";
@@ -10,6 +10,7 @@ import Badge from "@/components/ui/badge";
 import ThemeToggle from "@/components/ui/theme-toggle";
 import NotificationBell from "@/components/layout/NotificationBell";
 import WelcomeModal from "@/components/layout/WelcomeModal";
+import NavProgress from "@/components/layout/NavProgress";
 
 interface DashboardLayoutProps {
   children: React.ReactNode;
@@ -275,6 +276,9 @@ export default function DashboardLayout({ children, role, userName }: DashboardL
 
   return (
     <div className="flex min-h-screen">
+      <Suspense fallback={null}>
+        <NavProgress />
+      </Suspense>
       <WelcomeModal />
       {/* ── Mobile Overlay ── */}
       {sidebarOpen && (

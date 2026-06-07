@@ -1,4 +1,5 @@
 /* eslint-disable @next/next/no-img-element */
+import { Suspense } from "react";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { getActiveUser } from "@/lib/auth";
@@ -17,6 +18,7 @@ import TestimonialManager from "@/components/superadmin/TestimonialManager";
 import { listTestimonials } from "@/app/actions/testimonials";
 import ChatPanel from "@/components/chat/ChatPanel";
 import { saListAdmins } from "@/app/actions/chat";
+import NavProgress from "@/components/layout/NavProgress";
 
 export const metadata: Metadata = { title: "Super Admin — Ujian CBT" };
 
@@ -64,6 +66,9 @@ export default async function SuperAdminPage() {
 
   return (
     <div className="min-h-screen">
+      <Suspense fallback={null}>
+        <NavProgress />
+      </Suspense>
       <header className="sticky top-0 z-30 flex h-16 items-center justify-between border-b border-[var(--color-border)] bg-[var(--color-surface)]/85 px-4 backdrop-blur-sm lg:px-8">
         <div className="flex items-center gap-3">
           <img src="/logo-mark.png" alt="Ujian CBT" className="app-logo h-9 w-auto object-contain" />
