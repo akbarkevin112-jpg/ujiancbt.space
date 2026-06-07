@@ -101,7 +101,7 @@ export default function WelcomeModal() {
                 Butuh bantuan atau ada pertanyaan? Kamu bisa <b>menghubungi Super Admin</b> langsung lewat menu Pesan.
               </p>
               <Link
-                href="/admin/pesan?su=1"
+                href="/admin?chat=1&su=1"
                 onClick={() => void dismissWelcome()}
                 className="mt-2 inline-block text-sm font-semibold text-[var(--color-primary-light)] hover:underline"
               >

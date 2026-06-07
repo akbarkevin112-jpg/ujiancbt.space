@@ -11,6 +11,7 @@ import ThemeToggle from "@/components/ui/theme-toggle";
 import NotificationBell from "@/components/layout/NotificationBell";
 import WelcomeModal from "@/components/layout/WelcomeModal";
 import NavProgress from "@/components/layout/NavProgress";
+import ChatWidget from "@/components/chat/ChatWidget";
 
 interface DashboardLayoutProps {
   children: React.ReactNode;
@@ -52,15 +53,6 @@ const adminNav: NavItem[] = [
     icon: (
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="h-5 w-5">
         <path d="M10 8a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM3.465 14.493a1.23 1.23 0 0 0 .41 1.412A9.957 9.957 0 0 0 10 18c2.31 0 4.438-.784 6.131-2.1a1.23 1.23 0 0 0 .408-1.412A7.002 7.002 0 0 0 3.465 14.493Z" />
-      </svg>
-    ),
-  },
-  {
-    label: "Pesan",
-    href: "/admin/pesan",
-    icon: (
-      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="h-5 w-5">
-        <path fillRule="evenodd" d="M10 3c-4.418 0-8 2.91-8 6.5 0 1.61.72 3.08 1.91 4.21-.07.86-.34 1.86-.94 2.62-.18.23-.06.57.23.62 1.62.28 3.1-.18 4.06-.66.86.27 1.78.41 2.74.41 4.418 0 8-2.91 8-6.5S14.418 3 10 3Z" clipRule="evenodd" />
       </svg>
     ),
   },
@@ -120,15 +112,6 @@ const teacherNav: NavItem[] = [
     icon: (
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="h-5 w-5">
         <path fillRule="evenodd" d="M9.293 2.293a1 1 0 0 1 1.414 0l7 7A1 1 0 0 1 17 11h-1v6a1 1 0 0 1-1 1h-2a1 1 0 0 1-1-1v-3a1 1 0 0 0-1-1H9a1 1 0 0 0-1 1v3a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-6H3a1 1 0 0 1-.707-1.707l7-7Z" clipRule="evenodd" />
-      </svg>
-    ),
-  },
-  {
-    label: "Pesan",
-    href: "/teacher/pesan",
-    icon: (
-      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="h-5 w-5">
-        <path fillRule="evenodd" d="M10 3c-4.418 0-8 2.91-8 6.5 0 1.61.72 3.08 1.91 4.21-.07.86-.34 1.86-.94 2.62-.18.23-.06.57.23.62 1.62.28 3.1-.18 4.06-.66.86.27 1.78.41 2.74.41 4.418 0 8-2.91 8-6.5S14.418 3 10 3Z" clipRule="evenodd" />
       </svg>
     ),
   },
@@ -278,6 +261,9 @@ export default function DashboardLayout({ children, role, userName }: DashboardL
     <div className="flex min-h-screen">
       <Suspense fallback={null}>
         <NavProgress />
+      </Suspense>
+      <Suspense fallback={null}>
+        <ChatWidget />
       </Suspense>
       <WelcomeModal />
       {/* ── Mobile Overlay ── */}

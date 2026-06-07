@@ -29,12 +29,14 @@ export default function ChatPanel({
   showContactSuperAdmin = false,
   showBroadcast = false,
   initialOpenSuperAdmin = false,
+  heightClass = "h-[calc(100vh-12rem)] min-h-[28rem]",
 }: {
   meId: string;
   contacts: ChatContact[];
   showContactSuperAdmin?: boolean;
   showBroadcast?: boolean;
   initialOpenSuperAdmin?: boolean;
+  heightClass?: string;
 }) {
   const toast = useToast();
   const [convs, setConvs] = useState<ConversationSummary[]>([]);
@@ -170,7 +172,7 @@ export default function ChatPanel({
   };
 
   return (
-    <div className="flex h-[calc(100vh-12rem)] min-h-[28rem] overflow-hidden rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-[var(--color-surface)]">
+    <div className={`flex ${heightClass} overflow-hidden rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-[var(--color-surface)] shadow-token-lg`}>
       {/* Daftar percakapan */}
       <div className={`flex w-full flex-col border-r border-[var(--color-border)] sm:w-72 ${activeId ? "hidden sm:flex" : "flex"}`}>
         <div className="flex items-center justify-between gap-2 border-b border-[var(--color-border)] px-3 py-2.5">

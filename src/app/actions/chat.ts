@@ -12,9 +12,10 @@ const MAX_BODY = 5000;
 type Svc = ReturnType<typeof createServiceClient>;
 
 function roleHref(role: UserRole): string {
-  if (role === "admin") return "/admin/pesan";
-  if (role === "teacher") return "/teacher/pesan";
-  return "/super-admin";
+  // Membuka widget chat mengambang via parameter ?chat=1.
+  if (role === "admin") return "/admin?chat=1";
+  if (role === "teacher") return "/teacher?chat=1";
+  return "/super-admin?chat=1";
 }
 function roleLabel(role: UserRole): string {
   return role === "admin" ? "Admin" : role === "teacher" ? "Guru" : "Super Admin";
@@ -170,6 +171,31 @@ export async function getChatContacts(): Promise<ChatContact[]> {
         ? rows.filter((p) => p.role === "admin")
         : [];
   return filtered.map((p) => ({ profile_id: p.id, full_name: p.full_name, role: p.role }));
+}
+
+export interface ChatBootstrap {
+  meId: string;
+  role: UserRole;
+  contacts: ChatContact[];
+  showContactSuperAdmin: boolean;
+  showBroadcast: boolean;
+  enabled: boolean;
+}
+
+/** Data awal untuk widget chat mengambang (kontak + flag sesuai peran). */
+export async function getChatBootstrap(): Promise<ChatBootstrap | null> {
+  const session = await getActiveUser();
+  if (!session) return null;
+  const role = session.profile.role;
+
+  if (isSuperAdmin(session)) {
+    return { meId: session.user.id, role, contacts: await saListAdmins(), showContactSuperAdmin: false, showBroadcast: true, enabled: true };
+  }
+  if (!session.profile.institution_id) {
+    return { meId: session.user.id, role, contacts: [], showContactSuperAdmin: false, showBroadcast: false, enabled: false };
+  }
+  const contacts = await getChatContacts();
+  return { meId: session.user.id, role, contacts, showContactSuperAdmin: role === "admin", showBroadcast: false, enabled: true };
 }
 
 // ───────────────────────── Tulis ─────────────────────────
