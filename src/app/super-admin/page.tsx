@@ -18,6 +18,8 @@ import TestimonialManager from "@/components/superadmin/TestimonialManager";
 import { listTestimonials } from "@/app/actions/testimonials";
 import NavProgress from "@/components/layout/NavProgress";
 import ChatWidget from "@/components/chat/ChatWidget";
+import AnnouncementManager from "@/components/superadmin/AnnouncementManager";
+import { listAnnouncements } from "@/app/actions/announcements";
 
 export const metadata: Metadata = { title: "Super Admin — Ujian CBT" };
 
@@ -56,10 +58,11 @@ export default async function SuperAdminPage() {
   if (!session) redirect("/login");
   if (!isSuperAdmin(session)) redirect("/unauthorized");
 
-  const [{ institutions, stats, alerts, trend, error }, audit, testimonials] = await Promise.all([
+  const [{ institutions, stats, alerts, trend, error }, audit, testimonials, announcements] = await Promise.all([
     getPlatformOverview(),
     getPlatformAuditLog(15),
     listTestimonials(),
+    listAnnouncements(),
   ]);
 
   return (
@@ -133,6 +136,9 @@ export default async function SuperAdminPage() {
 
             {/* Kalkulator kapasitas — kapan harus naik dari free tier */}
             <CapacityCalculator />
+
+            {/* Pengumuman platform */}
+            <AnnouncementManager initial={announcements.items} />
 
             {/* Testimoni landing page */}
             <TestimonialManager initial={testimonials.items} />

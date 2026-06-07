@@ -91,6 +91,18 @@ export interface AppNotification {
   created_at: string;
 }
 
+/** Pengumuman platform (banner dari super admin). */
+export interface PlatformAnnouncement {
+  id: string;
+  judul: string;
+  isi: string;
+  level: "info" | "warning";
+  target: "all" | "admin" | "teacher";
+  aktif: boolean;
+  expires_at: string | null;
+  created_at: string;
+}
+
 /** Kategori/jenis penilaian sebuah ujian. */
 export type ExamCategory = "ulangan_harian" | "sts" | "sas";
 

@@ -12,6 +12,7 @@ import NotificationBell from "@/components/layout/NotificationBell";
 import WelcomeModal from "@/components/layout/WelcomeModal";
 import NavProgress from "@/components/layout/NavProgress";
 import ChatWidget from "@/components/chat/ChatWidget";
+import AnnouncementBanner from "@/components/layout/AnnouncementBanner";
 
 interface DashboardLayoutProps {
   children: React.ReactNode;
@@ -376,6 +377,8 @@ export default function DashboardLayout({ children, role, userName }: DashboardL
             <LogoutButton />
           </div>
         </header>
+
+        <AnnouncementBanner />
 
         {/* Content */}
         <main className="surface-mesh flex-1 overflow-y-auto px-4 py-6 lg:px-8 lg:py-8">
