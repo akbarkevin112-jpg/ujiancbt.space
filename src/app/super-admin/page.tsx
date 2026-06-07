@@ -15,6 +15,8 @@ import AuditLogPanel from "@/components/superadmin/AuditLogPanel";
 import CapacityCalculator from "@/components/superadmin/CapacityCalculator";
 import TestimonialManager from "@/components/superadmin/TestimonialManager";
 import { listTestimonials } from "@/app/actions/testimonials";
+import ChatPanel from "@/components/chat/ChatPanel";
+import { saListAdmins } from "@/app/actions/chat";
 
 export const metadata: Metadata = { title: "Super Admin — Ujian CBT" };
 
@@ -53,10 +55,11 @@ export default async function SuperAdminPage() {
   if (!session) redirect("/login");
   if (!isSuperAdmin(session)) redirect("/unauthorized");
 
-  const [{ institutions, stats, alerts, trend, error }, audit, testimonials] = await Promise.all([
+  const [{ institutions, stats, alerts, trend, error }, audit, testimonials, adminContacts] = await Promise.all([
     getPlatformOverview(),
     getPlatformAuditLog(15),
     listTestimonials(),
+    saListAdmins(),
   ]);
 
   return (
@@ -118,6 +121,12 @@ export default async function SuperAdminPage() {
 
             {/* Perlu perhatian */}
             <AttentionPanel alerts={alerts} />
+
+            {/* Pesan: DM ke admin + broadcast pengumuman */}
+            <section>
+              <h2 className="mb-3 text-lg font-bold">Pesan</h2>
+              <ChatPanel meId={session.user.id} contacts={adminContacts} showBroadcast />
+            </section>
 
             {/* Tren */}
             <PlatformCharts trend={trend} />

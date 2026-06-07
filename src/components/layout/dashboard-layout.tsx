@@ -55,6 +55,15 @@ const adminNav: NavItem[] = [
     ),
   },
   {
+    label: "Pesan",
+    href: "/admin/pesan",
+    icon: (
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="h-5 w-5">
+        <path fillRule="evenodd" d="M10 3c-4.418 0-8 2.91-8 6.5 0 1.61.72 3.08 1.91 4.21-.07.86-.34 1.86-.94 2.62-.18.23-.06.57.23.62 1.62.28 3.1-.18 4.06-.66.86.27 1.78.41 2.74.41 4.418 0 8-2.91 8-6.5S14.418 3 10 3Z" clipRule="evenodd" />
+      </svg>
+    ),
+  },
+  {
     label: "Ujian",
     href: "/admin/exams",
     icon: (
@@ -110,6 +119,15 @@ const teacherNav: NavItem[] = [
     icon: (
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="h-5 w-5">
         <path fillRule="evenodd" d="M9.293 2.293a1 1 0 0 1 1.414 0l7 7A1 1 0 0 1 17 11h-1v6a1 1 0 0 1-1 1h-2a1 1 0 0 1-1-1v-3a1 1 0 0 0-1-1H9a1 1 0 0 0-1 1v3a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-6H3a1 1 0 0 1-.707-1.707l7-7Z" clipRule="evenodd" />
+      </svg>
+    ),
+  },
+  {
+    label: "Pesan",
+    href: "/teacher/pesan",
+    icon: (
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="h-5 w-5">
+        <path fillRule="evenodd" d="M10 3c-4.418 0-8 2.91-8 6.5 0 1.61.72 3.08 1.91 4.21-.07.86-.34 1.86-.94 2.62-.18.23-.06.57.23.62 1.62.28 3.1-.18 4.06-.66.86.27 1.78.41 2.74.41 4.418 0 8-2.91 8-6.5S14.418 3 10 3Z" clipRule="evenodd" />
       </svg>
     ),
   },
