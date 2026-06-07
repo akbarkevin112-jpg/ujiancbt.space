@@ -6,7 +6,7 @@ import { useToast } from "@/components/ui/toast";
 import { createClient } from "@/lib/supabase/client";
 import {
   listConversations,
-  getMessages,
+  openConversation,
   sendMessage,
   startConversation,
   contactSuperAdmin,
@@ -45,8 +45,10 @@ export default function ChatPanel({
   const [convs, setConvs] = useState<ConversationSummary[]>([]);
   const [activeId, setActiveId] = useState<string | null>(null);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [loadingMsgs, setLoadingMsgs] = useState(false);
   const [body, setBody] = useState("");
   const [sending, setSending] = useState(false);
+  const cacheRef = useRef<Map<string, ChatMessage[]>>(new Map());
   const [picker, setPicker] = useState(false);
   const [bcOpen, setBcOpen] = useState(false);
   const [bcBody, setBcBody] = useState("");
@@ -69,9 +71,19 @@ export default function ChatPanel({
   const openConv = useCallback(async (id: string) => {
     setActiveId(id);
     activeRef.current = id;
-    const msgs = await getMessages(id);
+    const cached = cacheRef.current.get(id);
+    if (cached) {
+      setMessages(cached);
+      setLoadingMsgs(false);
+    } else {
+      setMessages([]);
+      setLoadingMsgs(true);
+    }
+    const msgs = await openConversation(id);
+    if (activeRef.current !== id) return; // user sudah pindah percakapan
     setMessages(msgs);
-    await markConversationRead(id);
+    cacheRef.current.set(id, msgs);
+    setLoadingMsgs(false);
     void listConversations().then(setConvs);
   }, []);
 
@@ -100,7 +112,11 @@ export default function ChatPanel({
       .on("postgres_changes", { event: "INSERT", schema: "public", table: "messages" }, (payload) => {
         const m = payload.new as ChatMessage;
         if (m.conversation_id === activeRef.current) {
-          setMessages((prev) => (prev.some((x) => x.id === m.id) ? prev : [...prev, m]));
+          setMessages((prev) => {
+            const next = prev.some((x) => x.id === m.id) ? prev : [...prev, m];
+            cacheRef.current.set(m.conversation_id, next);
+            return next;
+          });
           if (m.sender_id !== meId) void markConversationRead(m.conversation_id);
         }
         void refreshConvs();
@@ -127,7 +143,9 @@ export default function ChatPanel({
         return;
       }
       setBody("");
-      setMessages(await getMessages(activeId));
+      const msgs = await openConversation(activeId);
+      setMessages(msgs);
+      cacheRef.current.set(activeId, msgs);
       void refreshConvs();
     } finally {
       setSending(false);
@@ -236,7 +254,9 @@ export default function ChatPanel({
               </div>
             </div>
             <div ref={scrollRef} className="flex-1 space-y-2 overflow-y-auto bg-[var(--color-surface-light)]/40 px-3 py-3">
-              {messages.length === 0 ? (
+              {loadingMsgs && messages.length === 0 ? (
+                <p className="py-8 text-center text-sm text-[var(--color-text-muted)]">Memuat…</p>
+              ) : messages.length === 0 ? (
                 <p className="py-8 text-center text-sm text-[var(--color-text-muted)]">Mulai percakapan…</p>
               ) : (
                 messages.map((m) => {

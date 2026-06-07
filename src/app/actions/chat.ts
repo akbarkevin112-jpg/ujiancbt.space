@@ -111,11 +111,15 @@ export async function listConversations(): Promise<ConversationSummary[]> {
       title = c.judul ?? "Pengumuman";
       subtitle = "Broadcast";
     } else {
-      const first = (othersByConv.get(c.id) ?? [])[0];
-      const prof = first ? profMap.get(first) : undefined;
-      if (prof) {
-        title = prof.full_name;
-        subtitle = roleLabel(prof.role);
+      const profs = (othersByConv.get(c.id) ?? [])
+        .map((id) => profMap.get(id))
+        .filter((p): p is { full_name: string; role: UserRole } => !!p);
+      // Tampilkan lawan bicara utama: utamakan non-super-admin (mis. admin),
+      // agar super admin melihat nama admin (bukan sesama super admin).
+      const pick = profs.find((p) => p.role !== "super_admin") ?? profs[0];
+      if (pick) {
+        title = pick.full_name;
+        subtitle = roleLabel(pick.role);
       }
     }
     const last = lastByConv.get(c.id);
@@ -148,6 +152,28 @@ export async function getMessages(conversationId: string): Promise<ChatMessage[]
     .select("id, conversation_id, sender_id, body, created_at")
     .eq("conversation_id", conversationId)
     .order("created_at", { ascending: true });
+  return (data ?? []) as ChatMessage[];
+}
+
+/**
+ * Buka percakapan: verifikasi peserta, ambil pesan, DAN tandai sudah dibaca —
+ * dalam satu round-trip (auth sekali). Mengurangi latensi saat membuka chat.
+ */
+export async function openConversation(conversationId: string): Promise<ChatMessage[]> {
+  const session = await getActiveUser();
+  if (!session || !conversationId) return [];
+  const svc = createServiceClient();
+  if (!isSuperAdmin(session) && !(await isParticipant(svc, conversationId, session.user.id))) return [];
+  const { data } = await svc
+    .from("messages")
+    .select("id, conversation_id, sender_id, body, created_at")
+    .eq("conversation_id", conversationId)
+    .order("created_at", { ascending: true });
+  await svc
+    .from("conversation_participants")
+    .update({ last_read_at: new Date().toISOString() })
+    .eq("conversation_id", conversationId)
+    .eq("profile_id", session.user.id);
   return (data ?? []) as ChatMessage[];
 }
 
@@ -287,15 +313,48 @@ export async function startConversation(targetProfileId: string): Promise<{ conv
   return { conversationId: conv.id };
 }
 
-/** Admin → super admin (hanya admin yang boleh). */
+/** Admin → super admin (hanya admin yang boleh). Sertakan SEMUA super admin
+ *  sebagai peserta agar super admin mana pun yang login bisa melihat & membalas. */
 export async function contactSuperAdmin(): Promise<{ conversationId?: string; error?: string }> {
   const session = await getActiveUser();
   if (!session) return { error: "Akses ditolak" };
   if (session.profile.role !== "admin") return { error: "Hanya admin yang dapat menghubungi super admin." };
+
   const svc = createServiceClient();
-  const { data: su } = await svc.from("profiles").select("id").eq("role", "super_admin").limit(1).maybeSingle();
-  if (!su) return { error: "Super admin belum tersedia." };
-  return startConversation(su.id);
+  const { data: sus } = await svc.from("profiles").select("id").eq("role", "super_admin");
+  const suIds = (sus ?? []).map((s) => s.id);
+  if (suIds.length === 0) return { error: "Super admin belum tersedia." };
+
+  // Pakai percakapan admin↔super-admin yang sudah ada bila ada, jika tidak buat baru.
+  let convId: string | null = null;
+  const { data: myParts } = await svc.from("conversation_participants").select("conversation_id").eq("profile_id", session.user.id);
+  const myConvIds = (myParts ?? []).map((p) => p.conversation_id);
+  if (myConvIds.length) {
+    const { data: hit } = await svc
+      .from("conversation_participants")
+      .select("conversation_id")
+      .in("conversation_id", myConvIds)
+      .in("profile_id", suIds)
+      .limit(1);
+    if (hit && hit.length) convId = hit[0].conversation_id;
+  }
+  if (!convId) {
+    const { data: conv, error } = await svc
+      .from("conversations")
+      .insert({ jenis: "dm", institution_id: session.profile.institution_id ?? null, created_by: session.user.id })
+      .select("id")
+      .single();
+    if (error || !conv) {
+      console.error("contactSuperAdmin:", error);
+      return { error: "Gagal membuat percakapan" };
+    }
+    convId = conv.id;
+  }
+
+  // Pastikan admin + SEMUA super admin jadi peserta (backfill yang kurang).
+  const parts = Array.from(new Set([session.user.id, ...suIds])).map((pid) => ({ conversation_id: convId as string, profile_id: pid }));
+  await svc.from("conversation_participants").upsert(parts, { onConflict: "conversation_id,profile_id", ignoreDuplicates: true });
+  return { conversationId: convId as string };
 }
 
 export async function markConversationRead(conversationId: string): Promise<{ ok?: boolean }> {
