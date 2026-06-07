@@ -29,6 +29,7 @@ const DOT_COLOR: Record<NotificationType, string> = {
   exam_access: "bg-[var(--color-accent-fg)]",
   exam_reminder: "bg-[var(--color-warning-fg)]",
   system: "bg-[var(--color-text-muted)]",
+  message: "bg-[var(--color-success-fg)]",
 };
 
 export default function NotificationBell() {

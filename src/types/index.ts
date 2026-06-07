@@ -73,7 +73,7 @@ export interface Profile {
 }
 
 /** Jenis notifikasi in-app (menentukan ikon & pengelompokan di panel). */
-export type NotificationType = "account" | "exam_access" | "exam_reminder" | "system";
+export type NotificationType = "account" | "exam_access" | "exam_reminder" | "system" | "message";
 
 /** Notifikasi in-app untuk seorang user (saat ini: guru terdaftar). */
 export interface AppNotification {
@@ -337,6 +337,38 @@ export interface KeputusanRow {
   nilai_absensi: string | null;
   total: string | null;
   status_kenaikan: string | null;
+}
+
+// === CHAT (pesan antar-stakeholder) ===
+
+export type ConversationKind = "dm" | "broadcast";
+
+export interface ChatMessage {
+  id: string;
+  conversation_id: string;
+  sender_id: string | null;
+  body: string;
+  created_at: string;
+}
+
+/** Ringkasan percakapan untuk daftar (sisi kiri panel pesan). */
+export interface ConversationSummary {
+  id: string;
+  jenis: ConversationKind;
+  /** Nama lawan bicara (DM) atau judul (broadcast/grup). */
+  title: string;
+  /** Sub-label peran/sekolah lawan bicara, mis. "Guru · SRMA 14". */
+  subtitle: string | null;
+  lastMessage: string | null;
+  lastAt: string | null;
+  unread: number;
+}
+
+/** Kandidat lawan chat untuk memulai percakapan baru. */
+export interface ChatContact {
+  profile_id: string;
+  full_name: string;
+  role: UserRole;
 }
 
 // === TIPE TURUNAN (Safe for client) ===
