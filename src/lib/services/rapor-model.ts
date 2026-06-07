@@ -1,16 +1,40 @@
 // Model render bersama untuk PDF rapor (akademik & keasramaan).
-// Murni: memetakan baris DB → bentuk siap-render. Diuji terpisah dari I/O.
+// Murni: memetakan baris DB (hasil impor penilaian) → bentuk siap-render.
+// Diuji terpisah dari I/O (rapor-render.test.ts + rapor-aggregate.test.ts).
 
-import { KEASRAMAAN_INDIKATOR } from "@/lib/rapor/constants";
+import {
+  groupKeasramaan,
+  sumAbsensi,
+  type KeasramaanKelompok,
+  type KehadiranLine,
+  type AbsensiRow,
+} from "@/lib/rapor/rapor-aggregate";
 import type {
   RaporSchoolProfile,
   RaporStudentProfile,
   RaporEntry,
-  RaporIndikatorNilai,
   RaporNilai,
+  PenilaianReferences,
+  PenilaianRow,
 } from "@/types";
 
 export type RaporReportType = "akademik" | "keasramaan";
+
+/** Baris aktivitas (kokurikuler/ekstrakurikuler): Nama | Nilai(predikat) | Keterangan. */
+export interface AktivitasLine {
+  no: number;
+  nama: string;
+  nilai: string;
+  keterangan: string;
+}
+
+/** Baris prestasi: Bidang | Tingkat | Keterangan/Uraian. */
+export interface PrestasiLine {
+  no: number;
+  nama: string;
+  tingkat: string;
+  keterangan: string;
+}
 
 export interface RaporModel {
   reportType: RaporReportType;
@@ -34,7 +58,7 @@ export interface RaporModel {
     kelas: string;
     nisn: string;
     tempat_lahir: string;
-    tanggal_lahir: string; // ISO atau ""
+    tanggal_lahir: string;
     jenis_kelamin: string;
     agama: string;
     status_keluarga: string;
@@ -58,46 +82,102 @@ export interface RaporModel {
   semester: string;
   akademik: {
     nilai: RaporNilai[];
+    kehadiran: KehadiranLine[];
+    kokurikuler: AktivitasLine[];
+    ekstrakurikuler: AktivitasLine[];
+    prestasi: PrestasiLine[];
     keputusan: string;
     catatan_tambahan: string;
     catatan_wali_kelas: string;
     wali_kelas_nama: string;
   };
   keasramaan: {
-    indikator: RaporIndikatorNilai[];
+    kelompok: KeasramaanKelompok[];
     catatan: string;
     wali_asuh_nama: string;
     wali_asrama_nama: string;
   };
-  generatedAt: string; // ISO
+  generatedAt: string;
 }
 
 const str = (v: unknown): string => (v == null ? "" : String(v).trim());
 
+/** Status & catatan keputusan kenaikan (dari rapor_keputusan hasil impor). */
+export interface KeputusanInput {
+  status_kenaikan?: string | null;
+  catatan_wali_kelas?: string | null;
+  catatan_tambahan?: string | null;
+}
+
+/** Dataset penilaian hasil impor untuk satu siswa. */
+export interface RaporPenilaianInput {
+  akademik: PenilaianRow[];
+  nonakademik: PenilaianRow[];
+  kokuri: PenilaianRow[];
+  ekskul: PenilaianRow[];
+  prestasi: PenilaianRow[];
+  absensi: AbsensiRow[];
+  keputusan: KeputusanInput | null;
+}
+
+export function emptyPenilaian(): RaporPenilaianInput {
+  return { akademik: [], nonakademik: [], kokuri: [], ekskul: [], prestasi: [], absensi: [], keputusan: null };
+}
+
 export interface BuildRaporModelInput {
   reportType: RaporReportType;
   schoolName: string;
-  /** Logo sekolah sebagai data URI / URL (opsional). */
   schoolLogo?: string;
   schoolProfile: RaporSchoolProfile | null;
   roster: { nama: string; kelas: string };
   profile: RaporStudentProfile | null;
+  /** Untuk field yang TIDAK ada di template impor: nama wali kelas/asuh/asrama, catatan asrama. */
   entry: RaporEntry | null;
+  penilaian: RaporPenilaianInput;
+  refs: PenilaianReferences;
   semester: string;
   generatedAt?: string;
 }
 
-/** Petakan baris DB menjadi RaporModel siap-render. */
+/** Petakan baris DB (impor penilaian) menjadi RaporModel siap-render. */
 export function buildRaporModel(input: BuildRaporModelInput): RaporModel {
-  const { schoolProfile: sp, profile: p, entry: e, roster } = input;
+  const { schoolProfile: sp, profile: p, entry: e, roster, penilaian: pen, refs } = input;
 
-  // Indikator keasramaan: selalu 11 indikator tetap (urut), isi nilai tersimpan.
-  const savedInd = new Map((e?.keasramaan_indikator ?? []).map((i) => [i.indikator, i]));
-  const indikator: RaporIndikatorNilai[] = KEASRAMAAN_INDIKATOR.map((name) => ({
-    indikator: name,
-    predikat: savedInd.get(name)?.predikat ?? "",
-    deskripsi: savedInd.get(name)?.deskripsi ?? "",
-  }));
+  const nameOf = (items: { id: number; nama: string }[]) => new Map(items.map((r) => [r.id, r.nama]));
+  const mapelName = nameOf(refs.mapel);
+  const kokuriName = nameOf(refs.kokuri);
+  const ekskulName = nameOf(refs.ekskul);
+  const predikatName = nameOf(refs.predikat);
+  const prestasiName = nameOf(refs.prestasiJenis);
+  const tingkatName = nameOf(refs.prestasiTingkat);
+
+  // Nilai akademik per mapel (urut ref_id mapel; hanya yang terisi).
+  const nilai: RaporNilai[] = [...pen.akademik]
+    .filter((r) => r.ref_id != null && (str(r.nilai) || str(r.deskripsi)))
+    .sort((a, b) => (a.ref_id ?? 0) - (b.ref_id ?? 0))
+    .map((r) => ({ mapel: mapelName.get(r.ref_id as number) ?? "", nilai: str(r.nilai), deskripsi: str(r.deskripsi) }))
+    .filter((n) => n.mapel);
+
+  const aktivitas = (rows: PenilaianRow[], names: Map<number, string>): AktivitasLine[] =>
+    rows
+      .filter((r) => r.ref_id != null)
+      .map((r, i) => ({
+        no: i + 1,
+        nama: names.get(r.ref_id as number) ?? "—",
+        nilai: r.predikat_id != null ? predikatName.get(r.predikat_id) ?? "" : "",
+        keterangan: str(r.keterangan),
+      }));
+
+  const prestasi: PrestasiLine[] = pen.prestasi
+    .filter((r) => r.ref_id != null)
+    .map((r, i) => ({
+      no: i + 1,
+      nama: prestasiName.get(r.ref_id as number) ?? "—",
+      tingkat: r.tingkat_id != null ? tingkatName.get(r.tingkat_id) ?? "" : "",
+      keterangan: str(r.keterangan),
+    }));
+
+  const k = pen.keputusan;
 
   return {
     reportType: input.reportType,
@@ -144,18 +224,19 @@ export function buildRaporModel(input: BuildRaporModelInput): RaporModel {
     },
     semester: str(input.semester),
     akademik: {
-      nilai: (e?.akademik_nilai ?? []).map((n) => ({
-        mapel: str(n.mapel),
-        nilai: str(n.nilai),
-        deskripsi: str(n.deskripsi),
-      })),
-      keputusan: str(e?.akademik_keputusan),
-      catatan_tambahan: str(e?.akademik_catatan_tambahan),
-      catatan_wali_kelas: str(e?.akademik_catatan_wali_kelas),
+      nilai,
+      kehadiran: sumAbsensi(pen.absensi),
+      kokurikuler: aktivitas(pen.kokuri, kokuriName),
+      ekstrakurikuler: aktivitas(pen.ekskul, ekskulName),
+      prestasi,
+      // Keputusan & catatan dari impor (rapor_keputusan); fallback ke entry manual.
+      keputusan: str(k?.status_kenaikan) || str(e?.akademik_keputusan),
+      catatan_tambahan: str(k?.catatan_tambahan) || str(e?.akademik_catatan_tambahan),
+      catatan_wali_kelas: str(k?.catatan_wali_kelas) || str(e?.akademik_catatan_wali_kelas),
       wali_kelas_nama: str(e?.wali_kelas_nama),
     },
     keasramaan: {
-      indikator,
+      kelompok: groupKeasramaan(pen.nonakademik, refs.nonakademik),
       catatan: str(e?.keasramaan_catatan),
       wali_asuh_nama: str(e?.wali_asuh_nama),
       wali_asrama_nama: str(e?.wali_asrama_nama),
@@ -169,10 +250,5 @@ export function formatTanggalIndo(iso: string): string {
   if (!iso) return "-";
   const d = new Date(iso.length <= 10 ? `${iso}T00:00:00Z` : iso);
   if (Number.isNaN(d.getTime())) return "-";
-  return d.toLocaleDateString("id-ID", {
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-    timeZone: "UTC",
-  });
+  return d.toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
 }

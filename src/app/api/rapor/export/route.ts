@@ -3,11 +3,13 @@ import { getActiveUser } from "@/lib/auth";
 import { getLimitsFor } from "@/lib/entitlements";
 import { createClient } from "@/lib/supabase/server";
 import { RAPOR_IMPORT_COLUMNS, DEFAULT_SEMESTER } from "@/lib/rapor/constants";
-import { buildRaporModel, type RaporReportType } from "@/lib/services/rapor-model";
+import { buildRaporModel, type RaporReportType, type RaporPenilaianInput } from "@/lib/services/rapor-model";
 import { PENILAIAN_BY_KEY, type PenilaianKategori } from "@/lib/rapor/penilaian-config";
 import { getReferences } from "@/app/actions/penilaian";
-import { buildPenilaianTemplate, buildPenilaianData, type ExportStudent } from "@/lib/services/penilaian-excel";
-import type { RaporSchoolProfile, RaporStudentProfile, RaporEntry } from "@/types";
+import { buildPenilaianTemplate } from "@/lib/services/penilaian-excel";
+import type { RaporSchoolProfile, RaporStudentProfile, RaporEntry, PenilaianRow } from "@/types";
+import type { AbsensiRow } from "@/lib/rapor/rapor-aggregate";
+import { selectAllRows } from "@/lib/supabase/select-all";
 
 const XLSX_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 
@@ -111,56 +113,8 @@ export async function GET(request: Request) {
     });
   }
 
-  // ── Ekspor data penilaian (Excel) ──
-  if (searchParams.get("data") === "penilaian") {
-    const kategori = searchParams.get("kategori") as PenilaianKategori | null;
-    const kelas = searchParams.get("kelas") || "";
-    const semester = searchParams.get("semester") || DEFAULT_SEMESTER;
-    const institutionId = session.profile.institution_id;
-    if (!kategori || !PENILAIAN_BY_KEY[kategori]) {
-      return NextResponse.json({ error: "Kategori tidak dikenali" }, { status: 400 });
-    }
-    if (!institutionId || !kelas) {
-      return NextResponse.json({ error: "Pilih kelas terlebih dahulu." }, { status: 400 });
-    }
-    const supabase = await createClient();
-    const { data: rosterRows } = await supabase
-      .from("student_roster")
-      .select("id, nama")
-      .eq("institution_id", institutionId)
-      .ilike("kelas", kelas)
-      .order("nama", { ascending: true });
-    const rosterIds = (rosterRows ?? []).map((r) => r.id);
-    if (rosterIds.length === 0) {
-      return NextResponse.json({ error: "Tidak ada siswa di kelas ini." }, { status: 404 });
-    }
-    const { data: profs } = await supabase
-      .from("rapor_student_profile")
-      .select("roster_id, nisn")
-      .in("roster_id", rosterIds);
-    const nisnByRoster = new Map((profs ?? []).map((p) => [p.roster_id, String(p.nisn ?? "")]));
-    const students: ExportStudent[] = (rosterRows ?? []).map((r) => ({
-      roster_id: r.id, nama: r.nama, nisn: nisnByRoster.get(r.id) ?? "",
-    }));
-
-    const cfg = PENILAIAN_BY_KEY[kategori];
-    const table = cfg.shape === "absensi" ? "rapor_absensi" : cfg.shape === "keputusan" ? "rapor_keputusan" : "rapor_penilaian";
-    let q = supabase.from(table).select("*").eq("semester", semester).in("roster_id", rosterIds);
-    if (cfg.shape === "wide" || cfg.shape === "rows") q = q.eq("kategori", kategori);
-    const { data: dataRows } = await q;
-
-    const refs = await getReferences();
-    const buf = await buildPenilaianData(kategori, refs, students, (dataRows ?? []) as Record<string, unknown>[]);
-    const dateStr = new Date().toISOString().split("T")[0];
-    return new NextResponse(buf as unknown as BodyInit, {
-      status: 200,
-      headers: {
-        "Content-Type": XLSX_TYPE,
-        "Content-Disposition": `attachment; filename="data-penilaian-${kategori}-${dateStr}.xlsx"`,
-        "Cache-Control": "no-cache, no-store, must-revalidate",
-      },
-    });
-  }
+  // Catatan: ekspor data penilaian (Excel) DIHAPUS — 7 template kini jalur IMPOR
+  // yang mengisi PDF rapor (output = PDF, bukan Excel balik).
 
   // ── PDF rapor ──
   const type = searchParams.get("type") as RaporReportType | null;
@@ -226,9 +180,22 @@ export async function GET(request: Request) {
   }
 
   const rosterIds = rosterRows.map((r) => r.id);
-  const [profRes, entryRes] = await Promise.all([
+  // Identitas + entry (nama wali) + DATA HASIL IMPOR penilaian (sumber utama PDF).
+  // Tabel penilaian bersifat defensif: bila migrasi belum jalan, query error →
+  // data dianggap kosong (PDF tetap tercetak, section terkait kosong).
+  const [profRes, entryRes, penRes, absRes, kepRes, refs] = await Promise.all([
     supabase.from("rapor_student_profile").select("*").in("roster_id", rosterIds),
     supabase.from("rapor_entry").select("*").eq("semester", semester).in("roster_id", rosterIds),
+    // Paginasi: data penilaian 1 kelas (siswa × indikator) bisa > 1000 baris →
+    // tanpa ini PDF batch kehilangan data sebagian siswa.
+    selectAllRows<PenilaianRow & { roster_id: string; kategori: string }>(
+      (f, t) => supabase.from("rapor_penilaian").select("*").eq("semester", semester).in("roster_id", rosterIds).order("id").range(f, t)
+    ),
+    selectAllRows<AbsensiRow & { roster_id: string }>(
+      (f, t) => supabase.from("rapor_absensi").select("*").eq("semester", semester).in("roster_id", rosterIds).order("id").range(f, t)
+    ),
+    supabase.from("rapor_keputusan").select("*").eq("semester", semester).in("roster_id", rosterIds),
+    getReferences(),
   ]);
   const profByRoster = new Map(
     (profRes.data ?? []).map((p) => [p.roster_id as string, p as RaporStudentProfile])
@@ -236,6 +203,31 @@ export async function GET(request: Request) {
   const entryByRoster = new Map(
     (entryRes.data ?? []).map((e) => [e.roster_id as string, e as RaporEntry])
   );
+
+  const penRows = (penRes.data ?? []) as (PenilaianRow & { roster_id: string; kategori: string })[];
+  const absRows = (absRes.data ?? []) as (AbsensiRow & { roster_id: string })[];
+  const kepRows = (kepRes.data ?? []) as {
+    roster_id: string;
+    status_kenaikan: string | null;
+    catatan_wali_kelas: string | null;
+    catatan_tambahan: string | null;
+  }[];
+  const penFor = (rid: string): RaporPenilaianInput => {
+    const rows = penRows.filter((p) => p.roster_id === rid);
+    const kat = (k: string) => rows.filter((r) => r.kategori === k);
+    const kep = kepRows.find((k) => k.roster_id === rid) ?? null;
+    return {
+      akademik: kat("akademik"),
+      nonakademik: kat("nonakademik"),
+      kokuri: kat("kokuri"),
+      ekskul: kat("ekskul"),
+      prestasi: kat("prestasi"),
+      absensi: absRows.filter((a) => a.roster_id === rid),
+      keputusan: kep
+        ? { status_kenaikan: kep.status_kenaikan, catatan_wali_kelas: kep.catatan_wali_kelas, catatan_tambahan: kep.catatan_tambahan }
+        : null,
+    };
+  };
 
   const generatedAt = new Date().toISOString();
   const models = await Promise.all(
@@ -251,6 +243,8 @@ export async function GET(request: Request) {
         roster: { nama: r.nama, kelas: r.kelas },
         profile: profileForModel,
         entry: entryByRoster.get(r.id) ?? null,
+        penilaian: penFor(r.id),
+        refs,
         semester,
         generatedAt,
       });
@@ -261,11 +255,10 @@ export async function GET(request: Request) {
     const { generateRaporAkademikBuffer, generateRaporKeasramaanBuffer } = await import(
       "@/lib/services/rapor-pdf-service"
     );
-    const compact = searchParams.get("padat") === "1";
     const buffer =
       type === "akademik"
         ? await generateRaporAkademikBuffer(models)
-        : await generateRaporKeasramaanBuffer(models, { compact });
+        : await generateRaporKeasramaanBuffer(models);
 
     const label = studentId ? rosterRows[0].nama : `kelas-${kelas}`;
     const filename = `rapor-${type}-${sanitize(label)}-${sanitize(semester)}.pdf`;

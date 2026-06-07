@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import { getActiveUser } from "@/lib/auth";
 import { getLimitsFor } from "@/lib/entitlements";
 import { normalizeRosterName } from "@/lib/roster";
+import { selectAllRows } from "@/lib/supabase/select-all";
 import { PENILAIAN_BY_KEY, type PenilaianKategori } from "@/lib/rapor/penilaian-config";
 import type { PenilaianReferences } from "@/types";
 
@@ -102,10 +103,9 @@ export async function getPenilaian(
   const cfg = PENILAIAN_BY_KEY[kategori];
   const supabase = await createClient();
 
-  const { data: rosterAll, error: rosterErr } = await supabase
-    .from("student_roster")
-    .select("id, nama, kelas")
-    .order("nama", { ascending: true });
+  const { data: rosterAll, error: rosterErr } = await selectAllRows<{ id: string; nama: string; kelas: string }>(
+    (f, t) => supabase.from("student_roster").select("id, nama, kelas").order("id").range(f, t)
+  );
   if (rosterErr) {
     if (rosterErr.code === MISSING_TABLE_CODE) return { classes: [], students: [], supported: false };
     return { classes: [], students: [], supported: true };
@@ -113,7 +113,9 @@ export async function getPenilaian(
   const classes = Array.from(new Set((rosterAll ?? []).map((r) => r.kelas))).sort((a, b) => a.localeCompare(b, "id"));
   if (!kelas) return { classes, students: [], supported: true };
 
-  const rosterInClass = (rosterAll ?? []).filter((r) => r.kelas.toLowerCase() === kelas.toLowerCase());
+  const rosterInClass = (rosterAll ?? [])
+    .filter((r) => r.kelas.toLowerCase() === kelas.toLowerCase())
+    .sort((a, b) => a.nama.localeCompare(b.nama, "id"));
   const rosterIds = rosterInClass.map((r) => r.id);
   if (rosterIds.length === 0) return { classes, students: [], supported: true };
 
@@ -121,12 +123,17 @@ export async function getPenilaian(
   for (const r of rosterInClass) byRoster.set(r.id, { roster_id: r.id, nama: r.nama, count: 0, items: [] });
 
   if (cfg.shape === "wide" || cfg.shape === "rows") {
-    const { data } = await supabase
-      .from("rapor_penilaian")
-      .select("roster_id, ref_id, nilai, deskripsi, predikat_id, tingkat_id, keterangan")
-      .eq("kategori", kategori)
-      .eq("semester", semester)
-      .in("roster_id", rosterIds);
+    const { data } = await selectAllRows<{ roster_id: string; ref_id: number | null; nilai: string | null; deskripsi: string | null; predikat_id: number | null; tingkat_id: number | null; keterangan: string | null }>(
+      (f, t) =>
+        supabase
+          .from("rapor_penilaian")
+          .select("roster_id, ref_id, nilai, deskripsi, predikat_id, tingkat_id, keterangan")
+          .eq("kategori", kategori)
+          .eq("semester", semester)
+          .in("roster_id", rosterIds)
+          .order("id")
+          .range(f, t)
+    );
 
     if (cfg.shape === "rows") {
       const refs = await getReferences();
@@ -153,21 +160,17 @@ export async function getPenilaian(
       }
     }
   } else if (cfg.shape === "absensi") {
-    const { data } = await supabase
-      .from("rapor_absensi")
-      .select("roster_id, bulan")
-      .eq("semester", semester)
-      .in("roster_id", rosterIds);
+    const { data } = await selectAllRows<{ roster_id: string; bulan: number }>(
+      (f, t) => supabase.from("rapor_absensi").select("roster_id, bulan").eq("semester", semester).in("roster_id", rosterIds).order("id").range(f, t)
+    );
     for (const row of data ?? []) {
       const s = byRoster.get(row.roster_id);
       if (s) s.count += 1;
     }
   } else if (cfg.shape === "keputusan") {
-    const { data } = await supabase
-      .from("rapor_keputusan")
-      .select("roster_id, status_kenaikan")
-      .eq("semester", semester)
-      .in("roster_id", rosterIds);
+    const { data } = await selectAllRows<{ roster_id: string; status_kenaikan: string | null }>(
+      (f, t) => supabase.from("rapor_keputusan").select("roster_id, status_kenaikan").eq("semester", semester).in("roster_id", rosterIds).order("id").range(f, t)
+    );
     for (const row of data ?? []) {
       const s = byRoster.get(row.roster_id);
       if (s) {
@@ -187,6 +190,8 @@ export interface ImportPenilaianResult {
   matched?: number;
   rows?: number;
   skipped?: number;
+  /** Nama siswa di file yang TIDAK cocok dengan roster (sampel, utk diagnosa). */
+  skippedNames?: string[];
   error?: string;
 }
 
@@ -211,7 +216,11 @@ export async function importPenilaianExcel(
   const supabase = await createClient();
 
   // Peta pencocokan siswa: nisn → roster_id (via profil), nama → roster_id (fallback).
-  const { data: rosterAll, error: rosterErr } = await supabase.from("student_roster").select("id, nama");
+  // Paginasi: roster bisa > 1000 baris (multi-kelas) → tanpa ini sebagian siswa
+  // tak masuk peta & dilewati walau ada di file.
+  const { data: rosterAll, error: rosterErr } = await selectAllRows<{ id: string; nama: string }>(
+    (f, t) => supabase.from("student_roster").select("id, nama").order("id").range(f, t)
+  );
   if (rosterErr) {
     if (rosterErr.code === MISSING_TABLE_CODE) return { error: "Roster belum aktif. Jalankan migrasi roster dulu." };
     return { error: "Gagal membaca roster" };
@@ -219,7 +228,9 @@ export async function importPenilaianExcel(
   const byNama = new Map<string, string>();
   for (const r of rosterAll ?? []) byNama.set(normalizeRosterName(r.nama), r.id);
   const byNisn = new Map<string, string>();
-  const { data: profs } = await supabase.from("rapor_student_profile").select("roster_id, nisn");
+  const { data: profs } = await selectAllRows<{ roster_id: string; nisn: string | null }>(
+    (f, t) => supabase.from("rapor_student_profile").select("roster_id, nisn").order("roster_id").range(f, t)
+  );
   for (const p of profs ?? []) if (p.nisn) byNisn.set(String(p.nisn).trim(), p.roster_id);
 
   const resolveRoster = (nisn: string, nama: string): string | null =>
@@ -231,8 +242,14 @@ export async function importPenilaianExcel(
     const ExcelJS = (await import("exceljs")).default;
     const wb = new ExcelJS.Workbook();
     await wb.xlsx.load(await file.arrayBuffer());
-    ws = wb.getWorksheet("Template") ?? wb.worksheets[0];
-    if (!ws) return { error: "Sheet 'Template' tidak ditemukan." };
+    // Terima beragam nama sheet data: "Penilaian" (template asli), "Template",
+    // atau sheet pertama. Sheet "Referensi" dilewati bila bukan satu-satunya.
+    ws =
+      wb.getWorksheet("Penilaian") ??
+      wb.getWorksheet("Template") ??
+      wb.worksheets.find((w) => w.name.toLowerCase() !== "referensi") ??
+      wb.worksheets[0];
+    if (!ws) return { error: "Sheet data tidak ditemukan dalam file." };
   } catch (e) {
     console.error("Gagal baca Excel penilaian:", e);
     return { error: "Gagal membaca file. Pastikan .xlsx sesuai template." };
@@ -259,6 +276,7 @@ export async function importPenilaianExcel(
 
   const matched = new Set<string>();
   let skipped = 0;
+  const skippedNames: string[] = [];
   const now = new Date().toISOString();
 
   try {
@@ -270,7 +288,7 @@ export async function importPenilaianExcel(
         const nisn = get(row, "nisn");
         if (!nama && !nisn) continue;
         const rid = resolveRoster(nisn, nama);
-        if (!rid) { skipped++; continue; }
+        if (!rid) { skipped++; if (skippedNames.length < 20) skippedNames.push(nama || nisn); continue; }
         matched.add(rid);
         if (cfg.shape === "wide") {
           const acc = new Map<number, { nilai: string; deskripsi: string }>();
@@ -306,7 +324,7 @@ export async function importPenilaianExcel(
       }
       revalidatePath("/admin/rapor");
       revalidatePath("/teacher/rapor");
-      return { ok: true, matched: matched.size, rows: entries.length, skipped };
+      return { ok: true, matched: matched.size, rows: entries.length, skipped, skippedNames };
     }
 
     if (cfg.shape === "absensi") {
@@ -317,7 +335,7 @@ export async function importPenilaianExcel(
         const nisn = get(row, "nisn");
         if (!nama && !nisn) continue;
         const rid = resolveRoster(nisn, nama);
-        if (!rid) { skipped++; continue; }
+        if (!rid) { skipped++; if (skippedNames.length < 20) skippedNames.push(nama || nisn); continue; }
         const bulan = toIntOrNull(getRaw(row, "id_bulan"));
         if (bulan == null) continue;
         matched.add(rid);
@@ -336,7 +354,7 @@ export async function importPenilaianExcel(
       }
       revalidatePath("/admin/rapor");
       revalidatePath("/teacher/rapor");
-      return { ok: true, matched: matched.size, rows: rows.length, skipped };
+      return { ok: true, matched: matched.size, rows: rows.length, skipped, skippedNames };
     }
 
     // keputusan

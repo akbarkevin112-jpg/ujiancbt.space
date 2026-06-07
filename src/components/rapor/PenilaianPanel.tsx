@@ -13,13 +13,11 @@ export default function PenilaianPanel({
   kelas,
   semester,
   canManage,
-  canExport,
 }: {
   kategori: PenilaianKategori;
   kelas: string;
   semester: string;
   canManage: boolean;
-  canExport: boolean;
 }) {
   const toast = useToast();
   const cfg = PENILAIAN_BY_KEY[kategori];
@@ -60,9 +58,13 @@ export default function PenilaianPanel({
         toast.error(res.error);
         return;
       }
-      toast.success(
-        `Impor ${cfg.label}: ${res.matched ?? 0} siswa, ${res.rows ?? 0} baris${(res.skipped ?? 0) > 0 ? `, ${res.skipped} dilewati` : ""}.`
-      );
+      toast.success(`Impor ${cfg.label}: ${res.matched ?? 0} siswa, ${res.rows ?? 0} baris terisi.`);
+      if ((res.skipped ?? 0) > 0) {
+        const names = (res.skippedNames ?? []).slice(0, 10).join(", ");
+        toast.error(
+          `${res.skipped} siswa dilewati (nama/NISN tak cocok dengan roster)${names ? `: ${names}${(res.skipped ?? 0) > 10 ? ", …" : ""}` : ""}. Samakan nama di roster lalu impor ulang.`
+        );
+      }
       load();
     } finally {
       setImporting(false);
@@ -71,8 +73,6 @@ export default function PenilaianPanel({
 
   const filled = students.filter((s) => s.count > 0).length;
   const isRows = cfg.shape === "rows";
-
-  const dataUrl = `/api/rapor/export?data=penilaian&kategori=${kategori}&kelas=${encodeURIComponent(kelas)}&semester=${encodeURIComponent(semester)}`;
 
   return (
     <Card className="space-y-4">
@@ -113,14 +113,6 @@ export default function PenilaianPanel({
         >
           Impor Excel
         </Button>
-        {canExport && kelas && (
-          <a
-            href={dataUrl}
-            className="rounded-md border border-[var(--color-border)] px-2.5 py-1.5 text-xs font-semibold text-[var(--color-primary-light)] transition-colors hover:bg-[var(--color-surface-light)]"
-          >
-            Ekspor data
-          </a>
-        )}
       </div>
 
       {/* Isi */}
