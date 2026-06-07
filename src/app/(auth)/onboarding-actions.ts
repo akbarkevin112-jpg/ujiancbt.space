@@ -6,7 +6,10 @@ import { recordAuditEvent } from "@/lib/security/audit-log";
 import { consumeRateLimit, getClientIpFromHeaders } from "@/lib/security/rate-limit";
 import { schoolRegistrationSchema, teacherJoinSchema, completeSchoolSchema } from "@/schemas";
 import { getAuthUser, getCurrentProfile, getDashboardPath } from "@/lib/auth";
+import { notify } from "@/lib/notify";
 import type { AuthActionResult } from "./actions";
+
+const WELCOME_TITLE = "Selamat datang di Ujian CBT 🎉";
 
 const TRIAL_DAYS = 3;
 const FREE_STUDENT_CAP = 50;
@@ -101,6 +104,15 @@ export async function registerSchoolAction(
     metadata: { institution_id: inst.id, slug },
   });
 
+  await notify({
+    userId: signUp.user.id,
+    institutionId: inst.id,
+    type: "account",
+    title: WELCOME_TITLE,
+    body: `Sekolah ${school_name} berhasil didaftarkan. Mulai kelola guru, ujian, roster, dan rapor dari dashboard.`,
+    href: "/admin",
+  });
+
   // Bila konfirmasi email OFF -> ada session -> langsung masuk. Bila ON -> verifikasi dulu.
   if (signUp.session) {
     return { redirectUrl: "/admin" };
@@ -154,6 +166,14 @@ export async function completeSchoolSetupAction(
   }
 
   await recordAuditEvent({ eventType: "school_registered_oauth", actorUserId: user.id, metadata: { institution_id: inst.id, slug } });
+  await notify({
+    userId: user.id,
+    institutionId: inst.id,
+    type: "account",
+    title: WELCOME_TITLE,
+    body: `Sekolah ${school_name} berhasil didaftarkan. Mulai kelola guru, ujian, roster, dan rapor dari dashboard.`,
+    href: "/admin",
+  });
   return { redirectUrl: "/admin" };
 }
 
@@ -238,6 +258,15 @@ export async function joinTeacherAction(
     eventType: "teacher_joined_via_invite",
     actorUserId: signUp.user.id,
     metadata: { institution_id: invite.institution_id },
+  });
+
+  await notify({
+    userId: signUp.user.id,
+    institutionId: invite.institution_id,
+    type: "account",
+    title: WELCOME_TITLE,
+    body: "Akun guru kamu siap. Mulai buat ujian, susun bank soal, dan isi rapor dari dashboard.",
+    href: "/teacher",
   });
 
   if (signUp.session) {
