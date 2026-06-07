@@ -9,6 +9,7 @@ import { getReferences } from "@/app/actions/penilaian";
 import { buildPenilaianTemplate } from "@/lib/services/penilaian-excel";
 import type { RaporSchoolProfile, RaporStudentProfile, RaporEntry, PenilaianRow } from "@/types";
 import type { AbsensiRow } from "@/lib/rapor/rapor-aggregate";
+import { selectAllRows } from "@/lib/supabase/select-all";
 
 const XLSX_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 
@@ -185,8 +186,14 @@ export async function GET(request: Request) {
   const [profRes, entryRes, penRes, absRes, kepRes, refs] = await Promise.all([
     supabase.from("rapor_student_profile").select("*").in("roster_id", rosterIds),
     supabase.from("rapor_entry").select("*").eq("semester", semester).in("roster_id", rosterIds),
-    supabase.from("rapor_penilaian").select("*").eq("semester", semester).in("roster_id", rosterIds),
-    supabase.from("rapor_absensi").select("*").eq("semester", semester).in("roster_id", rosterIds),
+    // Paginasi: data penilaian 1 kelas (siswa × indikator) bisa > 1000 baris →
+    // tanpa ini PDF batch kehilangan data sebagian siswa.
+    selectAllRows<PenilaianRow & { roster_id: string; kategori: string }>(
+      (f, t) => supabase.from("rapor_penilaian").select("*").eq("semester", semester).in("roster_id", rosterIds).order("id").range(f, t)
+    ),
+    selectAllRows<AbsensiRow & { roster_id: string }>(
+      (f, t) => supabase.from("rapor_absensi").select("*").eq("semester", semester).in("roster_id", rosterIds).order("id").range(f, t)
+    ),
     supabase.from("rapor_keputusan").select("*").eq("semester", semester).in("roster_id", rosterIds),
     getReferences(),
   ]);

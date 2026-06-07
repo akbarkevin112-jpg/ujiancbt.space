@@ -58,9 +58,13 @@ export default function PenilaianPanel({
         toast.error(res.error);
         return;
       }
-      toast.success(
-        `Impor ${cfg.label}: ${res.matched ?? 0} siswa, ${res.rows ?? 0} baris${(res.skipped ?? 0) > 0 ? `, ${res.skipped} dilewati` : ""}.`
-      );
+      toast.success(`Impor ${cfg.label}: ${res.matched ?? 0} siswa, ${res.rows ?? 0} baris terisi.`);
+      if ((res.skipped ?? 0) > 0) {
+        const names = (res.skippedNames ?? []).slice(0, 10).join(", ");
+        toast.error(
+          `${res.skipped} siswa dilewati (nama/NISN tak cocok dengan roster)${names ? `: ${names}${(res.skipped ?? 0) > 10 ? ", …" : ""}` : ""}. Samakan nama di roster lalu impor ulang.`
+        );
+      }
       load();
     } finally {
       setImporting(false);
