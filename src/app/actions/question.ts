@@ -20,6 +20,11 @@ export interface ActionResponse {
  * Dibatasi oleh RLS (Guru hanya bisa ambil milik ujiannya).
  */
 export async function getQuestionsByExam(examId: string): Promise<FullExamQuestion[]> {
+  // Defense-in-depth: selain RLS, tolak akses tanpa sesi (fungsi ini memuat
+  // is_correct/kunci jawaban dan hanya dipakai di halaman admin/guru).
+  const session = await getActiveUser();
+  if (!session) return [];
+
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("questions")
@@ -50,6 +55,9 @@ export async function getQuestionsByExam(examId: string): Promise<FullExamQuesti
  * Mengambil satu soal beserta opsi berdasarkan ID soal.
  */
 export async function getQuestionById(questionId: string) {
+  const session = await getActiveUser();
+  if (!session) return null;
+
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("questions")

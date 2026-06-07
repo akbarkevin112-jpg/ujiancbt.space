@@ -1,7 +1,9 @@
 import { type NextRequest } from "next/server";
 import { updateSession } from "@/lib/supabase/middleware";
 
-export async function middleware(request: NextRequest) {
+// Next.js 16: konvensi "middleware" diganti "proxy" (perilaku identik).
+// Gerbang auth: refresh sesi Supabase + proteksi route (lihat updateSession).
+export async function proxy(request: NextRequest) {
   return await updateSession(request);
 }
 

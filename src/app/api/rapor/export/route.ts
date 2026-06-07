@@ -35,7 +35,8 @@ function isAllowedImageUrl(url: string): boolean {
 async function inlineFoto(url: string): Promise<string> {
   if (!isAllowedImageUrl(url)) return "";
   try {
-    const res = await fetch(url);
+    // redirect:"error" → cegah bypass allowlist via 3xx ke host internal.
+    const res = await fetch(url, { redirect: "error" });
     if (!res.ok) return "";
     const ct = res.headers.get("content-type") || "image/jpeg";
     if (!ct.startsWith("image/")) return "";
