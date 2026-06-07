@@ -270,6 +270,75 @@ export interface RaporStudentRow {
   hasEntry: boolean;
 }
 
+// === PENILAIAN (kategori rapor: akademik, non-akademik, kokuri, dst) ===
+
+/** Item referensi master sederhana (id → nama). */
+export interface RefItem {
+  id: number;
+  nama: string;
+}
+
+/** Referensi indikator non-akademik (berkelompok). */
+export interface NonAkademikRef {
+  id: number;
+  grup: string;
+  detail: string;
+}
+
+/** Kumpulan seluruh referensi master penilaian. */
+export interface PenilaianReferences {
+  mapel: RefItem[];
+  nonakademik: NonAkademikRef[];
+  kokuri: RefItem[];
+  ekskul: RefItem[];
+  predikat: RefItem[];
+  prestasiJenis: RefItem[];
+  prestasiTingkat: RefItem[];
+}
+
+/** Baris data penilaian generik (akademik/nonakademik/kokuri/ekskul/prestasi). */
+export interface PenilaianRow {
+  id: string;
+  roster_id: string;
+  kategori: string;
+  ref_id: number | null;
+  nilai: string | null;
+  deskripsi: string | null;
+  predikat_id: number | null;
+  tingkat_id: number | null;
+  keterangan: string | null;
+}
+
+/** Baris absensi per bulan. */
+export interface AbsensiRow {
+  id: string;
+  roster_id: string;
+  bulan: number;
+  hadir: number | null;
+  hadir_keterangan: string | null;
+  ijin: number | null;
+  ijin_keterangan: string | null;
+  sakit: number | null;
+  sakit_keterangan: string | null;
+  alpa: number | null;
+  alpa_keterangan: string | null;
+}
+
+/** Baris keputusan/rekap per siswa per semester. */
+export interface KeputusanRow {
+  id: string;
+  roster_id: string;
+  tgl_terbit: string | null;
+  catatan_wali_kelas: string | null;
+  catatan_tambahan: string | null;
+  nilai_rata_mapel: string | null;
+  nilai_indikator: string | null;
+  nilai_ekskul: string | null;
+  nilai_absensi: string | null;
+  total: string | null;
+  status_kenaikan: string | null;
+}
+
 // === TIPE TURUNAN (Safe for client) ===
 
 /** Option tanpa kunci jawaban — aman dikirim ke browser siswa */

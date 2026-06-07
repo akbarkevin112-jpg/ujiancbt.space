@@ -10,7 +10,9 @@ import { importRaporExcel, upsertRaporSchoolProfile } from "@/app/actions/rapor"
 import RaporStudentForm from "@/components/rapor/RaporStudentForm";
 import RaporEntryForm from "@/components/rapor/RaporEntryForm";
 import RaporPreview from "@/components/rapor/RaporPreview";
+import PenilaianPanel from "@/components/rapor/PenilaianPanel";
 import { SCHOOL_PROFILE_FIELDS, SEMESTER_OPTIONS } from "@/lib/rapor/constants";
+import { PENILAIAN_CATEGORIES, type PenilaianKategori } from "@/lib/rapor/penilaian-config";
 import type { RaporSchoolProfile, RaporStudentRow } from "@/types";
 
 interface RaporManagerProps {
@@ -68,6 +70,7 @@ export default function RaporManager({
   const [editingEntry, setEditingEntry] = useState<RaporStudentRow | null>(null);
   const [ringkasKeasramaan, setRingkasKeasramaan] = useState(false);
   const [preview, setPreview] = useState<{ student?: { rosterId: string; nama: string }; kelas?: string } | null>(null);
+  const [tab, setTab] = useState<"identitas" | PenilaianKategori>("identitas");
   const importRef = useRef<HTMLInputElement>(null);
 
   const isAdmin = role === "admin";
@@ -249,39 +252,73 @@ export default function RaporManager({
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-3 border-t border-[var(--color-border)] pt-4">
-          <input
-            ref={importRef}
-            type="file"
-            accept=".xlsx"
-            className="hidden"
-            onChange={(e) => {
-              const f = e.target.files?.[0];
-              if (f) handleImport(f);
-              e.target.value = "";
-            }}
-          />
-          <Button
-            type="button"
-            variant="secondary"
-            size="sm"
-            loading={importing}
-            disabled={!canManage}
-            onClick={() => importRef.current?.click()}
-          >
-            Impor Identitas (Excel)
-          </Button>
-          <a
-            href="/api/rapor/export?template=identitas"
-            className="text-sm font-semibold text-[var(--color-primary-light)] hover:underline"
-          >
-            Unduh template Excel
-          </a>
-          <span className="text-xs text-[var(--color-text-muted)]">
-            Kolom <b>Kelas</b> &amp; <b>Nama</b> wajib. Nama baru otomatis ditambahkan ke roster.
-          </span>
-        </div>
       </Card>
+
+      {/* Sub-tab kategori */}
+      <div className="-mb-2 flex flex-wrap gap-1 overflow-x-auto border-b border-[var(--color-border)]">
+        {[{ key: "identitas", label: "Identitas" }, ...PENILAIAN_CATEGORIES].map((t) => {
+          const active = tab === t.key;
+          return (
+            <button
+              key={t.key}
+              type="button"
+              onClick={() => setTab(t.key as typeof tab)}
+              className={`shrink-0 border-b-2 px-3 py-2 text-sm font-semibold transition-colors ${
+                active
+                  ? "border-[var(--color-primary)] text-[var(--color-primary-light)]"
+                  : "border-transparent text-[var(--color-text-muted)] hover:text-[var(--color-text)]"
+              }`}
+            >
+              {t.label}
+            </button>
+          );
+        })}
+      </div>
+
+      {tab !== "identitas" && (
+        <PenilaianPanel
+          kategori={tab}
+          kelas={selectedKelas}
+          semester={selectedSemester}
+          canManage={canManage}
+          canExport={canExport}
+        />
+      )}
+
+      {tab === "identitas" && (
+        <>
+          <Card className="flex flex-wrap items-center gap-3">
+            <input
+              ref={importRef}
+              type="file"
+              accept=".xlsx"
+              className="hidden"
+              onChange={(e) => {
+                const f = e.target.files?.[0];
+                if (f) handleImport(f);
+                e.target.value = "";
+              }}
+            />
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              loading={importing}
+              disabled={!canManage}
+              onClick={() => importRef.current?.click()}
+            >
+              Impor Identitas (Excel)
+            </Button>
+            <a
+              href="/api/rapor/export?template=identitas"
+              className="text-sm font-semibold text-[var(--color-primary-light)] hover:underline"
+            >
+              Unduh template Excel
+            </a>
+            <span className="text-xs text-[var(--color-text-muted)]">
+              Kolom <b>Kelas</b> &amp; <b>Nama</b> wajib. Nama baru otomatis ditambahkan ke roster.
+            </span>
+          </Card>
 
       {/* Daftar siswa */}
       {!selectedKelas ? (
@@ -396,6 +433,8 @@ export default function RaporManager({
             </table>
           </div>
         </Card>
+      )}
+        </>
       )}
 
       {editing && (
