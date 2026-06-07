@@ -95,14 +95,15 @@ export default function ChatWidget() {
   return (
     <>
       {open && (
-        <div className="fixed bottom-20 right-4 z-[80] w-[min(384px,calc(100vw-2rem))]">
+        <div className="fixed bottom-24 right-4 z-[80] w-[min(380px,calc(100vw-2rem))]">
           <ChatPanel
             meId={boot.meId}
             contacts={boot.contacts}
             showContactSuperAdmin={boot.showContactSuperAdmin}
             showBroadcast={boot.showBroadcast}
             initialOpenSuperAdmin={pendingSuperAdmin}
-            heightClass="h-[min(560px,calc(100vh-8rem))]"
+            heightClass="h-[min(520px,calc(100vh-12rem))]"
+            compact
           />
         </div>
       )}

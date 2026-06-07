@@ -30,6 +30,7 @@ export default function ChatPanel({
   showBroadcast = false,
   initialOpenSuperAdmin = false,
   heightClass = "h-[calc(100vh-12rem)] min-h-[28rem]",
+  compact = false,
 }: {
   meId: string;
   contacts: ChatContact[];
@@ -37,6 +38,8 @@ export default function ChatPanel({
   showBroadcast?: boolean;
   initialOpenSuperAdmin?: boolean;
   heightClass?: string;
+  /** Paksa tata letak 1 kolom (daftar ATAU jendela) — untuk widget mengambang. */
+  compact?: boolean;
 }) {
   const toast = useToast();
   const [convs, setConvs] = useState<ConversationSummary[]>([]);
@@ -174,7 +177,11 @@ export default function ChatPanel({
   return (
     <div className={`flex ${heightClass} overflow-hidden rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-[var(--color-surface)] shadow-token-lg`}>
       {/* Daftar percakapan */}
-      <div className={`flex w-full flex-col border-r border-[var(--color-border)] sm:w-72 ${activeId ? "hidden sm:flex" : "flex"}`}>
+      <div
+        className={`flex w-full flex-col ${
+          compact ? "" : "border-r border-[var(--color-border)] sm:w-72"
+        } ${activeId ? (compact ? "hidden" : "hidden sm:flex") : "flex"}`}
+      >
         <div className="flex items-center justify-between gap-2 border-b border-[var(--color-border)] px-3 py-2.5">
           <span className="text-sm font-bold">Pesan</span>
           <div className="flex gap-1.5">
@@ -218,11 +225,11 @@ export default function ChatPanel({
       </div>
 
       {/* Jendela chat */}
-      <div className={`flex-1 flex-col ${activeId ? "flex" : "hidden sm:flex"}`}>
+      <div className={`flex-1 flex-col ${activeId ? "flex" : compact ? "hidden" : "hidden sm:flex"}`}>
         {activeConv ? (
           <>
             <div className="flex items-center gap-2 border-b border-[var(--color-border)] px-3 py-2.5">
-              <button type="button" onClick={() => { setActiveId(null); activeRef.current = null; }} className="rounded-md p-1 text-[var(--color-text-muted)] hover:bg-[var(--color-surface-light)] sm:hidden" aria-label="Kembali">←</button>
+              <button type="button" onClick={() => { setActiveId(null); activeRef.current = null; }} className={`rounded-md p-1 text-[var(--color-text-muted)] hover:bg-[var(--color-surface-light)] ${compact ? "" : "sm:hidden"}`} aria-label="Kembali">←</button>
               <div className="min-w-0">
                 <p className="truncate text-sm font-bold">{activeConv.title}</p>
                 {activeConv.subtitle && <p className="text-[11px] text-[var(--color-text-muted)]">{activeConv.subtitle}</p>}
