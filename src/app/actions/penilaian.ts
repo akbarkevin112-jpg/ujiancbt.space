@@ -231,8 +231,14 @@ export async function importPenilaianExcel(
     const ExcelJS = (await import("exceljs")).default;
     const wb = new ExcelJS.Workbook();
     await wb.xlsx.load(await file.arrayBuffer());
-    ws = wb.getWorksheet("Template") ?? wb.worksheets[0];
-    if (!ws) return { error: "Sheet 'Template' tidak ditemukan." };
+    // Terima beragam nama sheet data: "Penilaian" (template asli), "Template",
+    // atau sheet pertama. Sheet "Referensi" dilewati bila bukan satu-satunya.
+    ws =
+      wb.getWorksheet("Penilaian") ??
+      wb.getWorksheet("Template") ??
+      wb.worksheets.find((w) => w.name.toLowerCase() !== "referensi") ??
+      wb.worksheets[0];
+    if (!ws) return { error: "Sheet data tidak ditemukan dalam file." };
   } catch (e) {
     console.error("Gagal baca Excel penilaian:", e);
     return { error: "Gagal membaca file. Pastikan .xlsx sesuai template." };

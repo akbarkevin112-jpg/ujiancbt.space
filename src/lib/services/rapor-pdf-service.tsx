@@ -62,6 +62,12 @@ const s = StyleSheet.create({
   cellDivR: { borderRightWidth: 1, borderRightColor: BORDER },
   indNameRow: { borderTopWidth: 1, borderTopColor: BORDER, padding: 6 },
   indName: { fontFamily: "Helvetica-Bold", fontSize: 9, color: NAVY },
+  // Band judul kelompok (keasramaan berkelompok)
+  groupBand: { borderTopWidth: 1, borderTopColor: BORDER, backgroundColor: "#EAF0F4", padding: 6 },
+  groupBandText: { fontFamily: "Helvetica-Bold", fontSize: 9, color: NAVY },
+  groupCellText: { fontSize: 9, color: SUB, marginBottom: 2.5 },
+  // Sub-judul (A. Kehadiran, B. Kokurikuler, dst)
+  subLabel: { fontFamily: "Helvetica-Bold", fontSize: 9.5, color: INK, marginTop: 10, marginBottom: 4 },
   // Kotak catatan
   noteBox: { borderWidth: 1, borderColor: "#D9DCE0", borderRadius: 6, minHeight: 58, padding: 8, marginBottom: 6 },
   // Tanda tangan
@@ -234,12 +240,13 @@ function NilaiAkademik({ model }: { model: RaporModel }) {
   const rows = model.akademik.nilai;
   return (
     <View>
-      <SectionTitle>NILAI AKADEMIK</SectionTitle>
+      <SectionTitle>LAPORAN HASIL BELAJAR</SectionTitle>
       <View style={s.tOuter}>
         <View style={s.tHeadRow} fixed>
-          <Text style={[s.th, s.cellDivR, { width: "40%" }]}>Mata Pelajaran</Text>
-          <Text style={[s.th, s.cellDivR, { width: "15%", textAlign: "center" }]}>Nilai</Text>
-          <Text style={[s.th, { width: "45%" }]}>Deskripsi</Text>
+          <Text style={[s.th, s.cellDivR, { width: "7%", textAlign: "center" }]}>No</Text>
+          <Text style={[s.th, s.cellDivR, { width: "33%" }]}>Mata Pelajaran</Text>
+          <Text style={[s.th, s.cellDivR, { width: "12%", textAlign: "center" }]}>Nilai</Text>
+          <Text style={[s.th, { width: "48%" }]}>Deskripsi Capaian Kompetensi</Text>
         </View>
         {rows.length === 0 ? (
           <View style={s.tRow}>
@@ -248,13 +255,103 @@ function NilaiAkademik({ model }: { model: RaporModel }) {
         ) : (
           rows.map((n, i) => (
             <View key={i} style={s.tRow} wrap={false}>
-              <Text style={[s.td, s.cellDivR, { width: "40%", color: INK }]}>{D(n.mapel)}</Text>
-              <Text style={[s.td, s.cellDivR, { width: "15%", textAlign: "center", fontFamily: "Helvetica-Bold", color: INK }]}>{D(n.nilai)}</Text>
-              <Text style={[s.td, { width: "45%" }]}>{D(n.deskripsi)}</Text>
+              <Text style={[s.td, s.cellDivR, { width: "7%", textAlign: "center" }]}>{i + 1}</Text>
+              <Text style={[s.td, s.cellDivR, { width: "33%", color: INK }]}>{D(n.mapel)}</Text>
+              <Text style={[s.td, s.cellDivR, { width: "12%", textAlign: "center", fontFamily: "Helvetica-Bold", color: INK }]}>{D(n.nilai)}</Text>
+              <Text style={[s.td, { width: "48%" }]}>{D(n.deskripsi)}</Text>
             </View>
           ))
         )}
       </View>
+    </View>
+  );
+}
+
+/** Tabel ringkas generik utk section non-akademik (kolom dinamis). */
+function MiniTable({
+  cols,
+  rows,
+}: {
+  cols: { label: string; width: string; align?: "center" | "left" }[];
+  rows: string[][];
+}) {
+  return (
+    <View style={s.tOuter}>
+      <View style={s.tHeadRow}>
+        {cols.map((c, i) => (
+          <Text key={i} style={[s.th, ...(i < cols.length - 1 ? [s.cellDivR] : []), { width: c.width, textAlign: c.align ?? "left" }]}>
+            {c.label}
+          </Text>
+        ))}
+      </View>
+      {rows.length === 0 ? (
+        <View style={s.tRow}>
+          <Text style={[s.td, { width: "100%", color: MUTED }]}>-</Text>
+        </View>
+      ) : (
+        rows.map((r, ri) => (
+          <View key={ri} style={s.tRow} wrap={false}>
+            {r.map((cell, ci) => (
+              <Text key={ci} style={[s.td, ...(ci < cols.length - 1 ? [s.cellDivR] : []), { width: cols[ci].width, textAlign: cols[ci].align ?? "left", ...(ci === 1 ? { color: INK } : {}) }]}>
+                {D(cell)}
+              </Text>
+            ))}
+          </View>
+        ))
+      )}
+    </View>
+  );
+}
+
+function KehadiranAktivitas({ model }: { model: RaporModel }) {
+  const a = model.akademik;
+  return (
+    <View>
+      <SectionTitle>KEHADIRAN &amp; AKTIVITAS NON-AKADEMIK</SectionTitle>
+
+      <Text style={s.subLabel}>A. Kehadiran</Text>
+      <MiniTable
+        cols={[
+          { label: "No", width: "7%", align: "center" },
+          { label: "Jenis Kehadiran", width: "43%" },
+          { label: "Jumlah (Hari)", width: "20%", align: "center" },
+          { label: "Keterangan", width: "30%" },
+        ]}
+        rows={a.kehadiran.map((k, i) => [String(i + 1), k.jenis, String(k.jumlah), k.keterangan])}
+      />
+
+      <Text style={s.subLabel}>B. Kokurikuler</Text>
+      <MiniTable
+        cols={[
+          { label: "No", width: "7%", align: "center" },
+          { label: "Nama Kegiatan", width: "43%" },
+          { label: "Nilai", width: "15%", align: "center" },
+          { label: "Keterangan", width: "35%" },
+        ]}
+        rows={a.kokurikuler.map((r) => [String(r.no), r.nama, r.nilai, r.keterangan])}
+      />
+
+      <Text style={s.subLabel}>C. Ekstrakurikuler</Text>
+      <MiniTable
+        cols={[
+          { label: "No", width: "7%", align: "center" },
+          { label: "Kegiatan Ekstrakurikuler", width: "43%" },
+          { label: "Nilai", width: "15%", align: "center" },
+          { label: "Keterangan", width: "35%" },
+        ]}
+        rows={a.ekstrakurikuler.map((r) => [String(r.no), r.nama, r.nilai, r.keterangan])}
+      />
+
+      <Text style={s.subLabel}>D. Prestasi</Text>
+      <MiniTable
+        cols={[
+          { label: "No", width: "7%", align: "center" },
+          { label: "Bidang Prestasi", width: "43%" },
+          { label: "Tingkat", width: "15%", align: "center" },
+          { label: "Keterangan/Uraian", width: "35%" },
+        ]}
+        rows={a.prestasi.map((r) => [String(r.no), r.nama, r.tingkat, r.keterangan])}
+      />
     </View>
   );
 }
@@ -331,32 +428,48 @@ function CatatanAkademik({ model }: { model: RaporModel }) {
   );
 }
 
-function Indikator({ model, compact }: { model: RaporModel; compact: boolean }) {
-  // Mode "compact" = baris rapat (11 indikator muat 1 halaman).
-  // Mode template (default) = baris longgar sehingga terpecah 2 halaman.
-  const nameRowStyle = compact ? s.indNameRow : [s.indNameRow, { paddingVertical: 13 }];
-  const valRowStyle = compact ? s.tRow : [s.tRow, { minHeight: 36 }];
+function Indikator({ model }: { model: RaporModel }) {
+  // Berkelompok: band judul kelompok → 1 baris (daftar sub-indikator | predikat | bullet deskripsi).
+  const kelompok = model.keasramaan.kelompok;
   return (
     <View>
       <SectionTitle>INDIKATOR SIKAP &amp; PERILAKU</SectionTitle>
       <View style={s.tOuter}>
         <View style={s.tHeadRow} fixed>
-          <Text style={[s.th, s.cellDivR, { width: "30%" }]}>Indikator</Text>
-          <Text style={[s.th, s.cellDivR, { width: "15%", textAlign: "center" }]}>Predikat</Text>
-          <Text style={[s.th, { width: "55%" }]}>Deskripsi</Text>
+          <Text style={[s.th, s.cellDivR, { width: "40%" }]}>Indikator</Text>
+          <Text style={[s.th, s.cellDivR, { width: "12%", textAlign: "center" }]}>Predikat</Text>
+          <Text style={[s.th, { width: "48%" }]}>Deskripsi</Text>
         </View>
-        {model.keasramaan.indikator.map((it, i) => (
-          <View key={i} wrap={false}>
-            <View style={nameRowStyle}>
-              <Text style={s.indName}>{it.indikator}</Text>
-            </View>
-            <View style={valRowStyle}>
-              <View style={[s.cellDivR, { width: "30%" }]} />
-              <Text style={[s.td, s.cellDivR, { width: "15%", textAlign: "center", fontFamily: "Helvetica-Bold", color: INK }]}>{D(it.predikat)}</Text>
-              <Text style={[s.td, { width: "55%" }]}>{D(it.deskripsi)}</Text>
-            </View>
+        {kelompok.length === 0 ? (
+          <View style={s.tRow}>
+            <Text style={[s.td, { width: "100%", color: MUTED }]}>Belum ada data keasramaan.</Text>
           </View>
-        ))}
+        ) : (
+          kelompok.map((g, i) => (
+            <View key={i} wrap={false}>
+              <View style={s.groupBand}>
+                <Text style={s.groupBandText}>{g.grup}</Text>
+              </View>
+              <View style={s.tRow}>
+                <View style={[s.cellDivR, { width: "40%", padding: 6 }]}>
+                  {g.subIndikator.map((sub, j) => (
+                    <Text key={j} style={s.groupCellText}>{sub}</Text>
+                  ))}
+                </View>
+                <Text style={[s.td, s.cellDivR, { width: "12%", textAlign: "center", fontFamily: "Helvetica-Bold", color: INK }]}>{D(g.predikat)}</Text>
+                <View style={{ width: "48%", padding: 6 }}>
+                  {g.bullets.length > 0 ? (
+                    g.bullets.map((b, j) => (
+                      <Text key={j} style={s.groupCellText}>• {b}</Text>
+                    ))
+                  ) : (
+                    <Text style={{ fontSize: 9, color: MUTED }}>-</Text>
+                  )}
+                </View>
+              </View>
+            </View>
+          ))
+        )}
       </View>
     </View>
   );
@@ -389,6 +502,7 @@ function AkademikDoc({ models }: { models: RaporModel[] }) {
           <PageWrap model={m}><IdentitasSekolah model={m} /></PageWrap>
           <PageWrap model={m}><IdentitasSiswa model={m} /></PageWrap>
           <PageWrap model={m}><NilaiAkademik model={m} /></PageWrap>
+          <PageWrap model={m}><KehadiranAktivitas model={m} /></PageWrap>
           <PageWrap model={m}><CatatanAkademik model={m} /></PageWrap>
         </React.Fragment>
       ))}
@@ -396,14 +510,14 @@ function AkademikDoc({ models }: { models: RaporModel[] }) {
   );
 }
 
-function KeasramaanDoc({ models, compact }: { models: RaporModel[]; compact: boolean }) {
+function KeasramaanDoc({ models }: { models: RaporModel[] }) {
   return (
     <Document title="Rapor Keasramaan" author="Ujian CBT">
       {models.map((m, idx) => (
         <React.Fragment key={idx}>
           <PageWrap model={m}><IdentitasSekolah model={m} /></PageWrap>
           <PageWrap model={m}><IdentitasSiswa model={m} /></PageWrap>
-          <PageWrap model={m}><Indikator model={m} compact={compact} /></PageWrap>
+          <PageWrap model={m}><Indikator model={m} /></PageWrap>
           <PageWrap model={m}><CatatanAsrama model={m} /></PageWrap>
         </React.Fragment>
       ))}
@@ -416,10 +530,7 @@ export async function generateRaporAkademikBuffer(models: RaporModel[]): Promise
   return buf as Buffer;
 }
 
-export async function generateRaporKeasramaanBuffer(
-  models: RaporModel[],
-  opts: { compact?: boolean } = {}
-): Promise<Buffer> {
-  const buf = await renderToBuffer(<KeasramaanDoc models={models} compact={opts.compact ?? false} />);
+export async function generateRaporKeasramaanBuffer(models: RaporModel[]): Promise<Buffer> {
+  const buf = await renderToBuffer(<KeasramaanDoc models={models} />);
   return buf as Buffer;
 }

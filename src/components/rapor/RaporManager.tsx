@@ -281,7 +281,6 @@ export default function RaporManager({
           kelas={selectedKelas}
           semester={selectedSemester}
           canManage={canManage}
-          canExport={canExport}
         />
       )}
 

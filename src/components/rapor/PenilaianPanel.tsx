@@ -13,13 +13,11 @@ export default function PenilaianPanel({
   kelas,
   semester,
   canManage,
-  canExport,
 }: {
   kategori: PenilaianKategori;
   kelas: string;
   semester: string;
   canManage: boolean;
-  canExport: boolean;
 }) {
   const toast = useToast();
   const cfg = PENILAIAN_BY_KEY[kategori];
@@ -72,8 +70,6 @@ export default function PenilaianPanel({
   const filled = students.filter((s) => s.count > 0).length;
   const isRows = cfg.shape === "rows";
 
-  const dataUrl = `/api/rapor/export?data=penilaian&kategori=${kategori}&kelas=${encodeURIComponent(kelas)}&semester=${encodeURIComponent(semester)}`;
-
   return (
     <Card className="space-y-4">
       {/* Toolbar */}
@@ -113,14 +109,6 @@ export default function PenilaianPanel({
         >
           Impor Excel
         </Button>
-        {canExport && kelas && (
-          <a
-            href={dataUrl}
-            className="rounded-md border border-[var(--color-border)] px-2.5 py-1.5 text-xs font-semibold text-[var(--color-primary-light)] transition-colors hover:bg-[var(--color-surface-light)]"
-          >
-            Ekspor data
-          </a>
-        )}
       </div>
 
       {/* Isi */}
