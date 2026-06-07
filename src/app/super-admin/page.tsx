@@ -10,6 +10,7 @@ import LogoutButton from "@/components/ui/logout-button";
 import ThemeToggle from "@/components/ui/theme-toggle";
 import ErrorState from "@/components/ui/error-state";
 import PlatformTable from "@/components/superadmin/PlatformTable";
+import PlatformExportButton from "@/components/superadmin/PlatformExportButton";
 import AttentionPanel from "@/components/superadmin/AttentionPanel";
 import PlatformCharts from "@/components/superadmin/PlatformCharts";
 import AuditLogPanel from "@/components/superadmin/AuditLogPanel";
@@ -151,7 +152,10 @@ export default async function SuperAdminPage() {
 
             {/* Tabel sekolah */}
             <div>
-              <h2 className="mb-3 text-lg font-bold">Semua Sekolah</h2>
+              <div className="mb-3 flex items-center justify-between gap-3">
+                <h2 className="text-lg font-bold">Semua Sekolah</h2>
+                <PlatformExportButton institutions={institutions} />
+              </div>
               <PlatformTable institutions={institutions} />
             </div>
 
