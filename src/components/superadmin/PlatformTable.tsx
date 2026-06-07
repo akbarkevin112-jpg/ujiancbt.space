@@ -16,6 +16,7 @@ import {
   extendTrial,
   deleteInstitution,
   setInstitutionPlan,
+  setInstitutionOverrides,
   getInstitutionDetail,
   type PlatformInstitution,
   type InstitutionDetail,
@@ -48,6 +49,12 @@ export default function PlatformTable({ institutions }: { institutions: Platform
   const [deleteTarget, setDeleteTarget] = useState<PlatformInstitution | null>(null);
   const [confirmText, setConfirmText] = useState("");
   const [planTarget, setPlanTarget] = useState<PlatformInstitution | null>(null);
+
+  // Override lanjutan
+  const [ovTarget, setOvTarget] = useState<PlatformInstitution | null>(null);
+  const [ovQuota, setOvQuota] = useState("");
+  const [ovFounding, setOvFounding] = useState(false);
+  const [ovTrial, setOvTrial] = useState("");
 
   // Detail drill-down
   const [detailFor, setDetailFor] = useState<PlatformInstitution | null>(null);
@@ -136,6 +143,29 @@ export default function PlatformTable({ institutions }: { institutions: Platform
     else {
       toast.success(`Paket "${planTarget.nama}" diubah ke ${plan}.`);
       setPlanTarget(null);
+    }
+  }
+
+  function openOverride(i: PlatformInstitution) {
+    setOvTarget(i);
+    setOvQuota(i.maxStudentsOverride != null ? String(i.maxStudentsOverride) : "");
+    setOvFounding(i.founding);
+    setOvTrial(i.trialEndsAt ? i.trialEndsAt.slice(0, 10) : "");
+  }
+
+  async function doSaveOverride() {
+    if (!ovTarget) return;
+    setBusy(ovTarget.id);
+    const res = await setInstitutionOverrides(ovTarget.id, {
+      quotaOverride: ovQuota.trim() === "" ? null : Number(ovQuota),
+      founding: ovFounding,
+      trialEndsAt: ovTrial ? new Date(`${ovTrial}T23:59:59`).toISOString() : null,
+    });
+    setBusy(null);
+    if (res.error) toast.error(res.error);
+    else {
+      toast.success(`Override "${ovTarget.nama}" tersimpan.`);
+      setOvTarget(null);
     }
   }
 
@@ -270,6 +300,7 @@ export default function PlatformTable({ institutions }: { institutions: Platform
                     <DropdownMenu>
                       <DropdownItem onClick={() => openDetail(i)} disabled={busy === i.id}>Lihat detail</DropdownItem>
                       <DropdownItem onClick={() => setPlanTarget(i)} disabled={busy === i.id}>Ubah paket…</DropdownItem>
+                      <DropdownItem onClick={() => openOverride(i)} disabled={busy === i.id}>Override lanjutan…</DropdownItem>
                       <DropdownItem onClick={() => doExtend(i.id, 3)} disabled={busy === i.id}>Perpanjang trial +3 hari</DropdownItem>
                       <DropdownItem onClick={() => doExtend(i.id, 30)} disabled={busy === i.id}>Perpanjang +30 hari</DropdownItem>
                       {i.status === "suspended" ? (
@@ -363,6 +394,47 @@ export default function PlatformTable({ institutions }: { institutions: Platform
         <p className="mt-3 text-xs text-[var(--color-text-muted)]">
           Mengubah paket menyetel status sekolah menjadi <strong>aktif</strong> dan menghapus masa trial.
         </p>
+      </Modal>
+
+      {/* Override lanjutan */}
+      <Modal
+        open={ovTarget !== null}
+        onClose={busy ? () => {} : () => setOvTarget(null)}
+        dismissible={!busy}
+        size="md"
+        title="Override lanjutan"
+        description={ovTarget ? ovTarget.nama : undefined}
+      >
+        <div className="space-y-4">
+          <div>
+            <label className="mb-1 block text-sm font-semibold">Kuota peserta custom</label>
+            <Input
+              type="number"
+              value={ovQuota}
+              onChange={(e) => setOvQuota(e.target.value)}
+              placeholder={ovTarget ? `kosong = ikut paket (${ovTarget.maxConcurrentStudents})` : ""}
+            />
+            <p className="mt-1 text-xs text-[var(--color-text-muted)]">Kosongkan untuk mengikuti kuota preset paket.</p>
+          </div>
+          <div>
+            <label className="mb-1 block text-sm font-semibold">Akhir masa trial</label>
+            <Input type="date" value={ovTrial} onChange={(e) => setOvTrial(e.target.value)} />
+            <p className="mt-1 text-xs text-[var(--color-text-muted)]">Mengisi tanggal menyetel status jadi trial. Kosong = tanpa trial.</p>
+          </div>
+          <label className="flex items-center gap-2 text-sm">
+            <input
+              type="checkbox"
+              checked={ovFounding}
+              onChange={(e) => setOvFounding(e.target.checked)}
+              className="h-4 w-4 accent-[var(--color-primary)]"
+            />
+            Founding (kuota unlimited, gratis selamanya)
+          </label>
+        </div>
+        <div className="mt-5 flex justify-end gap-2 border-t border-[var(--color-border)] pt-4">
+          <Button variant="secondary" size="sm" onClick={() => setOvTarget(null)} disabled={!!busy}>Batal</Button>
+          <Button size="sm" onClick={doSaveOverride} loading={busy === ovTarget?.id}>Simpan</Button>
+        </div>
       </Modal>
 
       <ConfirmDialog

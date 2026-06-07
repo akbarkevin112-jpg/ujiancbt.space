@@ -48,6 +48,8 @@ export interface Institution {
   plan: InstitutionPlan;
   trial_ends_at: string | null;
   max_concurrent_students: number;
+  /** Override kuota peserta (super admin). null = ikut preset paket. */
+  max_students_override?: number | null;
   founding: boolean;
   created_at: string;
   updated_at: string;

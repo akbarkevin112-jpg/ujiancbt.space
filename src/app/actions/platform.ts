@@ -23,6 +23,7 @@ export interface PlatformInstitution {
   trialDaysLeft: number;
   trialEndsAt: string | null;
   maxConcurrentStudents: number;
+  maxStudentsOverride: number | null;
   teacherCount: number;
   pendingTeacherCount: number;
   examCount: number;
@@ -269,6 +270,7 @@ export async function getPlatformOverview(): Promise<PlatformOverview> {
       trialDaysLeft: eff.trialDaysLeft,
       trialEndsAt: inst.trial_ends_at,
       maxConcurrentStudents: eff.limits.maxConcurrentStudents,
+      maxStudentsOverride: inst.max_students_override ?? null,
       teacherCount: m.teacherCount,
       pendingTeacherCount: m.pendingTeacherCount,
       examCount: m.examCount,
@@ -398,6 +400,46 @@ export async function setInstitutionPlan(
     eventType: "institution_plan_changed",
     actorUserId: guard.userId,
     metadata: { institutionId, institutionName: inst.nama, plan },
+  });
+  revalidatePath("/super-admin");
+  return { success: true };
+}
+
+/**
+ * Override lanjutan per sekolah: kuota peserta custom, status founding, & tanggal
+ * trial manual — di luar preset paket. Super admin saja.
+ */
+export async function setInstitutionOverrides(
+  institutionId: string,
+  opts: { quotaOverride?: number | null; founding?: boolean; trialEndsAt?: string | null }
+): Promise<{ success?: boolean; error?: string }> {
+  const guard = await requireSuperAdmin();
+  if (!guard.ok) return { error: guard.error };
+
+  const svc = createServiceClient();
+  const { data: inst } = await svc.from("institutions").select("nama").eq("id", institutionId).single();
+  if (!inst) return { error: "Sekolah tidak ditemukan." };
+
+  const patch: Record<string, unknown> = {};
+  if ("quotaOverride" in opts) {
+    const v = opts.quotaOverride;
+    if (v != null && (!Number.isFinite(v) || v <= 0 || v > 1_000_000)) return { error: "Kuota override tidak valid." };
+    patch.max_students_override = v != null ? Math.trunc(v) : null;
+  }
+  if (typeof opts.founding === "boolean") patch.founding = opts.founding;
+  if ("trialEndsAt" in opts) {
+    patch.trial_ends_at = opts.trialEndsAt ?? null;
+    if (opts.trialEndsAt) patch.status = "trial";
+  }
+  if (Object.keys(patch).length === 0) return { error: "Tidak ada perubahan." };
+
+  const { error } = await svc.from("institutions").update(patch).eq("id", institutionId);
+  if (error) return { error: "Gagal menyimpan override." };
+
+  await recordAuditEvent({
+    eventType: "institution_overrides_changed",
+    actorUserId: guard.userId,
+    metadata: { institutionId, institutionName: inst.nama, ...patch },
   });
   revalidatePath("/super-admin");
   return { success: true };
