@@ -9,6 +9,23 @@ Status: 🔴 belum · 🟡 sedang · ✅ selesai · ⏸️ tunggu keputusan user
 
 ---
 
+## Ringkasan eksekutif
+Audit 4 domain (keamanan/RLS, korektnes, migrasi, type/config). **1 temuan P1**
+(eskalasi privilege lintas-tenant) ditemukan & diperbaiki. Sisanya sehat: isolasi
+kunci jawaban, XSS, SSRF, guard service-role, defensif migrasi-pending, idempotensi
+migrasi, pola Next 16 — semua terverifikasi aman. Beberapa hardening P3 diterapkan;
+sisa P3 didokumentasikan (nilai rendah / churn-risk).
+
+**Tindakan user diperlukan:**
+1. **Jalankan di Supabase** `migration_fix_profile_priv_esc.sql` (tutup P1) —
+   prioritas tertinggi.
+2. **Jalankan** `audit_db_drift_check.sql` (read-only) lalu jalankan migrasi yang
+   `ada=false` sesuai urutan di bawah.
+3. Setelah PR di-merge & deploy: **smoke-test login/route-guard** (perubahan
+   `middleware`→`proxy` menyentuh gerbang auth, perilaku identik tapi pastikan).
+
+---
+
 ## Fase 1 — Keamanan & RLS
 | # | Sev | Lokasi | Temuan | Perbaikan | Status |
 |---|-----|--------|--------|-----------|--------|
@@ -50,7 +67,9 @@ Status: 🔴 belum · 🟡 sedang · ✅ selesai · ⏸️ tunggu keputusan user
 ---
 
 ## Item menunggu keputusan user (⏸️)
-- _belum ada_
+- _Tidak ada yang menggantung._ Dua item berisiko (fix P1 RLS trigger & rename
+  middleware→proxy) sudah dikonfirmasi user & diterapkan. Sisa P3 sengaja
+  dibiarkan (didokumentasikan di tabel).
 
 ## Daftar migrasi untuk dijalankan di Supabase (rekonsiliasi Fase 3)
 1. Jalankan **`audit_db_drift_check.sql`** dulu → lihat objek mana yang `ada=false`.
