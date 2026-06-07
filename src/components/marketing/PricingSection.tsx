@@ -2,12 +2,12 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { PLANS, DURATIONS, formatRupiah } from "@/lib/marketing";
+import { PLANS, DURATIONS, formatRupiah, type PlanTier, type DurationOption } from "@/lib/marketing";
 import Button from "@/components/ui/button";
 
-export default function PricingSection() {
-  const [durIdx, setDurIdx] = useState(3); // default 12 bulan (paling hemat)
-  const dur = DURATIONS[durIdx];
+export default function PricingSection({ plans = PLANS, durations = DURATIONS }: { plans?: PlanTier[]; durations?: DurationOption[] }) {
+  const [durIdx, setDurIdx] = useState(Math.max(0, durations.length - 1)); // default durasi terpanjang (paling hemat)
+  const dur = durations[Math.min(durIdx, durations.length - 1)] ?? durations[0];
 
   return (
     <section id="harga" className="mx-auto max-w-6xl px-4 py-20">
@@ -22,7 +22,7 @@ export default function PricingSection() {
       {/* Duration toggle */}
       <div className="mt-8 flex justify-center">
         <div className="inline-flex flex-wrap justify-center gap-1 rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-[var(--color-surface)] p-1">
-          {DURATIONS.map((d, i) => (
+          {durations.map((d, i) => (
             <button
               key={d.months}
               onClick={() => setDurIdx(i)}
@@ -50,7 +50,7 @@ export default function PricingSection() {
 
       {/* Plan cards */}
       <div className="mt-10 grid gap-5 lg:grid-cols-4">
-        {PLANS.map((p) => {
+        {plans.map((p) => {
           const perMonth = p.monthly == null ? null : Math.round((p.monthly * (1 - dur.discount)) / 1000) * 1000;
           return (
             <div

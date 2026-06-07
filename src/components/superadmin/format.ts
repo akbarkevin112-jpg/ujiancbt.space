@@ -17,6 +17,7 @@ const EVENT_LABELS: Record<string, string> = {
   billing_record_added: "Pembayaran dicatat",
   billing_record_deleted: "Catatan pembayaran dihapus",
   platform_settings_updated: "Pengaturan platform diubah",
+  pricing_updated: "Harga & paket diubah",
   seb_quit_code_generated: "Kode keluar SEB dibuat",
   seb_quit_code_revoked: "Kode keluar SEB dicabut",
   exam_access_granted: "Akses rekap diberikan",
@@ -41,6 +42,7 @@ export const AUDIT_EVENT_TYPES = [
   "billing_record_added",
   "billing_record_deleted",
   "platform_settings_updated",
+  "pricing_updated",
 ] as const;
 
 export function eventLabel(type: string): string {

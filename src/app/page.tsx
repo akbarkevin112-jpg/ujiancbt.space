@@ -8,6 +8,7 @@ import FaqSection from "@/components/marketing/FaqSection";
 import TestimonialsSection from "@/components/marketing/TestimonialsSection";
 import CtaButton from "@/components/marketing/CtaButton";
 import { listPublishedTestimonials } from "@/app/actions/testimonials";
+import { getPricingConfig } from "@/app/actions/pricing";
 import { FEATURES, STEPS, CONTACT } from "@/lib/marketing";
 
 export const metadata: Metadata = {
@@ -49,7 +50,7 @@ const jsonLd = {
 };
 
 export default async function HomePage() {
-  const testimonials = await listPublishedTestimonials();
+  const [testimonials, pricing] = await Promise.all([listPublishedTestimonials(), getPricingConfig()]);
   return (
     <div className="flex min-h-screen flex-col">
       <script
@@ -171,7 +172,7 @@ export default async function HomePage() {
         </section>
 
         {/* ── Pricing ── */}
-        <PricingSection />
+        <PricingSection plans={pricing.plans} durations={pricing.durations} />
 
         {/* ── About ── */}
         <section id="tentang" className="mx-auto max-w-3xl px-4 py-20 text-center">

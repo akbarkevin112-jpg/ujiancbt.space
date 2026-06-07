@@ -174,3 +174,11 @@ export const CONTACT = {
 export function formatRupiah(n: number): string {
   return "Rp " + n.toLocaleString("id-ID");
 }
+
+/** Konfigurasi harga & paket yang bisa diedit super admin (DB-backed, fallback ke kode). */
+export interface PricingConfig {
+  plans: PlanTier[];
+  durations: DurationOption[];
+}
+
+export const DEFAULT_PRICING: PricingConfig = { plans: PLANS, durations: DURATIONS };
