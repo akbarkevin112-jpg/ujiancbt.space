@@ -13,6 +13,7 @@ import WelcomeModal from "@/components/layout/WelcomeModal";
 import NavProgress from "@/components/layout/NavProgress";
 import ChatWidget from "@/components/chat/ChatWidget";
 import AnnouncementBanner from "@/components/layout/AnnouncementBanner";
+import MaintenanceBanner from "@/components/layout/MaintenanceBanner";
 
 interface DashboardLayoutProps {
   children: React.ReactNode;
@@ -378,6 +379,7 @@ export default function DashboardLayout({ children, role, userName }: DashboardL
           </div>
         </header>
 
+        <MaintenanceBanner />
         <AnnouncementBanner />
 
         {/* Content */}

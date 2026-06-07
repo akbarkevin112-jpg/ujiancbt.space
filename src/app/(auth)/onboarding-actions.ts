@@ -7,6 +7,7 @@ import { consumeRateLimit, getClientIpFromHeaders } from "@/lib/security/rate-li
 import { schoolRegistrationSchema, teacherJoinSchema, completeSchoolSchema } from "@/schemas";
 import { getAuthUser, getCurrentProfile, getDashboardPath } from "@/lib/auth";
 import { notify } from "@/lib/notify";
+import { getPlatformSettings } from "@/app/actions/platform-settings";
 import type { AuthActionResult } from "./actions";
 
 const WELCOME_TITLE = "Selamat datang di Ujian CBT 🎉";
@@ -56,6 +57,11 @@ export async function registerSchoolAction(
   const lim = await consumeRateLimit({ scope: "school_register_ip", identifier: ip, maxAttempts: 8, windowSeconds: 3600, blockSeconds: 3600 });
   if (!lim.allowed) return { error: `Terlalu banyak percobaan. Coba lagi ~${lim.retryAfterSeconds ?? 3600} detik.` };
 
+  const settings = await getPlatformSettings();
+  if (!settings.selfRegistrationEnabled) {
+    return { error: "Pendaftaran sekolah baru sedang ditutup sementara. Hubungi admin platform." };
+  }
+
   const origin = await getOrigin();
   const supabase = await createClient();
   const { data: signUp, error: signErr } = await supabase.auth.signUp({
@@ -72,7 +78,7 @@ export async function registerSchoolAction(
   }
 
   const svc = createServiceClient();
-  const trialEnds = new Date(Date.now() + TRIAL_DAYS * 86400000).toISOString();
+  const trialEnds = new Date(Date.now() + (settings.defaultTrialDays || TRIAL_DAYS) * 86400000).toISOString();
   const slug = `${slugify(school_name)}-${randomSuffix()}`;
 
   const { data: inst, error: instErr } = await svc
@@ -142,8 +148,13 @@ export async function completeSchoolSetupAction(
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Input tidak valid" };
   const { school_name, full_name } = parsed.data;
 
+  const settings = await getPlatformSettings();
+  if (!settings.selfRegistrationEnabled) {
+    return { error: "Pendaftaran sekolah baru sedang ditutup sementara. Hubungi admin platform." };
+  }
+
   const svc = createServiceClient();
-  const trialEnds = new Date(Date.now() + TRIAL_DAYS * 86400000).toISOString();
+  const trialEnds = new Date(Date.now() + (settings.defaultTrialDays || TRIAL_DAYS) * 86400000).toISOString();
   const slug = `${slugify(school_name)}-${randomSuffix()}`;
 
   const { data: inst, error: instErr } = await svc
