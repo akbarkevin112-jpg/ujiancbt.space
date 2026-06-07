@@ -14,6 +14,9 @@ const EVENT_LABELS: Record<string, string> = {
   member_password_reset: "Sandi akun direset",
   member_deleted: "Akun dihapus",
   invite_revoked: "Undangan dicabut",
+  billing_record_added: "Pembayaran dicatat",
+  billing_record_deleted: "Catatan pembayaran dihapus",
+  platform_settings_updated: "Pengaturan platform diubah",
   seb_quit_code_generated: "Kode keluar SEB dibuat",
   seb_quit_code_revoked: "Kode keluar SEB dicabut",
   exam_access_granted: "Akses rekap diberikan",
@@ -35,6 +38,9 @@ export const AUDIT_EVENT_TYPES = [
   "member_password_reset",
   "member_deleted",
   "invite_revoked",
+  "billing_record_added",
+  "billing_record_deleted",
+  "platform_settings_updated",
 ] as const;
 
 export function eventLabel(type: string): string {

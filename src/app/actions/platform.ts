@@ -57,6 +57,8 @@ export interface PlatformStats {
   totalStudentSessions: number;
   planDistribution: PlanDistribution;
   business: BusinessMetrics;
+  /** Pemasukan tercatat (billing manual, status paid) bulan berjalan. */
+  monthlyRevenue: number;
 }
 
 export interface NearQuotaItem {
@@ -141,6 +143,7 @@ function emptyOverview(error?: string): PlatformOverview {
       totalStudentSessions: 0,
       planDistribution: { gratis: 0, basic: 0, pro: 0, institusi: 0 },
       business: emptyBusinessMetrics(),
+      monthlyRevenue: 0,
     },
     alerts: { trialsExpiring: [], nearQuota: [], pendingTeachers: 0 },
     trend: [],
@@ -307,6 +310,22 @@ export async function getPlatformOverview(): Promise<PlatformOverview> {
   const dist: PlanDistribution = { gratis: 0, basic: 0, pro: 0, institusi: 0 };
   for (const i of result) dist[i.effectivePlanKey] += 1;
 
+  // Pemasukan bulan berjalan dari billing manual (defensif: tabel boleh belum ada).
+  let monthlyRevenue = 0;
+  {
+    const monthStart = new Date();
+    monthStart.setDate(1);
+    monthStart.setHours(0, 0, 0, 0);
+    const { data: bills, error: billErr } = await svc
+      .from("billing_records")
+      .select("jumlah, status, created_at")
+      .eq("status", "paid")
+      .gte("created_at", monthStart.toISOString());
+    if (!billErr && bills) {
+      monthlyRevenue = (bills as { jumlah: number | string | null }[]).reduce((s, b) => s + (Number(b.jumlah) || 0), 0);
+    }
+  }
+
   const stats: PlatformStats = {
     totalInstitutions: result.length,
     trialing: result.filter((i) => i.status === "trial").length,
@@ -321,6 +340,7 @@ export async function getPlatformOverview(): Promise<PlatformOverview> {
     totalStudentSessions: result.reduce((s, i) => s + i.studentSessionCount, 0),
     planDistribution: dist,
     business: computeBusinessMetrics(result),
+    monthlyRevenue,
   };
 
   const trialsExpiring = result
@@ -621,6 +641,47 @@ export interface InstitutionEventLite {
   createdAt: string;
 }
 
+export interface BillingRecord {
+  id: string;
+  institutionId: string;
+  jumlah: number;
+  plan: string | null;
+  periodeMulai: string | null;
+  periodeSelesai: string | null;
+  metode: string | null;
+  catatan: string | null;
+  status: "paid" | "pending";
+  createdAt: string;
+}
+
+interface BillingRow {
+  id: string;
+  institution_id: string;
+  jumlah: number | string | null;
+  plan: string | null;
+  periode_mulai: string | null;
+  periode_selesai: string | null;
+  metode: string | null;
+  catatan: string | null;
+  status: string | null;
+  created_at: string;
+}
+
+function mapBilling(r: BillingRow): BillingRecord {
+  return {
+    id: r.id,
+    institutionId: r.institution_id,
+    jumlah: Number(r.jumlah) || 0,
+    plan: r.plan ?? null,
+    periodeMulai: r.periode_mulai ?? null,
+    periodeSelesai: r.periode_selesai ?? null,
+    metode: r.metode ?? null,
+    catatan: r.catatan ?? null,
+    status: r.status === "pending" ? "pending" : "paid",
+    createdAt: r.created_at,
+  };
+}
+
 export interface InstitutionDetail {
   id: string;
   nama: string;
@@ -638,6 +699,8 @@ export interface InstitutionDetail {
   recentExams: InstitutionExamLite[];
   usage: { sessionsTotal: number; sessionsWeek: number; activeNow: number };
   recentEvents: InstitutionEventLite[];
+  billing: BillingRecord[];
+  billingTotal: number;
 }
 
 async function emailForUser(svc: Svc, userId: string): Promise<string | null> {
@@ -671,6 +734,7 @@ export async function getInstitutionDetail(
     sessActiveRes,
     eventsRes,
     invitesRes,
+    billingRes,
   ] = await Promise.all([
     svc.from("profiles").select("id, role, full_name, phone, status").eq("institution_id", institutionId).neq("role", "super_admin"),
     svc.from("exams").select("id, mapel, kategori, archived_at, created_at").eq("institution_id", institutionId).order("created_at", { ascending: false }).limit(8),
@@ -680,6 +744,7 @@ export async function getInstitutionDetail(
     svc.from("student_sessions").select("id", { count: "exact", head: true }).eq("institution_id", institutionId).in("status", ["login", "in_progress"]),
     svc.from("security_audit_events").select("id, event_type, created_at").filter("metadata->>institutionId", "eq", institutionId).order("created_at", { ascending: false }).limit(10),
     svc.from("teacher_invites").select("id, reusable, redeemed_count, expires_at, created_at").eq("institution_id", institutionId).is("used_at", null).order("created_at", { ascending: false }),
+    svc.from("billing_records").select("*").eq("institution_id", institutionId).order("created_at", { ascending: false }),
   ]);
 
   const profiles = (profilesRes.data || []) as { id: string; role: string; full_name: string | null; phone: string | null; status: string }[];
@@ -729,6 +794,10 @@ export async function getInstitutionDetail(
     createdAt: iv.created_at,
   }));
 
+  // Catatan pembayaran manual (defensif: tabel mungkin belum ada → kosong).
+  const billing: BillingRecord[] = billingRes.error ? [] : ((billingRes.data || []) as BillingRow[]).map(mapBilling);
+  const billingTotal = billing.reduce((s, b) => (b.status === "paid" ? s + b.jumlah : s), 0);
+
   const eff = getEffectivePlan(institution);
 
   return {
@@ -753,8 +822,72 @@ export async function getInstitutionDetail(
         activeNow: sessActiveRes.count ?? 0,
       },
       recentEvents,
+      billing,
+      billingTotal,
     },
   };
+}
+
+// ============================================================
+// Catatan billing/langganan manual (Fase 8)
+// ============================================================
+
+export async function addBillingRecord(input: {
+  institutionId: string;
+  jumlah: number;
+  plan?: string | null;
+  periodeMulai?: string | null;
+  periodeSelesai?: string | null;
+  metode?: string | null;
+  catatan?: string | null;
+  status?: "paid" | "pending";
+}): Promise<{ success?: boolean; error?: string }> {
+  const guard = await requireSuperAdmin();
+  if (!guard.ok) return { error: guard.error };
+  if (!input.institutionId) return { error: "Sekolah tidak valid." };
+  const jumlah = Number(input.jumlah);
+  if (!Number.isFinite(jumlah) || jumlah < 0) return { error: "Jumlah tidak valid." };
+
+  const svc = createServiceClient();
+  const { data: inst } = await svc.from("institutions").select("nama").eq("id", input.institutionId).single();
+  if (!inst) return { error: "Sekolah tidak ditemukan." };
+
+  const { error } = await svc.from("billing_records").insert({
+    institution_id: input.institutionId,
+    jumlah,
+    plan: input.plan || null,
+    periode_mulai: input.periodeMulai || null,
+    periode_selesai: input.periodeSelesai || null,
+    metode: input.metode || null,
+    catatan: input.catatan || null,
+    status: input.status === "pending" ? "pending" : "paid",
+    created_by: guard.userId ?? null,
+  });
+  if (error) {
+    return { error: error.code === "42P01" ? "Tabel billing belum dibuat. Jalankan migrasi terlebih dahulu." : "Gagal menyimpan catatan pembayaran." };
+  }
+
+  await recordAuditEvent({
+    eventType: "billing_record_added",
+    actorUserId: guard.userId,
+    metadata: { institutionId: input.institutionId, institutionName: inst.nama, jumlah, status: input.status ?? "paid" },
+  });
+  revalidatePath("/super-admin");
+  return { success: true };
+}
+
+export async function deleteBillingRecord(id: string): Promise<{ success?: boolean; error?: string }> {
+  const guard = await requireSuperAdmin();
+  if (!guard.ok) return { error: guard.error };
+  if (!id) return { error: "Catatan tidak valid." };
+
+  const svc = createServiceClient();
+  const { error } = await svc.from("billing_records").delete().eq("id", id);
+  if (error) return { error: "Gagal menghapus catatan pembayaran." };
+
+  await recordAuditEvent({ eventType: "billing_record_deleted", actorUserId: guard.userId, metadata: { id } });
+  revalidatePath("/super-admin");
+  return { success: true };
 }
 
 // ============================================================

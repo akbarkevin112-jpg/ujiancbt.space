@@ -6,6 +6,7 @@ import Badge from "@/components/ui/badge";
 import Button from "@/components/ui/button";
 import { DropdownMenu, DropdownItem } from "@/components/ui/dropdown-menu";
 import ConfirmDialog from "@/components/ui/confirm-dialog";
+import { Input, Select } from "@/components/ui/form-field";
 import { useToast } from "@/components/ui/toast";
 import { eventLabel, eventTone, relativeTime } from "./format";
 import {
@@ -14,10 +15,16 @@ import {
   resetMemberPassword,
   deleteMember,
   revokeInvite,
+  addBillingRecord,
+  deleteBillingRecord,
   type InstitutionDetail,
   type InstitutionMember,
   type PlatformInstitution,
 } from "@/app/actions/platform";
+
+const rupiah = (n: number) => "Rp" + n.toLocaleString("id-ID");
+
+const EMPTY_BILLING = { jumlah: "", plan: "", periodeMulai: "", periodeSelesai: "", metode: "", catatan: "", status: "paid" as "paid" | "pending" };
 
 function statusVariant(s: string): "success" | "warning" | "danger" | "neutral" | "info" {
   if (s === "active" || s === "founding_free") return "success";
@@ -49,6 +56,8 @@ export default function InstitutionDetailModal({
   const [busyId, setBusyId] = useState<string | null>(null);
   const [confirm, setConfirm] = useState<ConfirmState>(null);
   const [tempPwd, setTempPwd] = useState<{ name: string; password: string } | null>(null);
+  const [showBilling, setShowBilling] = useState(false);
+  const [bForm, setBForm] = useState(EMPTY_BILLING);
 
   const run = (id: string, fn: () => Promise<{ success?: boolean; error?: string }>, okMsg: string) => {
     setBusyId(id);
@@ -75,6 +84,51 @@ export default function InstitutionDetailModal({
         return;
       }
       if (res.password) setTempPwd({ name: m.name, password: res.password });
+    });
+  };
+
+  const submitBilling = () => {
+    if (!detail) return;
+    const jumlah = Number(bForm.jumlah);
+    if (!Number.isFinite(jumlah) || jumlah < 0) {
+      toast.error("Jumlah tidak valid.");
+      return;
+    }
+    setBusyId("billing-add");
+    startTransition(async () => {
+      const res = await addBillingRecord({
+        institutionId: detail.id,
+        jumlah,
+        plan: bForm.plan || null,
+        periodeMulai: bForm.periodeMulai || null,
+        periodeSelesai: bForm.periodeSelesai || null,
+        metode: bForm.metode || null,
+        catatan: bForm.catatan || null,
+        status: bForm.status,
+      });
+      setBusyId(null);
+      if (res.error) {
+        toast.error(res.error);
+        return;
+      }
+      toast.success("Pembayaran dicatat.");
+      setBForm(EMPTY_BILLING);
+      setShowBilling(false);
+      await onRefresh?.();
+    });
+  };
+
+  const removeBilling = (id: string) => {
+    setBusyId(id);
+    startTransition(async () => {
+      const res = await deleteBillingRecord(id);
+      setBusyId(null);
+      if (res.error) {
+        toast.error(res.error);
+        return;
+      }
+      toast.success("Catatan dihapus.");
+      await onRefresh?.();
     });
   };
 
@@ -203,6 +257,88 @@ export default function InstitutionDetailModal({
                 </ul>
               </section>
             )}
+
+            {/* Pembayaran (billing manual) */}
+            <section>
+              <div className="mb-2 flex items-center justify-between gap-2">
+                <h3 className="text-xs font-semibold uppercase tracking-wider text-[var(--color-text-muted)]">
+                  Pembayaran{detail.billingTotal > 0 ? ` · ${rupiah(detail.billingTotal)} terbayar` : ""}
+                </h3>
+                <Button type="button" size="sm" variant="ghost" onClick={() => setShowBilling((v) => !v)}>
+                  {showBilling ? "Tutup" : "+ Catat"}
+                </Button>
+              </div>
+
+              {showBilling && (
+                <div className="mb-3 space-y-2 rounded-[var(--radius-md)] border border-[var(--color-border)] p-3">
+                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                    <label className="text-xs">
+                      <span className="mb-1 block text-[var(--color-text-muted)]">Jumlah (Rp)</span>
+                      <Input type="number" min="0" value={bForm.jumlah} onChange={(e) => setBForm({ ...bForm, jumlah: e.target.value })} placeholder="0" />
+                    </label>
+                    <label className="text-xs">
+                      <span className="mb-1 block text-[var(--color-text-muted)]">Paket</span>
+                      <Input value={bForm.plan} onChange={(e) => setBForm({ ...bForm, plan: e.target.value })} placeholder="pro / basic / institusi" />
+                    </label>
+                    <label className="text-xs">
+                      <span className="mb-1 block text-[var(--color-text-muted)]">Periode mulai</span>
+                      <Input type="date" value={bForm.periodeMulai} onChange={(e) => setBForm({ ...bForm, periodeMulai: e.target.value })} />
+                    </label>
+                    <label className="text-xs">
+                      <span className="mb-1 block text-[var(--color-text-muted)]">Periode selesai</span>
+                      <Input type="date" value={bForm.periodeSelesai} onChange={(e) => setBForm({ ...bForm, periodeSelesai: e.target.value })} />
+                    </label>
+                    <label className="text-xs">
+                      <span className="mb-1 block text-[var(--color-text-muted)]">Metode</span>
+                      <Input value={bForm.metode} onChange={(e) => setBForm({ ...bForm, metode: e.target.value })} placeholder="transfer / tunai / QRIS" />
+                    </label>
+                    <label className="text-xs">
+                      <span className="mb-1 block text-[var(--color-text-muted)]">Status</span>
+                      <Select value={bForm.status} onChange={(e) => setBForm({ ...bForm, status: e.target.value as "paid" | "pending" })}>
+                        <option value="paid">Lunas</option>
+                        <option value="pending">Pending</option>
+                      </Select>
+                    </label>
+                  </div>
+                  <label className="block text-xs">
+                    <span className="mb-1 block text-[var(--color-text-muted)]">Catatan</span>
+                    <Input value={bForm.catatan} onChange={(e) => setBForm({ ...bForm, catatan: e.target.value })} placeholder="opsional" />
+                  </label>
+                  <div className="flex justify-end">
+                    <Button type="button" size="sm" onClick={submitBilling} loading={busyId === "billing-add"}>Simpan</Button>
+                  </div>
+                </div>
+              )}
+
+              {detail.billing.length > 0 ? (
+                <ul className="space-y-1.5">
+                  {detail.billing.map((b) => (
+                    <li key={b.id} className="flex items-center justify-between gap-2 rounded-[var(--radius-md)] bg-[var(--color-surface)] px-3 py-2">
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-medium">
+                          {rupiah(b.jumlah)}
+                          {b.plan ? ` · ${b.plan}` : ""}
+                        </p>
+                        <p className="truncate text-[11px] text-[var(--color-text-muted)]">
+                          {new Date(b.createdAt).toLocaleDateString("id-ID")}
+                          {b.metode ? ` · ${b.metode}` : ""}
+                          {b.periodeMulai ? ` · ${b.periodeMulai}${b.periodeSelesai ? `–${b.periodeSelesai}` : ""}` : ""}
+                          {b.catatan ? ` · ${b.catatan}` : ""}
+                        </p>
+                      </div>
+                      <div className="flex shrink-0 items-center gap-2">
+                        <Badge variant={b.status === "paid" ? "success" : "warning"}>{b.status === "paid" ? "lunas" : "pending"}</Badge>
+                        <Button type="button" size="sm" variant="ghost" className="text-[var(--color-danger-fg)]" disabled={busyId === b.id} onClick={() => removeBilling(b.id)}>
+                          Hapus
+                        </Button>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                !showBilling && <p className="text-xs text-[var(--color-text-muted)]">Belum ada catatan pembayaran.</p>
+              )}
+            </section>
 
             {/* Ujian terbaru */}
             <section>

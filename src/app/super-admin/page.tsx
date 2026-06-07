@@ -136,7 +136,7 @@ export default async function SuperAdminPage() {
             </div>
 
             {/* Metrik bisnis */}
-            <BusinessMetricsPanel metrics={stats.business} />
+            <BusinessMetricsPanel metrics={stats.business} monthlyRevenue={stats.monthlyRevenue} />
 
             {/* Perlu perhatian */}
             <AttentionPanel alerts={alerts} />
