@@ -5,6 +5,8 @@ import { createClient } from "@/lib/supabase/server";
 import { getActiveUser } from "@/lib/auth";
 import { getLimitsFor } from "@/lib/entitlements";
 import { normalizeRosterName, cleanRosterName } from "@/lib/roster";
+import { selectAllRows } from "@/lib/supabase/select-all";
+import { ALL_KELAS } from "@/lib/rapor/penilaian-config";
 import {
   STUDENT_IDENTITY_FIELDS,
   RAPOR_IMPORT_COLUMNS,
@@ -172,11 +174,9 @@ export async function getRaporStudents(
   if (!session?.profile.institution_id) return { classes: [], students: [], supported: true };
 
   const supabase = await createClient();
-  const { data: rosterAll, error: rosterErr } = await supabase
-    .from("student_roster")
-    .select("id, nama, kelas")
-    .order("kelas", { ascending: true })
-    .order("nama", { ascending: true });
+  const { data: rosterAll, error: rosterErr } = await selectAllRows<{ id: string; nama: string; kelas: string }>(
+    (f, t) => supabase.from("student_roster").select("id, nama, kelas").order("id").range(f, t)
+  );
 
   if (rosterErr) {
     if (rosterErr.code === MISSING_TABLE_CODE) return { classes: [], students: [], supported: false };
@@ -190,21 +190,19 @@ export async function getRaporStudents(
 
   if (!kelas) return { classes, students: [], supported: true };
 
-  const rosterInClass = (rosterAll ?? []).filter(
-    (r) => r.kelas.toLowerCase() === kelas.toLowerCase()
-  );
+  const allKelas = kelas === ALL_KELAS;
+  const rosterInClass = (rosterAll ?? [])
+    .filter((r) => allKelas || r.kelas.toLowerCase() === kelas.toLowerCase())
+    .sort((a, b) => a.kelas.localeCompare(b.kelas, "id") || a.nama.localeCompare(b.nama, "id"));
   const rosterIds = rosterInClass.map((r) => r.id);
   if (rosterIds.length === 0) return { classes, students: [], supported: true };
 
   // Status profil & entry (jika tabel rapor belum ada, anggap kosong — panel
-  // tetap render, semua berstatus "belum").
+  // tetap render, semua berstatus "belum"). Paginasi: mode "Semua kelas" bisa
+  // melebihi 1000 baris.
   const [profilesRes, entriesRes] = await Promise.all([
-    supabase.from("rapor_student_profile").select("roster_id").in("roster_id", rosterIds),
-    supabase
-      .from("rapor_entry")
-      .select("roster_id")
-      .eq("semester", semester)
-      .in("roster_id", rosterIds),
+    selectAllRows<{ roster_id: string }>((f, t) => supabase.from("rapor_student_profile").select("roster_id").in("roster_id", rosterIds).order("roster_id").range(f, t)),
+    selectAllRows<{ roster_id: string }>((f, t) => supabase.from("rapor_entry").select("roster_id").eq("semester", semester).in("roster_id", rosterIds).order("roster_id").range(f, t)),
   ]);
 
   const hasProfile = new Set((profilesRes.data ?? []).map((p) => p.roster_id));

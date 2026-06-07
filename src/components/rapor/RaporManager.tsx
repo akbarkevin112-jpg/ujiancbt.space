@@ -11,8 +11,9 @@ import RaporStudentForm from "@/components/rapor/RaporStudentForm";
 import RaporEntryForm from "@/components/rapor/RaporEntryForm";
 import RaporPreview from "@/components/rapor/RaporPreview";
 import PenilaianPanel from "@/components/rapor/PenilaianPanel";
+import RaporOverviewPanel from "@/components/rapor/RaporOverviewPanel";
 import { SCHOOL_PROFILE_FIELDS, SEMESTER_OPTIONS } from "@/lib/rapor/constants";
-import { PENILAIAN_CATEGORIES, type PenilaianKategori } from "@/lib/rapor/penilaian-config";
+import { PENILAIAN_CATEGORIES, ALL_KELAS, type PenilaianKategori } from "@/lib/rapor/penilaian-config";
 import type { RaporSchoolProfile, RaporStudentRow } from "@/types";
 
 interface RaporManagerProps {
@@ -70,7 +71,7 @@ export default function RaporManager({
   const [editingEntry, setEditingEntry] = useState<RaporStudentRow | null>(null);
   const [ringkasKeasramaan, setRingkasKeasramaan] = useState(false);
   const [preview, setPreview] = useState<{ student?: { rosterId: string; nama: string }; kelas?: string } | null>(null);
-  const [tab, setTab] = useState<"identitas" | PenilaianKategori>("identitas");
+  const [tab, setTab] = useState<"ringkasan" | "identitas" | PenilaianKategori>("identitas");
   const importRef = useRef<HTMLInputElement>(null);
 
   const isAdmin = role === "admin";
@@ -245,6 +246,7 @@ export default function RaporManager({
               className={inputCls}
             >
               <option value="">— Pilih kelas —</option>
+              <option value={ALL_KELAS}>Semua kelas</option>
               {classes.map((k) => (
                 <option key={k} value={k}>{k}</option>
               ))}
@@ -256,7 +258,7 @@ export default function RaporManager({
 
       {/* Sub-tab kategori */}
       <div className="-mb-2 flex flex-wrap gap-1 overflow-x-auto border-b border-[var(--color-border)]">
-        {[{ key: "identitas", label: "Identitas" }, ...PENILAIAN_CATEGORIES].map((t) => {
+        {[{ key: "ringkasan", label: "Ringkasan" }, { key: "identitas", label: "Identitas" }, ...PENILAIAN_CATEGORIES].map((t) => {
           const active = tab === t.key;
           return (
             <button
@@ -275,7 +277,11 @@ export default function RaporManager({
         })}
       </div>
 
-      {tab !== "identitas" && (
+      {tab === "ringkasan" && (
+        <RaporOverviewPanel kelas={selectedKelas} semester={selectedSemester} />
+      )}
+
+      {tab !== "identitas" && tab !== "ringkasan" && (
         <PenilaianPanel
           kategori={tab}
           kelas={selectedKelas}
@@ -334,18 +340,18 @@ export default function RaporManager({
       ) : students.length === 0 ? (
         <Card>
           <EmptyState
-            title={`Belum ada siswa di kelas ${selectedKelas}`}
-            description="Tambahkan siswa pada kelas ini di menu Roster."
+            title={selectedKelas === ALL_KELAS ? "Belum ada siswa" : `Belum ada siswa di kelas ${selectedKelas}`}
+            description="Tambahkan siswa di menu Roster."
           />
         </Card>
       ) : (
         <Card className="space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h3 className="text-sm font-bold">
-              Kelas {selectedKelas}{" "}
+              {selectedKelas === ALL_KELAS ? "Semua kelas" : `Kelas ${selectedKelas}`}{" "}
               <span className="font-normal text-[var(--color-text-muted)]">· {students.length} siswa · {selectedSemester}</span>
             </h3>
-            {canExport && (
+            {canExport && selectedKelas !== ALL_KELAS && (
               <div className="flex flex-col items-end gap-2">
                 <div className="flex flex-wrap gap-2">
                   <button type="button" onClick={() => setPreview({ kelas: selectedKelas })} className={linkBtn}>

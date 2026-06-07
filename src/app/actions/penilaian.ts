@@ -6,7 +6,7 @@ import { getActiveUser } from "@/lib/auth";
 import { getLimitsFor } from "@/lib/entitlements";
 import { normalizeRosterName } from "@/lib/roster";
 import { selectAllRows } from "@/lib/supabase/select-all";
-import { PENILAIAN_BY_KEY, type PenilaianKategori } from "@/lib/rapor/penilaian-config";
+import { PENILAIAN_BY_KEY, ALL_KELAS, type PenilaianKategori } from "@/lib/rapor/penilaian-config";
 import type { PenilaianReferences } from "@/types";
 
 const MISSING_TABLE_CODE = "42P01";
@@ -79,6 +79,8 @@ export async function getReferences(): Promise<PenilaianReferences> {
 export interface PenilaianStudentRow {
   roster_id: string;
   nama: string;
+  /** Kelas (ditampilkan saat mode "Semua kelas"). */
+  kelas?: string;
   /** Jumlah entri / item terisi. */
   count: number;
   /** Ringkasan teks tiap entri (kategori "rows"). */
@@ -113,14 +115,15 @@ export async function getPenilaian(
   const classes = Array.from(new Set((rosterAll ?? []).map((r) => r.kelas))).sort((a, b) => a.localeCompare(b, "id"));
   if (!kelas) return { classes, students: [], supported: true };
 
+  const allKelas = kelas === ALL_KELAS;
   const rosterInClass = (rosterAll ?? [])
-    .filter((r) => r.kelas.toLowerCase() === kelas.toLowerCase())
-    .sort((a, b) => a.nama.localeCompare(b.nama, "id"));
+    .filter((r) => allKelas || r.kelas.toLowerCase() === kelas.toLowerCase())
+    .sort((a, b) => a.kelas.localeCompare(b.kelas, "id") || a.nama.localeCompare(b.nama, "id"));
   const rosterIds = rosterInClass.map((r) => r.id);
   if (rosterIds.length === 0) return { classes, students: [], supported: true };
 
   const byRoster = new Map<string, PenilaianStudentRow>();
-  for (const r of rosterInClass) byRoster.set(r.id, { roster_id: r.id, nama: r.nama, count: 0, items: [] });
+  for (const r of rosterInClass) byRoster.set(r.id, { roster_id: r.id, nama: r.nama, kelas: r.kelas, count: 0, items: [] });
 
   if (cfg.shape === "wide" || cfg.shape === "rows") {
     const { data } = await selectAllRows<{ roster_id: string; ref_id: number | null; nilai: string | null; deskripsi: string | null; predikat_id: number | null; tingkat_id: number | null; keterangan: string | null }>(
@@ -181,6 +184,90 @@ export async function getPenilaian(
   }
 
   return { classes, students: Array.from(byRoster.values()), supported: true };
+}
+
+// ───────────────────────── Ringkasan menyeluruh ─────────────────────────
+
+export interface RaporOverviewRow {
+  roster_id: string;
+  nama: string;
+  kelas: string;
+  identitas: boolean;
+  akademik: number;
+  nonakademik: number;
+  kokuri: number;
+  ekskul: number;
+  prestasi: number;
+  absensi: number;
+  keputusan: boolean;
+}
+
+export interface RaporOverviewResult {
+  classes: string[];
+  students: RaporOverviewRow[];
+  supported: boolean;
+}
+
+/**
+ * Ringkasan kelengkapan rapor lintas-kategori untuk SEMUA siswa (atau 1 kelas).
+ * Dipakai tab "Ringkasan": matriks siswa × 8 kategori. kelas="" / "*" = semua.
+ */
+export async function getRaporOverview(semester: string, kelas: string): Promise<RaporOverviewResult> {
+  const session = await getActiveUser();
+  if (!session?.profile.institution_id) return { classes: [], students: [], supported: true };
+  const supabase = await createClient();
+
+  const { data: rosterAll, error: rosterErr } = await selectAllRows<{ id: string; nama: string; kelas: string }>(
+    (f, t) => supabase.from("student_roster").select("id, nama, kelas").order("id").range(f, t)
+  );
+  if (rosterErr) {
+    if (rosterErr.code === MISSING_TABLE_CODE) return { classes: [], students: [], supported: false };
+    return { classes: [], students: [], supported: true };
+  }
+  const classes = Array.from(new Set((rosterAll ?? []).map((r) => r.kelas))).sort((a, b) => a.localeCompare(b, "id"));
+
+  const all = !kelas || kelas === ALL_KELAS;
+  const roster = (rosterAll ?? [])
+    .filter((r) => all || r.kelas.toLowerCase() === kelas.toLowerCase())
+    .sort((a, b) => a.kelas.localeCompare(b.kelas, "id") || a.nama.localeCompare(b.nama, "id"));
+  const rosterIds = roster.map((r) => r.id);
+  if (rosterIds.length === 0) return { classes, students: [], supported: true };
+
+  const [profs, pen, abs, kep] = await Promise.all([
+    selectAllRows<{ roster_id: string }>((f, t) => supabase.from("rapor_student_profile").select("roster_id").in("roster_id", rosterIds).order("roster_id").range(f, t)),
+    selectAllRows<{ roster_id: string; kategori: string }>((f, t) => supabase.from("rapor_penilaian").select("roster_id, kategori").eq("semester", semester).in("roster_id", rosterIds).order("id").range(f, t)),
+    selectAllRows<{ roster_id: string }>((f, t) => supabase.from("rapor_absensi").select("roster_id").eq("semester", semester).in("roster_id", rosterIds).order("id").range(f, t)),
+    selectAllRows<{ roster_id: string }>((f, t) => supabase.from("rapor_keputusan").select("roster_id").eq("semester", semester).in("roster_id", rosterIds).order("id").range(f, t)),
+  ]);
+
+  const hasProfile = new Set((profs.data ?? []).map((p) => p.roster_id));
+  const penCount = new Map<string, Record<string, number>>();
+  for (const r of pen.data ?? []) {
+    const m = penCount.get(r.roster_id) ?? {};
+    m[r.kategori] = (m[r.kategori] ?? 0) + 1;
+    penCount.set(r.roster_id, m);
+  }
+  const absCount = new Map<string, number>();
+  for (const a of abs.data ?? []) absCount.set(a.roster_id, (absCount.get(a.roster_id) ?? 0) + 1);
+  const hasKep = new Set((kep.data ?? []).map((k) => k.roster_id));
+
+  const students: RaporOverviewRow[] = roster.map((r) => {
+    const m = penCount.get(r.id) ?? {};
+    return {
+      roster_id: r.id,
+      nama: r.nama,
+      kelas: r.kelas,
+      identitas: hasProfile.has(r.id),
+      akademik: m.akademik ?? 0,
+      nonakademik: m.nonakademik ?? 0,
+      kokuri: m.kokuri ?? 0,
+      ekskul: m.ekskul ?? 0,
+      prestasi: m.prestasi ?? 0,
+      absensi: absCount.get(r.id) ?? 0,
+      keputusan: hasKep.has(r.id),
+    };
+  });
+  return { classes, students, supported: true };
 }
 
 // ───────────────────────── Impor Excel ─────────────────────────
