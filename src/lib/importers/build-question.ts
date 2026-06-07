@@ -44,11 +44,52 @@ function resolveBenarSalahKey(kunciRaw: string | null, options: RawOption[]): st
   return options.find((o) => wanted.has(o.teks.trim().toLowerCase()))?.key ?? null;
 }
 
+/** Baris yang "berakhir seperti pertanyaan" (penanda batas stem → opsi). */
+function endsLikeStem(line: string): boolean {
+  return /(\?|…|\.\.\.|:)\s*$/.test(line);
+}
+
+/**
+ * ADITIF & AMAN: hanya untuk soal yang TIDAK punya opsi berlabel sama sekali
+ * (kalau ada, fungsi ini langsung keluar — soal PG normal tak tersentuh).
+ *
+ * Pola yang ditangani: penulis lupa memberi label A./B./C. pada opsi, sehingga
+ * opsi tertulis sebagai baris-baris polos antara stem dan "Kunci: <huruf>".
+ * Contoh:
+ *   48. ... Jenis error apakah ini?
+ *   Syntax Error            <- mestinya A.
+ *   Runtime Error           <- mestinya B.
+ *   ...
+ *   Kunci: D
+ * Sinyal andal = kunci berupa SATU huruf A–E + ada 2–6 baris kandidat setelah
+ * baris stem yang berakhir "?"/"…"/":". Baris-baris itu dijadikan opsi A,B,C…
+ */
+function inferUnlabeledOptions(b: RawQuestion): void {
+  if (b.options.length > 0 || b.pairs.length > 0 || b.tipeRaw) return;
+  if (!b.kunciRaw) return;
+  const km = b.kunciRaw.trim().match(/^([A-Ea-e])$/);
+  if (!km) return; // kunci bukan huruf tunggal A–E → biarkan (isian/essay sungguhan)
+  const kunciIdx = km[1].toUpperCase().charCodeAt(0) - 64; // A=1..E=5
+
+  const lines = b.teks_soal.split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
+  if (lines.length < 3) return; // butuh minimal stem + 2 opsi
+
+  let boundary = lines.findIndex(endsLikeStem);
+  if (boundary < 0) boundary = 0; // fallback: baris pertama = stem
+  const candidates = lines.slice(boundary + 1);
+  if (candidates.length < 2 || candidates.length > 6) return; // di luar rentang opsi wajar → aman: lewati
+  if (candidates.length < kunciIdx) return; // kunci > jumlah opsi → data tak konsisten, jangan tebak
+
+  b.options = candidates.map((teks, i) => ({ key: String.fromCharCode(65 + i), teks }));
+  b.teks_soal = lines.slice(0, boundary + 1).join("\n");
+}
+
 /**
  * Rakit ParsedQuestion final dari potongan mentah — dipakai bersama oleh parser
  * teks (Word/PDF) dan CSV agar deteksi jenis & penyusunan opsi konsisten.
  */
 export function buildQuestion(b: RawQuestion): ParsedQuestion {
+  inferUnlabeledOptions(b); // hanya berefek bila soal tak punya opsi berlabel
   const optionTexts = b.options.map((o) => o.teks.trim());
   const keyList = parseKeyList(b.kunciRaw);
 
