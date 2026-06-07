@@ -41,7 +41,11 @@ Status: 🔴 belum · 🟡 sedang · ✅ selesai · ⏸️ tunggu keputusan user
 ## Fase 4 — Type, lint, config & DX
 | # | Sev | Lokasi | Temuan | Perbaikan | Status |
 |---|-----|--------|--------|-----------|--------|
-| _menunggu audit_ | | | | | |
+| 4.1 | P3 | `next.config.ts` | Warning Turbopack salah pilih workspace root (ada `C:\Users\akbar\package-lock.json` di induk). | Set `turbopack.root = path.resolve(__dirname)`. Warning hilang (build verified). | ✅ fixed |
+| 4.2 | P3 | `src/middleware.ts` | Konvensi `middleware` deprecated di Next 16 → `proxy`. (gerbang auth) | Rename → `src/proxy.ts` (export `proxy`, matcher & perilaku identik). User setuju. | ✅ fixed |
+| 4.3 | ✅ | TODO/FIXME/@ts-ignore | Tidak ada (2 "temuan" awal = false positive `placeholder="XXXXXXXX"`). `strict:true` aktif. | — | ✅ verified |
+| 4.4 | P3 | 27× `any`, 83× `eslint-disable` | Lint hijau → tak menutupi error lint. `any` di blok catch/JSON; disable mayoritas `react-hooks/set-state-in-effect` & `no-img-element` (sah). | Dibiarkan (churn-risk > nilai). | 🟡 noted |
+| 4.5 | P3 | `actions/pricing.ts` `sanitizePricing` | Logika sanitasi harga belum ada unit test (internal di file `"use server"`, tak bisa diimpor test). | (opsional) ekstrak ke modul murni + test. Tak diubah (hindari churn kode baru). | 🟡 noted |
 
 ---
 
