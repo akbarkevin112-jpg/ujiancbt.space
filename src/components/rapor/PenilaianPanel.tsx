@@ -6,7 +6,7 @@ import { Card } from "@/components/ui/card";
 import EmptyState from "@/components/ui/empty-state";
 import { useToast } from "@/components/ui/toast";
 import { getPenilaian, importPenilaianExcel, type PenilaianStudentRow } from "@/app/actions/penilaian";
-import { PENILAIAN_BY_KEY, type PenilaianKategori } from "@/lib/rapor/penilaian-config";
+import { PENILAIAN_BY_KEY, ALL_KELAS, type PenilaianKategori } from "@/lib/rapor/penilaian-config";
 
 export default function PenilaianPanel({
   kategori,
@@ -73,6 +73,7 @@ export default function PenilaianPanel({
 
   const filled = students.filter((s) => s.count > 0).length;
   const isRows = cfg.shape === "rows";
+  const showKelas = kelas === ALL_KELAS;
 
   return (
     <Card className="space-y-4">
@@ -129,6 +130,7 @@ export default function PenilaianPanel({
               <tr className="border-b border-[var(--color-border)] text-left text-xs uppercase tracking-wide text-[var(--color-text-muted)]">
                 <th className="py-2 pr-3 font-semibold">No</th>
                 <th className="py-2 pr-3 font-semibold">Nama</th>
+                {showKelas && <th className="py-2 pr-3 font-semibold">Kelas</th>}
                 <th className="py-2 pr-3 font-semibold">{isRows ? "Entri" : cfg.shape === "keputusan" ? "Status" : "Terisi"}</th>
               </tr>
             </thead>
@@ -137,6 +139,7 @@ export default function PenilaianPanel({
                 <tr key={s.roster_id} className="border-b border-[var(--color-border)]/60 align-top">
                   <td className="py-2 pr-3 text-[var(--color-text-muted)]">{i + 1}</td>
                   <td className="py-2 pr-3 font-medium">{s.nama}</td>
+                  {showKelas && <td className="py-2 pr-3 text-[var(--color-text-muted)]">{s.kelas}</td>}
                   <td className="py-2 pr-3">
                     {isRows ? (
                       s.items.length > 0 ? (

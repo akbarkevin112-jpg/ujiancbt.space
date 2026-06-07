@@ -12,6 +12,9 @@ export type PenilaianKategori =
 
 export type PenilaianShape = "wide" | "rows" | "absensi" | "keputusan";
 
+/** Sentinel nilai kelas = semua kelas (dipakai selector & action). */
+export const ALL_KELAS = "*";
+
 export type RefKind =
   | "mapel"
   | "nonakademik"
