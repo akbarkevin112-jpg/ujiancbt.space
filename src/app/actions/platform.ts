@@ -1,5 +1,6 @@
 "use server";
 
+import { randomBytes } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { createServiceClient } from "@/lib/supabase/server";
 import { getActiveUser } from "@/lib/auth";
@@ -488,7 +489,16 @@ export interface InstitutionMember {
   email: string | null;
   phone: string | null;
   status: string;
+  role: "admin" | "teacher";
   examCount?: number;
+}
+
+export interface InstitutionInviteLite {
+  id: string;
+  reusable: boolean;
+  redeemedCount: number;
+  expiresAt: string | null;
+  createdAt: string | null;
 }
 
 export interface InstitutionExamLite {
@@ -518,6 +528,7 @@ export interface InstitutionDetail {
   createdAt: string;
   admins: InstitutionMember[];
   teachers: InstitutionMember[];
+  invites: InstitutionInviteLite[];
   recentExams: InstitutionExamLite[];
   usage: { sessionsTotal: number; sessionsWeek: number; activeNow: number };
   recentEvents: InstitutionEventLite[];
@@ -553,6 +564,7 @@ export async function getInstitutionDetail(
     sessWeekRes,
     sessActiveRes,
     eventsRes,
+    invitesRes,
   ] = await Promise.all([
     svc.from("profiles").select("id, role, full_name, phone, status").eq("institution_id", institutionId).neq("role", "super_admin"),
     svc.from("exams").select("id, mapel, kategori, archived_at, created_at").eq("institution_id", institutionId).order("created_at", { ascending: false }).limit(8),
@@ -561,6 +573,7 @@ export async function getInstitutionDetail(
     svc.from("student_sessions").select("id", { count: "exact", head: true }).eq("institution_id", institutionId).gte("waktu_login", weekAgo),
     svc.from("student_sessions").select("id", { count: "exact", head: true }).eq("institution_id", institutionId).in("status", ["login", "in_progress"]),
     svc.from("security_audit_events").select("id, event_type, created_at").filter("metadata->>institutionId", "eq", institutionId).order("created_at", { ascending: false }).limit(10),
+    svc.from("teacher_invites").select("id, reusable, redeemed_count, expires_at, created_at").eq("institution_id", institutionId).is("used_at", null).order("created_at", { ascending: false }),
   ]);
 
   const profiles = (profilesRes.data || []) as { id: string; role: string; full_name: string | null; phone: string | null; status: string }[];
@@ -581,6 +594,7 @@ export async function getInstitutionDetail(
     email: emails.get(p.id) ?? null,
     phone: p.phone,
     status: p.status,
+    role: p.role === "admin" ? "admin" : "teacher",
     examCount: p.role === "teacher" ? examCountByCreator.get(p.id) ?? 0 : undefined,
   });
 
@@ -601,6 +615,14 @@ export async function getInstitutionDetail(
     createdAt: e.created_at,
   }));
 
+  const invites: InstitutionInviteLite[] = ((invitesRes.data || []) as { id: string; reusable: boolean | null; redeemed_count: number | null; expires_at: string | null; created_at: string | null }[]).map((iv) => ({
+    id: iv.id,
+    reusable: iv.reusable === true,
+    redeemedCount: Number(iv.redeemed_count) || 0,
+    expiresAt: iv.expires_at,
+    createdAt: iv.created_at,
+  }));
+
   const eff = getEffectivePlan(institution);
 
   return {
@@ -617,6 +639,7 @@ export async function getInstitutionDetail(
       createdAt: institution.created_at,
       admins,
       teachers,
+      invites,
       recentExams,
       usage: {
         sessionsTotal: sessTotalRes.count ?? 0,
@@ -626,6 +649,133 @@ export async function getInstitutionDetail(
       recentEvents,
     },
   };
+}
+
+// ============================================================
+// Kelola pengguna per akun (Fase 1)
+// ============================================================
+
+interface TargetMember {
+  id: string;
+  role: string;
+  institution_id: string | null;
+  status: string;
+}
+
+async function loadMember(svc: Svc, profileId: string): Promise<TargetMember | null> {
+  const { data } = await svc
+    .from("profiles")
+    .select("id, role, institution_id, status")
+    .eq("id", profileId)
+    .maybeSingle();
+  return (data as TargetMember) ?? null;
+}
+
+/** Jumlah admin AKTIF lain di institusi (untuk lindungi admin terakhir). */
+async function otherActiveAdminCount(svc: Svc, institutionId: string, excludeId: string): Promise<number> {
+  const { count } = await svc
+    .from("profiles")
+    .select("id", { count: "exact", head: true })
+    .eq("institution_id", institutionId)
+    .eq("role", "admin")
+    .eq("status", "active")
+    .neq("id", excludeId);
+  return count ?? 0;
+}
+
+export async function setMemberStatus(
+  profileId: string,
+  status: "active" | "suspended"
+): Promise<{ success?: boolean; error?: string }> {
+  const guard = await requireSuperAdmin();
+  if (!guard.ok) return { error: guard.error };
+  const svc = createServiceClient();
+  const m = await loadMember(svc, profileId);
+  if (!m) return { error: "Pengguna tidak ditemukan." };
+  if (m.role === "super_admin") return { error: "Tidak boleh mengubah super admin." };
+  if (status === "suspended" && m.role === "admin" && m.institution_id) {
+    if ((await otherActiveAdminCount(svc, m.institution_id, profileId)) === 0)
+      return { error: "Tidak bisa menonaktifkan admin terakhir sekolah." };
+  }
+  const { error } = await svc.from("profiles").update({ status }).eq("id", profileId);
+  if (error) return { error: "Gagal mengubah status pengguna." };
+  await recordAuditEvent({ eventType: "member_status_changed", actorUserId: guard.userId, metadata: { profileId, status, institutionId: m.institution_id } });
+  revalidatePath("/super-admin");
+  return { success: true };
+}
+
+export async function setMemberRole(
+  profileId: string,
+  role: "admin" | "teacher"
+): Promise<{ success?: boolean; error?: string }> {
+  const guard = await requireSuperAdmin();
+  if (!guard.ok) return { error: guard.error };
+  const svc = createServiceClient();
+  const m = await loadMember(svc, profileId);
+  if (!m) return { error: "Pengguna tidak ditemukan." };
+  if (m.role === "super_admin") return { error: "Tidak boleh mengubah super admin." };
+  if (role === "teacher" && m.role === "admin" && m.institution_id) {
+    if ((await otherActiveAdminCount(svc, m.institution_id, profileId)) === 0)
+      return { error: "Tidak bisa menurunkan admin terakhir sekolah." };
+  }
+  const { error } = await svc.from("profiles").update({ role, status: "active" }).eq("id", profileId);
+  if (error) return { error: "Gagal mengubah peran pengguna." };
+  await recordAuditEvent({ eventType: "member_role_changed", actorUserId: guard.userId, metadata: { profileId, role, institutionId: m.institution_id } });
+  revalidatePath("/super-admin");
+  return { success: true };
+}
+
+export async function resetMemberPassword(
+  profileId: string
+): Promise<{ password?: string; error?: string }> {
+  const guard = await requireSuperAdmin();
+  if (!guard.ok) return { error: guard.error };
+  const svc = createServiceClient();
+  const m = await loadMember(svc, profileId);
+  if (!m) return { error: "Pengguna tidak ditemukan." };
+  if (m.role === "super_admin") return { error: "Tidak boleh mereset super admin." };
+  const password = `Cbt-${randomBytes(6).toString("base64url")}`;
+  const { error } = await svc.auth.admin.updateUserById(profileId, { password });
+  if (error) return { error: "Gagal mereset sandi." };
+  await recordAuditEvent({ eventType: "member_password_reset", actorUserId: guard.userId, metadata: { profileId, institutionId: m.institution_id } });
+  return { password };
+}
+
+export async function deleteMember(
+  profileId: string
+): Promise<{ success?: boolean; error?: string }> {
+  const guard = await requireSuperAdmin();
+  if (!guard.ok) return { error: guard.error };
+  const svc = createServiceClient();
+  const m = await loadMember(svc, profileId);
+  if (!m) return { error: "Pengguna tidak ditemukan." };
+  if (m.role === "super_admin") return { error: "Tidak boleh menghapus super admin." };
+  if (m.role === "admin" && m.institution_id) {
+    if ((await otherActiveAdminCount(svc, m.institution_id, profileId)) === 0)
+      return { error: "Tidak bisa menghapus admin terakhir sekolah." };
+  }
+  try {
+    await svc.auth.admin.deleteUser(profileId);
+  } catch (e) {
+    console.error("deleteMember auth:", e);
+  }
+  const { error } = await svc.from("profiles").delete().eq("id", profileId);
+  if (error) return { error: "Gagal menghapus akun." };
+  await recordAuditEvent({ eventType: "member_deleted", actorUserId: guard.userId, metadata: { profileId, institutionId: m.institution_id } });
+  revalidatePath("/super-admin");
+  return { success: true };
+}
+
+export async function revokeInvite(inviteId: string): Promise<{ success?: boolean; error?: string }> {
+  const guard = await requireSuperAdmin();
+  if (!guard.ok) return { error: guard.error };
+  if (!inviteId) return { error: "Undangan tidak valid." };
+  const svc = createServiceClient();
+  const { error } = await svc.from("teacher_invites").delete().eq("id", inviteId);
+  if (error) return { error: "Gagal mencabut undangan." };
+  await recordAuditEvent({ eventType: "invite_revoked", actorUserId: guard.userId, metadata: { inviteId } });
+  revalidatePath("/super-admin");
+  return { success: true };
 }
 
 // ============================================================

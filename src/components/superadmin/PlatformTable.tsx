@@ -324,6 +324,11 @@ export default function PlatformTable({ institutions }: { institutions: Platform
           setDetailFor(null);
           setDetail(null);
         }}
+        onRefresh={async () => {
+          if (!detailFor) return;
+          const res = await getInstitutionDetail(detailFor.id);
+          if (res.data) setDetail(res.data);
+        }}
       />
 
       {/* Ubah paket */}
