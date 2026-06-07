@@ -15,9 +15,25 @@ function sanitize(name: string) {
   return name.replace(/[^a-z0-9_-]+/gi, "_").replace(/^_+|_+$/g, "").toLowerCase() || "rapor";
 }
 
+/**
+ * Hanya izinkan gambar dari host Supabase project (tempat upload sah berada).
+ * Mencegah SSRF: URL sembarang/internal yang tersimpan di foto_url/logo_url
+ * tidak akan di-fetch server-side.
+ */
+function isAllowedImageUrl(url: string): boolean {
+  try {
+    const u = new URL(url);
+    if (u.protocol !== "https:") return false;
+    const supa = new URL(process.env.NEXT_PUBLIC_SUPABASE_URL ?? "");
+    return !!supa.host && u.host === supa.host;
+  } catch {
+    return false;
+  }
+}
+
 /** Unduh gambar foto → data URI base64; "" bila gagal (agar batch tak gagal total). */
 async function inlineFoto(url: string): Promise<string> {
-  if (!url || !/^https?:\/\//i.test(url)) return "";
+  if (!isAllowedImageUrl(url)) return "";
   try {
     const res = await fetch(url);
     if (!res.ok) return "";

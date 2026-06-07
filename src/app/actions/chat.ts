@@ -182,8 +182,14 @@ export async function sendMessage(conversationId: string, body: string): Promise
   if (text.length > MAX_BODY) return { error: "Pesan terlalu panjang" };
 
   const svc = createServiceClient();
-  if (!isSuperAdmin(session) && !(await isParticipant(svc, conversationId, session.user.id)))
+  const sa = isSuperAdmin(session);
+  if (!sa && !(await isParticipant(svc, conversationId, session.user.id)))
     return { error: "Bukan peserta percakapan" };
+
+  // Broadcast bersifat satu arah: hanya super admin yang boleh menulis.
+  const { data: conv } = await svc.from("conversations").select("jenis").eq("id", conversationId).maybeSingle();
+  if (!conv) return { error: "Percakapan tidak ditemukan" };
+  if (conv.jenis === "broadcast" && !sa) return { error: "Tidak dapat membalas pengumuman broadcast." };
 
   const { error } = await svc.from("messages").insert({ conversation_id: conversationId, sender_id: session.user.id, body: text });
   if (error) {
