@@ -7,6 +7,7 @@ import { getActiveUser } from "@/lib/auth";
 import { isSuperAdmin } from "@/lib/super-admin";
 import { getEffectivePlan, PLAN_LIMITS } from "@/lib/plan";
 import { recordAuditEvent } from "@/lib/security/audit-log";
+import { computeBusinessMetrics, emptyBusinessMetrics, type BusinessMetrics } from "@/lib/platform-metrics";
 import type { Institution, InstitutionStatus, InstitutionPlan } from "@/types";
 
 const VALID_PLANS: InstitutionPlan[] = ["gratis", "basic", "pro", "institusi"];
@@ -55,6 +56,7 @@ export interface PlatformStats {
   sessionsThisWeek: number;
   totalStudentSessions: number;
   planDistribution: PlanDistribution;
+  business: BusinessMetrics;
 }
 
 export interface NearQuotaItem {
@@ -83,6 +85,21 @@ export interface PlatformOverview {
   alerts: PlatformAlerts;
   trend: TrendPoint[];
   error?: string;
+}
+
+export interface PlatformHealthTable {
+  name: string;
+  label: string;
+  rows: number;
+}
+
+export interface PlatformHealth {
+  available: boolean;
+  /** Ukuran database (byte) via RPC platform_db_size(); null bila RPC belum ada. */
+  dbBytes: number | null;
+  /** Batas referensi free-tier Supabase (500 MB). */
+  dbLimitBytes: number;
+  tables: PlatformHealthTable[];
 }
 
 interface InstitutionMetric {
@@ -123,6 +140,7 @@ function emptyOverview(error?: string): PlatformOverview {
       sessionsThisWeek: 0,
       totalStudentSessions: 0,
       planDistribution: { gratis: 0, basic: 0, pro: 0, institusi: 0 },
+      business: emptyBusinessMetrics(),
     },
     alerts: { trialsExpiring: [], nearQuota: [], pendingTeachers: 0 },
     trend: [],
@@ -302,6 +320,7 @@ export async function getPlatformOverview(): Promise<PlatformOverview> {
     sessionsThisWeek: result.reduce((s, i) => s + i.sessionsThisWeek, 0),
     totalStudentSessions: result.reduce((s, i) => s + i.studentSessionCount, 0),
     planDistribution: dist,
+    business: computeBusinessMetrics(result),
   };
 
   const trialsExpiring = result
@@ -315,6 +334,51 @@ export async function getPlatformOverview(): Promise<PlatformOverview> {
   const alerts: PlatformAlerts = { trialsExpiring, nearQuota, pendingTeachers: stats.pendingTeachers };
 
   return { institutions: result, stats, alerts, trend };
+}
+
+const HEALTH_TABLES: [string, string][] = [
+  ["institutions", "Sekolah"],
+  ["profiles", "Pengguna"],
+  ["exams", "Ujian"],
+  ["questions", "Soal"],
+  ["student_sessions", "Sesi ujian"],
+  ["messages", "Pesan"],
+  ["notifications", "Notifikasi"],
+  ["security_audit_events", "Audit"],
+];
+
+/**
+ * Kesehatan platform: ukuran DB (RPC platform_db_size) + jumlah baris tabel
+ * utama. Defensif — RPC/tabel yang belum ada dianggap tidak tersedia / 0.
+ */
+export async function getPlatformHealth(): Promise<PlatformHealth> {
+  const DB_LIMIT = 500 * 1024 * 1024; // free-tier Supabase ~500 MB
+  const guard = await requireSuperAdmin();
+  if (!guard.ok) return { available: false, dbBytes: null, dbLimitBytes: DB_LIMIT, tables: [] };
+
+  const svc = createServiceClient();
+
+  let dbBytes: number | null = null;
+  try {
+    const { data, error } = await svc.rpc("platform_db_size");
+    if (!error && data != null) dbBytes = Number(data as number);
+  } catch {
+    /* RPC belum dibuat — biarkan null */
+  }
+
+  const counts = await Promise.all(
+    HEALTH_TABLES.map(async ([name]) => {
+      try {
+        const { count } = await svc.from(name).select("*", { count: "exact", head: true });
+        return count ?? 0;
+      } catch {
+        return 0;
+      }
+    })
+  );
+  const tables = HEALTH_TABLES.map(([name, label], i) => ({ name, label, rows: counts[i] }));
+
+  return { available: true, dbBytes, dbLimitBytes: DB_LIMIT, tables };
 }
 
 export async function setInstitutionStatus(

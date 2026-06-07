@@ -4,7 +4,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { getActiveUser } from "@/lib/auth";
 import { isSuperAdmin } from "@/lib/super-admin";
-import { getPlatformOverview, getPlatformAuditLog, type PlanDistribution } from "@/app/actions/platform";
+import { getPlatformOverview, getPlatformAuditLog, getPlatformHealth, type PlanDistribution } from "@/app/actions/platform";
 import { StatCard, Card } from "@/components/ui/card";
 import LogoutButton from "@/components/ui/logout-button";
 import ThemeToggle from "@/components/ui/theme-toggle";
@@ -23,6 +23,8 @@ import AnnouncementManager from "@/components/superadmin/AnnouncementManager";
 import { listAnnouncements } from "@/app/actions/announcements";
 import PlatformSettingsPanel from "@/components/superadmin/PlatformSettings";
 import { getPlatformSettings } from "@/app/actions/platform-settings";
+import BusinessMetricsPanel from "@/components/superadmin/BusinessMetrics";
+import PlatformHealthPanel from "@/components/superadmin/PlatformHealth";
 
 export const metadata: Metadata = { title: "Super Admin — Ujian CBT" };
 
@@ -61,12 +63,13 @@ export default async function SuperAdminPage() {
   if (!session) redirect("/login");
   if (!isSuperAdmin(session)) redirect("/unauthorized");
 
-  const [{ institutions, stats, alerts, trend, error }, audit, testimonials, announcements, settings] = await Promise.all([
+  const [{ institutions, stats, alerts, trend, error }, audit, testimonials, announcements, settings, health] = await Promise.all([
     getPlatformOverview(),
     getPlatformAuditLog(15),
     listTestimonials(),
     listAnnouncements(),
     getPlatformSettings(),
+    getPlatformHealth(),
   ]);
 
   return (
@@ -132,6 +135,9 @@ export default async function SuperAdminPage() {
               <PlanDistributionCard dist={stats.planDistribution} />
             </div>
 
+            {/* Metrik bisnis */}
+            <BusinessMetricsPanel metrics={stats.business} />
+
             {/* Perlu perhatian */}
             <AttentionPanel alerts={alerts} />
 
@@ -140,6 +146,9 @@ export default async function SuperAdminPage() {
 
             {/* Kalkulator kapasitas — kapan harus naik dari free tier */}
             <CapacityCalculator />
+
+            {/* Kesehatan platform */}
+            <PlatformHealthPanel health={health} />
 
             {/* Pengaturan platform */}
             <PlatformSettingsPanel initial={settings} />
