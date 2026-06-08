@@ -30,6 +30,8 @@ export interface PenilaianCategory {
   refKind?: RefKind;
   /** rows: header kolom id utama di Excel (mis. "id_kokuri"). */
   idCol?: string;
+  /** rows: nama-nama kolom alternatif utk id utama (toleran variasi template). */
+  idAliases?: string[];
   /** rows: ada kolom id_predikat. */
   predikat?: boolean;
   /** rows: ada kolom id_tingkat (prestasi). */
@@ -41,9 +43,9 @@ export interface PenilaianCategory {
 export const PENILAIAN_CATEGORIES: PenilaianCategory[] = [
   { key: "akademik", label: "Akademik", shape: "wide", refKind: "mapel" },
   { key: "nonakademik", label: "Non-Akademik", shape: "wide", refKind: "nonakademik" },
-  { key: "kokuri", label: "Kokurikuler", shape: "rows", refKind: "kokuri", idCol: "id_kokuri", predikat: true },
-  { key: "ekskul", label: "Ekstrakurikuler", shape: "rows", refKind: "ekskul", idCol: "id_ekskul", predikat: true, keterangan: true },
-  { key: "prestasi", label: "Prestasi", shape: "rows", refKind: "prestasi_jenis", idCol: "id_prestasi", tingkat: true, keterangan: true },
+  { key: "kokuri", label: "Kokurikuler", shape: "rows", refKind: "kokuri", idCol: "id_kokuri", idAliases: ["jenis_kokuri", "kokurikuler", "kegiatan", "nama_kegiatan", "kokuri", "nama_kokuri"], predikat: true },
+  { key: "ekskul", label: "Ekstrakurikuler", shape: "rows", refKind: "ekskul", idCol: "id_ekskul", idAliases: ["jenis_ekskul", "ekstrakurikuler", "ekstrakulikuler", "ekskul", "nama_ekskul"], predikat: true, keterangan: true },
+  { key: "prestasi", label: "Prestasi", shape: "rows", refKind: "prestasi_jenis", idCol: "id_prestasi", idAliases: ["jenis_prestasi", "prestasi", "bidang_prestasi", "bidang", "nama_prestasi"], tingkat: true, keterangan: true },
   { key: "absensi", label: "Absensi", shape: "absensi" },
   { key: "keputusan", label: "Keputusan", shape: "keputusan" },
 ];
