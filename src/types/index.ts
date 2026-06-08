@@ -363,6 +363,8 @@ export interface ChatMessage {
   sender_id: string | null;
   body: string;
   created_at: string;
+  /** true bila pesan sudah dihapus (body dikosongkan; UI tampilkan placeholder). */
+  deleted?: boolean;
 }
 
 /** Ringkasan percakapan untuk daftar (sisi kiri panel pesan). */

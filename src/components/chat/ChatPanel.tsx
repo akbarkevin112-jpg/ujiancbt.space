@@ -2,12 +2,14 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import Button from "@/components/ui/button";
+import ConfirmDialog from "@/components/ui/confirm-dialog";
 import { useToast } from "@/components/ui/toast";
 import { createClient } from "@/lib/supabase/client";
 import {
   listConversations,
   openConversation,
   sendMessage,
+  deleteMessage,
   startConversation,
   contactSuperAdmin,
   markConversationRead,
@@ -48,6 +50,8 @@ export default function ChatPanel({
   const [loadingMsgs, setLoadingMsgs] = useState(false);
   const [body, setBody] = useState("");
   const [sending, setSending] = useState(false);
+  const [confirmDel, setConfirmDel] = useState<ChatMessage | null>(null);
+  const [deleting, setDeleting] = useState(false);
   const cacheRef = useRef<Map<string, ChatMessage[]>>(new Map());
   const [picker, setPicker] = useState(false);
   const [bcOpen, setBcOpen] = useState(false);
@@ -121,6 +125,18 @@ export default function ChatPanel({
         }
         void refreshConvs();
       })
+      .on("postgres_changes", { event: "UPDATE", schema: "public", table: "messages" }, (payload) => {
+        // Soft-delete (atau perubahan pesan) → perbarui pesan di daftar.
+        const m = payload.new as ChatMessage & { deleted_at?: string | null };
+        const patched: ChatMessage = { ...m, body: m.deleted_at ? "" : m.body, deleted: !!m.deleted_at };
+        setMessages((prev) => {
+          if (!prev.some((x) => x.id === patched.id)) return prev;
+          const next = prev.map((x) => (x.id === patched.id ? patched : x));
+          cacheRef.current.set(patched.conversation_id, next);
+          return next;
+        });
+        void refreshConvs();
+      })
       .subscribe();
     return () => {
       void supabase.removeChannel(ch);
@@ -150,6 +166,25 @@ export default function ChatPanel({
     } finally {
       setSending(false);
     }
+  };
+
+  const doDelete = async () => {
+    const m = confirmDel;
+    if (!m) return;
+    setDeleting(true);
+    const res = await deleteMessage(m.id);
+    setDeleting(false);
+    setConfirmDel(null);
+    if (res.error) {
+      toast.error(res.error);
+      return;
+    }
+    setMessages((prev) => {
+      const next = prev.map((x) => (x.id === m.id ? { ...x, body: "", deleted: true } : x));
+      cacheRef.current.set(m.conversation_id, next);
+      return next;
+    });
+    void refreshConvs();
   };
 
   const handleStart = async (profileId: string) => {
@@ -261,11 +296,33 @@ export default function ChatPanel({
               ) : (
                 messages.map((m) => {
                   const mine = m.sender_id === meId;
+                  const canDelete = mine && !m.deleted;
                   return (
-                    <div key={m.id} className={`flex ${mine ? "justify-end" : "justify-start"}`}>
-                      <div className={`max-w-[78%] rounded-2xl px-3 py-2 text-sm ${mine ? "bg-gradient-brand text-white" : "border border-[var(--color-border)] bg-[var(--color-surface)]"}`}>
-                        <p className="whitespace-pre-wrap break-words">{m.body}</p>
-                        <p className={`mt-0.5 text-[10px] ${mine ? "text-white/70" : "text-[var(--color-text-muted)]"}`}>{timeShort(m.created_at)}</p>
+                    <div key={m.id} className={`group flex items-center gap-1.5 ${mine ? "justify-end" : "justify-start"}`}>
+                      {canDelete && (
+                        <button
+                          type="button"
+                          onClick={() => setConfirmDel(m)}
+                          aria-label="Hapus pesan"
+                          title="Hapus pesan"
+                          className="shrink-0 rounded-full p-1 text-[var(--color-text-muted)] opacity-0 transition-opacity hover:text-[var(--color-danger-fg)] focus:opacity-100 group-hover:opacity-100"
+                        >
+                          <svg viewBox="0 0 20 20" fill="currentColor" className="h-3.5 w-3.5">
+                            <path fillRule="evenodd" d="M8.75 1a1 1 0 0 0-.96.73L7.42 3H4a1 1 0 0 0 0 2h12a1 1 0 1 0 0-2h-3.42l-.37-1.27A1 1 0 0 0 11.25 1h-2.5ZM6 7a1 1 0 0 1 1 1v7a1 1 0 1 1-2 0V8a1 1 0 0 1 1-1Zm4 0a1 1 0 0 1 1 1v7a1 1 0 1 1-2 0V8a1 1 0 0 1 1-1Zm5 1a1 1 0 1 0-2 0v7a1 1 0 1 0 2 0V8Z" clipRule="evenodd" />
+                          </svg>
+                        </button>
+                      )}
+                      <div
+                        className={`max-w-[78%] rounded-2xl px-3 py-2 text-sm ${
+                          m.deleted
+                            ? "border border-dashed border-[var(--color-border)] bg-[var(--color-surface)] italic text-[var(--color-text-muted)]"
+                            : mine
+                              ? "bg-gradient-brand text-white"
+                              : "border border-[var(--color-border)] bg-[var(--color-surface)]"
+                        }`}
+                      >
+                        <p className="whitespace-pre-wrap break-words">{m.deleted ? "Pesan ini dihapus" : m.body}</p>
+                        <p className={`mt-0.5 text-[10px] ${!m.deleted && mine ? "text-white/70" : "text-[var(--color-text-muted)]"}`}>{timeShort(m.created_at)}</p>
                       </div>
                     </div>
                   );
@@ -354,6 +411,17 @@ export default function ChatPanel({
           </div>
         </div>
       )}
+
+      <ConfirmDialog
+        open={confirmDel !== null}
+        title="Hapus pesan ini?"
+        description="Pesan akan dihapus untuk semua peserta dan diganti keterangan 'Pesan ini dihapus'."
+        confirmLabel="Hapus"
+        tone="danger"
+        loading={deleting}
+        onConfirm={doDelete}
+        onCancel={() => setConfirmDel(null)}
+      />
     </div>
   );
 }
