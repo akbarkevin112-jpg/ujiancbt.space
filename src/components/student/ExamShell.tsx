@@ -15,6 +15,7 @@ import ExtensionPanel from "@/components/student/ExtensionPanel";
 import AntiCheatGuard from "@/components/student/AntiCheatGuard";
 import WaitingRoom from "@/components/student/WaitingRoom";
 import ReviewModal from "@/components/student/ReviewModal";
+import { beginIntentionalReload, isIntentionalReloadInFlight, RELOAD_PARAM } from "@/lib/exam-reload";
 
 interface ExamShellProps {
   payload: ExamPayload;
@@ -130,6 +131,7 @@ export default function ExamShell({ payload }: ExamShellProps) {
   const resumeHandledRef = useRef(false);
 
   const [showReview, setShowReview] = useState(false);
+  const [showRefreshConfirm, setShowRefreshConfirm] = useState(false);
   const [openExtensions, setOpenExtensions] = useState<string[]>([]);
   const [activeZIndex, setActiveZIndex] = useState(100);
 
@@ -234,12 +236,24 @@ export default function ExamShell({ payload }: ExamShellProps) {
 
   useEffect(() => {
     const handleBeforeUnload = (event: BeforeUnloadEvent) => {
+      if (isIntentionalReloadInFlight()) return; // tombol "Muat ulang" → tanpa dialog
       if (!blockUnloadRef.current) return;
       event.preventDefault();
       event.returnValue = "";
     };
     window.addEventListener("beforeunload", handleBeforeUnload);
     return () => window.removeEventListener("beforeunload", handleBeforeUnload);
+  }, []);
+
+  // Bersihkan penanda reload (?c=1) dari URL setelah server membacanya, supaya
+  // reload manual (mis. F5) berikutnya tetap dianggap pelanggaran seperti biasa.
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const url = new URL(window.location.href);
+    if (url.searchParams.has(RELOAD_PARAM)) {
+      url.searchParams.delete(RELOAD_PARAM);
+      window.history.replaceState(null, "", url.pathname + url.search + url.hash);
+    }
   }, []);
 
   // Buka-ulang sesi yang sedang berlangsung (indikasi restart/tutup paksa/power)
@@ -506,9 +520,70 @@ export default function ExamShell({ payload }: ExamShellProps) {
     reportInfraction(session.id).catch((err) => console.error("Gagal lapor:", err));
   }, [session.id]);
 
+  // Muat ulang halaman dengan AMAN (tombol "Muat ulang"):
+  //  1) simpan dulu jawaban yang masih tertunda,
+  //  2) tandai reload disengaja → AntiCheatGuard tidak menghitung blur/
+  //     fullscreen-exit dan beforeunload tidak memunculkan dialog,
+  //  3) reload dengan penanda ?c=1 → server tidak mengunci sesi (resumed).
+  // Jawaban tersimpan otomatis dimuat ulang (savedAnswers) & waktu tetap dari server.
+  const handleManualRefresh = useCallback(async () => {
+    beginIntentionalReload();
+    setShowRefreshConfirm(false);
+    try {
+      await flushPendingAutosaves(3000);
+    } catch (err) {
+      console.error("Gagal menyimpan jawaban sebelum muat ulang:", err);
+    }
+    const target = `${window.location.pathname}?${RELOAD_PARAM}=1`;
+    window.location.replace(target);
+  }, [flushPendingAutosaves]);
+
+  // Tombol "Muat ulang" di header (ikon). Nonaktif saat terkunci/submit.
+  const refreshControl = (
+    <button
+      type="button"
+      onClick={() => setShowRefreshConfirm(true)}
+      disabled={isLocked}
+      aria-label="Muat ulang halaman"
+      title="Muat ulang halaman"
+      className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[var(--color-border)] bg-[var(--color-surface-light)] text-[var(--color-text-muted)] transition-colors hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-text)] disabled:cursor-not-allowed disabled:opacity-50"
+    >
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="h-4 w-4">
+        <path fillRule="evenodd" d="M15.312 11.424a5.5 5.5 0 0 1-9.201 2.466l-.312-.311h1.633a.75.75 0 0 0 0-1.5H3.75a.75.75 0 0 0-.75.75v3.682a.75.75 0 0 0 1.5 0v-1.762l.343.343a7 7 0 0 0 11.712-3.138.75.75 0 0 0-1.443-.39ZM4.688 8.576a5.5 5.5 0 0 1 9.201-2.466l.312.311h-1.633a.75.75 0 0 0 0 1.5h3.682a.75.75 0 0 0 .75-.75V3.498a.75.75 0 0 0-1.5 0v1.762l-.343-.343A7 7 0 0 0 3.245 8.055a.75.75 0 0 0 1.443.39Z" clipRule="evenodd" />
+      </svg>
+    </button>
+  );
+
+  // Modal konfirmasi muat ulang (dipakai di kedua mode ujian).
+  const refreshConfirmModal = showRefreshConfirm ? (
+    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm">
+      <div className="w-full max-w-md rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface-light)] p-6 shadow-2xl">
+        <h2 className="flex items-center gap-2 text-lg font-bold">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="h-5 w-5 text-[var(--color-primary-light)]">
+            <path fillRule="evenodd" d="M15.312 11.424a5.5 5.5 0 0 1-9.201 2.466l-.312-.311h1.633a.75.75 0 0 0 0-1.5H3.75a.75.75 0 0 0-.75.75v3.682a.75.75 0 0 0 1.5 0v-1.762l.343.343a7 7 0 0 0 11.712-3.138.75.75 0 0 0-1.443-.39ZM4.688 8.576a5.5 5.5 0 0 1 9.201-2.466l.312.311h-1.633a.75.75 0 0 0 0 1.5h3.682a.75.75 0 0 0 .75-.75V3.498a.75.75 0 0 0-1.5 0v1.762l-.343-.343A7 7 0 0 0 3.245 8.055a.75.75 0 0 0 1.443.39Z" clipRule="evenodd" />
+          </svg>
+          Muat Ulang Halaman?
+        </h2>
+        <p className="mt-3 text-sm text-[var(--color-text-muted)]">
+          Halaman ujian akan dimuat ulang dan lanjut dari posisi terakhir. Jawaban
+          yang sudah tersimpan tidak akan hilang dan waktu ujian tetap berjalan.
+          Tindakan ini <strong className="text-[var(--color-text)]">tidak dihitung sebagai pelanggaran</strong>.
+        </p>
+        <div className="mt-6 flex items-center justify-end gap-3">
+          <Button variant="secondary" size="sm" onClick={() => setShowRefreshConfirm(false)}>
+            Batal
+          </Button>
+          <Button size="sm" onClick={handleManualRefresh}>
+            Ya, Muat Ulang
+          </Button>
+        </div>
+      </div>
+    </div>
+  ) : null;
+
   if (isWaiting) {
     return (
-      <WaitingRoom 
+      <WaitingRoom
         mapel={exam.mapel}
         waktuMulai={exam.waktu_mulai}
         serverTime={serverTime}
@@ -533,6 +608,7 @@ export default function ExamShell({ payload }: ExamShellProps) {
               onCanSubmit={handleCanSubmitChange}
             />
           }
+          refreshButton={refreshControl}
           submitButton={
             canSubmit ? (
               <div className="flex items-center gap-2">
@@ -583,6 +659,8 @@ export default function ExamShell({ payload }: ExamShellProps) {
           </div>
         </CbtLayout>
 
+        {refreshConfirmModal}
+
         {/* Confirm Submit Modal for External */}
         {showConfirm && (
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm">
@@ -618,6 +696,7 @@ export default function ExamShell({ payload }: ExamShellProps) {
             onCanSubmit={handleCanSubmitChange}
           />
         }
+        refreshButton={refreshControl}
         submitButton={autosaveIndicator}
         navigation={
           <div className="flex flex-col gap-4">
@@ -668,6 +747,8 @@ export default function ExamShell({ payload }: ExamShellProps) {
           </div>
         )}
       </CbtLayout>
+
+      {refreshConfirmModal}
 
       {/* Confirm Submit Modal */}
       {showConfirm && (
