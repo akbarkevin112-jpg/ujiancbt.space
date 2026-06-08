@@ -4,6 +4,7 @@ import { createClient, createServiceClient } from "@/lib/supabase/server";
 import { getActiveUser } from "@/lib/auth";
 import { teacherHasResultGrant, decideExamAccess } from "@/lib/exam-access";
 import { calculateScore, type ScoringQuestion, type ScoringOption, type ScoringAnswer } from "@/lib/scoring";
+import { selectAllRows } from "@/lib/supabase/select-all";
 import { STUDENT_STATUS_VALUES, type StudentStatus } from "@/types";
 
 export interface StudentResultDetail {
@@ -139,10 +140,15 @@ export async function getExamResults(examId: string): Promise<{ data?: ExamResul
 
   // Ambil semua opsi
   const questionIds = scoringQuestions.map((q) => q.id);
-  const { data: options, error: optionsError } = await serviceClient
-    .from("options")
-    .select("id, question_id, is_correct, teks_pilihan")
-    .in("question_id", questionIds.length > 0 ? questionIds : ["__none__"]);
+  const { data: options, error: optionsError } = await selectAllRows<{ id: string; question_id: string; is_correct: boolean; teks_pilihan: string }>(
+    (f, t) =>
+      serviceClient
+        .from("options")
+        .select("id, question_id, is_correct, teks_pilihan")
+        .in("question_id", questionIds.length > 0 ? questionIds : ["__none__"])
+        .order("id")
+        .range(f, t)
+  );
 
   if (optionsError) {
     console.error("Gagal mengambil opsi hasil ujian:", optionsError);
@@ -164,11 +170,19 @@ export async function getExamResults(examId: string): Promise<{ data?: ExamResul
   }
 
   // Ambil semua sesi
-  const { data: sessions, error: sessionsError } = await serviceClient
-    .from("student_sessions")
-    .select("id, nama, kelas, status, waktu_login, waktu_selesai_pengerjaan, score, infraction_count")
-    .eq("exam_id", examId)
-    .order("nama", { ascending: true });
+  const { data: sessions, error: sessionsError } = await selectAllRows<{
+    id: string; nama: string; kelas: string; status: string;
+    waktu_login: string; waktu_selesai_pengerjaan: string | null;
+    score: number | null; infraction_count: number | null;
+  }>(
+    (f, t) =>
+      serviceClient
+        .from("student_sessions")
+        .select("id, nama, kelas, status, waktu_login, waktu_selesai_pengerjaan, score, infraction_count")
+        .eq("exam_id", examId)
+        .order("id")
+        .range(f, t)
+  );
 
   if (sessionsError) {
     console.error("Gagal mengambil sesi hasil ujian:", sessionsError);
@@ -180,10 +194,17 @@ export async function getExamResults(examId: string): Promise<{ data?: ExamResul
   // Ambil semua jawaban
   let allAnswers: any /* eslint-disable-line @typescript-eslint/no-explicit-any */[] = [];
   if (sessionIds.length > 0) {
-    const { data: answers, error: answersError } = await serviceClient
-      .from("student_answers")
-      .select("session_id, question_id, option_id, jawaban_teks, jawaban_json, nilai_diperoleh")
-      .in("session_id", sessionIds);
+    // Paginasi: jawaban = sesi × soal bisa jauh > 1000 baris. Tanpa ini, jawaban
+    // sebagian siswa tak terbaca → rekap salah tampil "Kosong" walau skor terisi.
+    const { data: answers, error: answersError } = await selectAllRows<Record<string, unknown>>(
+      (f, t) =>
+        serviceClient
+          .from("student_answers")
+          .select("session_id, question_id, option_id, jawaban_teks, jawaban_json, nilai_diperoleh")
+          .in("session_id", sessionIds)
+          .order("id")
+          .range(f, t)
+    );
 
     if (answersError) {
       console.error("Gagal mengambil jawaban hasil ujian:", answersError);
