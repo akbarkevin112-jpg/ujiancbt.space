@@ -81,7 +81,7 @@ export async function listConversations(): Promise<ConversationSummary[]> {
 
   const { data: msgs } = await svc
     .from("messages")
-    .select("conversation_id, body, created_at, sender_id")
+    .select("conversation_id, body, created_at, sender_id, deleted_at")
     .in("conversation_id", convIds)
     .order("created_at", { ascending: false })
     .limit(2000);
@@ -89,7 +89,8 @@ export async function listConversations(): Promise<ConversationSummary[]> {
   const lastByConv = new Map<string, { body: string; at: string }>();
   const unreadByConv = new Map<string, number>();
   for (const m of msgs ?? []) {
-    if (!lastByConv.has(m.conversation_id)) lastByConv.set(m.conversation_id, { body: m.body, at: m.created_at });
+    if (!lastByConv.has(m.conversation_id))
+      lastByConv.set(m.conversation_id, { body: m.deleted_at ? "Pesan dihapus" : m.body, at: m.created_at });
     const lr = lastReadMap.get(m.conversation_id);
     if (m.sender_id !== me && (!lr || new Date(m.created_at) > new Date(lr))) {
       unreadByConv.set(m.conversation_id, (unreadByConv.get(m.conversation_id) ?? 0) + 1);
@@ -142,6 +143,26 @@ export async function getChatUnreadCount(): Promise<number> {
   return list.reduce((a, c) => a + c.unread, 0);
 }
 
+/** Petakan baris DB → ChatMessage; pesan terhapus → body kosong + flag deleted. */
+function mapMsgRows(data: unknown): ChatMessage[] {
+  const rows = (data ?? []) as Array<{
+    id: string;
+    conversation_id: string;
+    sender_id: string | null;
+    body: string;
+    created_at: string;
+    deleted_at?: string | null;
+  }>;
+  return rows.map((m) => ({
+    id: m.id,
+    conversation_id: m.conversation_id,
+    sender_id: m.sender_id,
+    body: m.deleted_at ? "" : m.body,
+    created_at: m.created_at,
+    deleted: !!m.deleted_at,
+  }));
+}
+
 export async function getMessages(conversationId: string): Promise<ChatMessage[]> {
   const session = await getActiveUser();
   if (!session || !conversationId) return [];
@@ -149,10 +170,10 @@ export async function getMessages(conversationId: string): Promise<ChatMessage[]
   if (!isSuperAdmin(session) && !(await isParticipant(svc, conversationId, session.user.id))) return [];
   const { data } = await svc
     .from("messages")
-    .select("id, conversation_id, sender_id, body, created_at")
+    .select("id, conversation_id, sender_id, body, created_at, deleted_at")
     .eq("conversation_id", conversationId)
     .order("created_at", { ascending: true });
-  return (data ?? []) as ChatMessage[];
+  return mapMsgRows(data);
 }
 
 /**
@@ -166,7 +187,7 @@ export async function openConversation(conversationId: string): Promise<ChatMess
   if (!isSuperAdmin(session) && !(await isParticipant(svc, conversationId, session.user.id))) return [];
   const { data } = await svc
     .from("messages")
-    .select("id, conversation_id, sender_id, body, created_at")
+    .select("id, conversation_id, sender_id, body, created_at, deleted_at")
     .eq("conversation_id", conversationId)
     .order("created_at", { ascending: true });
   await svc
@@ -174,7 +195,7 @@ export async function openConversation(conversationId: string): Promise<ChatMess
     .update({ last_read_at: new Date().toISOString() })
     .eq("conversation_id", conversationId)
     .eq("profile_id", session.user.id);
-  return (data ?? []) as ChatMessage[];
+  return mapMsgRows(data);
 }
 
 /** Lawan chat yang boleh dimulai (admin: anggota sekolah; guru: admin sekolah). */
@@ -268,6 +289,38 @@ export async function sendMessage(conversationId: string, body: string): Promise
         href: roleHref(p.role as UserRole),
       }))
     );
+  }
+  return { ok: true };
+}
+
+/**
+ * Hapus pesan (soft delete): kosongkan body + set deleted_at. Hanya PENGIRIM
+ * pesan, atau super admin (moderasi), yang boleh. Realtime UPDATE menyebarkan
+ * placeholder ke peserta lain.
+ */
+export async function deleteMessage(messageId: string): Promise<{ ok?: boolean; error?: string }> {
+  const session = await getActiveUser();
+  if (!session || !messageId) return { error: "Akses ditolak" };
+
+  const svc = createServiceClient();
+  const { data: msg } = await svc
+    .from("messages")
+    .select("id, sender_id, deleted_at")
+    .eq("id", messageId)
+    .maybeSingle();
+  if (!msg) return { error: "Pesan tidak ditemukan" };
+  if (msg.deleted_at) return { ok: true }; // sudah dihapus → idempoten
+
+  const isOwner = msg.sender_id === session.user.id;
+  if (!isOwner && !isSuperAdmin(session)) return { error: "Hanya pengirim yang dapat menghapus pesan ini." };
+
+  const { error } = await svc
+    .from("messages")
+    .update({ body: "", deleted_at: new Date().toISOString() })
+    .eq("id", messageId);
+  if (error) {
+    console.error("deleteMessage:", error);
+    return { error: "Gagal menghapus pesan." };
   }
   return { ok: true };
 }
