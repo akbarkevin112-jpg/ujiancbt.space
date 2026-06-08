@@ -58,7 +58,13 @@ export default function PenilaianPanel({
         toast.error(res.error);
         return;
       }
-      toast.success(`Impor ${cfg.label}: ${res.matched ?? 0} siswa, ${res.rows ?? 0} baris terisi.`);
+      if ((res.rows ?? 0) === 0 && (res.matched ?? 0) > 0) {
+        toast.error(
+          `${res.matched} siswa cocok, tapi 0 data terbaca — kemungkinan nama kolom di Excel tak dikenali. Cek header (mis. id_ekskul / jenis_ekskul) atau unduh template terbaru.`
+        );
+      } else {
+        toast.success(`Impor ${cfg.label}: ${res.matched ?? 0} siswa, ${res.rows ?? 0} baris terisi.`);
+      }
       if ((res.skipped ?? 0) > 0) {
         const names = (res.skippedNames ?? []).slice(0, 10).join(", ");
         toast.error(

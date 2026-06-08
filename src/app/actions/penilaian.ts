@@ -6,6 +6,7 @@ import { getActiveUser } from "@/lib/auth";
 import { getLimitsFor } from "@/lib/entitlements";
 import { normalizeRosterName } from "@/lib/roster";
 import { selectAllRows } from "@/lib/supabase/select-all";
+import { resolveRefId } from "@/lib/rapor/resolve-ref";
 import { PENILAIAN_BY_KEY, ALL_KELAS, type PenilaianKategori } from "@/lib/rapor/penilaian-config";
 import type { PenilaianReferences } from "@/types";
 
@@ -369,6 +370,28 @@ export async function importPenilaianExcel(
   try {
     if (cfg.shape === "wide" || cfg.shape === "rows") {
       const entries: Record<string, unknown>[] = [];
+
+      // Kategori "rows" (kokuri/ekskul/prestasi): muat referensi agar kolom id
+      // utama/predikat/tingkat bisa dicocokkan lewat ID *atau* NAMA, dan terima
+      // beragam nama kolom (alias) — toleran terhadap variasi template buatan sekolah.
+      type Cell = ReturnType<typeof ws.getRow>;
+      let resolveMain: (row: Cell) => number | null = () => null;
+      let resolvePredikat: (row: Cell) => number | null = () => null;
+      let resolveTingkat: (row: Cell) => number | null = () => null;
+      if (cfg.shape === "rows") {
+        const refs = await getReferences();
+        const mainRef = cfg.refKind === "kokuri" ? refs.kokuri : cfg.refKind === "ekskul" ? refs.ekskul : refs.prestasiJenis;
+        const mainMap = new Map(mainRef.map((x) => [x.nama.trim().toLowerCase(), x.id]));
+        const predMap = new Map(refs.predikat.map((x) => [x.nama.trim().toLowerCase(), x.id]));
+        const tingkatMap = new Map(refs.prestasiTingkat.map((x) => [x.nama.trim().toLowerCase(), x.id]));
+        const resolveBy = (row: Cell, cols: string[], nameToId: Map<string, number>): number | null =>
+          resolveRefId(cols.map((c) => get(row, c)), nameToId);
+        const mainCols = [cfg.idCol as string, ...(cfg.idAliases ?? [])];
+        resolveMain = (row) => resolveBy(row, mainCols, mainMap);
+        resolvePredikat = (row) => resolveBy(row, ["id_predikat", "predikat"], predMap);
+        resolveTingkat = (row) => resolveBy(row, ["id_tingkat", "tingkat"], tingkatMap);
+      }
+
       for (let r = 2; r <= ws.rowCount; r++) {
         const row = ws.getRow(r);
         const nama = get(row, "nama_siswa");
@@ -390,20 +413,22 @@ export async function importPenilaianExcel(
             entries.push({ institution_id: institutionId, roster_id: rid, semester, kategori, ref_id: id, nilai: e.nilai || null, deskripsi: e.deskripsi || null, updated_by: session.user.id, updated_at: now });
           }
         } else {
-          const mainId = toIntOrNull(getRaw(row, cfg.idCol!));
+          const mainId = resolveMain(row);
           if (mainId == null) continue;
           entries.push({
             institution_id: institutionId, roster_id: rid, semester, kategori, ref_id: mainId,
-            predikat_id: cfg.predikat ? toIntOrNull(getRaw(row, "id_predikat")) : null,
-            tingkat_id: cfg.tingkat ? toIntOrNull(getRaw(row, "id_tingkat")) : null,
+            predikat_id: cfg.predikat ? resolvePredikat(row) : null,
+            tingkat_id: cfg.tingkat ? resolveTingkat(row) : null,
             keterangan: cfg.keterangan ? get(row, "keterangan") || null : null,
             updated_by: session.user.id, updated_at: now,
           });
         }
       }
-      // Hapus-ganti data milik siswa yang diimpor untuk (kategori, semester).
-      if (matched.size > 0) {
-        await supabase.from("rapor_penilaian").delete().eq("kategori", kategori).eq("semester", semester).in("roster_id", Array.from(matched));
+      // Hapus-ganti HANYA siswa yang benar-benar punya data baru (jangan wipe
+      // data lama bila barisnya tak terbaca / kosong).
+      const touched = new Set(entries.map((e) => e.roster_id as string));
+      if (touched.size > 0) {
+        await supabase.from("rapor_penilaian").delete().eq("kategori", kategori).eq("semester", semester).in("roster_id", Array.from(touched));
       }
       if (entries.length > 0) {
         const { error } = await supabase.from("rapor_penilaian").insert(entries);
