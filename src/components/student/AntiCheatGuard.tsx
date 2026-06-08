@@ -3,6 +3,7 @@
 import { useEffect, useState, useCallback, useRef } from "react";
 import Button from "@/components/ui/button";
 import { unlockSessionLock } from "@/app/(student)/exam/[sessionId]/actions";
+import { isIntentionalReloadInFlight } from "@/lib/exam-reload";
 
 type LockReason = "blur" | "fullscreen_exit" | "reload" | "locked" | null;
 
@@ -90,6 +91,7 @@ export default function AntiCheatGuard({
   // Event Listener: Tab Visibility / Window Blur
   useEffect(() => {
     const handleVisibilityChange = () => {
+      if (isIntentionalReloadInFlight()) return; // reload disengaja → bukan pelanggaran
       if (document.hidden || document.visibilityState === "hidden") {
         if (!isLockedRef.current) {
           setIsLocked(true);
@@ -101,12 +103,14 @@ export default function AntiCheatGuard({
     };
 
     const handleBlur = () => {
+      if (isIntentionalReloadInFlight()) return; // reload disengaja → bukan pelanggaran
       if (isLockedRef.current) return;
 
       // Tunggu 1 tick agar browser sempat update document.activeElement.
       // Klik di dalam iframe (GForm, extension panel, dll.) menyebabkan
       // window.blur tapi fokus tetap di halaman — bukan pelanggaran.
       window.setTimeout(() => {
+        if (isIntentionalReloadInFlight()) return;
         if (document.activeElement?.tagName === "IFRAME") {
           // Fokus pindah ke iframe di halaman ini → bukan pelanggaran.
           return;
@@ -131,6 +135,7 @@ export default function AntiCheatGuard({
   // Event Listener: Fullscreen Change
   useEffect(() => {
     const handleFullscreenChange = () => {
+      if (isIntentionalReloadInFlight()) return; // reload disengaja → bukan pelanggaran
       if (!document.fullscreenElement) {
         if (!isLockedRef.current) {
           setIsLocked(true);

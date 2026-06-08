@@ -102,7 +102,8 @@ export async function unlockProctorPanel(
 // ============================================================
 
 export async function getExamPayload(
-  sessionId: string
+  sessionId: string,
+  opts?: { intentionalReload?: boolean }
 ): Promise<{ data?: ExamPayload; error?: string }> {
   const supabase = createServiceClient();
 
@@ -120,7 +121,9 @@ export async function getExamPayload(
 
   // Buka-ulang: status TERSIMPAN sudah in_progress (siswa sudah mulai sebelumnya)
   // → indikasi restart/reload/tutup paksa. Status "login" = entri pertama.
-  const resumed = session.status === "in_progress";
+  // Pengecualian: reload yang DISENGAJA siswa lewat tombol "Muat ulang"
+  // (opts.intentionalReload) bukan pelanggaran — jangan tandai resumed.
+  const resumed = session.status === "in_progress" && !opts?.intentionalReload;
 
   // Cek status akhir
   const finalStatuses = ["submitted", "exit_verified", "time_expired"];

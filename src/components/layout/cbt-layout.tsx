@@ -8,6 +8,8 @@ interface CbtLayoutProps {
   submitButton: React.ReactNode;
   navigation: React.ReactNode;
   children: React.ReactNode;
+  /** Kontrol tambahan di header (mis. tombol "Muat ulang halaman"). */
+  refreshButton?: React.ReactNode;
 }
 
 export default function CbtLayout({
@@ -16,6 +18,7 @@ export default function CbtLayout({
   submitButton,
   navigation,
   children,
+  refreshButton,
 }: CbtLayoutProps) {
   return (
     <div className="flex min-h-screen flex-col bg-[var(--color-background)]">
@@ -28,6 +31,7 @@ export default function CbtLayout({
 
         <div className="flex items-center gap-3">
           {timer}
+          {refreshButton}
           <ThemeToggle />
           {submitButton}
         </div>
