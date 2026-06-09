@@ -194,10 +194,9 @@ export async function updateQuestion(
       teks_soal: sanitizeRichText(parsed.data.teks_soal),
       gambar: parsed.data.gambar || null,
       bobot: parsed.data.bobot,
+      jenis_soal: parsed.data.jenis_soal,
       allowed_extensions: parsed.data.allowed_extensions,
       terikat_sebelumnya: parsed.data.terikat_sebelumnya,
-      // jenis_soal sengaja tidak diupdate karena disable di UI (perancangan), tapi bisa jika mau:
-      // jenis_soal: parsed.data.jenis_soal,
     })
     .eq("id", questionId);
 
