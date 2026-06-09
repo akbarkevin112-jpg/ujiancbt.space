@@ -1,10 +1,11 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { formatDateTime } from "@/lib/utils";
 import type { Exam, ExamCategory } from "@/types";
-import { EXAM_CATEGORY_LABELS } from "@/types";
-import { deleteExam, bulkDeleteExams, bulkSetExamCategory, bulkSetExamArchived } from "@/app/actions/exam";
+import { EXAM_CATEGORY_LABELS, EXAM_CATEGORIES } from "@/types";
+import { deleteExam, bulkDeleteExams, bulkSetExamCategory, bulkSetExamArchived, duplicateExam } from "@/app/actions/exam";
 import { useMemo, useState, useTransition } from "react";
 import { Table, TableHead, TableBody, TableRow, TableCell } from "@/components/ui/table";
 import Badge from "@/components/ui/badge";
@@ -195,6 +196,7 @@ function RowActions({
   onToggleArchive,
   onManageAccess,
   onManageEditAccess,
+  onDuplicate,
   isDeleting,
   isArchiving,
 }: {
@@ -205,6 +207,7 @@ function RowActions({
   onToggleArchive: (exam: Exam) => void;
   onManageAccess: (exam: Exam) => void;
   onManageEditAccess: (exam: Exam) => void;
+  onDuplicate: (exam: Exam) => void;
   isDeleting: boolean;
   isArchiving: boolean;
 }) {
@@ -226,6 +229,7 @@ function RowActions({
           </>
         )}
         <DropdownItem href={`${basePath}/${exam.id}/edit`}>Edit Ujian</DropdownItem>
+        <DropdownItem onClick={() => onDuplicate(exam)}>Duplikat Ujian</DropdownItem>
         <DropdownItem onClick={() => onToggleArchive(exam)} disabled={isArchiving}>
           {archived ? "Pulihkan dari Arsip" : "Arsipkan Ujian"}
         </DropdownItem>
@@ -239,6 +243,7 @@ function RowActions({
 
 export default function ExamList({ exams, basePath, initialCategory, canShareExam = true }: ExamListProps) {
   const toast = useToast();
+  const router = useRouter();
   const [isDeleting, setIsDeleting] = useState<string | null>(null);
   const [pendingDelete, setPendingDelete] = useState<Exam | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
@@ -246,8 +251,8 @@ export default function ExamList({ exams, basePath, initialCategory, canShareExa
   // Kategori ditentukan oleh URL (?kategori=) dari sub-menu sidebar — bukan
   // filter dalam-laman lagi (laman UH/STS/SAS terpisah).
   const categoryFilter: ExamCategory | "all" =
-    initialCategory === "ulangan_harian" || initialCategory === "sts" || initialCategory === "sas"
-      ? initialCategory
+    initialCategory && (EXAM_CATEGORIES as string[]).includes(initialCategory)
+      ? (initialCategory as ExamCategory)
       : "all";
   const [sort, setSort] = useState<SortKey>("created_desc");
   // Tampilan arsip: false = daftar aktif (default), true = hanya ujian arsip.
@@ -259,6 +264,35 @@ export default function ExamList({ exams, basePath, initialCategory, canShareExa
   const [accessExam, setAccessExam] = useState<Exam | null>(null);
   const [editAccessExam, setEditAccessExam] = useState<Exam | null>(null);
   const [bulkAccessOpen, setBulkAccessOpen] = useState(false);
+  // Duplikat ujian → pilih kategori tujuan (UH/STS/SAS/Remedial).
+  const [dupExam, setDupExam] = useState<Exam | null>(null);
+  const [dupKategori, setDupKategori] = useState<ExamCategory>("ulangan_harian");
+  const [isDuplicating, setIsDuplicating] = useState(false);
+
+  const openDuplicate = (exam: Exam) => {
+    setDupExam(exam);
+    setDupKategori(examCategory(exam));
+  };
+
+  async function confirmDuplicate() {
+    if (!dupExam) return;
+    setIsDuplicating(true);
+    try {
+      const res = await duplicateExam(dupExam.id, dupKategori);
+      if (res?.error) {
+        toast.error(res.error);
+      } else {
+        if (res?.warning) toast.info(res.warning);
+        else toast.success(`Ujian "${dupExam.mapel}" diduplikat ke ${EXAM_CATEGORY_LABELS[dupKategori].full}. Sesuaikan token & jadwal salinan sebelum dipakai.`);
+        setDupExam(null);
+        router.refresh();
+      }
+    } catch {
+      toast.error("Gagal menduplikat ujian. Coba lagi.");
+    } finally {
+      setIsDuplicating(false);
+    }
+  }
 
   async function confirmDelete() {
     if (!pendingDelete) return;
@@ -474,7 +508,7 @@ export default function ExamList({ exams, basePath, initialCategory, canShareExa
             <>
               <span className="mx-1 hidden h-5 w-px bg-[var(--color-border)] sm:block" />
               <span className="text-xs font-semibold text-[var(--color-text-muted)]">Pindah ke</span>
-              {(["ulangan_harian", "sts", "sas"] as const).map((cat) => (
+              {EXAM_CATEGORIES.map((cat) => (
                 <button
                   key={cat}
                   type="button"
@@ -573,7 +607,7 @@ export default function ExamList({ exams, basePath, initialCategory, canShareExa
                       </div>
                     </div>
                   </div>
-                  <RowActions exam={exam} basePath={basePath} canShareExam={canShareExam} onRequestDelete={setPendingDelete} onToggleArchive={(e) => handleArchive([e.id], !isArchived(e))} onManageAccess={setAccessExam} onManageEditAccess={setEditAccessExam} isDeleting={isDeleting === exam.id} isArchiving={isBulkProcessing} />
+                  <RowActions exam={exam} basePath={basePath} canShareExam={canShareExam} onRequestDelete={setPendingDelete} onToggleArchive={(e) => handleArchive([e.id], !isArchived(e))} onManageAccess={setAccessExam} onManageEditAccess={setEditAccessExam} onDuplicate={openDuplicate} isDeleting={isDeleting === exam.id} isArchiving={isBulkProcessing} />
                 </div>
                 <div className="mt-3 flex flex-wrap gap-2">
                   <ExamCode label="Masuk" value={exam.token} />
@@ -644,7 +678,7 @@ export default function ExamList({ exams, basePath, initialCategory, canShareExa
                       <div>s/d {formatDateTime(exam.waktu_selesai)}</div>
                     </TableCell>
                     <TableCell className="sticky right-0 z-10 bg-[var(--color-surface-light)] text-right shadow-[-8px_0_12px_-8px_rgba(0,0,0,0.25)]">
-                      <RowActions exam={exam} basePath={basePath} canShareExam={canShareExam} onRequestDelete={setPendingDelete} onToggleArchive={(e) => handleArchive([e.id], !isArchived(e))} onManageAccess={setAccessExam} onManageEditAccess={setEditAccessExam} isDeleting={isDeleting === exam.id} isArchiving={isBulkProcessing} />
+                      <RowActions exam={exam} basePath={basePath} canShareExam={canShareExam} onRequestDelete={setPendingDelete} onToggleArchive={(e) => handleArchive([e.id], !isArchived(e))} onManageAccess={setAccessExam} onManageEditAccess={setEditAccessExam} onDuplicate={openDuplicate} isDeleting={isDeleting === exam.id} isArchiving={isBulkProcessing} />
                     </TableCell>
                   </TableRow>
                 ))}
@@ -704,6 +738,52 @@ export default function ExamList({ exams, basePath, initialCategory, canShareExa
         onClose={() => setBulkAccessOpen(false)}
         onDone={clearSelection}
       />
+
+      {/* Modal Duplikat Ujian — pilih kategori tujuan (UH/STS/SAS/Remedial) */}
+      {dupExam && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm">
+          <div className="w-full max-w-md rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface-light)] p-6 shadow-2xl">
+            <h2 className="text-lg font-bold text-[var(--color-text)]">Duplikat Ujian</h2>
+            <p className="mt-2 text-sm text-[var(--color-text-muted)]">
+              Menyalin <strong className="text-[var(--color-text)]">{dupExam.mapel}</strong> beserta seluruh soal & opsinya. Pilih kategori tujuan salinan:
+            </p>
+            <div className="mt-4 grid grid-cols-2 gap-2">
+              {EXAM_CATEGORIES.map((cat) => {
+                const active = dupKategori === cat;
+                const { short, full } = EXAM_CATEGORY_LABELS[cat];
+                return (
+                  <button
+                    key={cat}
+                    type="button"
+                    onClick={() => setDupKategori(cat)}
+                    className={`rounded-lg border p-3 text-left transition-colors ${
+                      active
+                        ? "border-[var(--color-primary)] bg-[var(--color-primary)]/10"
+                        : "border-[var(--color-border)] bg-[var(--color-surface)] hover:border-[var(--color-primary-light)]/50"
+                    }`}
+                  >
+                    <span className={`block text-sm font-bold ${active ? "text-[var(--color-primary-light)]" : "text-[var(--color-text)]"}`}>
+                      {short}
+                    </span>
+                    <span className="mt-0.5 block text-xs text-[var(--color-text-muted)]">{full}</span>
+                  </button>
+                );
+              })}
+            </div>
+            <p className="mt-3 text-xs text-[var(--color-text-muted)]">
+              Salinan dibuat dengan token baru. Sesuaikan jadwal & token sebelum dipakai.
+            </p>
+            <div className="mt-6 flex items-center justify-end gap-3">
+              <Button variant="secondary" size="sm" onClick={() => setDupExam(null)} disabled={isDuplicating}>
+                Batal
+              </Button>
+              <Button size="sm" onClick={confirmDuplicate} loading={isDuplicating} disabled={isDuplicating}>
+                {isDuplicating ? "Menduplikat..." : "Duplikat"}
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

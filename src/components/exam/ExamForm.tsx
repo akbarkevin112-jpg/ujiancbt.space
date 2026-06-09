@@ -689,14 +689,14 @@ function KkmField({ initialValue, locked = false }: { initialValue: number; lock
 
 function KategoriField({ initialValue }: { initialValue: ExamCategory }) {
   const [kategori, setKategori] = useState<ExamCategory>(initialValue);
-  const order: ExamCategory[] = ["ulangan_harian", "sts", "sas"];
+  const order: ExamCategory[] = ["ulangan_harian", "sts", "sas", "remedial"];
   return (
     <section className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface-light)] p-5">
       <input type="hidden" name="kategori" value={kategori} />
       <div className="mb-4 border-b border-[var(--color-border)] pb-4">
         <SectionTitle eyebrow="Jenis Penilaian" title="Kategori Ujian" />
       </div>
-      <div className="grid gap-3 sm:grid-cols-3">
+      <div className="grid gap-3 grid-cols-2 lg:grid-cols-4">
         {order.map((value) => {
           const active = kategori === value;
           const { short, full } = EXAM_CATEGORY_LABELS[value];

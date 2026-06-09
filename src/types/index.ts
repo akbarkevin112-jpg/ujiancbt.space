@@ -104,13 +104,17 @@ export interface PlatformAnnouncement {
 }
 
 /** Kategori/jenis penilaian sebuah ujian. */
-export type ExamCategory = "ulangan_harian" | "sts" | "sas";
+export type ExamCategory = "ulangan_harian" | "sts" | "sas" | "remedial";
 
 export const EXAM_CATEGORY_LABELS: Record<ExamCategory, { short: string; full: string }> = {
   ulangan_harian: { short: "UH", full: "Ulangan Harian" },
   sts: { short: "STS", full: "Sumatif Tengah Semester" },
   sas: { short: "SAS", full: "Sumatif Akhir Semester" },
+  remedial: { short: "REM", full: "Remedial" },
 };
+
+/** Daftar kategori sah (urut tampil) — dipakai filter, form, & aksi massal/duplikat. */
+export const EXAM_CATEGORIES: ExamCategory[] = ["ulangan_harian", "sts", "sas", "remedial"];
 
 /** Ringkasan sesi untuk Panel Pengawas (dikembalikan setelah PIN diverifikasi). */
 export interface ProctorSessionInfo {
@@ -141,7 +145,7 @@ export interface Exam {
   acak_opsi: boolean;
   peserta_mode?: "bebas" | "roster"; // E2: 'bebas' (default) atau wajib cocok roster
   kkm?: number; // Kriteria Ketuntasan Minimal (0-100, default 75)
-  kategori?: ExamCategory; // jenis penilaian: Ulangan Harian / STS / SAS (default UH)
+  kategori?: ExamCategory; // jenis penilaian: UH / STS / SAS / Remedial (default UH)
   archived_at?: string | null; // waktu diarsipkan; null/undefined = aktif
   allow_minigame?: boolean; // izinkan minigame di layar tunggu (default false)
   created_at: string;

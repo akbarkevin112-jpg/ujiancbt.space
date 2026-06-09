@@ -8,6 +8,7 @@ import { getGuardedExam } from "@/lib/exam-access";
 import { getLimitsFor } from "@/lib/entitlements";
 import { recordAuditEvent } from "@/lib/security/audit-log";
 import { examConfigSchema } from "@/schemas";
+import { EXAM_CATEGORIES } from "@/types";
 
 /**
  * Hitung jumlah ujian "aktif" (belum selesai & tidak diarsipkan, bukan bank) di
@@ -128,7 +129,7 @@ async function applyKategori(
   examId: string,
   raw: FormDataEntryValue | null
 ) {
-  const allowed = ["ulangan_harian", "sts", "sas"];
+  const allowed = EXAM_CATEGORIES as string[];
   const val = String(raw ?? "");
   const kategori = allowed.includes(val) ? val : "ulangan_harian";
   const { error } = await supabase.from("exams").update({ kategori }).eq("id", examId);
@@ -583,7 +584,7 @@ export async function bulkSetExamCategory(ids: string[], rawKategori: string) {
   if (!session) return { error: "Akses ditolak" };
   if (!Array.isArray(ids) || ids.length === 0) return { error: "Tidak ada ujian dipilih" };
 
-  const allowed = ["ulangan_harian", "sts", "sas"];
+  const allowed = EXAM_CATEGORIES as string[];
   const kategori = allowed.includes(rawKategori) ? rawKategori : "ulangan_harian";
 
   const supabase = await createClient();
@@ -594,10 +595,174 @@ export async function bulkSetExamCategory(ids: string[], rawKategori: string) {
     if (isUndefinedColumnError(error)) {
       return { error: "Kolom kategori belum ada di database. Jalankan migration_kategori_ujian.sql di Supabase SQL Editor dulu." };
     }
+    if (error.code === "23514") {
+      return { error: "Kategori 'Remedial' belum aktif di database. Jalankan migration_remedial_kategori.sql di Supabase SQL Editor dulu." };
+    }
     console.error("Gagal memindah kategori ujian (bulk):", error);
     return { error: "Gagal memindah kategori ujian" };
   }
 
   revalidatePath(`/${session.profile.role}/exams`);
   return { success: true };
+}
+
+/**
+ * Menduplikat satu ujian (beserta seluruh soal & opsinya) dan menempatkannya
+ * pada kategori tujuan (UH / STS / SAS / Remedial). Cocok untuk membuat ujian
+ * Remedial dari ujian yang sudah ada. Token baru digenerate agar tidak bentrok;
+ * jadwal & token salinan sebaiknya disesuaikan lagi sebelum dipakai.
+ *
+ * Pola defensif mengikuti createExam: insert kolom inti dulu, lalu kolom
+ * opsional (kategori/kkm/peserta_mode/allow_minigame) di-set terpisah agar aman
+ * bila migrasi terkait belum dijalankan.
+ */
+export async function duplicateExam(
+  examId: string,
+  targetKategori?: string
+): Promise<{ error?: string; warning?: string; newId?: string }> {
+  const session = await getActiveUser();
+  if (!session) return { error: "Akses ditolak" };
+
+  const supabase = await createClient();
+
+  // Ambil ujian sumber + isolasi tenant (jangan andalkan RLS semata).
+  const { data: src, error: srcErr } = await supabase
+    .from("exams")
+    .select("*")
+    .eq("id", examId)
+    .single();
+  if (srcErr || !src) return { error: "Ujian tidak ditemukan" };
+  if (session.profile.role === "teacher" && src.created_by !== session.user.id) {
+    return { error: "Hanya pembuat ujian yang bisa menduplikat" };
+  }
+  if (
+    session.profile.role === "admin" &&
+    src.institution_id &&
+    src.institution_id !== session.profile.institution_id
+  ) {
+    return { error: "Anda tidak memiliki akses ke ujian ini" };
+  }
+
+  const institutionId = src.institution_id ?? session.profile.institution_id ?? null;
+
+  // Gating paket: duplikat = ujian baru → hormati batas ujian aktif.
+  if (institutionId) {
+    const limits = await getLimitsFor(institutionId);
+    if (limits.maxActiveExams != null) {
+      const active = await countActiveExams(institutionId);
+      if (active >= limits.maxActiveExams) {
+        return {
+          error: `Paket Anda dibatasi ${limits.maxActiveExams} ujian aktif. Arsipkan/selesaikan ujian lain atau upgrade paket sebelum menduplikat.`,
+        };
+      }
+    }
+  }
+
+  const allowedCats = EXAM_CATEGORIES as string[];
+  const kategori =
+    targetKategori && allowedCats.includes(targetKategori)
+      ? targetKategori
+      : (src.kategori ?? "ulangan_harian");
+
+  const newToken = Math.random().toString(36).substring(2, 8).toUpperCase();
+
+  // 1. Insert kolom inti (yang pasti ada).
+  const { data: newExam, error: insErr } = await supabase
+    .from("exams")
+    .insert({
+      mapel: `${src.mapel} (Salinan)`,
+      tipe_ujian: src.tipe_ujian,
+      link_eksternal: src.link_eksternal ?? null,
+      token: newToken,
+      waktu_mulai: src.waktu_mulai,
+      waktu_selesai: src.waktu_selesai,
+      durasi_minimal_tombol_selesai: src.durasi_minimal_tombol_selesai,
+      proctor_pin: src.proctor_pin ?? null,
+      allowed_extensions: src.allowed_extensions ?? null,
+      acak_soal: src.acak_soal,
+      acak_opsi: src.acak_opsi,
+      created_by: session.user.id,
+      institution_id: institutionId,
+    })
+    .select("id")
+    .single();
+
+  if (insErr || !newExam) {
+    console.error("Gagal menduplikat ujian:", insErr);
+    if (insErr?.code === "23505") return { error: "Token bentrok saat menduplikat. Coba lagi." };
+    return { error: "Gagal menduplikat ujian" };
+  }
+
+  // 2. Set kategori tujuan (defensif). Deteksi check-violation → minta migrasi.
+  let warning: string | undefined;
+  {
+    const { error } = await supabase.from("exams").update({ kategori }).eq("id", newExam.id);
+    if (error) {
+      if (error.code === "23514") {
+        warning =
+          "Salinan dibuat, tapi kategori 'Remedial' belum aktif di database — salinan masuk ke Ulangan Harian. Jalankan migration_remedial_kategori.sql lalu pindahkan.";
+      } else if (!isUndefinedColumnError(error)) {
+        console.error("Set kategori salinan gagal:", error);
+      }
+    }
+  }
+
+  // 3. Salin kolom opsional lain (defensif; abaikan bila kolomnya belum ada).
+  for (const [col, val] of [
+    ["kkm", src.kkm],
+    ["peserta_mode", src.peserta_mode],
+    ["allow_minigame", src.allow_minigame],
+  ] as const) {
+    if (val === undefined || val === null) continue;
+    const { error } = await supabase.from("exams").update({ [col]: val }).eq("id", newExam.id);
+    if (error && !isUndefinedColumnError(error)) console.error(`Salin ${col} gagal:`, error);
+  }
+
+  // 4. Salin soal + opsi (lengkap: jenis_soal, allowed_extensions, terikat_sebelumnya).
+  const { data: questions, error: qErr } = await supabase
+    .from("questions")
+    .select("*, options(*)")
+    .eq("exam_id", examId)
+    .order("order_num", { ascending: true });
+
+  if (qErr) {
+    console.error("Gagal mengambil soal sumber saat duplikat:", qErr);
+    return { newId: newExam.id, warning: warning ?? "Ujian terduplikat, tetapi sebagian soal mungkin gagal disalin." };
+  }
+
+  for (const q of questions ?? []) {
+    const { data: newQ, error: nqErr } = await supabase
+      .from("questions")
+      .insert({
+        exam_id: newExam.id,
+        teks_soal: q.teks_soal,
+        gambar: q.gambar ?? null,
+        bobot: q.bobot,
+        jenis_soal: q.jenis_soal,
+        order_num: q.order_num,
+        allowed_extensions: q.allowed_extensions ?? null,
+        terikat_sebelumnya: q.terikat_sebelumnya ?? false,
+      })
+      .select("id")
+      .single();
+    if (nqErr || !newQ) {
+      console.error("Gagal menyalin soal:", nqErr);
+      continue;
+    }
+    const opts = (q.options ?? []) as Array<{ teks_pilihan: string; gambar: string | null; is_correct: boolean }>;
+    if (opts.length > 0) {
+      const { error: oErr } = await supabase.from("options").insert(
+        opts.map((o) => ({
+          question_id: newQ.id,
+          teks_pilihan: o.teks_pilihan,
+          gambar: o.gambar ?? null,
+          is_correct: o.is_correct,
+        }))
+      );
+      if (oErr) console.error("Gagal menyalin opsi:", oErr);
+    }
+  }
+
+  revalidatePath(`/${session.profile.role}/exams`);
+  return { newId: newExam.id, warning };
 }
