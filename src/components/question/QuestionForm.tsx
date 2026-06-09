@@ -98,6 +98,53 @@ function getInitialOptions(type: QuestionType): OptionDraft[] {
   ];
 }
 
+/**
+ * Konversi opsi yang ada ke bentuk valid untuk tipe soal baru (dipakai saat
+ * mengganti tipe, termasuk pada soal yang sedang diedit). Teks dipertahankan
+ * bila masih relevan; struktur disesuaikan agar lolos validasi tiap tipe.
+ */
+function convertOptionsForType(current: OptionDraft[], type: QuestionType): OptionDraft[] {
+  if (type === "essay") return [];
+  if (type === "benar_salah") {
+    return [
+      { teks_pilihan: "Benar", is_correct: true },
+      { teks_pilihan: "Salah", is_correct: false },
+    ];
+  }
+  // Menjodohkan butuh pasangan (jumlah genap) + sisi kanan → mulai dari template.
+  if (type === "menjodohkan") return getInitialOptions("menjodohkan");
+
+  // Teks dari opsi lama (untuk menjodohkan: ambil sisi kiri sebelum "|||").
+  const texts = current
+    .map((o) => (o.teks_pilihan || "").split("|||")[0].trim())
+    .filter((t) => t.length > 0);
+
+  if (type === "isian_singkat") {
+    const vals = texts.length ? texts : [""];
+    return vals.map((t) => ({ teks_pilihan: t, is_correct: true }));
+  }
+
+  // pilihan_ganda | ganda_kompleks | matriks → daftar teks + penanda benar.
+  let opts: OptionDraft[] = current
+    .filter((o) => (o.teks_pilihan || "").trim() || o.gambar)
+    .map((o) => ({
+      teks_pilihan: (o.teks_pilihan || "").split("|||")[0],
+      gambar: type === "matriks" ? null : (o.gambar ?? null),
+      is_correct: Boolean(o.is_correct),
+    }));
+
+  if (opts.length < 2) opts = getInitialOptions(type);
+
+  const correctCount = opts.filter((o) => o.is_correct).length;
+  // PG: tepat satu kunci. Ganda kompleks: minimal satu kunci.
+  if (type === "pilihan_ganda" && correctCount !== 1) {
+    opts = opts.map((o, i) => ({ ...o, is_correct: i === 0 }));
+  } else if (type === "ganda_kompleks" && correctCount === 0) {
+    opts = opts.map((o, i) => ({ ...o, is_correct: i === 0 }));
+  }
+  return opts;
+}
+
 function getOptionLimit(type: QuestionType) {
   return type === "isian_singkat" || type === "menjodohkan" || type === "matriks" ? 20 : 10;
 }
@@ -346,9 +393,11 @@ export default function QuestionForm({
   };
 
   const changeQuestionType = (type: QuestionType) => {
-    if (isEditing) return;
+    if (type === jenisSoal) return;
     setJenisSoal(type);
-    setOptions(getInitialOptions(type));
+    // Sesuaikan opsi ke tipe baru (pertahankan teks bila relevan). Berlaku juga
+    // saat mengedit soal yang sudah ada — tipe soal kini bisa diganti.
+    setOptions(convertOptionsForType(options, type));
   };
 
   const handleImageUpload = async (event: ChangeEvent<HTMLInputElement>) => {
@@ -587,8 +636,8 @@ function QuestionFormatSection({
           </h2>
         </div>
         {isEditing && (
-          <span className="w-fit rounded-full border border-[var(--color-warning)]/30 bg-[var(--color-warning-bg)] px-3 py-1 text-xs font-semibold text-[var(--color-warning-fg)]">
-            Tipe soal terkunci
+          <span className="w-fit rounded-full border border-[var(--color-info)]/30 bg-[var(--color-info-bg)] px-3 py-1 text-xs font-semibold text-[var(--color-info-fg)]">
+            Ganti tipe → opsi menyesuaikan
           </span>
         )}
       </div>
@@ -602,12 +651,11 @@ function QuestionFormatSection({
                 key={type.value}
                 type="button"
                 onClick={() => onQuestionTypeChange(type.value)}
-                disabled={isEditing}
                 className={`min-h-[82px] rounded-lg border p-3 text-left transition ${
                   isSelected
                     ? "border-[var(--color-primary)] bg-[var(--color-primary)]/15 text-[var(--color-text)]"
                     : "border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-text-muted)] hover:border-[var(--color-primary-light)] hover:text-[var(--color-text)]"
-                } disabled:cursor-not-allowed disabled:opacity-80`}
+                }`}
               >
                 <span className="inline-flex rounded-md bg-white/5 px-2 py-1 text-[11px] font-bold uppercase tracking-wide text-[var(--color-primary-light)]">
                   {type.shortLabel}
