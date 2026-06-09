@@ -147,6 +147,7 @@ export interface Exam {
   kkm?: number; // Kriteria Ketuntasan Minimal (0-100, default 75)
   kategori?: ExamCategory; // jenis penilaian: UH / STS / SAS / Remedial (default UH)
   archived_at?: string | null; // waktu diarsipkan; null/undefined = aktif
+  aktif?: boolean; // false = dinonaktifkan pengajar (siswa diblokir); default/undefined = aktif
   allow_minigame?: boolean; // izinkan minigame di layar tunggu (default false)
   created_at: string;
   updated_at: string;

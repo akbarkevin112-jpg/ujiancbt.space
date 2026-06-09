@@ -416,3 +416,15 @@ ALTER TABLE public.exams
 COMMENT ON COLUMN public.exams.archived_at IS 'Waktu ujian diarsipkan. NULL = aktif, terisi = diarsipkan.';
 
 
+-- ====================== migration_nonaktif_ujian.sql ======================
+-- Tombol "Nonaktifkan Ujian": kolom 'aktif'.
+--   aktif = true  → ujian normal (default).
+--   aktif = false → dinonaktifkan pengajar: siswa tidak bisa masuk/melanjutkan.
+-- Kode aplikasi defensif: bila kolom belum ada, semua ujian dianggap aktif.
+
+ALTER TABLE public.exams
+  ADD COLUMN IF NOT EXISTS aktif boolean NOT NULL DEFAULT true;
+
+COMMENT ON COLUMN public.exams.aktif IS 'true = ujian aktif (default). false = dinonaktifkan pengajar: siswa tidak bisa masuk/melanjutkan.';
+
+

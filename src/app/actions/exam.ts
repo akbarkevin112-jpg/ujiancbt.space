@@ -578,6 +578,35 @@ export async function bulkSetExamArchived(ids: string[], archived: boolean) {
   return { success: true };
 }
 
+/**
+ * Nonaktifkan / aktifkan kembali ujian (satuan atau beberapa sekaligus).
+ * `aktif=false` MEMBLOKIR siswa masuk/melanjutkan ujian (kill-switch) tanpa
+ * menghapus data; `aktif=true` mengaktifkan kembali. Berbeda dari arsip (yang
+ * sekadar menyembunyikan dari daftar). RLS + scopeExamMutation memastikan hanya
+ * ujian milik sendiri/instansi. Defensif: bila kolom `aktif` belum ada, minta
+ * menjalankan migrasi.
+ */
+export async function setExamActive(ids: string[], aktif: boolean) {
+  const session = await getActiveUser();
+  if (!session) return { error: "Akses ditolak" };
+  if (!Array.isArray(ids) || ids.length === 0) return { error: "Tidak ada ujian dipilih" };
+
+  const supabase = await createClient();
+  let q = supabase.from("exams").update({ aktif }).in("id", ids);
+  q = scopeExamMutation(q, session);
+  const { error } = await q;
+  if (error) {
+    if (isUndefinedColumnError(error)) {
+      return { error: "Kolom 'aktif' belum ada di database. Jalankan migration_nonaktif_ujian.sql di Supabase SQL Editor dulu." };
+    }
+    console.error("Gagal mengubah status aktif ujian:", error);
+    return { error: aktif ? "Gagal mengaktifkan ujian" : "Gagal menonaktifkan ujian" };
+  }
+
+  revalidatePath(`/${session.profile.role}/exams`);
+  return { success: true };
+}
+
 /** Pindahkan banyak ujian ke satu kategori (UH/STS/SAS) sekaligus. */
 export async function bulkSetExamCategory(ids: string[], rawKategori: string) {
   const session = await getActiveUser();
