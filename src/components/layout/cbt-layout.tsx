@@ -1,6 +1,7 @@
 /* eslint-disable @next/next/no-img-element */
 import React from "react";
 import ThemeToggle from "@/components/ui/theme-toggle";
+import BatteryIndicator from "@/components/student/BatteryIndicator";
 
 interface CbtLayoutProps {
   subjectName: string;
@@ -31,6 +32,7 @@ export default function CbtLayout({
 
         <div className="flex items-center gap-3">
           {timer}
+          <BatteryIndicator />
           {refreshButton}
           <ThemeToggle />
           {submitButton}
