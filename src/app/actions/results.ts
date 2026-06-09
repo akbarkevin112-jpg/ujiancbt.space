@@ -245,12 +245,15 @@ export async function getExamResults(examId: string): Promise<{ data?: ExamResul
     const kosong = scoringQuestions.length - scoreResult.answeredCount;
     const salah = scoreResult.answeredCount - scoreResult.correctCount;
 
-    const details: StudentResultDetail[] = (questions || []).map((q) => {
+    const details: StudentResultDetail[] = (questions || []).map((q, index) => {
       const ans = answerByQuestion.get(q.id);
       const scoringDetail = detailByQuestion.get(q.id);
       return {
         question_id: q.id,
-        question_order: q.order_num,
+        // Nomor urut TAMPILAN (1..N), bukan order_num mentah. order_num bisa
+        // bolong/loncat (soal di-skip saat impor atau dihapus), sehingga memakai
+        // order_num membuat rekap seolah jumlah soal lebih banyak dari aslinya.
+        question_order: index + 1,
         is_correct: Boolean(scoringDetail?.isCorrect),
         is_answered: Boolean(scoringDetail?.isAnswered),
         is_doubt: Boolean(ans?.is_doubt),

@@ -273,7 +273,7 @@ export async function buildReportModel(
     .sort((a, b) => a.kelas.localeCompare(b.kelas, "id-ID", { numeric: true }));
 
   // === Analisis soal ===
-  const questionsModel: ReportQuestionRow[] = questionRows.map((q) => {
+  const questionsModel: ReportQuestionRow[] = questionRows.map((q, index) => {
     let benar = 0;
     let dijawab = 0;
     for (const r of results) {
@@ -286,7 +286,7 @@ export async function buildReportModel(
     const difficulty: ReportQuestionRow["difficulty"] =
       results.length === 0 ? "—" : persenBenar >= 70 ? "Mudah" : persenBenar >= 40 ? "Sedang" : "Sulit";
     return {
-      order: q.order_num,
+      order: index + 1,
       teks: truncate(stripHtml(q.teks_soal)),
       bobot: q.bobot,
       jenis: q.jenis_soal ?? "pilihan_ganda",
@@ -298,7 +298,7 @@ export async function buildReportModel(
   });
 
   // === Kunci jawaban ===
-  const answerKey: ReportAnswerKeyRow[] = questionRows.map((q) => {
+  const answerKey: ReportAnswerKeyRow[] = questionRows.map((q, index) => {
     const jenis = q.jenis_soal ?? "pilihan_ganda";
     let kunci = "—";
     if (jenis === "essay") {
@@ -316,7 +316,7 @@ export async function buildReportModel(
       const correct = opts.filter((o) => o.is_correct).map((o) => stripHtml(o.teks_pilihan)).filter(Boolean);
       if (correct.length > 0) kunci = correct.join(jenis === "menjodohkan" ? " | " : ", ");
     }
-    return { order: q.order_num, teks: truncate(stripHtml(q.teks_soal), 80), jenis, kunci: truncate(kunci, 80) };
+    return { order: index + 1, teks: truncate(stripHtml(q.teks_soal), 80), jenis, kunci: truncate(kunci, 80) };
   });
 
   // === Distribusi nilai (5 bin) ===

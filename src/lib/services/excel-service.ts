@@ -759,7 +759,7 @@ function buildQuestionAnalysisSheet(
             : "Pertahankan";
 
     const row = sheet.addRow({
-      no: question.order_num ?? index + 1,
+      no: index + 1,
       tipe: question.jenis_soal ?? "pilihan_ganda",
       bobot: question.bobot,
       soal: truncate(stripHtml(question.teks_soal ?? ""), 160),
@@ -858,7 +858,7 @@ function buildKunciSheet(
   questions.forEach((question, index) => {
     const opts = optionsByQuestion.get(question.id) ?? [];
     const row = sheet.addRow({
-      no: question.order_num ?? index + 1,
+      no: index + 1,
       tipe: question.jenis_soal ?? "pilihan_ganda",
       bobot: question.bobot,
       soal: truncate(stripHtml(question.teks_soal ?? ""), 160),
@@ -903,7 +903,7 @@ function buildAnswerMatrixSheet(
   styleTitle(sheet.getCell(1, 1), "Matriks Detail Jawaban");
 
   const headerRow = sheet.getRow(4);
-  headerRow.values = ["No", "Nama", "Kelas", "Skor", ...questions.map((question) => `Q${question.order_num}`)];
+  headerRow.values = ["No", "Nama", "Kelas", "Skor", ...questions.map((_question, i) => `Q${i + 1}`)];
   styleSectionHeader(headerRow);
 
   results.forEach((result, index) => {
