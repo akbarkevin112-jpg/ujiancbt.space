@@ -390,14 +390,14 @@ COMMENT ON COLUMN public.exams.kkm IS 'Kriteria Ketuntasan Minimal (0-100). Skor
 ALTER TABLE public.exams
   ADD COLUMN IF NOT EXISTS kategori text NOT NULL DEFAULT 'ulangan_harian';
 
--- Batasi nilai yang sah (UH / STS / SAS).
+-- Batasi nilai yang sah (UH / STS / SAS / Remedial).
 ALTER TABLE public.exams
   DROP CONSTRAINT IF EXISTS exams_kategori_check;
 ALTER TABLE public.exams
   ADD CONSTRAINT exams_kategori_check
-  CHECK (kategori IN ('ulangan_harian', 'sts', 'sas'));
+  CHECK (kategori IN ('ulangan_harian', 'sts', 'sas', 'remedial'));
 
-COMMENT ON COLUMN public.exams.kategori IS 'Jenis penilaian: ulangan_harian | sts | sas. Default ulangan_harian.';
+COMMENT ON COLUMN public.exams.kategori IS 'Jenis penilaian: ulangan_harian | sts | sas | remedial. Default ulangan_harian.';
 
 
 -- ====================== migration_arsip_ujian.sql ======================

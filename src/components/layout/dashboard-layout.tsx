@@ -37,6 +37,7 @@ const examCategoryChildren = (base: string): NavChild[] => [
   { label: "Ulangan Harian", href: `${base}?kategori=ulangan_harian` },
   { label: "Sumatif Tengah Semester", href: `${base}?kategori=sts` },
   { label: "Sumatif Akhir Semester", href: `${base}?kategori=sas` },
+  { label: "Remedial", href: `${base}?kategori=remedial` },
 ];
 
 const adminNav: NavItem[] = [
