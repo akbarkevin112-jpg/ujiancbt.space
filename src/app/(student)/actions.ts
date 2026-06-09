@@ -3,7 +3,7 @@
 import { redirect } from "next/navigation";
 import { headers } from "next/headers";
 import { createServiceClient } from "@/lib/supabase/server";
-import { consumeRateLimit, getClientIpFromHeaders } from "@/lib/security/rate-limit";
+import { consumeRateLimit, checkRateLimit, clearRateLimit, getClientIpFromHeaders } from "@/lib/security/rate-limit";
 import { studentLoginSchema } from "@/schemas";
 import { getEffectivePlan } from "@/lib/plan";
 import { normalizeRosterName } from "@/lib/roster";
@@ -32,17 +32,14 @@ export async function studentLoginAction(
   const { nama, kelas, token } = parsed.data;
   const requestHeaders = await headers();
   const clientIp = getClientIpFromHeaders(requestHeaders);
-  const rateLimit = await consumeRateLimit({
-    scope: "student_login_by_ip",
-    identifier: clientIp,
-    maxAttempts: 80,
-    windowSeconds: 300,
-    blockSeconds: 600,
-  });
 
+  // Rate limit anti penebakan token massal — HANYA percobaan token GAGAL yang
+  // dihitung. Satu sekolah (SEB) berbagi 1 IP publik (NAT), jadi token yang
+  // BENAR tidak boleh memicu blokir bersama. Lihat checkRateLimit/clearRateLimit.
+  const rateLimit = await checkRateLimit("student_login_by_ip", clientIp);
   if (!rateLimit.allowed) {
     return {
-      error: `Terlalu banyak percobaan login. Coba lagi sekitar ${rateLimit.retryAfterSeconds ?? 600} detik.`,
+      error: `Terlalu banyak percobaan token salah. Coba lagi sekitar ${rateLimit.retryAfterSeconds ?? 600} detik.`,
     };
   }
 
@@ -57,8 +54,16 @@ export async function studentLoginAction(
     .single();
 
   if (examError || !exam) {
+    // Token salah → catat sebagai percobaan gagal (proteksi brute-force).
+    await consumeRateLimit({
+      scope: "student_login_by_ip", identifier: clientIp,
+      maxAttempts: 100, windowSeconds: 300, blockSeconds: 600,
+    });
     return { error: "Token ujian tidak ditemukan atau tidak valid" };
   }
+
+  // Token sah → reset hitungan agar IP sekolah (banyak siswa) tidak menumpuk blokir.
+  await clearRateLimit("student_login_by_ip", clientIp);
 
   // 2. Validasi Waktu Server
   const now = new Date();
@@ -206,18 +211,15 @@ export async function lookupExamToken(token: string): Promise<ExamLookupResult> 
   const t = (token ?? "").trim();
   if (!t) return { error: "Token wajib diisi" };
 
-  // Rate limit ringan untuk mencegah penebakan token massal.
+  // Rate limit anti penebakan token massal — HANYA percobaan token GAGAL yang
+  // dihitung. Satu sekolah (SEB) berbagi 1 IP publik, jadi token yang BENAR
+  // tidak boleh memicu blokir bersama (bug "terlalu banyak percobaan" padahal
+  // belum sempat mencoba).
   const requestHeaders = await headers();
   const clientIp = getClientIpFromHeaders(requestHeaders);
-  const rl = await consumeRateLimit({
-    scope: "exam_lookup_by_ip",
-    identifier: clientIp,
-    maxAttempts: 60,
-    windowSeconds: 300,
-    blockSeconds: 300,
-  });
+  const rl = await checkRateLimit("exam_lookup_by_ip", clientIp);
   if (!rl.allowed) {
-    return { error: `Terlalu banyak percobaan. Coba lagi sekitar ${rl.retryAfterSeconds ?? 300} detik.` };
+    return { error: `Terlalu banyak percobaan token salah. Coba lagi sekitar ${rl.retryAfterSeconds ?? 300} detik.` };
   }
 
   const supabase = createServiceClient();
@@ -228,8 +230,16 @@ export async function lookupExamToken(token: string): Promise<ExamLookupResult> 
     .maybeSingle();
 
   if (examError || !exam) {
+    // Token salah → catat percobaan gagal (proteksi brute-force).
+    await consumeRateLimit({
+      scope: "exam_lookup_by_ip", identifier: clientIp,
+      maxAttempts: 100, windowSeconds: 300, blockSeconds: 300,
+    });
     return { error: "Token ujian tidak ditemukan atau tidak valid" };
   }
+
+  // Token sah → reset hitungan agar IP sekolah tidak terblokir karena ramai login.
+  await clearRateLimit("exam_lookup_by_ip", clientIp);
 
   // Validasi waktu (sama dengan studentLoginAction) untuk umpan balik lebih awal.
   const now = new Date();
