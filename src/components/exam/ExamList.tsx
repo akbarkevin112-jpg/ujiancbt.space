@@ -163,12 +163,24 @@ function isDeactivated(exam: Exam): boolean {
   return exam.aktif === false;
 }
 
-/* Badge penanda ujian yang dinonaktifkan (akses siswa diblokir). */
-function DeactivatedBadge() {
+/* Label status aktif/nonaktif ujian (saklar manual pengajar). Dua keadaan:
+   Aktif (hijau) = siswa bisa masuk; Nonaktif (merah) = akses siswa diblokir. */
+function ActiveBadge({ aktif }: { aktif: boolean }) {
+  if (aktif) {
+    return (
+      <span
+        title="Ujian aktif — siswa bisa masuk"
+        className="inline-flex shrink-0 items-center gap-1 rounded-full border border-[var(--color-success)]/30 bg-[var(--color-success-bg)] px-2 py-0.5 text-[11px] font-bold text-[var(--color-success-fg)]"
+      >
+        <span className="h-1.5 w-1.5 rounded-full bg-[var(--color-success-fg)]" aria-hidden />
+        Aktif
+      </span>
+    );
+  }
   return (
     <span
       title="Ujian dinonaktifkan — siswa tidak bisa masuk"
-      className="inline-flex items-center gap-1 rounded-full border border-[var(--color-danger)]/30 bg-[var(--color-danger-bg)] px-2.5 py-1 text-xs font-bold text-[var(--color-danger-fg)]"
+      className="inline-flex shrink-0 items-center gap-1 rounded-full border border-[var(--color-danger)]/30 bg-[var(--color-danger-bg)] px-2 py-0.5 text-[11px] font-bold text-[var(--color-danger-fg)]"
     >
       <svg viewBox="0 0 20 20" fill="currentColor" className="h-3 w-3" aria-hidden="true">
         <path fillRule="evenodd" d="M10 18a8 8 0 1 0 0-16 8 8 0 0 0 0 16ZM6.28 5.22a.75.75 0 0 0-1.06 1.06L8.94 10l-3.72 3.72a.75.75 0 1 0 1.06 1.06L10 11.06l3.72 3.72a.75.75 0 1 0 1.06-1.06L11.06 10l3.72-3.72a.75.75 0 0 0-1.06-1.06L10 8.94 6.28 5.22Z" clipRule="evenodd" />
@@ -643,14 +655,16 @@ export default function ExamList({ exams, basePath, initialCategory, canShareExa
                       className={`mt-1 ${CHECKBOX_CLASS}`}
                     />
                     <div className="min-w-0">
-                      <h3 className="truncate font-semibold">{exam.mapel}</h3>
+                      <div className="flex min-w-0 items-center gap-2">
+                        <h3 className="truncate font-semibold">{exam.mapel}</h3>
+                        <ActiveBadge aktif={!isDeactivated(exam)} />
+                      </div>
                       <div className="mt-1 flex flex-wrap items-center gap-1.5">
                         <ExamStatusBadge waktuMulai={exam.waktu_mulai} waktuSelesai={exam.waktu_selesai} />
                         <Badge variant={exam.tipe_ujian === "internal" ? "info" : "purple"}>
                           {exam.tipe_ujian}
                         </Badge>
                         <CategoryBadge kategori={examCategory(exam)} />
-                        {isDeactivated(exam) && <DeactivatedBadge />}
                         {exam.peserta_mode === "roster" && <RosterBadge />}
                         {isArchived(exam) && <ArchivedBadge />}
                       </div>
@@ -704,7 +718,12 @@ export default function ExamList({ exams, basePath, initialCategory, canShareExa
                         className={CHECKBOX_CLASS}
                       />
                     </TableCell>
-                    <TableCell className="font-medium">{exam.mapel}</TableCell>
+                    <TableCell className="font-medium">
+                      <div className="flex items-center gap-2">
+                        <span>{exam.mapel}</span>
+                        <ActiveBadge aktif={!isDeactivated(exam)} />
+                      </div>
+                    </TableCell>
                     <TableCell>
                       <div className="flex flex-col items-start gap-1.5">
                         <div className="flex flex-wrap items-center gap-1.5">
