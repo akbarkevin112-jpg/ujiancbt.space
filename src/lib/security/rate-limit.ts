@@ -137,6 +137,48 @@ export async function consumeRateLimit(
   }
 }
 
+/**
+ * Cek status blokir TANPA menambah hitungan (read-only). Dipakai untuk operasi
+ * yang sah-nya boleh diulang banyak kali dari satu IP — mis. banyak siswa satu
+ * sekolah di belakang SATU IP publik (NAT/SEB). Hitungan hanya naik dari
+ * percobaan GAGAL (panggil consumeRateLimit di jalur gagal saja).
+ */
+export async function checkRateLimit(scope: string, identifier: string): Promise<RateLimitResult> {
+  try {
+    const supabase = createServiceClient();
+    const rateKey = hashIdentifier(identifier);
+    const { data: existing, error } = await supabase
+      .from("security_rate_limits")
+      .select("blocked_until")
+      .eq("scope", scope)
+      .eq("rate_key", rateKey)
+      .maybeSingle<{ blocked_until: string | null }>();
+
+    if (error) return { allowed: true }; // tabel belum ada / error → fail-open
+    if (existing?.blocked_until && new Date(existing.blocked_until).getTime() > Date.now()) {
+      return { allowed: false, retryAfterSeconds: secondsUntil(existing.blocked_until) };
+    }
+    return { allowed: true };
+  } catch (error) {
+    console.error("checkRateLimit fail-open:", error);
+    return { allowed: true };
+  }
+}
+
+/**
+ * Reset hitungan untuk identifier (hapus baris). Dipanggil saat percobaan SAH
+ * (mis. token ujian benar) agar IP sekolah yang ramai tidak menumpuk blokir.
+ */
+export async function clearRateLimit(scope: string, identifier: string): Promise<void> {
+  try {
+    const supabase = createServiceClient();
+    const rateKey = hashIdentifier(identifier);
+    await supabase.from("security_rate_limits").delete().eq("scope", scope).eq("rate_key", rateKey);
+  } catch (error) {
+    console.error("clearRateLimit dilewati:", error);
+  }
+}
+
 export function getClientIpFromHeaders(headers: Headers) {
   const forwardedFor = headers.get("x-forwarded-for");
   if (forwardedFor) {
