@@ -65,6 +65,15 @@ export async function studentLoginAction(
   // Token sah → reset hitungan agar IP sekolah (banyak siswa) tidak menumpuk blokir.
   await clearRateLimit("student_login_by_ip", clientIp);
 
+  // Gerbang "Nonaktifkan Ujian": pengajar dapat mematikan akses (kill-switch).
+  // Defensif: bila kolom 'aktif' belum ada (migrasi belum jalan) → anggap aktif.
+  try {
+    const { data: act } = await supabase.from("exams").select("aktif").eq("id", exam.id).maybeSingle();
+    if (act && act.aktif === false) {
+      return { error: "Ujian sedang dinonaktifkan oleh pengajar. Hubungi pengawas." };
+    }
+  } catch { /* abaikan → anggap aktif */ }
+
   // 2. Validasi Waktu Server
   const now = new Date();
   const startTime = new Date(exam.waktu_mulai);
@@ -240,6 +249,15 @@ export async function lookupExamToken(token: string): Promise<ExamLookupResult> 
 
   // Token sah → reset hitungan agar IP sekolah tidak terblokir karena ramai login.
   await clearRateLimit("exam_lookup_by_ip", clientIp);
+
+  // Gerbang "Nonaktifkan Ujian" — umpan balik lebih awal sebelum isi biodata.
+  // Defensif: bila kolom 'aktif' belum ada → anggap aktif.
+  try {
+    const { data: act } = await supabase.from("exams").select("aktif").eq("id", exam.id).maybeSingle();
+    if (act && act.aktif === false) {
+      return { error: "Ujian sedang dinonaktifkan oleh pengajar. Hubungi pengawas." };
+    }
+  } catch { /* abaikan → anggap aktif */ }
 
   // Validasi waktu (sama dengan studentLoginAction) untuk umpan balik lebih awal.
   const now = new Date();

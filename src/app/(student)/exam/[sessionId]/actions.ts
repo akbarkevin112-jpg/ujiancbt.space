@@ -142,6 +142,15 @@ export async function getExamPayload(
     return { error: "Data ujian tidak ditemukan" };
   }
 
+  // Gerbang "Nonaktifkan Ujian": blokir entry/resume bila pengajar menonaktifkan
+  // (kill-switch). Defensif: bila kolom 'aktif' belum ada → anggap aktif.
+  try {
+    const { data: act } = await supabase.from("exams").select("aktif").eq("id", exam.id).maybeSingle();
+    if (act && act.aktif === false) {
+      return { error: "Ujian sedang dinonaktifkan oleh pengajar. Hubungi pengawas." };
+    }
+  } catch { /* abaikan → anggap aktif */ }
+
   // Cek waktu
   const now = new Date();
   if (now > new Date(exam.waktu_selesai)) {

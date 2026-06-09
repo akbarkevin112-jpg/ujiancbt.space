@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { formatDateTime } from "@/lib/utils";
 import type { Exam, ExamCategory } from "@/types";
 import { EXAM_CATEGORY_LABELS, EXAM_CATEGORIES } from "@/types";
-import { deleteExam, bulkDeleteExams, bulkSetExamCategory, bulkSetExamArchived, duplicateExam } from "@/app/actions/exam";
+import { deleteExam, bulkDeleteExams, bulkSetExamCategory, bulkSetExamArchived, duplicateExam, setExamActive } from "@/app/actions/exam";
 import { useMemo, useState, useTransition } from "react";
 import { Table, TableHead, TableBody, TableRow, TableCell } from "@/components/ui/table";
 import Badge from "@/components/ui/badge";
@@ -158,6 +158,26 @@ function isArchived(exam: Exam): boolean {
   return Boolean(exam.archived_at);
 }
 
+/** Apakah ujian dinonaktifkan (aktif === false). Default/undefined = aktif. */
+function isDeactivated(exam: Exam): boolean {
+  return exam.aktif === false;
+}
+
+/* Badge penanda ujian yang dinonaktifkan (akses siswa diblokir). */
+function DeactivatedBadge() {
+  return (
+    <span
+      title="Ujian dinonaktifkan — siswa tidak bisa masuk"
+      className="inline-flex items-center gap-1 rounded-full border border-[var(--color-danger)]/30 bg-[var(--color-danger-bg)] px-2.5 py-1 text-xs font-bold text-[var(--color-danger-fg)]"
+    >
+      <svg viewBox="0 0 20 20" fill="currentColor" className="h-3 w-3" aria-hidden="true">
+        <path fillRule="evenodd" d="M10 18a8 8 0 1 0 0-16 8 8 0 0 0 0 16ZM6.28 5.22a.75.75 0 0 0-1.06 1.06L8.94 10l-3.72 3.72a.75.75 0 1 0 1.06 1.06L10 11.06l3.72 3.72a.75.75 0 1 0 1.06-1.06L11.06 10l3.72-3.72a.75.75 0 0 0-1.06-1.06L10 8.94 6.28 5.22Z" clipRule="evenodd" />
+      </svg>
+      Nonaktif
+    </span>
+  );
+}
+
 /* Badge penanda ujian yang sedang diarsipkan. */
 function ArchivedBadge() {
   return (
@@ -197,6 +217,7 @@ function RowActions({
   onManageAccess,
   onManageEditAccess,
   onDuplicate,
+  onToggleActive,
   isDeleting,
   isArchiving,
 }: {
@@ -208,6 +229,7 @@ function RowActions({
   onManageAccess: (exam: Exam) => void;
   onManageEditAccess: (exam: Exam) => void;
   onDuplicate: (exam: Exam) => void;
+  onToggleActive: (exam: Exam) => void;
   isDeleting: boolean;
   isArchiving: boolean;
 }) {
@@ -230,6 +252,13 @@ function RowActions({
         )}
         <DropdownItem href={`${basePath}/${exam.id}/edit`}>Edit Ujian</DropdownItem>
         <DropdownItem onClick={() => onDuplicate(exam)}>Duplikat Ujian</DropdownItem>
+        <DropdownItem
+          tone={isDeactivated(exam) ? "default" : "danger"}
+          onClick={() => onToggleActive(exam)}
+          disabled={isArchiving}
+        >
+          {isDeactivated(exam) ? "Aktifkan Ujian" : "Nonaktifkan Ujian"}
+        </DropdownItem>
         <DropdownItem onClick={() => onToggleArchive(exam)} disabled={isArchiving}>
           {archived ? "Pulihkan dari Arsip" : "Arsipkan Ujian"}
         </DropdownItem>
@@ -383,6 +412,25 @@ export default function ExamList({ exams, basePath, initialCategory, canShareExa
             : `${ids.length} ujian dipulihkan dari arsip.`
         );
         clearSelection();
+      }
+    });
+  };
+
+  // Nonaktifkan / aktifkan ujian (kill-switch akses siswa). nextAktif = kebalikan
+  // status sekarang: sedang nonaktif → aktifkan (true); sedang aktif → matikan (false).
+  const handleToggleActive = (exam: Exam) => {
+    const nextAktif = isDeactivated(exam);
+    startBulk(async () => {
+      const res = await setExamActive([exam.id], nextAktif);
+      if (res?.error) {
+        toast.error(res.error);
+      } else {
+        toast.success(
+          nextAktif
+            ? `Ujian "${exam.mapel}" diaktifkan kembali.`
+            : `Ujian "${exam.mapel}" dinonaktifkan — siswa tidak bisa masuk.`
+        );
+        router.refresh();
       }
     });
   };
@@ -602,12 +650,13 @@ export default function ExamList({ exams, basePath, initialCategory, canShareExa
                           {exam.tipe_ujian}
                         </Badge>
                         <CategoryBadge kategori={examCategory(exam)} />
+                        {isDeactivated(exam) && <DeactivatedBadge />}
                         {exam.peserta_mode === "roster" && <RosterBadge />}
                         {isArchived(exam) && <ArchivedBadge />}
                       </div>
                     </div>
                   </div>
-                  <RowActions exam={exam} basePath={basePath} canShareExam={canShareExam} onRequestDelete={setPendingDelete} onToggleArchive={(e) => handleArchive([e.id], !isArchived(e))} onManageAccess={setAccessExam} onManageEditAccess={setEditAccessExam} onDuplicate={openDuplicate} isDeleting={isDeleting === exam.id} isArchiving={isBulkProcessing} />
+                  <RowActions exam={exam} basePath={basePath} canShareExam={canShareExam} onRequestDelete={setPendingDelete} onToggleArchive={(e) => handleArchive([e.id], !isArchived(e))} onManageAccess={setAccessExam} onManageEditAccess={setEditAccessExam} onDuplicate={openDuplicate} onToggleActive={handleToggleActive} isDeleting={isDeleting === exam.id} isArchiving={isBulkProcessing} />
                 </div>
                 <div className="mt-3 flex flex-wrap gap-2">
                   <ExamCode label="Masuk" value={exam.token} />
@@ -678,7 +727,7 @@ export default function ExamList({ exams, basePath, initialCategory, canShareExa
                       <div>s/d {formatDateTime(exam.waktu_selesai)}</div>
                     </TableCell>
                     <TableCell className="sticky right-0 z-10 bg-[var(--color-surface-light)] text-right shadow-[-8px_0_12px_-8px_rgba(0,0,0,0.25)]">
-                      <RowActions exam={exam} basePath={basePath} canShareExam={canShareExam} onRequestDelete={setPendingDelete} onToggleArchive={(e) => handleArchive([e.id], !isArchived(e))} onManageAccess={setAccessExam} onManageEditAccess={setEditAccessExam} onDuplicate={openDuplicate} isDeleting={isDeleting === exam.id} isArchiving={isBulkProcessing} />
+                      <RowActions exam={exam} basePath={basePath} canShareExam={canShareExam} onRequestDelete={setPendingDelete} onToggleArchive={(e) => handleArchive([e.id], !isArchived(e))} onManageAccess={setAccessExam} onManageEditAccess={setEditAccessExam} onDuplicate={openDuplicate} onToggleActive={handleToggleActive} isDeleting={isDeleting === exam.id} isArchiving={isBulkProcessing} />
                     </TableCell>
                   </TableRow>
                 ))}
