@@ -190,7 +190,7 @@ export async function createSubscriptionRequest(
       type: "message" as const,
       title: "Permintaan langganan baru",
       body: `${schoolName} — ${input.plan.toUpperCase()} ${months} bln (oleh ${guard.name}). Tinjau di konsol.`,
-      href: "/super-admin",
+      href: "/super-admin?tab=keuangan",
       dedupeKey: `subreq:${inserted.id}`,
     }))
   );
