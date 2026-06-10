@@ -4,7 +4,8 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { getActiveUser } from "@/lib/auth";
 import { isSuperAdmin } from "@/lib/super-admin";
-import { getPlatformOverview, getPlatformAuditLog, getPlatformHealth, type PlanDistribution } from "@/app/actions/platform";
+import { getPlatformOverview, getPlatformAuditLog, getPlatformHealth, getSubscriptionRequests, type PlanDistribution } from "@/app/actions/platform";
+import SubscriptionRequests from "@/components/superadmin/SubscriptionRequests";
 import { StatCard, Card } from "@/components/ui/card";
 import LogoutButton from "@/components/ui/logout-button";
 import ThemeToggle from "@/components/ui/theme-toggle";
@@ -67,7 +68,7 @@ export default async function SuperAdminPage() {
   if (!session) redirect("/login");
   if (!isSuperAdmin(session)) redirect("/unauthorized");
 
-  const [{ institutions, stats, alerts, trend, error }, audit, testimonials, announcements, settings, health, pricing, payment] = await Promise.all([
+  const [{ institutions, stats, alerts, trend, error }, audit, testimonials, announcements, settings, health, pricing, payment, subReqs] = await Promise.all([
     getPlatformOverview(),
     getPlatformAuditLog(15),
     listTestimonials(),
@@ -76,6 +77,7 @@ export default async function SuperAdminPage() {
     getPlatformHealth(),
     getPricingConfig(),
     getPaymentConfig(),
+    getSubscriptionRequests(),
   ]);
 
   return (
@@ -146,6 +148,9 @@ export default async function SuperAdminPage() {
 
             {/* Perlu perhatian */}
             <AttentionPanel alerts={alerts} />
+
+            {/* Permintaan langganan (pembayaran manual) */}
+            <SubscriptionRequests items={subReqs.items} pendingCount={subReqs.pendingCount} />
 
             {/* Tren */}
             <PlatformCharts trend={trend} />
