@@ -20,6 +20,9 @@ interface ExamFormProps {
   canRoster?: boolean;
   /** Gating paket: minigame ruang tunggu (Pro+). Default true. */
   canMinigame?: boolean;
+  /** Kategori awal saat buat-baru dari daftar terfilter (?kategori=) → pra-pilih
+   *  & kembali ke laman kategori itu saat Batal. */
+  defaultCategory?: ExamCategory;
 }
 
 /** Badge kecil penanda fitur terkunci paket (mis. "Basic" / "Pro"). */
@@ -60,8 +63,10 @@ function getInitialDuration(initialData?: Exam) {
   return 120;
 }
 
-export default function ExamForm({ initialData, basePath, canRoster = true, canMinigame = true }: ExamFormProps) {
+export default function ExamForm({ initialData, basePath, canRoster = true, canMinigame = true, defaultCategory }: ExamFormProps) {
   const isEditing = !!initialData;
+  // Kategori asal (untuk pra-pilih & link Batal kembali ke laman kategori yang sama).
+  const currentKategori: ExamCategory = initialData?.kategori ?? defaultCategory ?? "ulangan_harian";
   const action = isEditing ? updateExam.bind(null, initialData.id) : createExam;
   const [state, formAction, isPending] = useActionState<ActionResponse, FormData>(action, {});
 
@@ -139,6 +144,7 @@ export default function ExamForm({ initialData, basePath, canRoster = true, canM
         errorMsg={state.error}
         isEditing={isEditing}
         initialData={initialData}
+        currentKategori={currentKategori}
         canRoster={canRoster}
         canMinigame={canMinigame}
         mapel={mapel}
@@ -168,6 +174,7 @@ export default function ExamForm({ initialData, basePath, canRoster = true, canM
 
       <ExamSummaryPanel
         basePath={basePath}
+        currentKategori={currentKategori}
         isEditing={isEditing}
         isPending={isPending}
         mapel={mapel}
@@ -219,6 +226,7 @@ function ExamMainColumn({
   errorMsg,
   isEditing,
   initialData,
+  currentKategori,
   canRoster,
   canMinigame,
   mapel,
@@ -248,6 +256,7 @@ function ExamMainColumn({
   errorMsg?: string;
   isEditing: boolean;
   initialData?: Exam;
+  currentKategori: ExamCategory;
   canRoster: boolean;
   canMinigame: boolean;
   mapel: string;
@@ -313,7 +322,7 @@ function ExamMainColumn({
         onAcakOpsiChange={onAcakOpsiChange}
       />
 
-      <KategoriField initialValue={initialData?.kategori ?? "ulangan_harian"} />
+      <KategoriField initialValue={currentKategori} />
 
       <PesertaModeSection initialValue={initialData?.peserta_mode ?? "bebas"} locked={!canRoster} />
 
@@ -833,6 +842,7 @@ function ExamExtensionsSection({
 
 function ExamSummaryPanel({
   basePath,
+  currentKategori,
   isEditing,
   isPending,
   mapel,
@@ -848,6 +858,7 @@ function ExamSummaryPanel({
   missingItems,
 }: {
   basePath: string;
+  currentKategori: ExamCategory;
   isEditing: boolean;
   isPending: boolean;
   mapel: string;
@@ -886,7 +897,7 @@ function ExamSummaryPanel({
             {isPending ? "Menyimpan..." : isEditing ? "Simpan Perubahan" : "Simpan Ujian"}
           </button>
           <Link
-            href={basePath}
+            href={`${basePath}?kategori=${currentKategori}`}
             className="rounded-lg border border-[var(--color-border)] px-4 py-2.5 text-center text-sm font-semibold text-[var(--color-text-muted)] transition-colors hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-text)]"
           >
             Batal

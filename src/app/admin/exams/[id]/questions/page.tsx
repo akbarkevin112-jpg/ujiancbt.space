@@ -33,7 +33,7 @@ export default async function AdminExamQuestionsPage({
 
   return (
     <DashboardLayout role="admin" userName={session.profile.full_name}>
-      <ExamNav examId={id} basePath="/admin/exams" isInternal={exam.tipe_ujian === "internal"} />
+      <ExamNav examId={id} basePath="/admin/exams" isInternal={exam.tipe_ujian === "internal"} kategori={exam.kategori ?? undefined} />
       <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div>
           <p className="text-xs font-semibold uppercase tracking-wider text-[var(--color-primary-light)]">

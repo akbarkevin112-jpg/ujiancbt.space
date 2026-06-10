@@ -325,6 +325,16 @@ export async function getExamById(id: string) {
 }
 
 /**
+ * Normalisasi kategori dari form menjadi nilai sah untuk dipakai di query-string
+ * redirect, agar setelah simpan kembali ke laman kategori yang sama (UH/STS/SAS/
+ * Remedial), bukan ke "Semua Ujian".
+ */
+function kategoriParam(raw: FormDataEntryValue | null): string {
+  const v = String(raw ?? "");
+  return (EXAM_CATEGORIES as string[]).includes(v) ? v : "ulangan_harian";
+}
+
+/**
  * Membuat ujian baru.
  */
 export async function createExam(
@@ -409,7 +419,8 @@ export async function createExam(
   }
 
   revalidatePath(`/${session.profile.role}/exams`);
-  redirect(`/${session.profile.role}/exams`);
+  // Kembali ke laman kategori ujian yang baru dibuat (bukan "Semua Ujian").
+  redirect(`/${session.profile.role}/exams?kategori=${kategoriParam(formData.get("kategori"))}`);
 }
 
 /**
@@ -491,7 +502,11 @@ export async function updateExam(
   // (ujian ini tak muncul di daftar ujian miliknya).
   const granteeEditor = session.profile.role === "teacher" && guarded.created_by !== session.user.id;
   revalidatePath("/teacher/shared");
-  redirect(granteeEditor ? "/teacher/shared" : `/${session.profile.role}/exams`);
+  redirect(
+    granteeEditor
+      ? "/teacher/shared"
+      : `/${session.profile.role}/exams?kategori=${kategoriParam(formData.get("kategori"))}`
+  );
 }
 
 /**

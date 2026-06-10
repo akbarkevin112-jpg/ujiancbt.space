@@ -48,6 +48,7 @@ export interface ExamResultsPayload {
     mapel: string;
     tipe_ujian: string;
     kkm: number;
+    kategori?: string | null;
     created_by: string | null;
     institution_id: string | null;
     waktu_mulai?: string | null;
@@ -65,7 +66,7 @@ export async function getExamResults(examId: string): Promise<{ data?: ExamResul
   const supabase = await createClient();
   const { data: exam, error: examErr } = await supabase
     .from("exams")
-    .select("id, mapel, tipe_ujian, created_by, institution_id, waktu_mulai, waktu_selesai")
+    .select("id, mapel, tipe_ujian, kategori, created_by, institution_id, waktu_mulai, waktu_selesai")
     .eq("id", examId)
     .single();
 
@@ -103,6 +104,7 @@ export async function getExamResults(examId: string): Promise<{ data?: ExamResul
     mapel: exam.mapel,
     tipe_ujian: exam.tipe_ujian,
     kkm,
+    kategori: exam.kategori ?? null,
     created_by: exam.created_by ?? null,
     institution_id: exam.institution_id ?? null,
     waktu_mulai: exam.waktu_mulai,

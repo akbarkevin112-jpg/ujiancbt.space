@@ -38,7 +38,7 @@ export default async function AdminGradePage({
 
   return (
     <main className="flex flex-1 flex-col p-6">
-      <ExamNav examId={id} basePath="/admin/exams" isInternal={true} />
+      <ExamNav examId={id} basePath="/admin/exams" isInternal={true} kategori={exam.kategori ?? undefined} />
       
       <div className="mb-6">
         <h1 className="text-2xl font-bold">Koreksi Jawaban Uraian / Essay</h1>

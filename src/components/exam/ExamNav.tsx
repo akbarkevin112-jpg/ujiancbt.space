@@ -10,15 +10,17 @@ interface ExamNavProps {
   isInternal: boolean;
   /** false untuk guru yang hanya di-grant akses rekap (sembunyikan Edit/Kelola Soal). */
   canManage?: boolean;
+  /** Kategori ujian → back-link kembali ke laman kategori yang sama (UH/STS/SAS/Remedial). */
+  kategori?: string;
 }
 
-export default function ExamNav({ examId, basePath, isInternal, canManage = true }: ExamNavProps) {
+export default function ExamNav({ examId, basePath, isInternal, canManage = true, kategori }: ExamNavProps) {
   const pathname = usePathname();
 
   // Di sub-halaman, tombol kembali mengarah ke daftar induknya (bukan langsung
   // keluar ke Daftar Ujian): buat/edit/import soal → Kelola Soal; detail koreksi
   // → Koreksi Essay.
-  let backHref = basePath;
+  let backHref = kategori ? `${basePath}?kategori=${kategori}` : basePath;
   let backLabel = "Kembali ke Daftar Ujian";
   if (pathname.includes(`/${examId}/questions/`)) {
     backHref = `${basePath}/${examId}/questions`;
