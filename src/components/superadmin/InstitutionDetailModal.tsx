@@ -213,6 +213,12 @@ export default function InstitutionDetailModal({
                   <span>Trial s/d {new Date(detail.trialEndsAt).toLocaleDateString("id-ID")}</span>
                 </>
               )}
+              {detail.planExpiresAt && (
+                <>
+                  <span>·</span>
+                  <span>Paket s/d {new Date(detail.planExpiresAt).toLocaleDateString("id-ID")}</span>
+                </>
+              )}
             </div>
 
             {/* Admin */}

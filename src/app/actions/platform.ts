@@ -7,6 +7,7 @@ import { getActiveUser } from "@/lib/auth";
 import { isSuperAdmin } from "@/lib/super-admin";
 import { getEffectivePlan, PLAN_LIMITS } from "@/lib/plan";
 import { recordAuditEvent } from "@/lib/security/audit-log";
+import { notifyMany } from "@/lib/notify";
 import { computeBusinessMetrics, emptyBusinessMetrics, type BusinessMetrics } from "@/lib/platform-metrics";
 import type { Institution, InstitutionStatus, InstitutionPlan } from "@/types";
 
@@ -691,6 +692,7 @@ export interface InstitutionDetail {
   effectivePlanLabel: string;
   trialDaysLeft: number;
   trialEndsAt: string | null;
+  planExpiresAt: string | null;
   maxConcurrentStudents: number;
   createdAt: string;
   admins: InstitutionMember[];
@@ -810,6 +812,7 @@ export async function getInstitutionDetail(
       effectivePlanLabel: eff.label,
       trialDaysLeft: eff.trialDaysLeft,
       trialEndsAt: institution.trial_ends_at,
+      planExpiresAt: institution.plan_expires_at ?? null,
       maxConcurrentStudents: eff.limits.maxConcurrentStudents,
       createdAt: institution.created_at,
       admins,
@@ -886,6 +889,229 @@ export async function deleteBillingRecord(id: string): Promise<{ success?: boole
   if (error) return { error: "Gagal menghapus catatan pembayaran." };
 
   await recordAuditEvent({ eventType: "billing_record_deleted", actorUserId: guard.userId, metadata: { id } });
+  revalidatePath("/super-admin");
+  return { success: true };
+}
+
+// ============================================================
+// Permintaan langganan (alur pembayaran manual + WhatsApp)
+// ============================================================
+
+export interface SubscriptionRequestItem {
+  id: string;
+  institutionId: string;
+  institutionName: string;
+  plan: string;
+  durationMonths: number;
+  amount: number;
+  method: string | null;
+  proofUrl: string | null;
+  note: string | null;
+  status: "pending" | "approved" | "rejected" | "canceled";
+  requesterName: string | null;
+  adminPhone: string | null;
+  reviewedAt: string | null;
+  reviewNote: string | null;
+  createdAt: string;
+}
+
+interface SubReqRow {
+  id: string;
+  institution_id: string;
+  plan: string | null;
+  duration_months: number | string | null;
+  amount: number | string | null;
+  method: string | null;
+  proof_url: string | null;
+  note: string | null;
+  status: string | null;
+  requested_by: string | null;
+  reviewed_at: string | null;
+  review_note: string | null;
+  created_at: string;
+}
+
+function addMonths(d: Date, n: number): Date {
+  const x = new Date(d);
+  x.setMonth(x.getMonth() + n);
+  return x;
+}
+const dateOnly = (d: Date): string => d.toISOString().slice(0, 10);
+
+/** Daftar permintaan langganan (terbaru dulu) + jumlah pending untuk badge. */
+export async function getSubscriptionRequests(): Promise<{ items: SubscriptionRequestItem[]; pendingCount: number; error?: string }> {
+  const guard = await requireSuperAdmin();
+  if (!guard.ok) return { items: [], pendingCount: 0, error: guard.error };
+
+  const svc = createServiceClient();
+  const { data, error } = await svc
+    .from("subscription_requests")
+    .select("*")
+    .order("created_at", { ascending: false })
+    .limit(50);
+  if (error) {
+    if (error.code === "42P01") return { items: [], pendingCount: 0 };
+    return { items: [], pendingCount: 0, error: "Gagal memuat permintaan langganan." };
+  }
+  const rows = (data || []) as SubReqRow[];
+
+  // Nama sekolah + nama/telepon pemohon (query .in ringkas).
+  const instIds = Array.from(new Set(rows.map((r) => r.institution_id)));
+  const reqIds = Array.from(new Set(rows.map((r) => r.requested_by).filter((x): x is string => !!x)));
+  const instName = new Map<string, string>();
+  const reqInfo = new Map<string, { name: string | null; phone: string | null }>();
+  if (instIds.length) {
+    const { data: insts } = await svc.from("institutions").select("id, nama").in("id", instIds);
+    for (const i of (insts || []) as { id: string; nama: string }[]) instName.set(i.id, i.nama);
+  }
+  if (reqIds.length) {
+    const { data: profs } = await svc.from("profiles").select("id, full_name, phone").in("id", reqIds);
+    for (const p of (profs || []) as { id: string; full_name: string | null; phone: string | null }[]) reqInfo.set(p.id, { name: p.full_name, phone: p.phone });
+  }
+
+  const items: SubscriptionRequestItem[] = rows.map((r) => {
+    const status = (["pending", "approved", "rejected", "canceled"] as const).find((s) => s === r.status) ?? "pending";
+    const info = r.requested_by ? reqInfo.get(r.requested_by) : undefined;
+    return {
+      id: r.id,
+      institutionId: r.institution_id,
+      institutionName: instName.get(r.institution_id) ?? "(sekolah)",
+      plan: r.plan ?? "pro",
+      durationMonths: Number(r.duration_months) || 1,
+      amount: Number(r.amount) || 0,
+      method: r.method ?? null,
+      proofUrl: r.proof_url ?? null,
+      note: r.note ?? null,
+      status,
+      requesterName: info?.name ?? null,
+      adminPhone: info?.phone ?? null,
+      reviewedAt: r.reviewed_at ?? null,
+      reviewNote: r.review_note ?? null,
+      createdAt: r.created_at,
+    };
+  });
+  return { items, pendingCount: items.filter((i) => i.status === "pending").length };
+}
+
+async function notifyInstitutionAdmins(svc: Svc, institutionId: string, title: string, body: string): Promise<void> {
+  const { data: admins } = await svc.from("profiles").select("id").eq("institution_id", institutionId).eq("role", "admin");
+  await notifyMany(
+    (admins || []).map((a) => ({
+      userId: a.id as string,
+      institutionId,
+      type: "message" as const,
+      title,
+      body,
+      href: "/admin/langganan",
+    }))
+  );
+}
+
+/**
+ * Setujui permintaan & AKTIFKAN paket: set plan + status active + masa aktif
+ * (now + durasi, menumpuk bila masih aktif) + catat billing. Founding diblokir.
+ */
+export async function approveSubscriptionRequest(
+  id: string,
+  opts?: { amount?: number }
+): Promise<{ success?: boolean; error?: string }> {
+  const guard = await requireSuperAdmin();
+  if (!guard.ok) return { error: guard.error };
+  if (!id) return { error: "Permintaan tidak valid." };
+
+  const svc = createServiceClient();
+  const { data: reqRow, error: reqErr } = await svc.from("subscription_requests").select("*").eq("id", id).single();
+  if (reqErr || !reqRow) return { error: "Permintaan tidak ditemukan." };
+  const req = reqRow as SubReqRow;
+  if (req.status !== "pending") return { error: "Permintaan sudah diproses." };
+
+  const plan = (VALID_PLANS.includes(req.plan as InstitutionPlan) ? req.plan : "pro") as InstitutionPlan;
+  const months = Number(req.duration_months) || 1;
+  const amount = opts?.amount != null && Number.isFinite(opts.amount) && opts.amount >= 0 ? Math.round(opts.amount) : Number(req.amount) || 0;
+
+  const { data: inst } = await svc.from("institutions").select("nama, founding, plan_expires_at").eq("id", req.institution_id).single();
+  if (!inst) return { error: "Sekolah tidak ditemukan." };
+  if (inst.founding) return { error: "Sekolah founding dikelola otomatis (tidak perlu langganan)." };
+
+  // Perpanjangan menumpuk bila masih aktif.
+  const now = new Date();
+  const curExp = inst.plan_expires_at ? new Date(inst.plan_expires_at as string) : null;
+  const base = curExp && curExp.getTime() > now.getTime() ? curExp : now;
+  const newExpiry = addMonths(base, months);
+
+  const { error: upErr } = await svc
+    .from("institutions")
+    .update({
+      plan,
+      status: "active",
+      trial_ends_at: null,
+      plan_expires_at: newExpiry.toISOString(),
+      max_concurrent_students: PLAN_LIMITS[plan].maxConcurrentStudents,
+    })
+    .eq("id", req.institution_id);
+  if (upErr) {
+    if (upErr.code === "42703") return { error: "Kolom plan_expires_at belum ada. Jalankan migration_subscription.sql." };
+    return { error: "Gagal mengaktifkan paket." };
+  }
+
+  // Catat pembayaran (defensif bila tabel billing belum ada).
+  await svc.from("billing_records").insert({
+    institution_id: req.institution_id,
+    jumlah: amount,
+    plan,
+    periode_mulai: dateOnly(now),
+    periode_selesai: dateOnly(newExpiry),
+    metode: req.method || "manual",
+    catatan: `Aktivasi via permintaan langganan (${months} bln)`,
+    status: "paid",
+    created_by: guard.userId ?? null,
+  });
+
+  await svc
+    .from("subscription_requests")
+    .update({ status: "approved", reviewed_by: guard.userId ?? null, reviewed_at: now.toISOString() })
+    .eq("id", id);
+
+  await notifyInstitutionAdmins(
+    svc,
+    req.institution_id,
+    "Paket langganan aktif 🎉",
+    `Paket ${plan.toUpperCase()} aktif hingga ${newExpiry.toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric" })}.`
+  );
+
+  await recordAuditEvent({
+    eventType: "subscription_approved",
+    actorUserId: guard.userId,
+    metadata: { requestId: id, institutionId: req.institution_id, institutionName: inst.nama, plan, months, amount },
+  });
+  revalidatePath("/super-admin");
+  return { success: true };
+}
+
+export async function rejectSubscriptionRequest(id: string, reason?: string): Promise<{ success?: boolean; error?: string }> {
+  const guard = await requireSuperAdmin();
+  if (!guard.ok) return { error: guard.error };
+  if (!id) return { error: "Permintaan tidak valid." };
+
+  const svc = createServiceClient();
+  const { data: reqRow } = await svc.from("subscription_requests").select("institution_id, status").eq("id", id).single();
+  if (!reqRow) return { error: "Permintaan tidak ditemukan." };
+  if (reqRow.status !== "pending") return { error: "Permintaan sudah diproses." };
+
+  const { error } = await svc
+    .from("subscription_requests")
+    .update({ status: "rejected", reviewed_by: guard.userId ?? null, reviewed_at: new Date().toISOString(), review_note: (reason || "").slice(0, 300) || null })
+    .eq("id", id);
+  if (error) return { error: "Gagal menolak permintaan." };
+
+  await notifyInstitutionAdmins(
+    svc,
+    reqRow.institution_id as string,
+    "Permintaan langganan ditinjau",
+    reason ? `Permintaan belum dapat diproses: ${reason}` : "Permintaan langganan belum dapat diproses. Silakan hubungi kami via WhatsApp."
+  );
+
+  await recordAuditEvent({ eventType: "subscription_rejected", actorUserId: guard.userId, metadata: { requestId: id, institutionId: reqRow.institution_id } });
   revalidatePath("/super-admin");
   return { success: true };
 }
