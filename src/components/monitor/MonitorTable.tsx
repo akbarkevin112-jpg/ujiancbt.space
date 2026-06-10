@@ -360,6 +360,17 @@ export default function MonitorTable({
     };
   }, [examId, scheduleAccurateRefresh]);
 
+  // Safety net: refresh berkala (silent) agar progres & skor tetap AKURAT meski
+  // ada event realtime yang terlewat/di-drop saat jaringan ujian padat, atau
+  // koneksi realtime sempat putus. Re-fetch memakai agregasi DB (RPC) yang akurat,
+  // jadi monitor mengoreksi diri sendiri tanpa pengawas harus menekan Refresh.
+  useEffect(() => {
+    const interval = setInterval(() => {
+      void handleRefresh({ silent: true });
+    }, 10000);
+    return () => clearInterval(interval);
+  }, [handleRefresh]);
+
   // Hitung statistik
   const stats = {
     total: filteredSessions.length,
