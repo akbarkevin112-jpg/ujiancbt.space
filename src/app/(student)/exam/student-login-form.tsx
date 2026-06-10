@@ -34,15 +34,21 @@ export default function StudentLoginForm() {
     }
     setLookupErr(null);
     startCheck(async () => {
-      const res = await lookupExamToken(t);
-      if (res.error) {
-        setLookupErr(res.error);
-        return;
+      try {
+        const res = await lookupExamToken(t);
+        if (res.error) {
+          setLookupErr(res.error);
+          return;
+        }
+        setLookup(res);
+        setSelectedKelas("");
+        setSelectedNama("");
+        setStep(2);
+      } catch {
+        // Request gagal (mis. internet putus saat mengirim) → beri pesan jelas
+        // + biarkan siswa coba lagi, alih-alih tombol seakan "diam"/macet.
+        setLookupErr("Koneksi terputus. Periksa internet Anda, lalu tekan Lanjut lagi.");
       }
-      setLookup(res);
-      setSelectedKelas("");
-      setSelectedNama("");
-      setStep(2);
     });
   };
 
