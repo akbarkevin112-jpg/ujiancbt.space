@@ -62,6 +62,37 @@ describe("getEffectivePlan", () => {
   });
 });
 
+describe("getEffectivePlan — masa aktif paket berbayar (plan_expires_at)", () => {
+  it("active + masa aktif belum lewat → hormati plan + sisa hari", () => {
+    const p = getEffectivePlan({ ...base, status: "active", plan: "pro", plan_expires_at: inDays(10) });
+    expect(p.plan).toBe("pro");
+    expect(p.planDaysLeft).toBeGreaterThan(0);
+    expect(p.planExpiresAt).not.toBeNull();
+    expect(p.limits.canShareExam).toBe(true);
+  });
+
+  it("active + masa aktif sudah lewat → turun ke Gratis (label undang perpanjang)", () => {
+    const p = getEffectivePlan({ ...base, status: "active", plan: "pro", plan_expires_at: inDays(-1) });
+    expect(p.plan).toBe("gratis");
+    expect(p.limits.maxConcurrentStudents).toBe(50);
+    expect(p.limits.canShareExam).toBe(false);
+    expect(p.label.toLowerCase()).toContain("berakhir");
+    expect(p.planExpiresAt).not.toBeNull();
+  });
+
+  it("active tanpa plan_expires_at → tanpa kedaluwarsa (plan tetap, planDaysLeft 0)", () => {
+    const p = getEffectivePlan({ ...base, status: "active", plan: "pro" });
+    expect(p.plan).toBe("pro");
+    expect(p.planExpiresAt).toBeNull();
+    expect(p.planDaysLeft).toBe(0);
+  });
+
+  it("founding mengabaikan plan_expires_at yang sudah lewat → tetap Institusi", () => {
+    const p = getEffectivePlan({ ...base, founding: true, status: "active", plan: "pro", plan_expires_at: inDays(-30), max_concurrent_students: 100000 });
+    expect(p.plan).toBe("institusi");
+  });
+});
+
 describe("PLAN_LIMITS — matriks gating fitur berbayar", () => {
   it("maxActiveExams: hanya gratis dibatasi 1, sisanya tak terbatas", () => {
     expect(PLAN_LIMITS.gratis.maxActiveExams).toBe(1);

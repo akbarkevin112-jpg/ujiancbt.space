@@ -36,6 +36,10 @@ export interface EffectivePlan {
   isTrial: boolean;
   /** sisa hari trial (0 jika bukan/sudah habis) */
   trialDaysLeft: number;
+  /** Kapan paket berbayar berakhir (null = tanpa kedaluwarsa). */
+  planExpiresAt: string | null;
+  /** Sisa hari masa aktif paket berbayar (0 bila tanpa kedaluwarsa/lewat). */
+  planDaysLeft: number;
   limits: PlanLimits;
   /** label ramah untuk UI */
   label: string;
@@ -44,7 +48,7 @@ export interface EffectivePlan {
 type InstitutionLike = Pick<
   Institution,
   "plan" | "status" | "trial_ends_at" | "founding" | "max_concurrent_students"
-> & { max_students_override?: number | null };
+> & { max_students_override?: number | null; plan_expires_at?: string | null };
 
 /**
  * Menentukan entitlement efektif sebuah institusi.
@@ -61,6 +65,8 @@ export function getEffectivePlan(inst: InstitutionLike): EffectivePlan {
       plan: "institusi",
       isTrial: false,
       trialDaysLeft: 0,
+      planExpiresAt: null,
+      planDaysLeft: 0,
       limits: { ...PLAN_LIMITS.institusi, maxConcurrentStudents: inst.max_concurrent_students || PLAN_LIMITS.institusi.maxConcurrentStudents },
       label: "Founding (Unlimited)",
     };
@@ -75,17 +81,23 @@ export function getEffectivePlan(inst: InstitutionLike): EffectivePlan {
     override ? { ...lim, maxConcurrentStudents: override } : lim;
 
   if (inst.status === "active") {
-    // Berbayar (F4): hormati plan tersimpan.
-    return { plan: inst.plan, isTrial: false, trialDaysLeft: 0, limits: withOverride(PLAN_LIMITS[inst.plan] ?? PLAN_LIMITS.gratis), label: planLabel(inst.plan) };
+    // Berbayar (langganan manual): hormati plan tersimpan selama masa aktif.
+    const planExp = inst.plan_expires_at ? new Date(inst.plan_expires_at).getTime() : null;
+    if (planExp !== null && planExp <= now) {
+      // Masa aktif habis → turun ke Gratis (on-the-fly), undang perpanjang.
+      return { plan: "gratis", isTrial: false, trialDaysLeft: 0, planExpiresAt: inst.plan_expires_at ?? null, planDaysLeft: 0, limits: withOverride(PLAN_LIMITS.gratis), label: "Paket berakhir — perpanjang" };
+    }
+    const planDaysLeft = planExp !== null ? Math.max(0, Math.ceil((planExp - now) / 86400000)) : 0;
+    return { plan: inst.plan, isTrial: false, trialDaysLeft: 0, planExpiresAt: inst.plan_expires_at ?? null, planDaysLeft, limits: withOverride(PLAN_LIMITS[inst.plan] ?? PLAN_LIMITS.gratis), label: planLabel(inst.plan) };
   }
 
   if (trialActive) {
     const daysLeft = Math.max(0, Math.ceil((trialEnd - now) / 86400000));
-    return { plan: "pro", isTrial: true, trialDaysLeft: daysLeft, limits: withOverride(PLAN_LIMITS.pro), label: `Trial Pro (${daysLeft} hari lagi)` };
+    return { plan: "pro", isTrial: true, trialDaysLeft: daysLeft, planExpiresAt: null, planDaysLeft: 0, limits: withOverride(PLAN_LIMITS.pro), label: `Trial Pro (${daysLeft} hari lagi)` };
   }
 
   // Trial habis atau status non-aktif → Gratis.
-  return { plan: "gratis", isTrial: false, trialDaysLeft: 0, limits: withOverride(PLAN_LIMITS.gratis), label: "Gratis" };
+  return { plan: "gratis", isTrial: false, trialDaysLeft: 0, planExpiresAt: null, planDaysLeft: 0, limits: withOverride(PLAN_LIMITS.gratis), label: "Gratis" };
 }
 
 function planLabel(p: InstitutionPlan): string {

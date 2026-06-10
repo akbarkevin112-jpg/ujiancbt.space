@@ -47,12 +47,39 @@ export interface Institution {
   status: InstitutionStatus;
   plan: InstitutionPlan;
   trial_ends_at: string | null;
+  /** Masa aktif paket berbayar. null = tanpa kedaluwarsa (mis. founding). */
+  plan_expires_at?: string | null;
   max_concurrent_students: number;
   /** Override kuota peserta (super admin). null = ikut preset paket. */
   max_students_override?: number | null;
   founding: boolean;
   created_at: string;
   updated_at: string;
+}
+
+/** Status permintaan langganan dari sekolah (alur pembayaran manual). */
+export type SubscriptionRequestStatus = "pending" | "approved" | "rejected" | "canceled";
+
+/**
+ * Permintaan langganan yang diajukan admin sekolah lewat /admin/langganan.
+ * Super admin meninjau & mengaktifkan paket dari konsol (pembayaran manual + WA).
+ */
+export interface SubscriptionRequest {
+  id: string;
+  institution_id: string;
+  plan: InstitutionPlan;
+  duration_months: number;
+  /** Snapshot nominal (Rupiah) saat permintaan dibuat. */
+  amount: number;
+  method: string | null;
+  proof_url: string | null;
+  note: string | null;
+  status: SubscriptionRequestStatus;
+  requested_by: string | null;
+  reviewed_by: string | null;
+  reviewed_at: string | null;
+  review_note: string | null;
+  created_at: string;
 }
 
 export interface Profile {

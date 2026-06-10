@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { PLANS, DURATIONS, formatRupiah, type PlanTier, type DurationOption } from "@/lib/marketing";
+import { PLANS, DURATIONS, formatRupiah, computePlanPrice, type PlanTier, type DurationOption } from "@/lib/marketing";
 import Button from "@/components/ui/button";
 
 export default function PricingSection({ plans = PLANS, durations = DURATIONS }: { plans?: PlanTier[]; durations?: DurationOption[] }) {
@@ -51,7 +51,7 @@ export default function PricingSection({ plans = PLANS, durations = DURATIONS }:
       {/* Plan cards */}
       <div className="mt-10 grid gap-5 lg:grid-cols-4">
         {plans.map((p) => {
-          const perMonth = p.monthly == null ? null : Math.round((p.monthly * (1 - dur.discount)) / 1000) * 1000;
+          const { perMonth } = computePlanPrice(p.monthly, dur.months, durations);
           return (
             <div
               key={p.id}
