@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback, useRef, useMemo, useTransition } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { usePathname } from "next/navigation";
+import Link from "next/link";
 import {
   getMonitorPayload,
   deleteStudentSessions,
@@ -453,12 +454,12 @@ export default function MonitorTable({
             <span className="rounded-lg border border-[var(--color-warning)]/25 bg-[var(--color-warning-bg)] px-3 py-2 text-sm font-semibold text-[var(--color-warning-fg)]">
               {sebCodeExpired ? "Kode kedaluwarsa" : "Belum ada kode aktif"}
             </span>
-            <a
+            <Link
               href={sebCodesPath}
               className="inline-flex h-10 items-center justify-center rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3 text-sm font-semibold text-[var(--color-text)] transition-colors hover:bg-[var(--color-surface-hover)]"
             >
               Kelola Kode
-            </a>
+            </Link>
           </div>
         )}
       </div>

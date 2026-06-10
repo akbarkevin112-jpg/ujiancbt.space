@@ -3,6 +3,7 @@
 
 import { useEffect, useRef, useState, useTransition } from "react";
 import Button from "@/components/ui/button";
+import { SkeletonLine } from "@/components/ui/loading-state";
 import { useToast } from "@/components/ui/toast";
 import { getRaporStudentProfile, upsertRaporStudentProfile } from "@/app/actions/rapor";
 import { STUDENT_IDENTITY_FIELDS } from "@/lib/rapor/constants";
@@ -109,7 +110,11 @@ export default function RaporStudentForm({
         </div>
 
         {loading ? (
-          <div className="px-5 py-10 text-center text-sm text-[var(--color-text-muted)]">Memuat…</div>
+          <div className="space-y-3 px-5 py-6">
+            {Array.from({ length: 6 }).map((_, i) => (
+              <SkeletonLine key={i} className="h-9 w-full" />
+            ))}
+          </div>
         ) : (
           <>
             <div className="max-h-[70vh] space-y-4 overflow-y-auto px-5 py-4">

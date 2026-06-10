@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import Button from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import EmptyState from "@/components/ui/empty-state";
+import { SkeletonLine } from "@/components/ui/loading-state";
 import { useToast } from "@/components/ui/toast";
 import { getPenilaian, importPenilaianExcel, type PenilaianStudentRow } from "@/app/actions/penilaian";
 import { PENILAIAN_BY_KEY, ALL_KELAS, type PenilaianKategori } from "@/lib/rapor/penilaian-config";
@@ -126,7 +127,11 @@ export default function PenilaianPanel({
       {!kelas ? (
         <EmptyState title="Pilih kelas" description="Pilih kelas di atas untuk melihat & mengelola data kategori ini." />
       ) : loading ? (
-        <p className="py-6 text-center text-sm text-[var(--color-text-muted)]">Memuat…</p>
+        <div className="space-y-2 py-2">
+          {Array.from({ length: 5 }).map((_, i) => (
+            <SkeletonLine key={i} className="h-9 w-full" />
+          ))}
+        </div>
       ) : students.length === 0 ? (
         <EmptyState title="Belum ada siswa" description="Tambahkan siswa pada kelas ini di tab Identitas / menu Roster." />
       ) : (

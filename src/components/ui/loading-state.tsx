@@ -32,6 +32,21 @@ export function SkeletonLine({ className }: { className?: string }) {
   return <div className={clsx("skeleton h-4 w-full", className)} />;
 }
 
+/* ─── Skeleton untuk laman kerja full-screen (Rekap/Nilai/Pratinjau) ───
+   Dipakai oleh loading.tsx laman tanpa sidebar: back-link + judul + tabel. */
+export function SkeletonFullPage({ rows = 6, cols = 5 }: { rows?: number; cols?: number }) {
+  return (
+    <main className="flex flex-1 flex-col gap-6 p-6">
+      <div className="space-y-3">
+        <SkeletonLine className="h-3 w-24" />
+        <SkeletonLine className="h-7 w-64" />
+        <SkeletonLine className="h-4 w-48" />
+      </div>
+      <SkeletonTable rows={rows} cols={cols} />
+    </main>
+  );
+}
+
 /* ─── Skeleton Table ─── */
 export function SkeletonTable({ rows = 5, cols = 4 }: { rows?: number; cols?: number }) {
   return (
