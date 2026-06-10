@@ -10,6 +10,7 @@ const ADMIN_LINKS = [
   { href: "/admin/exams", label: "Buat Ujian" },
   { href: "/admin/roster", label: "Isi Roster" },
   { href: "/admin/rapor", label: "Rapor & Penilaian" },
+  { href: "/admin/langganan", label: "Langganan" },
 ];
 const TEACHER_LINKS = [
   { href: "/teacher/exams", label: "Buat Ujian" },
