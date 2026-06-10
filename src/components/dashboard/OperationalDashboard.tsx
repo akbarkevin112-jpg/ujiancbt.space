@@ -40,11 +40,20 @@ function PlanBanner({ plan, role, activeNow }: { plan: EffectivePlan; role: "adm
           </span>
         )}
       </div>
-      {role === "admin" && !isFounding && (plan.isTrial || plan.plan === "gratis") && (
-        <Link href="/#harga" className="text-xs font-bold underline-offset-2 hover:underline">
-          {plan.isTrial ? "Lihat paket sebelum trial habis →" : "Tingkatkan paket →"}
-        </Link>
-      )}
+      {role === "admin" && !isFounding && (() => {
+        const lapsed = plan.plan === "gratis" && !!plan.planExpiresAt;
+        const nearExpiry = plan.plan !== "gratis" && !!plan.planExpiresAt && plan.planDaysLeft <= 14;
+        let text: string | null = null;
+        if (plan.isTrial) text = "Lihat paket sebelum trial habis →";
+        else if (lapsed) text = "Paket berakhir — perpanjang →";
+        else if (nearExpiry) text = `Perpanjang (sisa ${plan.planDaysLeft} hari) →`;
+        else if (plan.plan === "gratis") text = "Tingkatkan paket →";
+        return text ? (
+          <Link href="/admin/langganan" className="text-xs font-bold underline-offset-2 hover:underline">
+            {text}
+          </Link>
+        ) : null;
+      })()}
     </div>
   );
 }
