@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { getActiveUser } from "@/lib/auth";
 import { getBankExams } from "@/app/actions/exam";
 import DashboardLayout from "@/components/layout/dashboard-layout";
+import PageHeader from "@/components/ui/page-header";
 import BankSoalList from "@/components/exam/BankSoalList";
 
 export const metadata: Metadata = {
@@ -19,10 +20,11 @@ export default async function TeacherBankSoalPage() {
   return (
     <DashboardLayout role="teacher" userName={session.profile.full_name}>
       <div className="mb-6">
-        <h1 className="text-2xl font-bold">Bank Soal Terpusat</h1>
-        <p className="mt-1 text-sm text-[var(--color-text-muted)]">
-          Cari bank soal yang tersedia, pratinjau isinya, dan gunakan untuk membuat ujian kelas Anda secara instan.
-        </p>
+        <PageHeader
+          eyebrow="Bank Soal"
+          title="Bank Soal Terpusat"
+          description="Cari bank soal yang tersedia, pratinjau isinya, dan gunakan untuk membuat ujian kelas Anda secara instan."
+        />
       </div>
 
       <BankSoalList initialExams={bankExams} />

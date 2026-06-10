@@ -5,6 +5,7 @@ import { getLimitsFor } from "@/lib/entitlements";
 import { getRaporSchoolProfile, getRaporStudents } from "@/app/actions/rapor";
 import { DEFAULT_SEMESTER } from "@/lib/rapor/constants";
 import DashboardLayout from "@/components/layout/dashboard-layout";
+import PageHeader from "@/components/ui/page-header";
 import RaporManager from "@/components/rapor/RaporManager";
 
 export const metadata: Metadata = {
@@ -33,15 +34,12 @@ export default async function TeacherRaporPage({
 
   return (
     <DashboardLayout role="teacher" userName={session.profile.full_name}>
-      <div className="mb-6 flex flex-col gap-2">
-        <p className="text-xs font-semibold uppercase tracking-wider text-[var(--color-primary-light)]">
-          Rapor
-        </p>
-        <h1 className="text-2xl font-bold">Panel Rapor</h1>
-        <p className="max-w-3xl text-sm leading-6 text-[var(--color-text-muted)]">
-          Lengkapi identitas siswa &amp; isi rapor, lalu cetak Rapor Akademik dan
-          Rapor Keasramaan per siswa atau sekaligus per kelas.
-        </p>
+      <div className="mb-6">
+        <PageHeader
+          eyebrow="Rapor"
+          title="Panel Rapor"
+          description={"Lengkapi identitas siswa & isi rapor, lalu cetak Rapor Akademik dan Rapor Keasramaan per siswa atau sekaligus per kelas."}
+        />
       </div>
 
       <RaporManager

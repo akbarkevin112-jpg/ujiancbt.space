@@ -4,6 +4,7 @@ import { getActiveUser, isProfileActive } from "@/lib/auth";
 import { getLimitsFor } from "@/lib/entitlements";
 import { getRoster } from "@/app/actions/roster";
 import DashboardLayout from "@/components/layout/dashboard-layout";
+import PageHeader from "@/components/ui/page-header";
 import RosterManager from "@/components/roster/RosterManager";
 
 export const metadata: Metadata = {
@@ -21,15 +22,12 @@ export default async function TeacherRosterPage() {
 
   return (
     <DashboardLayout role="teacher" userName={session.profile.full_name}>
-      <div className="mb-6 flex flex-col gap-2">
-        <p className="text-xs font-semibold uppercase tracking-wider text-[var(--color-primary-light)]">
-          Roster Peserta
-        </p>
-        <h1 className="text-2xl font-bold">Daftar Siswa per Kelas</h1>
-        <p className="max-w-3xl text-sm leading-6 text-[var(--color-text-muted)]">
-          Standarkan nama siswa agar rekap nilai bebas dari salah ketik/duplikat. Ujian bisa
-          di-set &quot;Dari roster&quot; agar peserta wajib cocok dengan daftar ini.
-        </p>
+      <div className="mb-6">
+        <PageHeader
+          eyebrow="Roster Peserta"
+          title="Daftar Siswa per Kelas"
+          description={"Standarkan nama siswa agar rekap nilai bebas dari salah ketik/duplikat. Ujian bisa di-set 'Dari roster' agar peserta wajib cocok dengan daftar ini."}
+        />
       </div>
 
       <RosterManager initial={roster} locked={!limits.canRoster} />

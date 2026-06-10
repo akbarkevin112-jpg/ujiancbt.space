@@ -7,6 +7,7 @@ import {
 import TeacherApprovalTable from "@/components/admin/TeacherApprovalTable";
 import InviteManager from "@/components/admin/InviteManager";
 import DashboardLayout from "@/components/layout/dashboard-layout";
+import PageHeader from "@/components/ui/page-header";
 import { getActiveUser, isProfileActive } from "@/lib/auth";
 import { listTeacherInvites } from "@/app/actions/invites";
 
@@ -56,15 +57,12 @@ export default async function AdminTeachersPage({
 
   return (
     <DashboardLayout role="admin" userName={session.profile.full_name}>
-      <div className="mb-6 flex flex-col gap-2">
-        <p className="text-xs font-semibold uppercase tracking-wider text-[var(--color-primary-light)]">
-          Approval Guru
-        </p>
-        <h1 className="text-2xl font-bold">Kelola Registrasi Guru</h1>
-        <p className="max-w-3xl text-sm leading-6 text-[var(--color-text-muted)]">
-          Undang guru lewat link, atau kelola akun guru yang sudah ada. Guru
-          non-active tidak bisa membuka dashboard operasional.
-        </p>
+      <div className="mb-6">
+        <PageHeader
+          eyebrow="Approval Guru"
+          title="Kelola Registrasi Guru"
+          description="Undang guru lewat link, atau kelola akun guru yang sudah ada. Guru non-active tidak bisa membuka dashboard operasional."
+        />
       </div>
 
       <InviteManager initial={invites} />
