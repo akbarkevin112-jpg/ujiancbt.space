@@ -4,6 +4,7 @@ import ExamForm from "@/components/exam/ExamForm";
 import { getExamById } from "@/app/actions/exam";
 import ExamNav from "@/components/exam/ExamNav";
 import DashboardLayout from "@/components/layout/dashboard-layout";
+import PageHeader from "@/components/ui/page-header";
 import { getActiveUser, isProfileActive } from "@/lib/auth";
 import { getLimitsFor } from "@/lib/entitlements";
 
@@ -34,14 +35,11 @@ export default async function AdminEditExamPage({
     <DashboardLayout role="admin" userName={session.profile.full_name}>
       <ExamNav examId={id} basePath="/admin/exams" isInternal={exam.tipe_ujian === "internal"} kategori={exam.kategori ?? undefined} />
       <div className="mb-6">
-        <p className="text-xs font-semibold uppercase tracking-wider text-[var(--color-primary-light)]">
-          Workspace Ujian
-        </p>
-        <h1 className="mt-1 text-2xl font-bold">Edit Ujian</h1>
-        <p className="mt-1 max-w-3xl text-sm leading-6 text-[var(--color-text-muted)]">
-          Perbarui mode ujian, jadwal, token, kode pengawas, dan alat bantu
-          tanpa meninggalkan konteks ujian.
-        </p>
+        <PageHeader
+          eyebrow="Workspace Ujian"
+          title="Edit Ujian"
+          description="Perbarui mode ujian, jadwal, token, kode pengawas, dan alat bantu tanpa meninggalkan konteks ujian."
+        />
       </div>
 
       <ExamForm initialData={exam} basePath="/admin/exams" canRoster={limits.canRoster} canMinigame={limits.canMinigame} />
