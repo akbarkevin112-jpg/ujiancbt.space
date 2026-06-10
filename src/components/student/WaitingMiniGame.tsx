@@ -8,7 +8,16 @@
 import { useState, type ComponentType } from "react";
 import dynamic from "next/dynamic";
 
-type GameId = "2048" | "snake" | "memory" | "tebak" | "refleks";
+type GameId =
+  | "2048"
+  | "snake"
+  | "memory"
+  | "tebak"
+  | "refleks"
+  | "tictactoe"
+  | "whack"
+  | "simon"
+  | "geser";
 
 const GAMES: { id: GameId; name: string; emoji: string; desc: string }[] = [
   { id: "2048", name: "2048", emoji: "🔢", desc: "Gabung angka" },
@@ -16,6 +25,10 @@ const GAMES: { id: GameId; name: string; emoji: string; desc: string }[] = [
   { id: "memory", name: "Cocokkan Kartu", emoji: "🃏", desc: "Latih ingatan" },
   { id: "tebak", name: "Tebak Angka", emoji: "🎯", desc: "Nebak 1–100" },
   { id: "refleks", name: "Tes Refleks", emoji: "⚡", desc: "Reaksi tercepat" },
+  { id: "tictactoe", name: "Tic-Tac-Toe", emoji: "⭕", desc: "Lawan komputer" },
+  { id: "whack", name: "Pukul Tikus", emoji: "🐹", desc: "Refleks 30 detik" },
+  { id: "simon", name: "Ikuti Pola", emoji: "🎨", desc: "Hafal urutan" },
+  { id: "geser", name: "Geser Angka", emoji: "🧩", desc: "Susun 1–15" },
 ];
 
 function GameLoading() {
@@ -28,6 +41,10 @@ const COMPONENTS: Record<GameId, ComponentType> = {
   memory: dynamic(() => import("./games/GameMemory"), { ssr: false, loading: GameLoading }),
   tebak: dynamic(() => import("./games/GameTebakAngka"), { ssr: false, loading: GameLoading }),
   refleks: dynamic(() => import("./games/GameRefleks"), { ssr: false, loading: GameLoading }),
+  tictactoe: dynamic(() => import("./games/GameTicTacToe"), { ssr: false, loading: GameLoading }),
+  whack: dynamic(() => import("./games/GameWhack"), { ssr: false, loading: GameLoading }),
+  simon: dynamic(() => import("./games/GameSimon"), { ssr: false, loading: GameLoading }),
+  geser: dynamic(() => import("./games/GameGeser"), { ssr: false, loading: GameLoading }),
 };
 
 export default function WaitingMiniGame() {
