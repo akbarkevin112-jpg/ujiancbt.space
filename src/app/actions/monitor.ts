@@ -36,6 +36,7 @@ export interface MonitorPayload {
     waktu_mulai: string;
     waktu_selesai: string;
     tipe_ujian: string;
+    kategori?: string | null;
   };
   totalQuestions: number;
   totalBobot: number;
@@ -67,7 +68,7 @@ export async function getMonitorPayload(
   const supabase = await createClient();
   const { data: exam, error: examErr } = await supabase
     .from("exams")
-    .select("id, mapel, waktu_mulai, waktu_selesai, tipe_ujian, created_by, institution_id")
+    .select("id, mapel, waktu_mulai, waktu_selesai, tipe_ujian, kategori, created_by, institution_id")
     .eq("id", examId)
     .single();
 
@@ -194,6 +195,7 @@ export async function getMonitorPayload(
         waktu_mulai: exam.waktu_mulai,
         waktu_selesai: exam.waktu_selesai,
         tipe_ujian: exam.tipe_ujian,
+        kategori: exam.kategori ?? null,
       },
       totalQuestions: totalQuestions ?? 0,
       totalBobot,

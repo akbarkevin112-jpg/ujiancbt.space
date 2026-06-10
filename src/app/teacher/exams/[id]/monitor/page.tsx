@@ -48,7 +48,7 @@ export default async function TeacherMonitorPage({
       <div className="mb-6 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <Link
-            href="/teacher/exams"
+            href={`/teacher/exams?kategori=${exam.kategori ?? "ulangan_harian"}`}
             className="text-xs text-[var(--color-text-muted)] hover:text-[var(--color-primary-light)]"
           >
             &larr; Daftar Ujian

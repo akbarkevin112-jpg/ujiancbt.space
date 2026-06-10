@@ -38,7 +38,7 @@ export default async function TeacherEditExamPage({
 
   return (
     <DashboardLayout role="teacher" userName={session.profile.full_name}>
-      <ExamNav examId={id} basePath="/teacher/exams" isInternal={exam.tipe_ujian === "internal"} />
+      <ExamNav examId={id} basePath="/teacher/exams" isInternal={exam.tipe_ujian === "internal"} kategori={exam.kategori ?? undefined} />
       <div className="mb-6">
         <p className="text-xs font-semibold uppercase tracking-wider text-[var(--color-primary-light)]">
           Workspace Ujian

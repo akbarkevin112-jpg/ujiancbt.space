@@ -48,7 +48,7 @@ export default async function AdminMonitorPage({
       <div className="mb-6 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <Link
-            href="/admin/exams"
+            href={`/admin/exams?kategori=${exam.kategori ?? "ulangan_harian"}`}
             className="text-xs text-[var(--color-text-muted)] hover:text-[var(--color-primary-light)]"
           >
             &larr; Daftar Ujian

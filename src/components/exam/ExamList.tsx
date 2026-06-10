@@ -295,6 +295,9 @@ export default function ExamList({ exams, basePath, initialCategory, canShareExa
     initialCategory && (EXAM_CATEGORIES as string[]).includes(initialCategory)
       ? (initialCategory as ExamCategory)
       : "all";
+  // Buat-baru membawa kategori aktif → setelah simpan kembali ke laman kategori itu.
+  const createHref =
+    categoryFilter === "all" ? `${basePath}/create` : `${basePath}/create?kategori=${categoryFilter}`;
   const [sort, setSort] = useState<SortKey>("created_desc");
   // Tampilan arsip: false = daftar aktif (default), true = hanya ujian arsip.
   const [showArchived, setShowArchived] = useState(false);
@@ -546,7 +549,7 @@ export default function ExamList({ exams, basePath, initialCategory, canShareExa
             />
           </div>
 
-          <Link href={`${basePath}/create`}>
+          <Link href={createHref}>
             <Button
               className="w-full sm:w-auto"
               icon={
@@ -625,7 +628,7 @@ export default function ExamList({ exams, basePath, initialCategory, canShareExa
           title="Belum Ada Ujian"
           description="Mulai dengan membuat ujian pertama Anda."
           action={
-            <Link href={`${basePath}/create`}>
+            <Link href={createHref}>
               <Button size="sm">Buat Ujian Pertama</Button>
             </Link>
           }
