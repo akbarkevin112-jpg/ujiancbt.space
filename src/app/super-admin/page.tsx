@@ -27,6 +27,8 @@ import BusinessMetricsPanel from "@/components/superadmin/BusinessMetrics";
 import PlatformHealthPanel from "@/components/superadmin/PlatformHealth";
 import PlanConfigEditor from "@/components/superadmin/PlanConfigEditor";
 import { getPricingConfig } from "@/app/actions/pricing";
+import PaymentConfigEditor from "@/components/superadmin/PaymentConfigEditor";
+import { getPaymentConfig } from "@/app/actions/payment-config";
 
 export const metadata: Metadata = { title: "Super Admin — Ujian CBT" };
 
@@ -65,7 +67,7 @@ export default async function SuperAdminPage() {
   if (!session) redirect("/login");
   if (!isSuperAdmin(session)) redirect("/unauthorized");
 
-  const [{ institutions, stats, alerts, trend, error }, audit, testimonials, announcements, settings, health, pricing] = await Promise.all([
+  const [{ institutions, stats, alerts, trend, error }, audit, testimonials, announcements, settings, health, pricing, payment] = await Promise.all([
     getPlatformOverview(),
     getPlatformAuditLog(15),
     listTestimonials(),
@@ -73,6 +75,7 @@ export default async function SuperAdminPage() {
     getPlatformSettings(),
     getPlatformHealth(),
     getPricingConfig(),
+    getPaymentConfig(),
   ]);
 
   return (
@@ -164,6 +167,9 @@ export default async function SuperAdminPage() {
 
             {/* Harga & paket landing page */}
             <PlanConfigEditor initial={pricing} />
+
+            {/* Pembayaran manual + WhatsApp */}
+            <PaymentConfigEditor initial={payment} />
 
             {/* Tabel sekolah */}
             <div>

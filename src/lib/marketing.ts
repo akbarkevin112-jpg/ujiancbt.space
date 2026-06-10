@@ -154,7 +154,7 @@ export const FAQS = [
   },
   {
     q: "Bagaimana cara pembayarannya?",
-    a: "Berlangganan prabayar (1, 3, 6, atau 12 bulan) lewat transfer/VA, QRIS, atau e-wallet. Semakin panjang durasi, semakin hemat per bulan.",
+    a: "Berlangganan prabayar (1, 3, 6, atau 12 bulan). Pembayaran manual lewat transfer bank, QRIS, atau e-wallet, lalu konfirmasi cepat via WhatsApp — paket diaktifkan setelah pembayaran kami verifikasi. Semakin panjang durasi, semakin hemat per bulan.",
   },
   {
     q: "Berapa siswa yang bisa ujian bersamaan?",
@@ -168,11 +168,29 @@ export const FAQS = [
 
 export const CONTACT = {
   email: "halo@ujiancbt.space",
-  whatsapp: "", // isi nomor WA nanti, mis. "6281234567890"
+  whatsapp: "6287718003215", // WA bisnis 0877-1800-3215 (fallback bila konfig pembayaran kosong)
 };
 
 export function formatRupiah(n: number): string {
   return "Rp " + n.toLocaleString("id-ID");
+}
+
+/**
+ * Hitung harga paket untuk sebuah durasi (rumus tunggal dipakai landing,
+ * halaman langganan sekolah, dan snapshot server agar tidak pernah beda).
+ * Pembulatan per-bulan ke ribuan terdekat (sama seperti PricingSection).
+ * monthly null = paket custom (Institusi) → harga null.
+ */
+export function computePlanPrice(
+  monthly: number | null,
+  durationMonths: number,
+  durations: DurationOption[] = DURATIONS
+): { perMonth: number | null; total: number | null } {
+  if (monthly == null) return { perMonth: null, total: null };
+  if (monthly === 0) return { perMonth: 0, total: 0 };
+  const discount = durations.find((d) => d.months === durationMonths)?.discount ?? 0;
+  const perMonth = Math.round((monthly * (1 - discount)) / 1000) * 1000;
+  return { perMonth, total: perMonth * Math.max(1, durationMonths) };
 }
 
 /** Konfigurasi harga & paket yang bisa diedit super admin (DB-backed, fallback ke kode). */

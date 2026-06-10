@@ -13,8 +13,10 @@ export async function getEntitlementsFor(
   if (!institutionId) return null;
   const svc = createServiceClient();
   const { data: inst } = await svc
+    // select * agar defensif: kolom plan_expires_at boleh belum dimigrasi
+    // (getEffectivePlan menganggap undefined = tanpa kedaluwarsa).
     .from("institutions")
-    .select("plan, status, trial_ends_at, founding, max_concurrent_students")
+    .select("*")
     .eq("id", institutionId)
     .maybeSingle();
   if (!inst) return null;
