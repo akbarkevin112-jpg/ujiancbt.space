@@ -2,10 +2,12 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { usePathname } from "next/navigation";
+import Link from "next/link";
 import Button from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import PageHeader from "@/components/ui/page-header";
 import ConfirmDialog from "@/components/ui/confirm-dialog";
+import { SkeletonLine } from "@/components/ui/loading-state";
 import { useToast } from "@/components/ui/toast";
 import {
   generateSebCodeForExam,
@@ -280,11 +282,15 @@ export default function SebCodesManager() {
             </thead>
             <tbody className="divide-y divide-[var(--color-border)]">
               {isLoading ? (
-                <tr>
-                  <td colSpan={6} className="p-8 text-center text-[var(--color-text-muted)]">
-                    Memuat data...
-                  </td>
-                </tr>
+                Array.from({ length: 4 }).map((_, r) => (
+                  <tr key={`sk-${r}`}>
+                    {Array.from({ length: 6 }).map((_, c) => (
+                      <td key={c} className="px-4 py-3">
+                        <SkeletonLine className="h-4 w-full" />
+                      </td>
+                    ))}
+                  </tr>
+                ))
               ) : exams.length === 0 ? (
                 <tr>
                   <td colSpan={6} className="p-8 text-center text-[var(--color-text-muted)]">
@@ -373,12 +379,12 @@ export default function SebCodesManager() {
                       </td>
                       <td className="px-4 py-3 text-right">
                         <div className="flex flex-wrap items-center justify-end gap-1.5">
-                          <a
+                          <Link
                             href={monitorPath}
                             className="inline-flex items-center justify-center rounded-[var(--radius-md)] px-3 py-1.5 text-xs font-semibold text-[var(--color-success-fg)] transition-colors hover:bg-[var(--color-success-bg)]"
                           >
                             Monitor
-                          </a>
+                          </Link>
                           <Button
                             size="sm"
                             variant={item.quitCode ? "secondary" : "primary"}

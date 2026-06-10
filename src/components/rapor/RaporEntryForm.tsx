@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState, useTransition } from "react";
 import Button from "@/components/ui/button";
+import { SkeletonLine } from "@/components/ui/loading-state";
 import { useToast } from "@/components/ui/toast";
 import { getRaporEntry, upsertRaporEntry } from "@/app/actions/rapor";
 import { KEASRAMAAN_INDIKATOR, PREDIKAT_OPTIONS } from "@/lib/rapor/constants";
@@ -187,7 +188,11 @@ export default function RaporEntryForm({
         </div>
 
         {loading ? (
-          <div className="px-5 py-12 text-center text-sm text-[var(--color-text-muted)]">Memuat…</div>
+          <div className="space-y-3 px-5 py-6">
+            {Array.from({ length: 6 }).map((_, i) => (
+              <SkeletonLine key={i} className="h-9 w-full" />
+            ))}
+          </div>
         ) : (
           <>
             {/* Tabs */}
