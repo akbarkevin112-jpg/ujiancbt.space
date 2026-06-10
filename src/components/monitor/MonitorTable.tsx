@@ -367,7 +367,7 @@ export default function MonitorTable({
   useEffect(() => {
     const interval = setInterval(() => {
       void handleRefresh({ silent: true });
-    }, 15000);
+    }, 10000);
     return () => clearInterval(interval);
   }, [handleRefresh]);
 
