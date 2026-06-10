@@ -17,7 +17,11 @@ type GameId =
   | "tictactoe"
   | "whack"
   | "simon"
-  | "geser";
+  | "geser"
+  | "tetris"
+  | "connect4"
+  | "ranjau"
+  | "breakout";
 
 const GAMES: { id: GameId; name: string; emoji: string; desc: string }[] = [
   { id: "2048", name: "2048", emoji: "🔢", desc: "Gabung angka" },
@@ -29,6 +33,10 @@ const GAMES: { id: GameId; name: string; emoji: string; desc: string }[] = [
   { id: "whack", name: "Pukul Tikus", emoji: "🐹", desc: "Refleks 30 detik" },
   { id: "simon", name: "Ikuti Pola", emoji: "🎨", desc: "Hafal urutan" },
   { id: "geser", name: "Geser Angka", emoji: "🧩", desc: "Susun 1–15" },
+  { id: "tetris", name: "Tetris", emoji: "🧱", desc: "Susun balok" },
+  { id: "connect4", name: "4 Sejajar", emoji: "🔴", desc: "Lawan komputer" },
+  { id: "ranjau", name: "Ranjau", emoji: "💣", desc: "Cari kotak aman" },
+  { id: "breakout", name: "Pemecah Bata", emoji: "🏓", desc: "Pantul & hancur" },
 ];
 
 function GameLoading() {
@@ -45,6 +53,10 @@ const COMPONENTS: Record<GameId, ComponentType> = {
   whack: dynamic(() => import("./games/GameWhack"), { ssr: false, loading: GameLoading }),
   simon: dynamic(() => import("./games/GameSimon"), { ssr: false, loading: GameLoading }),
   geser: dynamic(() => import("./games/GameGeser"), { ssr: false, loading: GameLoading }),
+  tetris: dynamic(() => import("./games/GameTetris"), { ssr: false, loading: GameLoading }),
+  connect4: dynamic(() => import("./games/GameConnect4"), { ssr: false, loading: GameLoading }),
+  ranjau: dynamic(() => import("./games/GameRanjau"), { ssr: false, loading: GameLoading }),
+  breakout: dynamic(() => import("./games/GameBreakout"), { ssr: false, loading: GameLoading }),
 };
 
 export default function WaitingMiniGame() {
