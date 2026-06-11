@@ -181,4 +181,82 @@ describe("parseDocxStructured — Word auto-numbering", () => {
     expect(qs[1].teks_soal).toContain("Perhatikan data tabel");
     expect(qs[1].options).toHaveLength(2);
   });
+
+  // ── Regresi: dokumen auto-numbering hybrid (stem = <ol><li> tunggal, opsi/kunci
+  // = <p> literal). Berdasarkan file nyata "SAT BAHASA INGGRIS.docx". ──
+
+  it("solo <li> + stimulus dialog ber-'?' melebur ke stem (bukan soal terpisah)", () => {
+    const html =
+      "<ol><li><strong>Read the dialogue below!</strong></li></ol>" +
+      "<p>Susi: What is your favorite food?</p>" +
+      "<p>Rani: I prefer fried rice.</p>" +
+      "<p>Susi: Why do you prefer fried rice?</p>" +
+      "<p>What food does Rani prefer?</p>" +
+      "<p>A. Fried rice</p><p>B. Noodles</p><p>C. Pizza</p><p>D. Soup</p><p>E. Salad</p>" +
+      "<p>Kunci: A</p>" +
+      "<ol><li><strong>Read the dialogue below!</strong></li></ol>" +
+      "<p>Susi: Why do you prefer fried rice?</p>" +
+      "<p>Which statement shows justification?</p>" +
+      "<p>A. aa</p><p>B. bb</p><p>C. cc</p><p>D. dd</p><p>E. ee</p><p>Kunci: C</p>";
+    const qs = parseDocxStructured(html);
+    expect(qs).toHaveLength(2);
+    expect(qs[0].jenis).toBe("pilihan_ganda");
+    expect(qs[0].options).toHaveLength(5);
+    expect(qs[0].kunci).toBe("A");
+    expect(qs[0].teks_soal).toContain("favorite food");
+    expect(qs[0].teks_soal).toContain("What food does Rani prefer?");
+    expect(qs[1].kunci).toBe("C");
+  });
+
+  it("solo <li> intro tanpa tanda baca ('Look at the picture') memulai soal", () => {
+    const html =
+      "<ol><li>Look at the picture</li></ol>" +
+      "<p>The dog is ….</p>" +
+      "<p>A. In the table</p><p>B. On the table</p><p>C. Under the chair</p><p>D. On the chair</p><p>E. In the box</p>" +
+      "<p>Kunci: E</p>";
+    const [q] = parseDocxStructured(html);
+    expect(q.jenis).toBe("pilihan_ganda");
+    expect(q.options).toHaveLength(5);
+    expect(q.kunci).toBe("E");
+    expect(q.teks_soal).toContain("Look at the picture");
+    expect(q.teks_soal).toContain("The dog is");
+  });
+
+  it("flat-list: stem berakhir titik tunggal setelah soal ber-kunci = soal baru", () => {
+    const html =
+      "<ol><li>Pilih urutan adjective yang benar!</li></ol>" +
+      "<p>A. aa</p><p>B. bb</p><p>C. cc</p><p>D. dd</p><p>E. ee</p><p>Kunci: C</p>" +
+      "<ol><li>I ___ breakfast every morning.</li><li>Eat</li><li>Eats</li><li>Eating</li><li>Ate</li><li>Had eaten</li></ol>" +
+      "<p>Kunci : A</p>";
+    const qs = parseDocxStructured(html);
+    expect(qs).toHaveLength(2);
+    expect(qs[0].options).toHaveLength(5);
+    expect(qs[0].kunci).toBe("C");
+    expect(qs[1].teks_soal).toContain("I ___ breakfast");
+    expect(qs[1].options.map((o) => o.teks)).toEqual(["Eat", "Eats", "Eating", "Ate", "Had eaten"]);
+    expect(qs[1].kunci).toBe("A");
+  });
+
+  it("flat-list: opsi tanpa label berakhir elipsis tidak dipecah jadi soal", () => {
+    const html =
+      "<ol>" +
+      "<li>Which sentence indicates showing favorite for your preference?</li>" +
+      "<li>I prefer …. than …</li>" +
+      "<li>Due to that reason …</li>" +
+      "<li>I hope you enjoy….</li>" +
+      "<li>Since ….</li>" +
+      "<li>Thank you.</li>" +
+      "</ol>";
+    const qs = parseDocxStructured(html);
+    expect(qs).toHaveLength(1);
+    expect(qs[0].jenis).toBe("pilihan_ganda");
+    expect(qs[0].teks_soal).toContain("Which sentence indicates");
+    expect(qs[0].options.map((o) => o.teks)).toEqual([
+      "I prefer …. than …",
+      "Due to that reason …",
+      "I hope you enjoy….",
+      "Since ….",
+      "Thank you.",
+    ]);
+  });
 });
