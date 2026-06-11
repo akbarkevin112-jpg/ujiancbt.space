@@ -26,6 +26,10 @@ interface Block {
   imgRef: number | null;
   /** Untuk <li>: true bila berasal dari <ol> (opsi), false bila <ul> (stimulus). */
   ordered: boolean;
+  /** Id <ol> tempat <li> ini berada langsung (0 = bukan di dalam <ol>). */
+  olId: number;
+  /** true bila <li> ini SATU-SATUNYA item di <ol>-nya (pola soal auto-numbering). */
+  solo: boolean;
 }
 
 const ENTITIES: Record<string, string> = {
@@ -42,6 +46,9 @@ function tokenizeBlocks(html: string): Block[] {
   const blocks: Block[] = [];
   const liStack: Ctx[] = [];
   const listStack: string[] = []; // jenis daftar terkini: "ol" | "ul"
+  const listIdStack: number[] = []; // id <ol> sejajar listStack (0 untuk <ul>)
+  const olItemCount = new Map<number, number>(); // jumlah <li> langsung per <ol>
+  let olSeq = 0;
   let para: Ctx | null = null;
   let boldDepth = 0;
 
@@ -52,7 +59,9 @@ function tokenizeBlocks(html: string): Block[] {
     const text = decode(c.parts.join("")).replace(/\s+/g, " ").trim();
     if (!text && c.imgRef === null) return;
     const ordered = listStack.length ? listStack[listStack.length - 1] === "ol" : true;
-    blocks.push({ kind, text, bold: c.allLen > 0 && c.boldLen / c.allLen >= 0.6, depth, imgRef: c.imgRef, ordered });
+    const olId = listIdStack.length ? listIdStack[listIdStack.length - 1] : 0;
+    if (kind === "li" && ordered && olId > 0) olItemCount.set(olId, (olItemCount.get(olId) ?? 0) + 1);
+    blocks.push({ kind, text, bold: c.allLen > 0 && c.boldLen / c.allLen >= 0.6, depth, imgRef: c.imgRef, ordered, olId, solo: false });
   };
 
   const addText = (t: string) => {
@@ -111,8 +120,10 @@ function tokenizeBlocks(html: string): Block[] {
           parent.imgRef = null;
         }
         listStack.push(name);
+        listIdStack.push(name === "ol" ? ++olSeq : 0);
       } else {
         listStack.pop();
+        listIdStack.pop();
       }
       continue;
     }
@@ -132,6 +143,10 @@ function tokenizeBlocks(html: string): Block[] {
     // em, i, span, table, tbody, thead, a, dll -> teks mengalir.
   }
   if (para) emit("p", para, 0);
+  // Tandai <li> yang menjadi satu-satunya item di <ol>-nya (pola soal auto-numbering).
+  for (const blk of blocks) {
+    if (blk.kind === "li" && blk.ordered && blk.olId > 0) blk.solo = olItemCount.get(blk.olId) === 1;
+  }
   return blocks;
 }
 
@@ -144,6 +159,17 @@ const ANSWER_PAIR = /(\d{1,3})\s*[.):]\s*([A-Ea-e])(?![a-z])/g;
 const LEADIN_WORDS = /\b(perhatikan|cermati|bacalah|amatilah|amati|simak|jodohkan|pasangkan|lengkapi|isilah|berikut ini)\b/i;
 function wordCount(t: string): number {
   return t.trim().split(/\s+/).filter(Boolean).length;
+}
+
+const ENDS_ELLIPSIS = /(\.{2,}|…+\.*)\s*$/;
+/**
+ * Item daftar PENDEK yang berakhir elipsis (mis. "I prefer …. than …") — pada
+ * <ol> flat-list ini opsi tanpa label, BUKAN stem soal baru. Dibatasi pendek &
+ * bukan akhiran "?"/":" agar stem sungguhan (panjang / bertanya) tak ikut.
+ */
+function looksLikeShortOption(text: string): boolean {
+  const t = text.trim();
+  return ENDS_ELLIPSIS.test(t) && !/[?:]\s*$/.test(t) && wordCount(t) <= 8;
 }
 
 /** Baris pengantar/label stimulus (mis. "Perhatikan gambar berikut!" / "Ciri-ciri awan:") -> milik soal berikutnya. */
@@ -246,6 +272,7 @@ export function parseDocxStructured(html: string): ParsedQuestion[] {
   let preamble: string[] = []; // teks paragraf antar-soal -> diawalan ke stem berikutnya
   let pendingImg: number | null = null; // gambar antar-soal -> milik stem berikutnya
   let awaitingStem = false; // setelah pengantar/intro: blok berikut = stimulus stem, bukan opsi
+  let curOlId = 0; // id <ol> tempat stem soal aktif berada (untuk deteksi opsi flat-list)
 
   const push = () => {
     if (cur && cur.stem) raws.push(cur);
@@ -300,14 +327,43 @@ export function parseDocxStructured(html: string): ParsedQuestion[] {
       continue;
     }
 
-    if (isStem(b.text)) {
+    const startQuestion = (firstText: string, imgRef: number | null, olId: number): RawQ => {
       push();
-      const stem = preamble.length ? `${preamble.join(" ")} ${b.text}`.trim() : b.text;
-      const gRef = pendingImg !== null ? pendingImg : b.imgRef;
+      const stem = preamble.length ? `${preamble.join(" ")} ${firstText}`.trim() : firstText;
+      const gRef = pendingImg !== null ? pendingImg : imgRef;
       preamble = [];
       pendingImg = null;
       awaitingStem = false;
-      cur = { nomor: ++counter, stem, gambarRef: gRef, tipeRaw: null, inlineKey: null, options: [] };
+      curOlId = olId;
+      return { nomor: ++counter, stem, gambarRef: gRef, tipeRaw: null, inlineKey: null, options: [] };
+    };
+
+    // Auto-numbering: <li> TUNGGAL di <ol>-nya = batas soal baru (stem/intro soal).
+    // Andalkan STRUKTUR (bukan tebak akhiran) → stem berakhir "!"/titik/tanpa tanda
+    // baca pun tetap memulai soal yang benar.
+    if (b.kind === "li" && b.ordered && b.solo && !isHeaderNoise(b.text)) {
+      cur = startQuestion(b.text, b.imgRef, b.olId);
+      continue;
+    }
+
+    // Soal baru dimulai (belum ada opsi) & ini paragraf prosa (stimulus/dialog/
+    // pengantar/pertanyaan) → gabungkan ke stem; JANGAN pecah jadi soal baru.
+    // (Dulu tiap baris dialog ber-"?" memecah soal, dan pengantar "!" menelan opsi.)
+    if (cur && cur.options.length === 0 && b.kind === "p" && !splitLetterOptions(b.text)) {
+      cur.stem = `${cur.stem} ${b.text}`.trim();
+      if (cur.gambarRef === null && b.imgRef !== null) cur.gambarRef = b.imgRef;
+      continue;
+    }
+
+    // Opsi flat-list tanpa label yang kebetulan berakhir elipsis ("I prefer …"):
+    // item pendek sesudah stem dalam <ol> yang SAMA = opsi, bukan stem baru.
+    if (b.kind === "li" && b.ordered && cur && curOlId > 0 && b.olId === curOlId && looksLikeShortOption(b.text)) {
+      cur.options.push({ teks: b.text, bold: b.bold, imgRef: b.imgRef });
+      continue;
+    }
+
+    if (isStem(b.text)) {
+      cur = startQuestion(b.text, b.imgRef, b.kind === "li" ? b.olId : 0);
       continue;
     }
 
@@ -342,6 +398,12 @@ export function parseDocxStructured(html: string): ParsedQuestion[] {
 
     if (b.kind === "li" && b.ordered) {
       if (!cur) continue; // bullet sebelum soal pertama -> abaikan
+      // Soal sebelumnya sudah ber-kunci (lengkap) → <li> ini = stem soal flat-list
+      // baru (mis. "I ___ breakfast every morning." yang tak berakhir tanda tanya).
+      if (cur.inlineKey !== null && cur.options.length > 0) {
+        cur = startQuestion(b.text, b.imgRef, b.olId);
+        continue;
+      }
       // >=5 opsi + item panjang: kemungkinan preamble soal berikutnya yang ikut ternomori.
       if (cur.options.length >= 5 && b.text.length > 40) {
         if (!isTableJunk(b.text)) preamble.push(b.text);
