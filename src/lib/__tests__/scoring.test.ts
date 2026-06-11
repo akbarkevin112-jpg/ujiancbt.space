@@ -238,4 +238,27 @@ describe("calculateScore", () => {
     expect(result.correctCount).toBe(1);
     expect(result.answeredCount).toBe(1);
   });
+
+  it("re-normalisasi saat soal dikeluarkan dari penilaian (skor = earned/total atas sisa)", () => {
+    const questions = [makeQuestion("q1", 1), makeQuestion("q2", 1), makeQuestion("q3", 1)];
+    const options = [
+      makeOption("o1a", "q1", true), makeOption("o1b", "q1", false),
+      makeOption("o2a", "q2", true), makeOption("o2b", "q2", false),
+      makeOption("o3a", "q3", true), makeOption("o3b", "q3", false),
+    ];
+    // Siswa benar q1 & q2, salah q3.
+    const answers = [makeAnswer("q1", "o1a"), makeAnswer("q2", "o2a"), makeAnswer("q3", "o3b")];
+
+    // Semua 3 soal dinilai → 2/3 = 67.
+    expect(calculateScore(questions, options, answers).score).toBe(67);
+
+    // q3 (yang salah) dikeluarkan → dinilai atas 2 soal → 2/2 = 100.
+    const tanpaQ3 = questions.filter((q) => q.id !== "q3");
+    expect(calculateScore(tanpaQ3, options, answers).score).toBe(100);
+    expect(calculateScore(tanpaQ3, options, answers).totalQuestions).toBe(2);
+
+    // q1 (yang benar) dikeluarkan → 1 benar dari 2 sisa → 50.
+    const tanpaQ1 = questions.filter((q) => q.id !== "q1");
+    expect(calculateScore(tanpaQ1, options, answers).score).toBe(50);
+  });
 });

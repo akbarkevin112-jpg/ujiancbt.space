@@ -189,13 +189,26 @@ export async function buildReportModel(
     .select("id, teks_soal, order_num, bobot, jenis_soal")
     .eq("exam_id", exam.id)
     .order("order_num", { ascending: true });
-  const questionRows = (questions || []) as {
+  const allQuestionRows = (questions || []) as {
     id: string;
     teks_soal: string | null;
     order_num: number;
     bobot: number;
     jenis_soal: string | null;
   }[];
+
+  // Soal yang dikeluarkan dari penilaian tidak masuk analisis butir & kunci
+  // (defensif: kolom mungkin belum dimigrasi → tak ada yang dikecualikan).
+  const excludedQ = new Set<string>();
+  {
+    const { data: exRows, error: exErr } = await supabase
+      .from("questions")
+      .select("id")
+      .eq("exam_id", exam.id)
+      .eq("excluded_from_scoring", true);
+    if (!exErr) for (const r of exRows || []) excludedQ.add(r.id as string);
+  }
+  const questionRows = allQuestionRows.filter((q) => !excludedQ.has(q.id));
 
   const optionsByQuestion = new Map<string, { teks_pilihan: string | null; is_correct: boolean }[]>();
   const qIds = questionRows.map((q) => q.id);
