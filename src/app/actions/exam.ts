@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient, createServiceClient } from "@/lib/supabase/server";
 import { getActiveUser } from "@/lib/auth";
-import { getGuardedExam } from "@/lib/exam-access";
+import { getGuardedExam, teacherHasEditGrant } from "@/lib/exam-access";
 import { getLimitsFor } from "@/lib/entitlements";
 import { recordAuditEvent } from "@/lib/security/audit-log";
 import { examConfigSchema } from "@/schemas";
@@ -677,7 +677,10 @@ export async function duplicateExam(
     .single();
   if (srcErr || !src) return { error: "Ujian tidak ditemukan" };
   if (session.profile.role === "teacher" && src.created_by !== session.user.id) {
-    return { error: "Hanya pembuat ujian yang bisa menduplikat" };
+    // Guru ber-akses EDIT boleh menduplikat (salinan jadi miliknya). Cuma-rekap /
+    // non-grant tetap tidak boleh.
+    const canEdit = await teacherHasEditGrant(examId, session.user.id);
+    if (!canEdit) return { error: "Hanya pembuat ujian atau guru ber-akses edit yang bisa menduplikat" };
   }
   if (
     session.profile.role === "admin" &&

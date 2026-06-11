@@ -5,6 +5,7 @@ import Button from "@/components/ui/button";
 import Badge from "@/components/ui/badge";
 import { formatDateTime } from "@/lib/utils";
 import ExamStatusBadge from "./ExamStatusBadge";
+import DuplicateExamButton from "./DuplicateExamButton";
 
 /**
  * Daftar ujian yang DIBAGIKAN ke guru oleh admin/pembuat. Aksi terbatas: hanya
@@ -54,6 +55,9 @@ export default function SharedExamsSection({
               <Link href={`${basePath}/${exam.id}/edit`}>
                 <Button variant="secondary" size="sm">Edit Ujian</Button>
               </Link>
+            )}
+            {isEdit && (
+              <DuplicateExamButton examId={exam.id} mapel={exam.mapel} defaultKategori={exam.kategori ?? "ulangan_harian"} />
             )}
             <Link href={`${basePath}/${exam.id}/monitor`}>
               <Button variant="secondary" size="sm">Monitor</Button>

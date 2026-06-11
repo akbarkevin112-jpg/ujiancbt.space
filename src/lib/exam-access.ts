@@ -61,13 +61,17 @@ export async function teacherHasResultGrant(examId: string, userId: string): Pro
   if (!examId || !userId) return false;
   try {
     const svc = createServiceClient();
-    const { data } = await svc
+    // Guru bisa punya >1 baris grant (rekap DAN edit dikelola terpisah) → JANGAN
+    // pakai maybeSingle (error bila >1 baris → akses sah ikut tertolak). Cukup
+    // cek ada-tidaknya minimal satu baris.
+    const { data, error } = await svc
       .from("exam_access")
       .select("id")
       .eq("exam_id", examId)
       .eq("teacher_id", userId)
-      .maybeSingle();
-    return !!data;
+      .limit(1);
+    if (error) return false;
+    return !!(data && data.length > 0);
   } catch {
     return false;
   }
@@ -78,16 +82,17 @@ export async function teacherHasEditGrant(examId: string, userId: string): Promi
   if (!examId || !userId) return false;
   try {
     const svc = createServiceClient();
-    const { data } = await svc
+    // limit(1), bukan maybeSingle, agar tahan bila ada >1 baris edit (defensif).
+    const { data, error } = await svc
       .from("exam_access")
       .select("id")
       .eq("exam_id", examId)
       .eq("teacher_id", userId)
       .eq("access_level", "edit")
-      .maybeSingle();
-    return !!data;
+      .limit(1);
+    if (error) return false; // kolom access_level belum dimigrasi → fail-closed
+    return !!(data && data.length > 0);
   } catch {
-    // Kolom access_level belum dimigrasi → anggap tak ada grant edit (fail-closed).
     return false;
   }
 }
