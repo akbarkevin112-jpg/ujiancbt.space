@@ -622,8 +622,24 @@ export async function submitExam(
     }
   }
 
+  // Soal yang dikeluarkan dari penilaian tidak ikut dihitung (skor re-normalisasi
+  // atas soal tersisa). Defensif: kolom mungkin belum dimigrasi. Cek kelengkapan
+  // jawaban di atas TETAP atas semua soal (siswa mengerjakan semua; exclude hanya
+  // keputusan penilaian pasca-ujian).
+  const excludedForScore = new Set<string>();
+  {
+    const { data: exRows, error: exErr } = await supabase
+      .from("questions")
+      .select("id")
+      .eq("exam_id", session.exam_id)
+      .eq("excluded_from_scoring", true);
+    if (!exErr) for (const r of exRows || []) excludedForScore.add(r.id as string);
+  }
+
   const scoringResult = calculateScore(
-    (questions || []).map((q) => ({ id: q.id, bobot: q.bobot, jenis_soal: q.jenis_soal || "pilihan_ganda" })),
+    (questions || [])
+      .filter((q) => !excludedForScore.has(q.id))
+      .map((q) => ({ id: q.id, bobot: q.bobot, jenis_soal: q.jenis_soal || "pilihan_ganda" })),
     (allOptions || []).map((o) => ({
       id: o.id,
       question_id: o.question_id,

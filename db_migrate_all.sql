@@ -428,3 +428,17 @@ ALTER TABLE public.exams
 COMMENT ON COLUMN public.exams.aktif IS 'true = ujian aktif (default). false = dinonaktifkan pengajar: siswa tidak bisa masuk/melanjutkan.';
 
 
+-- ====================== migration_exclude_question.sql ======================
+-- "Hapus soal dari penilaian": kolom 'excluded_from_scoring'.
+--   true  → soal dikeluarkan dari perhitungan skor (skor re-normalisasi atas
+--           soal tersisa). Soal TETAP utuh di Kelola Soal; bisa dipulihkan.
+-- Kode aplikasi defensif: bila kolom belum ada, semua soal dianggap ikut dinilai.
+
+ALTER TABLE public.questions
+  ADD COLUMN IF NOT EXISTS excluded_from_scoring boolean NOT NULL DEFAULT false,
+  ADD COLUMN IF NOT EXISTS excluded_at timestamptz;
+
+COMMENT ON COLUMN public.questions.excluded_from_scoring IS 'true = soal dikeluarkan dari penilaian (skor re-normalisasi atas soal tersisa). Soal tetap ada di Kelola Soal.';
+COMMENT ON COLUMN public.questions.excluded_at IS 'Waktu soal terakhir dikeluarkan dari penilaian (informasi).';
+
+

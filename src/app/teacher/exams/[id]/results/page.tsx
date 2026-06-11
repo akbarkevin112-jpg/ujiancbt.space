@@ -6,6 +6,8 @@ import { teacherHasEditGrant } from "@/lib/exam-access";
 import { getLimitsFor } from "@/lib/entitlements";
 import { getExamResults } from "@/app/actions/results";
 import ResultsTable from "@/components/monitor/ResultsTable";
+import QuestionRecapPanel from "@/components/monitor/QuestionRecapPanel";
+import { getQuestionRecap } from "@/app/actions/question-recap";
 import ExamNav from "@/components/exam/ExamNav";
 import ExportMenu from "@/components/exam/ExportMenu";
 
@@ -48,6 +50,7 @@ export default async function TeacherResultsPage({
     exam.created_by === session.user.id || (await teacherHasEditGrant(exam.id, session.user.id));
   const limits = await getLimitsFor(exam.institution_id);
   const pendingEssay = results.filter((r) => r.has_pending_essay).length;
+  const recap = exam.tipe_ujian === "internal" ? await getQuestionRecap(examId) : null;
 
   return (
     <main className="flex flex-1 flex-col p-6">
@@ -102,7 +105,10 @@ export default async function TeacherResultsPage({
           </p>
         </div>
       ) : (
-        <ResultsTable results={results} />
+        <div className="space-y-4">
+          {recap?.data && <QuestionRecapPanel examId={examId} canManage={canManage} recap={recap.data} />}
+          <ResultsTable results={results} />
+        </div>
       )}
     </main>
   );

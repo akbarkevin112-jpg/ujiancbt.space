@@ -134,7 +134,22 @@ export async function getExamResults(examId: string): Promise<{ data?: ExamResul
     return { error: "Gagal mengambil soal hasil ujian" };
   }
 
-  const scoringQuestions: ScoringQuestion[] = (questions || []).map((q) => ({
+  // Soal yang DIKELUARKAN dari penilaian (defensif: kolom mungkin belum dimigrasi).
+  const excludedIds = new Set<string>();
+  {
+    const { data: exRows, error: exErr } = await serviceClient
+      .from("questions")
+      .select("id")
+      .eq("exam_id", examId)
+      .eq("excluded_from_scoring", true);
+    if (!exErr) for (const r of exRows || []) excludedIds.add(r.id);
+  }
+
+  // Hanya soal yang dinilai. calculateScore = earned/total → re-normalisasi otomatis
+  // atas soal tersisa saat ada yang dikeluarkan.
+  const includedQuestions = (questions || []).filter((q) => !excludedIds.has(q.id));
+
+  const scoringQuestions: ScoringQuestion[] = includedQuestions.map((q) => ({
     id: q.id,
     bobot: q.bobot,
     jenis_soal: q.jenis_soal || "pilihan_ganda",
@@ -247,7 +262,7 @@ export async function getExamResults(examId: string): Promise<{ data?: ExamResul
     const kosong = scoringQuestions.length - scoreResult.answeredCount;
     const salah = scoreResult.answeredCount - scoreResult.correctCount;
 
-    const details: StudentResultDetail[] = (questions || []).map((q, index) => {
+    const details: StudentResultDetail[] = includedQuestions.map((q, index) => {
       const ans = answerByQuestion.get(q.id);
       const scoringDetail = detailByQuestion.get(q.id);
       return {
@@ -274,7 +289,10 @@ export async function getExamResults(examId: string): Promise<{ data?: ExamResul
       waktu_login: s.waktu_login,
       waktu_selesai: s.waktu_selesai_pengerjaan,
       durasi_menit: durasi,
-      score: s.score ?? scoreResult.score, // Gunakan score DB jika ada, fallback ke kalkulasi
+      // Saat ada soal dikecualikan, pakai skor LIVE (sudah re-normalisasi atas soal
+      // tersisa) agar rekap selalu konsisten walau ada siswa submit setelah exclude.
+      // Tanpa exclude: pakai skor DB (fallback ke kalkulasi).
+      score: excludedIds.size > 0 ? scoreResult.score : (s.score ?? scoreResult.score),
       benar: scoreResult.correctCount,
       salah,
       kosong,
