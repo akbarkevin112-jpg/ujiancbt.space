@@ -4,6 +4,38 @@ import { createServiceClient } from "@/lib/supabase/server";
 import FloatingThemeToggle from "@/components/ui/floating-theme-toggle";
 import SebEmergencyExit from "@/components/student/SebEmergencyExit";
 import WaitingMiniGame from "@/components/student/WaitingMiniGame";
+import RefreshButton from "@/app/(student)/exam/refresh-button";
+
+/**
+ * Fallback saat data sesi gagal dibaca SESAAT (cold start / jaringan putar-balik
+ * setelah submit). PENTING: jangan redirect ke /exam (login) — siswa yang sudah
+ * mengumpulkan harus TETAP di halaman selesai. Cukup tawarkan muat ulang & jalur
+ * keluar SEB.
+ */
+function ExitFallback({ sessionId }: { sessionId: string }) {
+  return (
+    <main className="flex min-h-screen items-center justify-center bg-[var(--color-background)] p-4">
+      <FloatingThemeToggle />
+      <SebEmergencyExit sessionId={sessionId} />
+      <div className="w-full max-w-md rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface-light)] p-8 text-center shadow-2xl">
+        <h1 className="text-xl font-bold text-[var(--color-text)]">Ujian Selesai</h1>
+        <p className="mt-2 text-sm text-[var(--color-text-muted)]">
+          Jawaban Anda sudah dikumpulkan. Koneksi sempat terganggu saat memuat halaman ini —
+          tetap di sini, lalu muat ulang setelah internet stabil.
+        </p>
+        <div className="mt-4">
+          <a
+            href={`/seb-quit?sessionId=${sessionId}`}
+            className="inline-flex w-full items-center justify-center rounded-lg bg-emerald-600 px-4 py-2 text-sm font-bold text-white transition-colors hover:bg-emerald-500"
+          >
+            Tutup SEB (masukkan kode keluar)
+          </a>
+        </div>
+        <RefreshButton />
+      </div>
+    </main>
+  );
+}
 
 export const metadata: Metadata = {
   title: "Ujian Selesai",
@@ -18,12 +50,27 @@ export default async function ExamFinishPage({
   const { sessionId } = await params;
   const supabase = createServiceClient();
 
-  const { data: session } = await supabase
-    .from("student_sessions")
-    .select("id, nama, kelas, status, exam_id, score")
-    .eq("id", sessionId)
-    .single();
+  // Toleran error transient: JANGAN bounce siswa yang sudah submit ke /exam (login)
+  // hanya karena query sesi gagal sesaat (mis. Supabase cold-start / koneksi baru
+  // pulih). maybeSingle → 0 baris = data null + error null; gagal = error terisi.
+  const fetchSession = () =>
+    supabase
+      .from("student_sessions")
+      .select("id, nama, kelas, status, exam_id, score")
+      .eq("id", sessionId)
+      .maybeSingle();
 
+  let { data: session, error } = await fetchSession();
+  if (error) {
+    await new Promise((r) => setTimeout(r, 400));
+    ({ data: session, error } = await fetchSession());
+  }
+
+  // Masih error setelah retry → tampilkan layar selesai minimal (TETAP di sini).
+  if (error) {
+    return <ExitFallback sessionId={sessionId} />;
+  }
+  // Benar-benar tidak ada sesi (bukan error) → kembali ke login.
   if (!session) {
     redirect("/exam");
   }
