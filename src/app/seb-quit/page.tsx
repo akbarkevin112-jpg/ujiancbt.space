@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useState } from "react";
+import { Suspense, useState, useRef } from "react";
 import Button from "@/components/ui/button";
 import { useRouter, useSearchParams } from "next/navigation";
 import SebEmergencyExit from "@/components/student/SebEmergencyExit";
@@ -12,6 +12,17 @@ function SebQuitContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const sessionId = searchParams.get("sessionId") ?? "";
+  const navigatingRef = useRef(false);
+
+  // "Kembali" ke halaman SELESAI ujian (destinasi tetap), BUKAN router.back().
+  // router.back() menumpuk pop history → tekan berkali-kali bisa lolos sampai
+  // halaman login. Guard ref mencegah klik ganda saat navigasi belum selesai.
+  const handleBack = () => {
+    if (navigatingRef.current) return;
+    navigatingRef.current = true;
+    if (sessionId) router.replace(`/exam/${sessionId}/exit`);
+    else router.back();
+  };
 
   const handleVerify = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -114,7 +125,7 @@ function SebQuitContent() {
         <div className="mt-6 text-center">
           <button
             type="button"
-            onClick={() => router.back()}
+            onClick={handleBack}
             className="text-sm text-[var(--color-text-muted)] hover:text-[var(--color-text)]"
           >
             &larr; Kembali
