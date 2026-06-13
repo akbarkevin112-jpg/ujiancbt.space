@@ -1,0 +1,6 @@
+{
+  "versionCode": 1,
+  "versionName": "1.0.0",
+  "url": "https://ujiancbt.space",
+  "catatan": "Dipakai aplikasi Android untuk cek pembaruan. Saat rilis APK baru, naikkan versionCode (samakan dgn android/app/build.gradle) & isi url unduhan APK terbaru."
+}

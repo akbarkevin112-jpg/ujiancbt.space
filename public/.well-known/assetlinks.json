@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "space.ujiancbt.app",
+      "sha256_cert_fingerprints": [
+        "18:AB:97:BE:BB:95:FB:9D:99:D0:5E:A3:FD:19:E9:B0:7F:70:E7:E4:C9:A2:DB:98:CC:D2:B4:E3:F0:9C:3C:DA"
+      ]
+    }
+  }
+]
