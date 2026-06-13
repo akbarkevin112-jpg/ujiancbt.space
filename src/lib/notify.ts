@@ -6,6 +6,7 @@
 // (mis. approve guru tetap sukses walau notif gagal / tabel belum dimigrasi).
 
 import { createServiceClient } from "@/lib/supabase/server";
+import { sendPushToUsers } from "@/lib/push/fcm";
 import type { NotificationType } from "@/types";
 
 export interface NotifyInput {
@@ -63,6 +64,26 @@ export async function notifyMany(inputs: NotifyInput[]): Promise<number> {
       console.error("Gagal membuat notifikasi:", error);
       return 0;
     }
+
+    // Kirim push ke perangkat (APK) untuk notif yang baru tersimpan. No-op bila
+    // push tak dikonfigurasi (env Firebase kosong) → tak menambah latensi nyata.
+    // Fire-and-forget per input agar judul/isi sesuai masing-masing notifikasi.
+    try {
+      await Promise.allSettled(
+        inputs
+          .filter((n) => n.userId && n.title)
+          .map((n) =>
+            sendPushToUsers([n.userId], {
+              title: n.title,
+              body: n.body,
+              href: n.href,
+            })
+          )
+      );
+    } catch {
+      /* fail-open: push tak boleh menggagalkan notifikasi */
+    }
+
     return data?.length ?? 0;
   } catch (err) {
     console.error("notify() fail-open:", err);
