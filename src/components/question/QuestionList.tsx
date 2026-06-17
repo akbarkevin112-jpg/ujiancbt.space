@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useMemo, useState, useTransition } from "react";
-import { autoDistributeScores, deleteQuestion, duplicateQuestion, updateQuestionBobot, updateQuestionTerikat } from "@/app/actions/question";
+import { autoDistributeScores, bulkDeleteQuestions, deleteQuestion, duplicateQuestion, updateQuestionBobot, updateQuestionTerikat } from "@/app/actions/question";
 import Badge from "@/components/ui/badge";
 import Button from "@/components/ui/button";
 import EmptyState from "@/components/ui/empty-state";
@@ -234,6 +234,8 @@ export default function QuestionList({ questions, exam, basePath }: QuestionList
   const [expandedQuestionId, setExpandedQuestionId] = useState<string | null>(null);
   const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
   const [confirmAutoDist, setConfirmAutoDist] = useState(false);
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [confirmBulkDelete, setConfirmBulkDelete] = useState(false);
 
   const totalBobot = questions.reduce((sum, question) => sum + question.bobot, 0);
   const manualCount = countByType(questions, "essay");
@@ -265,6 +267,11 @@ export default function QuestionList({ questions, exam, basePath }: QuestionList
     setIsProcessing(`del-${id}`);
     try {
       await deleteQuestion(id, exam.id);
+      setSelected((prev) => {
+        const next = new Set(prev);
+        next.delete(id);
+        return next;
+      });
       toast.success("Soal berhasil dihapus.");
     } catch {
       toast.error("Gagal menghapus soal.");
@@ -300,6 +307,47 @@ export default function QuestionList({ questions, exam, basePath }: QuestionList
     }
     setIsProcessing(null);
     setConfirmAutoDist(false);
+  }
+
+  const toggleSelect = (id: string) =>
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+
+  const clearSelection = () => setSelected(new Set());
+
+  const allFilteredSelected =
+    filteredQuestions.length > 0 && filteredQuestions.every((q) => selected.has(q.id));
+
+  const toggleSelectAllFiltered = () =>
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (allFilteredSelected) filteredQuestions.forEach((q) => next.delete(q.id));
+      else filteredQuestions.forEach((q) => next.add(q.id));
+      return next;
+    });
+
+  async function confirmBulkDeleteQuestions() {
+    const ids = [...selected];
+    if (ids.length === 0) return;
+    setIsProcessing("bulk-del");
+    try {
+      const res = await bulkDeleteQuestions(ids, exam.id);
+      if (res?.error) {
+        toast.error(res.error);
+        return;
+      }
+      toast.success(`${res.deleted ?? ids.length} soal berhasil dihapus.`);
+      clearSelection();
+    } catch {
+      toast.error("Gagal menghapus soal terpilih.");
+    } finally {
+      setIsProcessing(null);
+      setConfirmBulkDelete(false);
+    }
   }
 
   return (
@@ -366,6 +414,37 @@ export default function QuestionList({ questions, exam, basePath }: QuestionList
         </div>
       </section>
 
+      {selected.size > 0 && (
+        <section className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[var(--color-danger)]/30 bg-[var(--color-danger-bg)] px-4 py-3">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
+            <span className="font-semibold text-[var(--color-danger-fg)]">{selected.size} soal dipilih</span>
+            <button
+              type="button"
+              onClick={toggleSelectAllFiltered}
+              className="font-semibold text-[var(--color-text-muted)] underline-offset-2 hover:text-[var(--color-text)] hover:underline"
+            >
+              {allFilteredSelected ? "Batalkan pilihan tampilan" : `Pilih semua (${filteredQuestions.length})`}
+            </button>
+            <button
+              type="button"
+              onClick={clearSelection}
+              className="font-semibold text-[var(--color-text-muted)] underline-offset-2 hover:text-[var(--color-text)] hover:underline"
+            >
+              Bersihkan
+            </button>
+          </div>
+          <Button
+            type="button"
+            variant="danger"
+            size="sm"
+            onClick={() => setConfirmBulkDelete(true)}
+            loading={isProcessing === "bulk-del"}
+          >
+            Hapus terpilih ({selected.size})
+          </Button>
+        </section>
+      )}
+
       {questions.length === 0 ? (
         <section className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface-light)]">
           <EmptyState
@@ -408,6 +487,14 @@ export default function QuestionList({ questions, exam, basePath }: QuestionList
                 <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_auto]">
                   <div className="min-w-0">
                     <div className="mb-3 flex flex-wrap items-center gap-2">
+                      <input
+                        type="checkbox"
+                        checked={selected.has(question.id)}
+                        onChange={() => toggleSelect(question.id)}
+                        aria-label={`Pilih soal ${originalIndex + 1}`}
+                        title="Pilih untuk aksi massal"
+                        className="h-4 w-4 shrink-0 accent-[var(--color-primary)]"
+                      />
                       <span className="flex h-7 min-w-7 items-center justify-center rounded-lg bg-[var(--color-surface)] px-2 text-xs font-bold text-[var(--color-text)]">
                         {originalIndex + 1}
                       </span>
@@ -553,6 +640,17 @@ export default function QuestionList({ questions, exam, basePath }: QuestionList
         loading={isProcessing?.startsWith("del-") ?? false}
         onConfirm={confirmDeleteQuestion}
         onCancel={() => setPendingDeleteId(null)}
+      />
+
+      <ConfirmDialog
+        open={confirmBulkDelete}
+        title={`Hapus ${selected.size} soal terpilih?`}
+        description="Semua soal terpilih beserta opsinya akan dihapus permanen. Tindakan ini tidak bisa dibatalkan."
+        confirmLabel={`Ya, hapus ${selected.size} soal`}
+        tone="danger"
+        loading={isProcessing === "bulk-del"}
+        onConfirm={confirmBulkDeleteQuestions}
+        onCancel={() => setConfirmBulkDelete(false)}
       />
 
       <ConfirmDialog

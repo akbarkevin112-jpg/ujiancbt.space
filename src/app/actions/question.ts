@@ -257,6 +257,37 @@ export async function deleteQuestion(
 }
 
 /**
+ * Menghapus BANYAK soal sekaligus (pilih → hapus massal). Di-scope ke examId
+ * (+ RLS) sehingga hanya soal milik ujian ini & yang boleh diakses user yang
+ * terhapus. Opsi ikut terhapus via cascade FK.
+ */
+export async function bulkDeleteQuestions(
+  questionIds: string[],
+  examId: string
+): Promise<ActionResponse & { deleted?: number }> {
+  const session = await getActiveUser();
+  if (!session) return { error: "Akses ditolak" };
+
+  const ids = Array.from(new Set((questionIds || []).filter(Boolean)));
+  if (ids.length === 0) return { error: "Tidak ada soal dipilih" };
+
+  const supabase = await createClient();
+  const { error, count } = await supabase
+    .from("questions")
+    .delete({ count: "exact" })
+    .eq("exam_id", examId)
+    .in("id", ids);
+
+  if (error) {
+    console.error("Gagal menghapus soal (massal):", error);
+    return { error: "Gagal menghapus soal terpilih" };
+  }
+
+  revalidatePath(`/${session.profile.role}/exams/${examId}/questions`);
+  return { success: true, deleted: count ?? ids.length };
+}
+
+/**
  * Menduplikat soal beserta semua opsinya di dalam ujian yang sama.
  * Soal baru ditempatkan di urutan setelah soal asal.
  */
