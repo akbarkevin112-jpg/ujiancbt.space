@@ -8,7 +8,7 @@ export default function manifest(): MetadataRoute.Manifest {
     name: "Ujian CBT — Portal Pengelola",
     short_name: "Ujian CBT",
     description:
-      "Kelola ujian, pantau langsung, lihat hasil & rapor — aplikasi pengelola untuk admin & guru.",
+      "Kelola ujian, pantau langsung, lihat hasil — aplikasi pengelola untuk admin & guru.",
     start_url: "/login",
     scope: "/",
     display: "standalone",

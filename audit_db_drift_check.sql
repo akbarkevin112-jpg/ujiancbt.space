@@ -12,10 +12,6 @@ from unnest(array[
   'student_answers','seb_quit_codes','seb_quit_code_usages','security_audit_events',
   'student_roster','testimonials','teacher_invites','notifications',
   'conversations','conversation_participants','messages',
-  'rapor_school_profile','rapor_student_profile','rapor_entry',
-  'ref_mapel','ref_nonakademik','ref_kokuri','ref_ekskul','ref_predikat',
-  'ref_prestasi_jenis','ref_prestasi_tingkat',
-  'rapor_penilaian','rapor_absensi','rapor_keputusan',
   'platform_announcements','platform_settings','billing_records'
 ]) as t
 order by ada, objek;
@@ -54,8 +50,7 @@ where n.nspname = 'public'
   and c.relname in (
     'profiles','exams','questions','options','student_sessions','student_answers',
     'institutions','notifications','conversations','conversation_participants','messages',
-    'billing_records','platform_settings','platform_announcements','testimonials',
-    'rapor_entry','rapor_student_profile','rapor_penilaian'
+    'billing_records','platform_settings','platform_announcements','testimonials'
   )
 order by rls_aktif, tabel;
 

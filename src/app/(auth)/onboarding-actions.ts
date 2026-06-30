@@ -116,7 +116,7 @@ export async function registerSchoolAction(
     institutionId: inst.id,
     type: "account",
     title: WELCOME_TITLE,
-    body: `Sekolah ${school_name} berhasil didaftarkan. Mulai kelola guru, ujian, roster, dan rapor dari dashboard.`,
+    body: `Sekolah ${school_name} berhasil didaftarkan. Mulai kelola guru, ujian, dan roster dari dashboard.`,
     href: "/admin",
   });
 
@@ -211,7 +211,7 @@ export async function registerSoloTeacherAction(
     institutionId: inst.id,
     type: "account",
     title: WELCOME_TITLE,
-    body: "Akun Guru Mandiri kamu siap (trial paket Guru 3 hari). Mulai buat ujian, roster peserta, dan rapor dari dashboard.",
+    body: "Akun Guru Mandiri kamu siap (trial paket Guru 3 hari). Mulai buat ujian dan roster peserta dari dashboard.",
     href: "/admin",
   });
 
@@ -277,7 +277,7 @@ export async function completeSchoolSetupAction(
     institutionId: inst.id,
     type: "account",
     title: WELCOME_TITLE,
-    body: `Sekolah ${school_name} berhasil didaftarkan. Mulai kelola guru, ujian, roster, dan rapor dari dashboard.`,
+    body: `Sekolah ${school_name} berhasil didaftarkan. Mulai kelola guru, ujian, dan roster dari dashboard.`,
     href: "/admin",
   });
   return { redirectUrl: "/admin" };
@@ -371,7 +371,7 @@ export async function joinTeacherAction(
     institutionId: invite.institution_id,
     type: "account",
     title: WELCOME_TITLE,
-    body: "Akun guru kamu siap. Mulai buat ujian, susun bank soal, dan isi rapor dari dashboard.",
+    body: "Akun guru kamu siap. Mulai buat ujian dan susun bank soal dari dashboard.",
     href: "/teacher",
   });
 

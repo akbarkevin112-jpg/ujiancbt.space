@@ -9,13 +9,12 @@ const ADMIN_LINKS = [
   { href: "/admin/teachers", label: "Kelola Guru" },
   { href: "/admin/exams", label: "Buat Ujian" },
   { href: "/admin/roster", label: "Isi Roster" },
-  { href: "/admin/rapor", label: "Rapor & Penilaian" },
   { href: "/admin/langganan", label: "Langganan" },
 ];
 const TEACHER_LINKS = [
   { href: "/teacher/exams", label: "Buat Ujian" },
   { href: "/teacher/bank-soal", label: "Bank Soal" },
-  { href: "/teacher/rapor", label: "Rapor & Penilaian" },
+  { href: "/teacher/roster", label: "Isi Roster" },
 ];
 
 export default function WelcomeModal() {
@@ -59,8 +58,8 @@ export default function WelcomeModal() {
           <p className="text-sm leading-relaxed text-[var(--color-text-muted)]">
             Terima kasih sudah bergabung di <b className="text-[var(--color-text)]">Portal Ujian CBT</b>.
             {isAdmin
-              ? " Sebagai admin, kamu bisa mengelola guru, ujian, roster siswa, rapor & penilaian, serta paket langganan sekolah."
-              : " Sebagai guru, kamu bisa membuat ujian CBT, menyusun bank soal, dan mengisi rapor & penilaian siswa."}
+              ? " Sebagai admin, kamu bisa mengelola guru, ujian, roster siswa, serta paket langganan sekolah."
+              : " Sebagai guru, kamu bisa membuat ujian CBT, menyusun bank soal, dan mengelola roster siswa."}
           </p>
 
           {/* Kartu paket */}
