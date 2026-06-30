@@ -11,7 +11,8 @@ const AUTH_ROUTES = ["/login", "/register"];
 const PENDING_APPROVAL_ROUTE = "/pending-approval";
 
 function getDashboardPath(role: string) {
-  if (role === "admin") return "/admin";
+  // Guru mandiri (teacher_solo) memakai ulang shell /admin.
+  if (role === "admin" || role === "teacher_solo") return "/admin";
   if (role === "teacher") return "/teacher";
   if (role === "super_admin") return "/super-admin";
   return "/unauthorized";
@@ -77,7 +78,13 @@ export async function updateSession(request: NextRequest) {
       );
     }
 
-    if (pathname.startsWith("/admin") && profile.role !== "admin") {
+    // /admin dipakai admin sekolah DAN guru mandiri (teacher_solo).
+    // Halaman khusus sekolah (mis. /admin/teachers) dijaga di level halaman.
+    if (
+      pathname.startsWith("/admin") &&
+      profile.role !== "admin" &&
+      profile.role !== "teacher_solo"
+    ) {
       return NextResponse.redirect(new URL("/unauthorized", request.url));
     }
 
