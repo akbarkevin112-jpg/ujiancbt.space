@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { createServiceClient } from "@/lib/supabase/server";
-import { getActiveUser } from "@/lib/auth";
+import { getActiveUser, isTenantManager } from "@/lib/auth";
 import { getEffectivePlan, type EffectivePlan } from "@/lib/plan";
 import { getPricingConfig } from "@/app/actions/pricing";
 import { getPaymentConfig } from "@/app/actions/payment-config";
@@ -13,6 +13,12 @@ import { recordAuditEvent } from "@/lib/security/audit-log";
 import type { Institution, InstitutionPlan, SubscriptionRequest } from "@/types";
 
 const VALID_PAID_PLANS: InstitutionPlan[] = ["basic", "pro", "institusi"];
+const VALID_SOLO_PLANS: InstitutionPlan[] = ["guru"];
+
+/** Paket yang boleh diajukan menurut jenis tenant. */
+function validPlansFor(type: "school" | "individual"): InstitutionPlan[] {
+  return type === "individual" ? VALID_SOLO_PLANS : VALID_PAID_PLANS;
+}
 
 interface RequestRow {
   id: string;
@@ -63,22 +69,30 @@ export interface SubscriptionContext {
   recent: SubscriptionRequest[];
   /** false bila tabel subscription_requests belum dimigrasi. */
   supported: boolean;
+  /** Jenis tenant: 'school' (sekolah) atau 'individual' (guru mandiri). */
+  institutionType: "school" | "individual";
 }
 
-async function requireAdmin(): Promise<
-  { ok: true; userId: string; institutionId: string; name: string } | { ok: false; error: string }
+async function requireManager(): Promise<
+  | { ok: true; userId: string; institutionId: string; name: string; institutionType: "school" | "individual" }
+  | { ok: false; error: string }
 > {
   const session = await getActiveUser();
   if (!session) return { ok: false, error: "Akses ditolak." };
-  if (session.profile.role !== "admin") return { ok: false, error: "Hanya admin sekolah yang dapat mengelola langganan." };
+  if (!isTenantManager(session.profile.role)) return { ok: false, error: "Hanya admin sekolah atau guru mandiri yang dapat mengelola langganan." };
   const institutionId = session.profile.institution_id;
-  if (!institutionId) return { ok: false, error: "Akun belum terhubung ke sekolah." };
-  return { ok: true, userId: session.user.id, institutionId, name: session.profile.full_name ?? "Admin" };
+  if (!institutionId) return { ok: false, error: "Akun belum terhubung ke institusi." };
+  // institution_type defensif (kolom mungkin belum dimigrasi → anggap 'school').
+  let institutionType: "school" | "individual" = "school";
+  const svc = createServiceClient();
+  const { data: instType } = await svc.from("institutions").select("institution_type").eq("id", institutionId).maybeSingle();
+  if (instType && (instType as { institution_type?: string }).institution_type === "individual") institutionType = "individual";
+  return { ok: true, userId: session.user.id, institutionId, name: session.profile.full_name ?? "Pengguna", institutionType };
 }
 
 /** Konteks halaman langganan sekolah (paket aktif + harga + cara bayar + status permintaan). */
 export async function getSubscriptionContext(): Promise<{ data?: SubscriptionContext; error?: string }> {
-  const guard = await requireAdmin();
+  const guard = await requireManager();
   if (!guard.ok) return { error: guard.error };
 
   const svc = createServiceClient();
@@ -116,6 +130,7 @@ export async function getSubscriptionContext(): Promise<{ data?: SubscriptionCon
       pending,
       recent,
       supported,
+      institutionType: guard.institutionType,
     },
   };
 }
@@ -132,10 +147,10 @@ export interface CreateRequestInput {
 export async function createSubscriptionRequest(
   input: CreateRequestInput
 ): Promise<{ request?: SubscriptionRequest; error?: string }> {
-  const guard = await requireAdmin();
+  const guard = await requireManager();
   if (!guard.ok) return { error: guard.error };
 
-  if (!VALID_PAID_PLANS.includes(input.plan)) return { error: "Paket tidak valid untuk diajukan." };
+  if (!validPlansFor(guard.institutionType).includes(input.plan)) return { error: "Paket tidak valid untuk diajukan." };
 
   const pricing = await getPricingConfig();
   const months = Math.trunc(Number(input.durationMonths) || 0);
@@ -206,7 +221,7 @@ export async function createSubscriptionRequest(
 
 /** Sekolah membatalkan permintaan yang masih menunggu. */
 export async function cancelSubscriptionRequest(id: string): Promise<{ success?: boolean; error?: string }> {
-  const guard = await requireAdmin();
+  const guard = await requireManager();
   if (!guard.ok) return { error: guard.error };
   if (!id) return { error: "Permintaan tidak valid." };
 

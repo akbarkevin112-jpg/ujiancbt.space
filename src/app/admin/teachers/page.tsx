@@ -56,7 +56,7 @@ export default async function AdminTeachersPage({
   const invites = await listTeacherInvites();
 
   return (
-    <DashboardLayout role="admin" userName={session.profile.full_name}>
+    <DashboardLayout role="admin" isSolo={false} userName={session.profile.full_name}>
       <div className="mb-6">
         <PageHeader
           eyebrow="Approval Guru"

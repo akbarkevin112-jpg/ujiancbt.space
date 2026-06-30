@@ -14,15 +14,16 @@ export default async function AdminDashboardPage() {
 
   if (!session) redirect("/login");
   if (!isProfileActive(session.profile)) redirect("/pending-approval");
-  if (session.profile.role !== "admin") redirect("/unauthorized");
+  if (session.profile.role !== "admin" && session.profile.role !== "teacher_solo") redirect("/unauthorized");
 
   const summary = await getDashboardSummary();
   const plan = await getMyEffectivePlan();
 
   return (
-    <DashboardLayout role="admin" userName={session.profile.full_name}>
+    <DashboardLayout role="admin" isSolo={session.profile.role === "teacher_solo"} userName={session.profile.full_name}>
       <OperationalDashboard
         role="admin"
+        isSolo={session.profile.role === "teacher_solo"}
         userName={session.profile.full_name}
         summary={summary}
         plan={plan}

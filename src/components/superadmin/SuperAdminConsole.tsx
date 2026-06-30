@@ -33,13 +33,14 @@ import type { PaymentConfig } from "@/lib/payment-config";
 
 const PLAN_SEGMENTS: { key: keyof PlanDistribution; label: string; color: string }[] = [
   { key: "gratis", label: "Gratis", color: "var(--color-neutral-fg)" },
+  { key: "guru", label: "Guru", color: "var(--color-warning-fg)" },
   { key: "basic", label: "Basic", color: "var(--color-info-fg)" },
   { key: "pro", label: "Pro", color: "var(--color-success-fg)" },
   { key: "institusi", label: "Institusi", color: "var(--color-accent-fg)" },
 ];
 
 function PlanDistributionCard({ dist }: { dist: PlanDistribution }) {
-  const total = Math.max(1, dist.gratis + dist.basic + dist.pro + dist.institusi);
+  const total = Math.max(1, dist.gratis + dist.guru + dist.basic + dist.pro + dist.institusi);
   return (
     <Card padding="sm">
       <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-[var(--color-text-muted)]">Distribusi Paket</p>

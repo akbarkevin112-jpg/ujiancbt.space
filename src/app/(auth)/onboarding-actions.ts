@@ -4,7 +4,8 @@ import { headers } from "next/headers";
 import { createClient, createServiceClient } from "@/lib/supabase/server";
 import { recordAuditEvent } from "@/lib/security/audit-log";
 import { consumeRateLimit, getClientIpFromHeaders } from "@/lib/security/rate-limit";
-import { schoolRegistrationSchema, teacherJoinSchema, completeSchoolSchema } from "@/schemas";
+import { schoolRegistrationSchema, soloTeacherRegistrationSchema, teacherJoinSchema, completeSchoolSchema } from "@/schemas";
+import { PLAN_LIMITS } from "@/lib/plan";
 import { getAuthUser, getCurrentProfile, getDashboardPath } from "@/lib/auth";
 import { notify } from "@/lib/notify";
 import { getPlatformSettings } from "@/app/actions/platform-settings";
@@ -124,6 +125,100 @@ export async function registerSchoolAction(
     return { redirectUrl: "/admin" };
   }
   return { success: "Sekolah berhasil didaftarkan! Cek email Anda untuk verifikasi, lalu login." };
+}
+
+/**
+ * Daftar guru mandiri: guru individu membuat tenant-nya sendiri (institusi
+ * institution_type='individual') + profil role 'teacher_solo'. Trial paket Guru 3 hari.
+ */
+export async function registerSoloTeacherAction(
+  _prev: AuthActionResult,
+  formData: FormData
+): Promise<AuthActionResult> {
+  const parsed = soloTeacherRegistrationSchema.safeParse({
+    full_name: formData.get("full_name"),
+    subject: formData.get("subject") ?? "",
+    email: formData.get("email"),
+    password: formData.get("password"),
+    confirm_password: formData.get("confirm_password"),
+    agreement: formData.get("agreement"),
+  });
+  if (!parsed.success) {
+    return { error: parsed.error.issues[0]?.message ?? "Input tidak valid" };
+  }
+  const { full_name, subject, email, password } = parsed.data;
+
+  const ip = getClientIpFromHeaders(await headers());
+  const lim = await consumeRateLimit({ scope: "solo_teacher_register_ip", identifier: ip, maxAttempts: 8, windowSeconds: 3600, blockSeconds: 3600 });
+  if (!lim.allowed) return { error: `Terlalu banyak percobaan. Coba lagi ~${lim.retryAfterSeconds ?? 3600} detik.` };
+
+  const settings = await getPlatformSettings();
+  if (!settings.selfRegistrationEnabled) {
+    return { error: "Pendaftaran baru sedang ditutup sementara. Hubungi admin platform." };
+  }
+
+  const origin = await getOrigin();
+  const supabase = await createClient();
+  const { data: signUp, error: signErr } = await supabase.auth.signUp({
+    email,
+    password,
+    options: { emailRedirectTo: `${origin}/login`, data: { full_name } },
+  });
+  if (signErr || !signUp.user) {
+    return { error: "Pendaftaran gagal. Pastikan email valid dan belum terdaftar." };
+  }
+  if (signUp.user.identities && signUp.user.identities.length === 0) {
+    return { error: "Email sudah terdaftar. Silakan login atau gunakan email lain." };
+  }
+
+  const svc = createServiceClient();
+  const trialEnds = new Date(Date.now() + (settings.defaultTrialDays || TRIAL_DAYS) * 86400000).toISOString();
+  const nama = `Guru — ${full_name}`;
+  const slug = `guru-${slugify(full_name)}-${randomSuffix()}`;
+
+  const { data: inst, error: instErr } = await svc
+    .from("institutions")
+    .insert({ nama, slug, status: "trial", plan: "guru", institution_type: "individual", trial_ends_at: trialEnds, max_concurrent_students: PLAN_LIMITS.guru.maxConcurrentStudents, founding: false })
+    .select("id")
+    .single();
+  if (instErr || !inst) {
+    await svc.auth.admin.deleteUser(signUp.user.id);
+    return { error: "Gagal membuat akun guru mandiri. Coba lagi." };
+  }
+
+  const { error: profErr } = await svc.from("profiles").insert({
+    id: signUp.user.id,
+    role: "teacher_solo",
+    status: "active",
+    full_name,
+    subject: subject || null,
+    institution_id: inst.id,
+  });
+  if (profErr) {
+    await svc.from("institutions").delete().eq("id", inst.id);
+    await svc.auth.admin.deleteUser(signUp.user.id);
+    return { error: "Gagal menyiapkan akun guru. Coba lagi." };
+  }
+
+  await recordAuditEvent({
+    eventType: "solo_teacher_registered",
+    actorUserId: signUp.user.id,
+    metadata: { institution_id: inst.id, slug },
+  });
+
+  await notify({
+    userId: signUp.user.id,
+    institutionId: inst.id,
+    type: "account",
+    title: WELCOME_TITLE,
+    body: "Akun Guru Mandiri kamu siap (trial paket Guru 3 hari). Mulai buat ujian, roster peserta, dan rapor dari dashboard.",
+    href: "/admin",
+  });
+
+  if (signUp.session) {
+    return { redirectUrl: "/admin" };
+  }
+  return { success: "Akun guru mandiri berhasil dibuat! Cek email Anda untuk verifikasi, lalu login." };
 }
 
 /**

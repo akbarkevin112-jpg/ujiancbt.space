@@ -24,7 +24,7 @@ export default async function AdminResultsPage({
 
   const session = await getActiveUser();
   if (!session) redirect("/login");
-  if (session.profile.role !== "admin") redirect("/unauthorized");
+  if (session.profile.role !== "admin" && session.profile.role !== "teacher_solo") redirect("/unauthorized");
 
   const result = await getExamResults(examId);
 
