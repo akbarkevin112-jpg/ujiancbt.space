@@ -3,7 +3,7 @@
 
 // === ENUMS ===
 
-export type UserRole = "admin" | "teacher" | "super_admin";
+export type UserRole = "admin" | "teacher" | "super_admin" | "teacher_solo";
 
 export type InstitutionStatus =
   | "trial"
@@ -37,7 +37,10 @@ export type QuestionType = "pilihan_ganda" | "ganda_kompleks" | "essay" | "benar
 // === ENTITAS DATABASE ===
 
 /** Sekolah / tenant pada arsitektur multi-tenant SaaS. */
-export type InstitutionPlan = "gratis" | "basic" | "pro" | "institusi";
+export type InstitutionPlan = "gratis" | "basic" | "pro" | "institusi" | "guru";
+
+/** Jenis tenant: sekolah (admin + banyak guru) atau guru mandiri (individual). */
+export type InstitutionType = "school" | "individual";
 
 export interface Institution {
   id: string;
@@ -46,6 +49,8 @@ export interface Institution {
   logo_url: string | null;
   status: InstitutionStatus;
   plan: InstitutionPlan;
+  /** Sekolah (default) atau guru mandiri (individual). Kolom additive. */
+  institution_type?: InstitutionType;
   trial_ends_at: string | null;
   /** Masa aktif paket berbayar. null = tanpa kedaluwarsa (mis. founding). */
   plan_expires_at?: string | null;

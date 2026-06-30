@@ -81,6 +81,8 @@ export function isProfileActive(
 export function getDashboardPath(role: UserRole): string {
   switch (role) {
     case "admin":
+    case "teacher_solo":
+      // Guru mandiri memakai ulang shell /admin (pengalaman tenant sendiri).
       return "/admin";
     case "teacher":
       return "/teacher";
@@ -89,6 +91,20 @@ export function getDashboardPath(role: UserRole): string {
     default:
       return "/unauthorized";
   }
+}
+
+/**
+ * Pengelola tenant = punya kuasa penuh atas institusinya sendiri (ujian, roster,
+ * rapor, hasil, langganan). Mencakup admin sekolah DAN guru mandiri.
+ * Tidak mencakup guru di bawah admin (role "teacher").
+ */
+export function isTenantManager(role: UserRole): boolean {
+  return role === "admin" || role === "teacher_solo";
+}
+
+/** True khusus guru mandiri (tenant individual yang dikelola sendiri). */
+export function isSoloTeacher(role: UserRole): boolean {
+  return role === "teacher_solo";
 }
 
 /**

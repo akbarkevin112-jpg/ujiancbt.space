@@ -11,7 +11,7 @@ import { notifyMany } from "@/lib/notify";
 import { computeBusinessMetrics, emptyBusinessMetrics, type BusinessMetrics } from "@/lib/platform-metrics";
 import type { Institution, InstitutionStatus, InstitutionPlan } from "@/types";
 
-const VALID_PLANS: InstitutionPlan[] = ["gratis", "basic", "pro", "institusi"];
+const VALID_PLANS: InstitutionPlan[] = ["gratis", "basic", "pro", "institusi", "guru"];
 
 export interface PlatformInstitution {
   id: string;
@@ -42,6 +42,7 @@ export interface PlanDistribution {
   basic: number;
   pro: number;
   institusi: number;
+  guru: number;
 }
 
 export interface PlatformStats {
@@ -142,7 +143,7 @@ function emptyOverview(error?: string): PlatformOverview {
       activeNow: 0,
       sessionsThisWeek: 0,
       totalStudentSessions: 0,
-      planDistribution: { gratis: 0, basic: 0, pro: 0, institusi: 0 },
+      planDistribution: { gratis: 0, basic: 0, pro: 0, institusi: 0, guru: 0 },
       business: emptyBusinessMetrics(),
       monthlyRevenue: 0,
     },
@@ -308,7 +309,7 @@ export async function getPlatformOverview(): Promise<PlatformOverview> {
   const now = Date.now();
   const d7 = now - 7 * 86400000;
   const d30 = now - 30 * 86400000;
-  const dist: PlanDistribution = { gratis: 0, basic: 0, pro: 0, institusi: 0 };
+  const dist: PlanDistribution = { gratis: 0, basic: 0, pro: 0, institusi: 0, guru: 0 };
   for (const i of result) dist[i.effectivePlanKey] += 1;
 
   // Pemasukan bulan berjalan dari billing manual (defensif: tabel boleh belum ada).

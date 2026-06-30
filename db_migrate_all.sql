@@ -442,3 +442,27 @@ COMMENT ON COLUMN public.questions.excluded_from_scoring IS 'true = soal dikelua
 COMMENT ON COLUMN public.questions.excluded_at IS 'Waktu soal terakhir dikeluarkan dari penilaian (informasi).';
 
 
+-- ====================== migration_solo_teacher.sql ======================
+-- Akun "Guru Mandiri": jenis institusi `individual` (selain 'school' default).
+-- CATATAN: nilai enum role baru `teacher_solo` TIDAK dimasukkan ke file gabungan ini
+-- (ALTER TYPE ... ADD VALUE tidak boleh di dalam transaksi). Jalankan
+-- `migration_solo_teacher.sql` secara terpisah untuk menambah enum 'teacher_solo'.
+-- Kode aplikasi defensif: bila kolom belum ada, semua institusi dianggap 'school'.
+
+ALTER TABLE public.institutions
+  ADD COLUMN IF NOT EXISTS institution_type text NOT NULL DEFAULT 'school';
+
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint WHERE conname = 'institutions_institution_type_check'
+  ) THEN
+    ALTER TABLE public.institutions
+      ADD CONSTRAINT institutions_institution_type_check
+      CHECK (institution_type IN ('school', 'individual'));
+  END IF;
+END $$;
+
+COMMENT ON COLUMN public.institutions.institution_type IS 'Jenis tenant: school (sekolah, default) atau individual (guru mandiri / teacher_solo).';
+
+

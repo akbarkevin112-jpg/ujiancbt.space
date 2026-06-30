@@ -28,6 +28,8 @@ export const PLAN_LIMITS: Record<InstitutionPlan, PlanLimits> = {
   basic: { maxConcurrentStudents: 150, canImport: true, canRandomize: true, canAnalytics: false, canAllExtensions: false, bankSoalLimit: 1000, teacherLimit: 5, maxActiveExams: null, canExportDocs: true, canRoster: true, canShareExam: false, canMinigame: false },
   pro: { maxConcurrentStudents: 500, canImport: true, canRandomize: true, canAnalytics: true, canAllExtensions: true, bankSoalLimit: null, teacherLimit: null, maxActiveExams: null, canExportDocs: true, canRoster: true, canShareExam: true, canMinigame: true },
   institusi: { maxConcurrentStudents: 1000, canImport: true, canRandomize: true, canAnalytics: true, canAllExtensions: true, bankSoalLimit: null, teacherLimit: null, maxActiveExams: null, canExportDocs: true, canRoster: true, canShareExam: true, canMinigame: true },
+  // Paket khusus guru mandiri (1 guru): fitur lengkap, kuota se-kelas, tanpa berbagi antar-guru.
+  guru: { maxConcurrentStudents: 50, canImport: true, canRandomize: true, canAnalytics: true, canAllExtensions: true, bankSoalLimit: null, teacherLimit: 1, maxActiveExams: null, canExportDocs: true, canRoster: true, canShareExam: false, canMinigame: true },
 };
 
 export interface EffectivePlan {
@@ -48,7 +50,7 @@ export interface EffectivePlan {
 type InstitutionLike = Pick<
   Institution,
   "plan" | "status" | "trial_ends_at" | "founding" | "max_concurrent_students"
-> & { max_students_override?: number | null; plan_expires_at?: string | null };
+> & { max_students_override?: number | null; plan_expires_at?: string | null; institution_type?: Institution["institution_type"] };
 
 /**
  * Menentukan entitlement efektif sebuah institusi.
@@ -93,7 +95,10 @@ export function getEffectivePlan(inst: InstitutionLike): EffectivePlan {
 
   if (trialActive) {
     const daysLeft = Math.max(0, Math.ceil((trialEnd - now) / 86400000));
-    return { plan: "pro", isTrial: true, trialDaysLeft: daysLeft, planExpiresAt: null, planDaysLeft: 0, limits: withOverride(PLAN_LIMITS.pro), label: `Trial Pro (${daysLeft} hari lagi)` };
+    // Guru mandiri di-trial paket "Guru"; sekolah di-trial "Pro".
+    const isIndividual = inst.institution_type === "individual";
+    const trialPlan: InstitutionPlan = isIndividual ? "guru" : "pro";
+    return { plan: trialPlan, isTrial: true, trialDaysLeft: daysLeft, planExpiresAt: null, planDaysLeft: 0, limits: withOverride(PLAN_LIMITS[trialPlan]), label: `Trial ${planLabel(trialPlan)} (${daysLeft} hari lagi)` };
   }
 
   // Trial habis atau status non-aktif → Gratis.
@@ -101,5 +106,5 @@ export function getEffectivePlan(inst: InstitutionLike): EffectivePlan {
 }
 
 function planLabel(p: InstitutionPlan): string {
-  return { gratis: "Gratis", basic: "Basic", pro: "Pro", institusi: "Institusi" }[p] ?? "Gratis";
+  return { gratis: "Gratis", basic: "Basic", pro: "Pro", institusi: "Institusi", guru: "Guru" }[p] ?? "Gratis";
 }
