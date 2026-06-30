@@ -27,6 +27,7 @@ const PAGE_SIZE = 20;
 
 const PLAN_OPTIONS: { key: InstitutionPlan; label: string; desc: string }[] = [
   { key: "gratis", label: "Gratis", desc: "50 peserta · fitur dasar" },
+  { key: "guru", label: "Guru", desc: "50 peserta · paket guru mandiri" },
   { key: "basic", label: "Basic", desc: "150 peserta · import + acak" },
   { key: "pro", label: "Pro", desc: "500 peserta · semua fitur" },
   { key: "institusi", label: "Institusi", desc: "1.000 peserta · unlimited" },
@@ -229,6 +230,7 @@ export default function PlatformTable({ institutions }: { institutions: Platform
           >
             <option value="all">Semua paket</option>
             <option value="gratis">Gratis</option>
+            <option value="guru">Guru</option>
             <option value="basic">Basic</option>
             <option value="pro">Pro</option>
             <option value="institusi">Institusi</option>
@@ -273,6 +275,7 @@ export default function PlatformTable({ institutions }: { institutions: Platform
                     {i.nama}
                   </button>
                   <div className="text-xs text-[var(--color-text-muted)]">
+                    {i.institutionType === "individual" && <span className="mr-1 font-semibold text-[var(--color-accent-fg)]">GURU MANDIRI</span>}
                     {i.founding && <span className="mr-1 font-semibold text-[var(--color-accent-fg)]">FOUNDING</span>}
                     {new Date(i.createdAt).toLocaleDateString("id-ID")}
                   </div>

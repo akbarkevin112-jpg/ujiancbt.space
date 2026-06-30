@@ -18,7 +18,7 @@ import {
 function waMessage(school: string, planName: string, months: number, amount: number, ref?: string): string {
   const rp = amount > 0 ? ` senilai ${formatRupiah(amount)}` : "";
   const r = ref ? ` (ref: ${ref.slice(0, 8)})` : "";
-  return `Halo, saya admin ${school}. Saya ingin berlangganan paket ${planName} untuk ${months} bulan${rp}${r}. Mohon konfirmasi pembayarannya. Terima kasih.`;
+  return `Halo, saya dari ${school}. Saya ingin berlangganan paket ${planName} untuk ${months} bulan${rp}${r}. Mohon konfirmasi pembayarannya. Terima kasih.`;
 }
 
 function PaymentInstructions({ payment }: { payment: PaymentConfig }) {
@@ -76,12 +76,16 @@ export default function SubscriptionManager({ ctx }: { ctx: SubscriptionContext 
 
   const { plan, pricing, payment, institutionName } = ctx;
 
-  // Paket yang bisa diajukan = berharga tetap (basic/pro/…); Institusi (custom) lewat WA.
-  const selectablePlans = useMemo<PlanTier[]>(
-    () => pricing.plans.filter((p) => p.monthly != null && p.monthly > 0),
-    [pricing.plans]
-  );
-  const customPlan = pricing.plans.find((p) => p.monthly == null);
+  // Paket yang bisa diajukan = berharga tetap; difilter menurut jenis tenant:
+  // guru mandiri (individual) → hanya paket "Guru"; sekolah → basic/pro/… (tanpa Guru).
+  const selectablePlans = useMemo<PlanTier[]>(() => {
+    const paid = pricing.plans.filter((p) => p.monthly != null && p.monthly > 0);
+    return ctx.institutionType === "individual"
+      ? paid.filter((p) => p.id === "guru")
+      : paid.filter((p) => p.id !== "guru");
+  }, [pricing.plans, ctx.institutionType]);
+  // Paket custom (Institusi) hanya relevan untuk sekolah.
+  const customPlan = ctx.institutionType === "individual" ? undefined : pricing.plans.find((p) => p.monthly == null);
 
   const [planId, setPlanId] = useState<string>(() => selectablePlans.find((p) => p.highlight)?.id ?? selectablePlans[0]?.id ?? "pro");
   const [months, setMonths] = useState<number>(() => pricing.durations[0]?.months ?? 1);
@@ -134,7 +138,7 @@ export default function SubscriptionManager({ ctx }: { ctx: SubscriptionContext 
         <p className="text-sm text-[var(--color-text-muted)]">
           Fitur langganan online belum diaktifkan. Untuk berlangganan, silakan hubungi kami via WhatsApp.
         </p>
-        <a href={buildWaLink(payment.whatsappNumber, `Halo, saya admin ${institutionName} ingin berlangganan Portal Ujian CBT.`)} target="_blank" rel="noopener noreferrer">
+        <a href={buildWaLink(payment.whatsappNumber, `Halo, saya dari ${institutionName} ingin berlangganan Portal Ujian CBT.`)} target="_blank" rel="noopener noreferrer">
           <Button>Hubungi via WhatsApp</Button>
         </a>
       </Card>
@@ -151,7 +155,7 @@ export default function SubscriptionManager({ ctx }: { ctx: SubscriptionContext 
             <span className="text-sm text-[var(--color-text-muted)]">maks {plan.limits.maxConcurrentStudents.toLocaleString("id-ID")} peserta bersamaan</span>
           </div>
           {plan.isTrial && plan.trialDaysLeft > 0 && (
-            <p className="text-sm text-[var(--color-text-muted)]">Masa coba Pro tersisa <b>{plan.trialDaysLeft} hari</b>.</p>
+            <p className="text-sm text-[var(--color-text-muted)]">Masa coba tersisa <b>{plan.trialDaysLeft} hari</b>.</p>
           )}
           {plan.planExpiresAt && plan.plan !== "gratis" && (
             <p className="text-sm text-[var(--color-text-muted)]">Aktif hingga <b>{new Date(plan.planExpiresAt).toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric" })}</b>{plan.planDaysLeft > 0 ? ` (${plan.planDaysLeft} hari lagi)` : ""}.</p>
@@ -243,7 +247,7 @@ export default function SubscriptionManager({ ctx }: { ctx: SubscriptionContext 
           <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--color-border)] pt-4">
             {customPlan && (
               <a
-                href={buildWaLink(payment.whatsappNumber, `Halo, saya admin ${institutionName} tertarik paket ${customPlan.name}.`)}
+                href={buildWaLink(payment.whatsappNumber, `Halo, saya dari ${institutionName} tertarik paket ${customPlan.name}.`)}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="text-xs font-semibold text-[var(--color-primary-light)] hover:underline"

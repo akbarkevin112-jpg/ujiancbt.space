@@ -1,7 +1,7 @@
 "use server";
 
 import { createServiceClient } from "@/lib/supabase/server";
-import { getActiveUser } from "@/lib/auth";
+import { getActiveUser, isTenantManager } from "@/lib/auth";
 import { isSuperAdmin } from "@/lib/super-admin";
 import { notifyMany } from "@/lib/notify";
 import { chatAccessAllowed } from "@/lib/chat-access";
@@ -13,12 +13,15 @@ type Svc = ReturnType<typeof createServiceClient>;
 
 function roleHref(role: UserRole): string {
   // Membuka widget chat mengambang via parameter ?chat=1.
-  if (role === "admin") return "/admin?chat=1";
+  if (role === "admin" || role === "teacher_solo") return "/admin?chat=1";
   if (role === "teacher") return "/teacher?chat=1";
   return "/super-admin?chat=1";
 }
 function roleLabel(role: UserRole): string {
-  return role === "admin" ? "Admin" : role === "teacher" ? "Guru" : "Super Admin";
+  if (role === "admin") return "Admin";
+  if (role === "teacher") return "Guru";
+  if (role === "teacher_solo") return "Guru Mandiri";
+  return "Super Admin";
 }
 function snippet(s: string): string {
   return s.length > 80 ? s.slice(0, 80) + "…" : s;
@@ -242,7 +245,7 @@ export async function getChatBootstrap(): Promise<ChatBootstrap | null> {
     return { meId: session.user.id, role, contacts: [], showContactSuperAdmin: false, showBroadcast: false, enabled: false };
   }
   const contacts = await getChatContacts();
-  return { meId: session.user.id, role, contacts, showContactSuperAdmin: role === "admin", showBroadcast: false, enabled: true };
+  return { meId: session.user.id, role, contacts, showContactSuperAdmin: isTenantManager(role), showBroadcast: false, enabled: true };
 }
 
 // ───────────────────────── Tulis ─────────────────────────
@@ -371,7 +374,7 @@ export async function startConversation(targetProfileId: string): Promise<{ conv
 export async function contactSuperAdmin(): Promise<{ conversationId?: string; error?: string }> {
   const session = await getActiveUser();
   if (!session) return { error: "Akses ditolak" };
-  if (session.profile.role !== "admin") return { error: "Hanya admin yang dapat menghubungi super admin." };
+  if (!isTenantManager(session.profile.role)) return { error: "Hanya admin sekolah atau guru mandiri yang dapat menghubungi super admin." };
 
   const svc = createServiceClient();
   const { data: sus } = await svc.from("profiles").select("id").eq("role", "super_admin");

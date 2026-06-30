@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
-import { getActiveUser } from "@/lib/auth";
+import { getActiveUser, isTenantManager } from "@/lib/auth";
 import { getLimitsFor } from "@/lib/entitlements";
 import { normalizeRosterName, cleanRosterName } from "@/lib/roster";
 import { selectAllRows } from "@/lib/supabase/select-all";
@@ -120,10 +120,10 @@ export async function upsertRaporSchoolProfile(
 ): Promise<{ ok?: boolean; error?: string }> {
   const session = await getActiveUser();
   if (!session) return { error: "Akses ditolak" };
-  if (session.profile.role !== "admin")
-    return { error: "Hanya admin yang dapat mengubah identitas sekolah." };
+  if (!isTenantManager(session.profile.role))
+    return { error: "Hanya admin sekolah atau guru mandiri yang dapat mengubah identitas." };
   if (!session.profile.institution_id)
-    return { error: "Akun belum terhubung ke sekolah." };
+    return { error: "Akun belum terhubung ke institusi." };
 
   const row: Record<string, unknown> = {
     institution_id: session.profile.institution_id,

@@ -18,7 +18,7 @@ export default async function AdminExamPreviewPage({
   const session = await getActiveUser();
   if (!session) redirect("/login");
   if (!isProfileActive(session.profile)) redirect("/pending-approval");
-  if (session.profile.role !== "admin") redirect("/unauthorized");
+  if (session.profile.role !== "admin" && session.profile.role !== "teacher_solo") redirect("/unauthorized");
 
   const exam = await getExamById(id);
   if (!exam || exam.tipe_ujian !== "internal") notFound();

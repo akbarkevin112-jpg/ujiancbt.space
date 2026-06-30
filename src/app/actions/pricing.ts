@@ -5,7 +5,7 @@ import { createServiceClient } from "@/lib/supabase/server";
 import { getActiveUser } from "@/lib/auth";
 import { isSuperAdmin } from "@/lib/super-admin";
 import { recordAuditEvent } from "@/lib/security/audit-log";
-import { DEFAULT_PRICING, type PricingConfig, type PlanTier, type DurationOption } from "@/lib/marketing";
+import { DEFAULT_PRICING, ensureGuruPlan, type PricingConfig, type PlanTier, type DurationOption } from "@/lib/marketing";
 
 const str = (v: unknown, fallback = ""): string => (typeof v === "string" ? v : fallback);
 const bool = (v: unknown): boolean => v === true;
@@ -74,7 +74,7 @@ export async function getPricingConfig(): Promise<PricingConfig> {
     const svc = createServiceClient();
     const { data, error } = await svc.from("platform_settings").select("value").eq("key", "pricing").maybeSingle();
     if (error || !data) return DEFAULT_PRICING;
-    return sanitizePricing(data.value);
+    return ensureGuruPlan(sanitizePricing(data.value));
   } catch {
     return DEFAULT_PRICING;
   }

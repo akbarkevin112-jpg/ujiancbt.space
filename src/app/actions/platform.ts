@@ -20,6 +20,8 @@ export interface PlatformInstitution {
   status: InstitutionStatus;
   founding: boolean;
   plan: string;
+  /** Jenis tenant: 'school' (sekolah) atau 'individual' (guru mandiri). */
+  institutionType: "school" | "individual";
   effectivePlanLabel: string;
   effectivePlanKey: InstitutionPlan;
   trialDaysLeft: number;
@@ -269,7 +271,7 @@ export async function getPlatformOverview(): Promise<PlatformOverview> {
   const { data: admins } = await svc
     .from("profiles")
     .select("institution_id, full_name, phone, created_at")
-    .eq("role", "admin")
+    .in("role", ["admin", "teacher_solo"])
     .order("created_at", { ascending: true });
   for (const a of (admins || []) as { institution_id: string | null; full_name: string | null; phone: string | null }[]) {
     if (a.institution_id && !adminByInst.has(a.institution_id)) {
@@ -288,6 +290,7 @@ export async function getPlatformOverview(): Promise<PlatformOverview> {
       status: inst.status,
       founding: inst.founding,
       plan: inst.plan,
+      institutionType: inst.institution_type === "individual" ? "individual" : "school",
       effectivePlanLabel: eff.label,
       effectivePlanKey: eff.plan,
       trialDaysLeft: eff.trialDaysLeft,

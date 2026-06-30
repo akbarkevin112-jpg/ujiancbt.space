@@ -15,13 +15,13 @@ export default async function AdminRosterPage() {
   const session = await getActiveUser();
   if (!session) redirect("/login");
   if (!isProfileActive(session.profile)) redirect("/pending-approval");
-  if (session.profile.role !== "admin") redirect("/unauthorized");
+  if (session.profile.role !== "admin" && session.profile.role !== "teacher_solo") redirect("/unauthorized");
 
   const roster = await getRoster();
   const limits = await getLimitsFor(session.profile.institution_id);
 
   return (
-    <DashboardLayout role="admin" userName={session.profile.full_name}>
+    <DashboardLayout role="admin" isSolo={session.profile.role === "teacher_solo"} userName={session.profile.full_name}>
       <div className="mb-6">
         <PageHeader
           eyebrow="Roster Peserta"

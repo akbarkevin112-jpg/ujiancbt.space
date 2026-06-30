@@ -23,13 +23,13 @@ export default async function AdminMonitorPage({
 
   const session = await getActiveUser();
   if (!session) redirect("/login");
-  if (session.profile.role !== "admin") redirect("/unauthorized");
+  if (session.profile.role !== "admin" && session.profile.role !== "teacher_solo") redirect("/unauthorized");
 
   const result = await getMonitorPayload(examId);
 
   if (result.error || !result.data) {
     return (
-      <DashboardLayout role="admin" userName={session.profile.full_name}>
+      <DashboardLayout role="admin" isSolo={session.profile.role === "teacher_solo"} userName={session.profile.full_name}>
         <ErrorState message={result.error ?? "Gagal memuat data monitoring"} />
         <div className="mt-4 text-center">
           <Link href="/admin/exams" className="text-sm text-[var(--color-primary-light)] hover:underline">
@@ -43,7 +43,7 @@ export default async function AdminMonitorPage({
   const { exam, totalQuestions, totalBobot, sessions, sebQuitCode, serverTime } = result.data;
 
   return (
-    <DashboardLayout role="admin" userName={session.profile.full_name}>
+    <DashboardLayout role="admin" isSolo={session.profile.role === "teacher_solo"} userName={session.profile.full_name}>
       {/* Header */}
       <div className="mb-6 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <div>

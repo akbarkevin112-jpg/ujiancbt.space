@@ -81,7 +81,49 @@ export const PLANS: PlanTier[] = [
       "Onboarding dibantu tim",
     ],
   },
+  // Paket khusus guru mandiri (individu). Ditampilkan terpisah dari paket sekolah.
+  {
+    id: "guru",
+    name: "Guru",
+    tagline: "Paket khusus guru mandiri (individu). Tanpa perlu sekolah.",
+    monthly: 49000,
+    badge: "Untuk Guru",
+    cta: "Daftar sebagai Guru Mandiri",
+    features: [
+      "50 peserta ujian bersamaan",
+      "Ujian & bank soal tak terbatas",
+      "Import soal Word/PDF/CSV",
+      "Randomisasi soal & opsi",
+      "Roster peserta, KKM & remedial",
+      "Analisis butir soal",
+      "Ekspor Excel, PDF & Word",
+      "Ruang tunggu + minigame",
+    ],
+  },
 ];
+
+/** ID paket guru mandiri (dipisah dari grid paket sekolah). */
+export const GURU_PLAN_ID = "guru";
+
+/** Paket Guru efektif: ambil dari config (bila super admin sudah edit), else default kode. */
+export function resolveGuruPlan(plans: PlanTier[]): PlanTier {
+  return plans.find((p) => p.id === GURU_PLAN_ID) ?? PLANS.find((p) => p.id === GURU_PLAN_ID)!;
+}
+
+/** Paket sekolah saja (tanpa paket guru) — untuk grid landing & /admin/langganan sekolah. */
+export function schoolPlans(plans: PlanTier[]): PlanTier[] {
+  return plans.filter((p) => p.id !== GURU_PLAN_ID);
+}
+
+/**
+ * Pastikan paket Guru selalu ada di konfigurasi (config DB lama mungkin belum punya).
+ * Dipakai server agar guru mandiri tetap bisa berlangganan & harga konsisten.
+ */
+export function ensureGuruPlan(cfg: PricingConfig): PricingConfig {
+  if (cfg.plans.some((p) => p.id === GURU_PLAN_ID)) return cfg;
+  const guru = PLANS.find((p) => p.id === GURU_PLAN_ID);
+  return guru ? { ...cfg, plans: [...cfg.plans, guru] } : cfg;
+}
 
 export interface DurationOption {
   months: number;

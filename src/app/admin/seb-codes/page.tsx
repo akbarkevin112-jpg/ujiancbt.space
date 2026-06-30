@@ -12,10 +12,10 @@ export default async function AdminSebCodesPage() {
   const session = await getActiveUser();
 
   if (!session) redirect("/login");
-  if (session.profile.role !== "admin") redirect("/unauthorized");
+  if (session.profile.role !== "admin" && session.profile.role !== "teacher_solo") redirect("/unauthorized");
 
   return (
-    <DashboardLayout role="admin" userName={session.profile.full_name}>
+    <DashboardLayout role="admin" isSolo={session.profile.role === "teacher_solo"} userName={session.profile.full_name}>
       <SebCodesManager />
     </DashboardLayout>
   );

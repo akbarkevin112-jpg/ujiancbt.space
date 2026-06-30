@@ -2,12 +2,15 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { PLANS, DURATIONS, formatRupiah, computePlanPrice, type PlanTier, type DurationOption } from "@/lib/marketing";
+import { PLANS, DURATIONS, formatRupiah, computePlanPrice, schoolPlans, resolveGuruPlan, type PlanTier, type DurationOption } from "@/lib/marketing";
 import Button from "@/components/ui/button";
 
 export default function PricingSection({ plans = PLANS, durations = DURATIONS }: { plans?: PlanTier[]; durations?: DurationOption[] }) {
   const [durIdx, setDurIdx] = useState(Math.max(0, durations.length - 1)); // default durasi terpanjang (paling hemat)
   const dur = durations[Math.min(durIdx, durations.length - 1)] ?? durations[0];
+  const schoolTiers = schoolPlans(plans);
+  const guru = resolveGuruPlan(plans);
+  const guruPrice = computePlanPrice(guru.monthly, dur.months, durations).perMonth;
 
   return (
     <section id="harga" className="mx-auto max-w-6xl px-4 py-20">
@@ -48,9 +51,9 @@ export default function PricingSection({ plans = PLANS, durations = DURATIONS }:
         </div>
       </div>
 
-      {/* Plan cards */}
+      {/* Plan cards (sekolah) */}
       <div className="mt-10 grid gap-5 lg:grid-cols-4">
-        {plans.map((p) => {
+        {schoolTiers.map((p) => {
           const { perMonth } = computePlanPrice(p.monthly, dur.months, durations);
           return (
             <div
@@ -106,6 +109,62 @@ export default function PricingSection({ plans = PLANS, durations = DURATIONS }:
             </div>
           );
         })}
+      </div>
+
+      {/* Paket khusus Guru Mandiri */}
+      <div className="mt-12">
+        <div className="text-center">
+          <p className="text-xs font-semibold uppercase tracking-wider text-[var(--color-accent-fg)]">Untuk Guru</p>
+          <h3 className="mt-2 text-2xl font-bold tracking-tight">Guru individu? Pakai mandiri, tanpa perlu sekolah</h3>
+          <p className="mx-auto mt-2 max-w-2xl text-sm text-[var(--color-text-muted)]">
+            Cocok untuk bimbel, les privat, atau guru yang ingin ujian sendiri. Daftar gratis + trial paket Guru 3 hari.
+          </p>
+        </div>
+
+        <div className="mx-auto mt-6 max-w-md">
+          <div className="relative flex flex-col rounded-[var(--radius-xl)] border border-[var(--color-accent)] bg-[var(--color-surface-light)] p-6 shadow-token-sm ring-1 ring-[var(--color-accent)]">
+            <span className="absolute -top-3 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-gradient-brand px-3 py-1 text-[11px] font-bold text-white shadow-token-sm">
+              {guru.badge ?? "Untuk Guru"}
+            </span>
+            <h4 className="text-lg font-bold">{guru.name}</h4>
+            <p className="mt-1 text-xs leading-relaxed text-[var(--color-text-muted)]">{guru.tagline}</p>
+
+            <div className="mt-4">
+              {guru.monthly === 0 ? (
+                <p className="font-display text-3xl font-bold">Gratis</p>
+              ) : guruPrice == null ? (
+                <p className="font-display text-3xl font-bold">Custom</p>
+              ) : (
+                <>
+                  <p className="font-display text-3xl font-bold">
+                    {formatRupiah(guruPrice)}
+                    <span className="text-sm font-medium text-[var(--color-text-muted)]">/bln</span>
+                  </p>
+                  {dur.months > 1 && (
+                    <p className="mt-1 text-xs text-[var(--color-text-muted)]">
+                      Ditagih {formatRupiah(guruPrice * dur.months)} / {dur.months} bln
+                    </p>
+                  )}
+                </>
+              )}
+            </div>
+
+            <Link href="/register?tipe=guru" className="mt-5">
+              <Button variant="primary" className="w-full">{guru.cta}</Button>
+            </Link>
+
+            <ul className="mt-6 grid gap-2.5 text-sm sm:grid-cols-2">
+              {guru.features.map((f) => (
+                <li key={f} className="flex items-start gap-2">
+                  <svg viewBox="0 0 20 20" fill="currentColor" className="mt-0.5 h-4 w-4 shrink-0 text-[var(--color-success-fg)]">
+                    <path fillRule="evenodd" d="M16.704 4.153a.75.75 0 01.143 1.052l-8 10.5a.75.75 0 01-1.127.075l-4.5-4.5a.75.75 0 011.06-1.06l3.894 3.893 7.48-9.817a.75.75 0 011.05-.143z" clipRule="evenodd" />
+                  </svg>
+                  <span className="text-[var(--color-text-muted)]">{f}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </div>
       </div>
     </section>
   );

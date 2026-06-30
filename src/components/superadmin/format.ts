@@ -8,6 +8,7 @@ const EVENT_LABELS: Record<string, string> = {
   institution_deleted: "Sekolah dihapus",
   school_registered: "Sekolah mendaftar",
   school_registered_oauth: "Sekolah mendaftar (Google)",
+  solo_teacher_registered: "Guru mandiri mendaftar",
   teacher_joined_via_invite: "Guru bergabung",
   member_status_changed: "Status akun diubah",
   member_role_changed: "Peran akun diubah",
@@ -82,6 +83,8 @@ export function planBadgeVariant(planKey: string): "success" | "info" | "warning
       return "success";
     case "basic":
       return "info";
+    case "guru":
+      return "warning";
     default:
       return "neutral";
   }

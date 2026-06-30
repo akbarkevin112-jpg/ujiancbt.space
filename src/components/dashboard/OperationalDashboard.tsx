@@ -9,6 +9,8 @@ import type { EffectivePlan } from "@/lib/plan";
 
 interface OperationalDashboardProps {
   role: "admin" | "teacher";
+  /** true bila Guru Mandiri (teacher_solo) yang memakai shell /admin. */
+  isSolo?: boolean;
   userName: string;
   summary: DashboardSummary;
   plan?: EffectivePlan | null;
@@ -140,12 +142,13 @@ function ActionNeeded({
 
 export default function OperationalDashboard({
   role,
+  isSolo = false,
   userName,
   summary,
   plan,
 }: OperationalDashboardProps) {
   const basePath = `/${role}`;
-  const label = role === "admin" ? "Admin" : "Guru";
+  const label = role === "admin" ? (isSolo ? "Guru Mandiri" : "Admin") : "Guru";
 
   const shortcuts = [
     {
@@ -172,7 +175,7 @@ export default function OperationalDashboard({
       tone: "secondary",
       description: "Buat Kode Keluar SEB sekali pakai.",
     },
-    ...(role === "admin"
+    ...(role === "admin" && !isSolo
       ? [
           {
             label: "Approval Guru",

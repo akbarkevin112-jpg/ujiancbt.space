@@ -20,7 +20,7 @@ export default async function AdminEditQuestionPage({
   const session = await getActiveUser();
   if (!session) redirect("/login");
   if (!isProfileActive(session.profile)) redirect("/pending-approval");
-  if (session.profile.role !== "admin") redirect("/unauthorized");
+  if (session.profile.role !== "admin" && session.profile.role !== "teacher_solo") redirect("/unauthorized");
   
   const exam = await getExamById(id);
   if (!exam || exam.tipe_ujian !== "internal") {
@@ -33,7 +33,7 @@ export default async function AdminEditQuestionPage({
   }
 
   return (
-    <DashboardLayout role="admin" userName={session.profile.full_name}>
+    <DashboardLayout role="admin" isSolo={session.profile.role === "teacher_solo"} userName={session.profile.full_name}>
       <ExamNav examId={id} basePath="/admin/exams" isInternal={exam.tipe_ujian === "internal"} />
       <div className="mb-6">
         <p className="text-xs font-semibold uppercase tracking-wider text-[var(--color-primary-light)]">

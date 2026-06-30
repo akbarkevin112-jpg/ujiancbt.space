@@ -21,7 +21,7 @@ export default async function AdminExamQuestionsPage({
   const session = await getActiveUser();
   if (!session) redirect("/login");
   if (!isProfileActive(session.profile)) redirect("/pending-approval");
-  if (session.profile.role !== "admin") redirect("/unauthorized");
+  if (session.profile.role !== "admin" && session.profile.role !== "teacher_solo") redirect("/unauthorized");
 
   const exam = await getExamById(id);
 
@@ -32,7 +32,7 @@ export default async function AdminExamQuestionsPage({
   const questions = await getQuestionsByExam(id);
 
   return (
-    <DashboardLayout role="admin" userName={session.profile.full_name}>
+    <DashboardLayout role="admin" isSolo={session.profile.role === "teacher_solo"} userName={session.profile.full_name}>
       <ExamNav examId={id} basePath="/admin/exams" isInternal={exam.tipe_ujian === "internal"} kategori={exam.kategori ?? undefined} />
       <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div>

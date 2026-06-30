@@ -19,6 +19,8 @@ interface DashboardLayoutProps {
   children: React.ReactNode;
   role: "admin" | "teacher";
   userName: string;
+  /** true bila pengguna adalah Guru Mandiri (teacher_solo) yang memakai shell /admin. */
+  isSolo?: boolean;
 }
 
 interface NavChild {
@@ -265,10 +267,13 @@ function NavEntry({
   );
 }
 
-export default function DashboardLayout({ children, role, userName }: DashboardLayoutProps) {
+export default function DashboardLayout({ children, role, userName, isSolo = false }: DashboardLayoutProps) {
   const pathname = usePathname();
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const navItems = role === "admin" ? adminNav : teacherNav;
+  // Guru mandiri: pakai nav admin tanpa "Kelola Guru" (tidak punya guru di bawahnya).
+  const navItems =
+    role === "admin" ? (isSolo ? adminNav.filter((i) => i.href !== "/admin/teachers") : adminNav) : teacherNav;
+  const roleLabel = role === "admin" ? (isSolo ? "Guru Mandiri" : "Admin") : "Guru";
 
   return (
     <div className="flex min-h-screen">
@@ -379,8 +384,8 @@ export default function DashboardLayout({ children, role, userName }: DashboardL
               </div>
               <div className="min-w-0">
                 <p className="max-w-[160px] truncate text-sm font-medium leading-tight">{userName}</p>
-                <Badge variant={role === "admin" ? "danger" : "success"} className="mt-0.5">
-                  {role === "admin" ? "Admin" : "Guru"}
+                <Badge variant={role === "admin" && !isSolo ? "danger" : "success"} className="mt-0.5">
+                  {roleLabel}
                 </Badge>
               </div>
             </div>
