@@ -95,7 +95,7 @@ export function getDashboardPath(role: UserRole): string {
 
 /**
  * Pengelola tenant = punya kuasa penuh atas institusinya sendiri (ujian, roster,
- * rapor, hasil, langganan). Mencakup admin sekolah DAN guru mandiri.
+ * hasil, langganan). Mencakup admin sekolah DAN guru mandiri.
  * Tidak mencakup guru di bawah admin (role "teacher").
  */
 export function isTenantManager(role: UserRole): boolean {

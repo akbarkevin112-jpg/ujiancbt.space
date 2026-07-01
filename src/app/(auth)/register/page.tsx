@@ -19,7 +19,7 @@ const schoolBenefits = [
 
 const soloBenefits = [
   { title: "Ruang milik Anda sendiri", desc: "Tanpa perlu sekolah/admin. Anda pemilik penuh data ujian Anda." },
-  { title: "Trial paket Guru 3 hari", desc: "Coba fitur lengkap (import, roster, rapor, ekspor), lalu lanjut gratis." },
+  { title: "Trial paket Guru 3 hari", desc: "Coba fitur lengkap (import, roster, ekspor), lalu lanjut gratis." },
   { title: "Cocok untuk guru individu", desc: "Bimbel, les privat, atau guru yang ingin pakai mandiri." },
 ];
 
