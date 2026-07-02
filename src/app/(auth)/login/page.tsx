@@ -2,6 +2,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import LoginForm from "./login-form";
+import VerifyNotice from "./verify-notice";
 import FloatingThemeToggle from "@/components/ui/floating-theme-toggle";
 import GoogleAuthButton from "@/components/auth/GoogleAuthButton";
 import { Alert } from "@/components/ui/error-state";
@@ -38,6 +39,7 @@ export default async function LoginPage({
             {reset === "success" && (
               <Alert variant="success">Password berhasil diubah. Silakan masuk dengan password baru Anda.</Alert>
             )}
+            <VerifyNotice />
 
             <LoginForm />
 
