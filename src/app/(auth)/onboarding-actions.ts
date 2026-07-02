@@ -5,7 +5,7 @@ import { createClient, createServiceClient } from "@/lib/supabase/server";
 import { recordAuditEvent } from "@/lib/security/audit-log";
 import { consumeRateLimit, getClientIpFromHeaders } from "@/lib/security/rate-limit";
 import { schoolRegistrationSchema, soloTeacherRegistrationSchema, teacherJoinSchema, completeSchoolSchema } from "@/schemas";
-import { PLAN_LIMITS } from "@/lib/plan";
+import { createSoloTeacherTenant } from "@/lib/services/solo-tenant";
 import { getAuthUser, getCurrentProfile, getDashboardPath } from "@/lib/auth";
 import { notify } from "@/lib/notify";
 import { getPlatformSettings } from "@/app/actions/platform-settings";
@@ -172,48 +172,17 @@ export async function registerSoloTeacherAction(
   }
 
   const svc = createServiceClient();
-  const trialEnds = new Date(Date.now() + (settings.defaultTrialDays || TRIAL_DAYS) * 86400000).toISOString();
-  const nama = `Guru — ${full_name}`;
-  const slug = `guru-${slugify(full_name)}-${randomSuffix()}`;
-
-  const { data: inst, error: instErr } = await svc
-    .from("institutions")
-    .insert({ nama, slug, status: "trial", plan: "guru", institution_type: "individual", trial_ends_at: trialEnds, max_concurrent_students: PLAN_LIMITS.guru.maxConcurrentStudents, founding: false })
-    .select("id")
-    .single();
-  if (instErr || !inst) {
-    await svc.auth.admin.deleteUser(signUp.user.id);
-    return { error: "Gagal membuat akun guru mandiri. Coba lagi." };
-  }
-
-  const { error: profErr } = await svc.from("profiles").insert({
-    id: signUp.user.id,
-    role: "teacher_solo",
-    status: "active",
-    full_name,
-    subject: subject || null,
-    institution_id: inst.id,
-  });
-  if (profErr) {
-    await svc.from("institutions").delete().eq("id", inst.id);
-    await svc.auth.admin.deleteUser(signUp.user.id);
-    return { error: "Gagal menyiapkan akun guru. Coba lagi." };
-  }
-
-  await recordAuditEvent({
-    eventType: "solo_teacher_registered",
-    actorUserId: signUp.user.id,
-    metadata: { institution_id: inst.id, slug },
-  });
-
-  await notify({
+  const res = await createSoloTeacherTenant(svc, {
     userId: signUp.user.id,
-    institutionId: inst.id,
-    type: "account",
-    title: WELCOME_TITLE,
-    body: "Akun Guru Mandiri kamu siap (trial paket Guru 3 hari). Mulai buat ujian dan roster peserta dari dashboard.",
-    href: "/admin",
+    fullName: full_name,
+    subject,
+    trialDays: settings.defaultTrialDays || TRIAL_DAYS,
+    via: "email",
   });
+  if (!res.ok) {
+    await svc.auth.admin.deleteUser(signUp.user.id);
+    return { error: res.error };
+  }
 
   if (signUp.session) {
     return { redirectUrl: "/admin" };

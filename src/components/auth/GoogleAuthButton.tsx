@@ -6,19 +6,25 @@ import { createClient } from "@/lib/supabase/client";
 export default function GoogleAuthButton({
   label = "Lanjutkan dengan Google",
   inviteToken,
+  soloIntent = false,
 }: {
   label?: string;
   /** Token undangan guru — bila ada, callback OAuth menggabungkan user ke sekolah pengundang. */
   inviteToken?: string;
+  /** true bila dari tab "Guru Mandiri": user baru dibuatkan tenant individual (teacher_solo). */
+  soloIntent?: boolean;
 }) {
   const [loading, setLoading] = useState(false);
 
   async function handleClick() {
     setLoading(true);
-    // Bawa token undangan lewat cookie (dibaca server di /auth/callback).
+    // Bawa niat lewat cookie (dibaca server di /auth/callback).
     // samesite=lax → ikut terkirim saat redirect balik dari Google.
     if (inviteToken) {
       document.cookie = `invite_token=${encodeURIComponent(inviteToken)}; path=/; max-age=600; samesite=lax`;
+    }
+    if (soloIntent) {
+      document.cookie = `signup_intent=solo; path=/; max-age=600; samesite=lax`;
     }
     const supabase = createClient();
     const { error } = await supabase.auth.signInWithOAuth({
