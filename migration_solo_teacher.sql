@@ -33,3 +33,10 @@ BEGIN
 END $$;
 
 COMMENT ON COLUMN public.institutions.institution_type IS 'Jenis tenant: school (sekolah, default) atau individual (guru mandiri / teacher_solo).';
+
+-- Izinkan paket 'guru' pada institutions.plan (constraint F2 hanya gratis/basic/pro/institusi).
+-- Tanpa ini, pendaftaran guru mandiri (plan='guru') ditolak (error 23514). Idempotent.
+ALTER TABLE public.institutions DROP CONSTRAINT IF EXISTS institutions_plan_check;
+ALTER TABLE public.institutions
+  ADD CONSTRAINT institutions_plan_check
+  CHECK (plan IN ('gratis','basic','pro','institusi','guru'));

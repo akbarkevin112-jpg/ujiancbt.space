@@ -22,7 +22,7 @@ BEGIN
     WHERE conname='institutions_plan_check' AND conrelid='public.institutions'::regclass
   ) THEN
     ALTER TABLE public.institutions
-      ADD CONSTRAINT institutions_plan_check CHECK (plan IN ('gratis','basic','pro','institusi'));
+      ADD CONSTRAINT institutions_plan_check CHECK (plan IN ('gratis','basic','pro','institusi','guru'));
   END IF;
 END $$;
 
