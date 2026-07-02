@@ -99,11 +99,13 @@ export default function SubscriptionManager({ ctx }: { ctx: SubscriptionContext 
   const customPlan = ctx.institutionType === "individual" ? undefined : pricing.plans.find((p) => p.monthly == null);
 
   const [planId, setPlanId] = useState<string>(() => selectablePlans.find((p) => p.highlight)?.id ?? selectablePlans[0]?.id ?? "pro");
-  const [months, setMonths] = useState<number>(() => pricing.durations[0]?.months ?? 1);
+  // Default ke durasi terpanjang (paling hemat) — samakan dengan tampilan Landing Page.
+  const [months, setMonths] = useState<number>(() => pricing.durations[pricing.durations.length - 1]?.months ?? pricing.durations[0]?.months ?? 1);
 
   const tier = selectablePlans.find((p) => p.id === planId) ?? selectablePlans[0];
-  const { total } = computePlanPrice(tier?.monthly ?? null, months, pricing.durations);
+  const { perMonth, total } = computePlanPrice(tier?.monthly ?? null, months, pricing.durations);
   const amount = total ?? 0;
+  const durDiscount = pricing.durations.find((d) => d.months === months)?.discount ?? 0;
 
   // Metode pembayaran: otomatis (iPaymu) vs manual + WA.
   const [payMode, setPayMode] = useState<"auto" | "manual">(ctx.ipaymuEnabled ? "auto" : "manual");
@@ -280,10 +282,22 @@ export default function SubscriptionManager({ ctx }: { ctx: SubscriptionContext 
             </div>
           </div>
 
-          {/* Ringkasan harga */}
-          <div className="flex items-baseline justify-between rounded-[var(--radius-lg)] bg-[var(--color-surface)] px-4 py-3">
-            <span className="text-sm text-[var(--color-text-muted)]">Total {months} bulan</span>
-            <span className="font-display text-2xl font-bold">{formatRupiah(amount)}</span>
+          {/* Ringkasan harga — pimpin per bulan (samakan dgn Landing Page), total ditagih di bawah */}
+          <div className="flex items-center justify-between gap-3 rounded-[var(--radius-lg)] bg-[var(--color-surface)] px-4 py-3">
+            <div>
+              <p className="font-display text-2xl font-bold">
+                {formatRupiah(perMonth ?? amount)}
+                <span className="text-sm font-medium text-[var(--color-text-muted)]">/bln</span>
+              </p>
+              <p className="mt-0.5 text-xs text-[var(--color-text-muted)]">
+                {months > 1 ? `Ditagih ${formatRupiah(amount)} untuk ${months} bulan` : `Ditagih ${formatRupiah(amount)} / bulan`}
+              </p>
+            </div>
+            {durDiscount > 0 && (
+              <span className="shrink-0 rounded-full bg-[var(--color-success-bg)] px-2.5 py-0.5 text-xs font-bold text-[var(--color-success-fg)]">
+                Hemat {Math.round(durDiscount * 100)}%
+              </span>
+            )}
           </div>
 
           {payMode === "auto" ? (
