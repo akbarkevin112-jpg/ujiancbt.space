@@ -1,7 +1,8 @@
 "use client";
 
-import { useMemo, useRef, useState, useTransition, type TransitionStartFunction } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useTransition, type TransitionStartFunction } from "react";
 import { useRouter } from "next/navigation";
+import { QRCodeSVG } from "qrcode.react";
 import { Card } from "@/components/ui/card";
 import Button from "@/components/ui/button";
 import { useToast } from "@/components/ui/toast";
@@ -14,6 +15,16 @@ import {
   cancelSubscriptionRequest,
   type SubscriptionContext,
 } from "@/app/actions/subscription";
+import { createGatewayPayment, getGatewayPaymentStatus, type GatewayInvoice } from "@/app/actions/ipaymu";
+
+const VA_BANKS = [
+  { id: "bca", label: "BCA" },
+  { id: "bni", label: "BNI" },
+  { id: "bri", label: "BRI" },
+  { id: "mandiri", label: "Mandiri" },
+  { id: "permata", label: "Permata" },
+  { id: "cimb", label: "CIMB Niaga" },
+];
 
 function waMessage(school: string, planName: string, months: number, amount: number, ref?: string): string {
   const rp = amount > 0 ? ` senilai ${formatRupiah(amount)}` : "";
@@ -94,6 +105,32 @@ export default function SubscriptionManager({ ctx }: { ctx: SubscriptionContext 
   const { total } = computePlanPrice(tier?.monthly ?? null, months, pricing.durations);
   const amount = total ?? 0;
 
+  // Metode pembayaran: otomatis (iPaymu) vs manual + WA.
+  const [payMode, setPayMode] = useState<"auto" | "manual">(ctx.ipaymuEnabled ? "auto" : "manual");
+  const [gwMethod, setGwMethod] = useState<"qris" | "va">("qris");
+  const [vaBank, setVaBank] = useState("bca");
+  const [invoice, setInvoice] = useState<GatewayInvoice | null>(null);
+
+  // Invoice gateway yang masih pending dari server (mis. setelah reload halaman).
+  const serverInvoice = useMemo<GatewayInvoice | null>(() => {
+    const p = ctx.pending;
+    if (!p || p.payment_provider !== "ipaymu") return null;
+    if (!p.payment_qr && !p.payment_no) return null;
+    if (p.payment_expired_at && new Date(p.payment_expired_at).getTime() <= Date.now()) return null;
+    return {
+      requestId: p.id,
+      method: p.payment_method === "va" ? "va" : "qris",
+      channel: p.payment_channel ?? null,
+      paymentNo: p.payment_no ?? null,
+      qr: p.payment_qr ?? null,
+      amount: p.amount,
+      expiredAt: p.payment_expired_at ?? null,
+    };
+  }, [ctx.pending]);
+
+  const activeInvoice = invoice ?? serverInvoice;
+  const manualPending = ctx.pending && ctx.pending.payment_provider !== "ipaymu" ? ctx.pending : null;
+
   const onUpload = async (file: File | undefined): Promise<string | null> => {
     if (!file) return null;
     setUploading(true);
@@ -117,19 +154,38 @@ export default function SubscriptionManager({ ctx }: { ctx: SubscriptionContext 
 
   const [proofUrl, setProofUrl] = useState<string | null>(null);
 
-  const submit = () =>
+  const submitManual = () =>
     startTransition(async () => {
       const res = await createSubscriptionRequest({ plan: planId as InstitutionPlan, durationMonths: months, proofUrl });
       if (res.error || !res.request) {
         toast.error(res.error ?? "Gagal mengirim permintaan.");
         return;
       }
-      // Buka WhatsApp konfirmasi.
       const link = buildWaLink(payment.whatsappNumber, waMessage(institutionName, tier?.name ?? planId, months, amount, res.request.id));
       window.open(link, "_blank", "noopener,noreferrer");
       toast.success("Permintaan terkirim. Lanjutkan konfirmasi via WhatsApp.");
       router.refresh();
     });
+
+  const createGateway = () =>
+    startTransition(async () => {
+      const res = await createGatewayPayment({
+        plan: planId as InstitutionPlan,
+        durationMonths: months,
+        method: gwMethod,
+        channel: gwMethod === "va" ? vaBank : undefined,
+      });
+      if (res.error || !res.invoice) {
+        toast.error(res.error ?? "Gagal membuat pembayaran.");
+        return;
+      }
+      setInvoice(res.invoice);
+    });
+
+  const clearInvoice = useCallback(() => {
+    setInvoice(null);
+    router.refresh();
+  }, [router]);
 
   if (!ctx.supported) {
     return (
@@ -144,6 +200,15 @@ export default function SubscriptionManager({ ctx }: { ctx: SubscriptionContext 
       </Card>
     );
   }
+
+  const tabCls = (active: boolean) =>
+    `rounded-md px-3 py-2 text-center text-sm font-semibold transition-colors ${
+      active ? "bg-[var(--color-surface-light)] text-[var(--color-text)] shadow-token-sm" : "text-[var(--color-text-muted)] hover:text-[var(--color-text)]"
+    }`;
+  const chipCls = (active: boolean) =>
+    `rounded-[var(--radius-md)] border px-3 py-1.5 text-sm font-semibold transition-colors ${
+      active ? "border-[var(--color-accent)] bg-[var(--color-accent-bg)] text-[var(--color-accent-fg)]" : "border-[var(--color-border)] text-[var(--color-text-muted)] hover:bg-[var(--color-surface-light)]"
+    }`;
 
   return (
     <div className="space-y-5">
@@ -163,14 +228,24 @@ export default function SubscriptionManager({ ctx }: { ctx: SubscriptionContext 
         </Card>
       )}
 
-      {ctx.pending ? (
-        <PendingCard req={ctx.pending} ctx={ctx} pending={pending} startTransition={startTransition} toast={toast} router={router} />
+      {activeInvoice ? (
+        <GatewayInvoicePanel invoice={activeInvoice} onDone={clearInvoice} />
+      ) : manualPending ? (
+        <PendingCard req={manualPending} ctx={ctx} pending={pending} startTransition={startTransition} toast={toast} router={router} />
       ) : (
         <Card className="space-y-5">
           <div>
             <h2 className="text-lg font-bold">Ajukan / Perpanjang Langganan</h2>
-            <p className="mt-1 text-sm text-[var(--color-text-muted)]">Pilih paket & durasi, lakukan pembayaran, lalu konfirmasi via WhatsApp.</p>
+            <p className="mt-1 text-sm text-[var(--color-text-muted)]">Pilih paket & durasi, lalu bayar.</p>
           </div>
+
+          {/* Pemilih metode bayar */}
+          {ctx.ipaymuEnabled && (
+            <div className="grid grid-cols-2 gap-1 rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-[var(--color-surface)] p-1">
+              <button type="button" onClick={() => setPayMode("auto")} className={tabCls(payMode === "auto")}>⚡ Bayar Otomatis</button>
+              <button type="button" onClick={() => setPayMode("manual")} className={tabCls(payMode === "manual")}>💬 Manual + WhatsApp</button>
+            </div>
+          )}
 
           {/* Pilih paket */}
           <div className="grid gap-2 sm:grid-cols-2">
@@ -180,9 +255,7 @@ export default function SubscriptionManager({ ctx }: { ctx: SubscriptionContext 
                 type="button"
                 onClick={() => setPlanId(p.id)}
                 className={`rounded-[var(--radius-lg)] border p-3 text-left transition-colors ${
-                  planId === p.id
-                    ? "border-[var(--color-accent)] bg-[var(--color-accent-bg)]"
-                    : "border-[var(--color-border)] hover:bg-[var(--color-surface-light)]"
+                  planId === p.id ? "border-[var(--color-accent)] bg-[var(--color-accent-bg)]" : "border-[var(--color-border)] hover:bg-[var(--color-surface-light)]"
                 }`}
               >
                 <div className="flex items-center justify-between gap-2">
@@ -199,16 +272,7 @@ export default function SubscriptionManager({ ctx }: { ctx: SubscriptionContext 
             <p className="mb-1.5 text-xs font-medium text-[var(--color-text-muted)]">Durasi</p>
             <div className="flex flex-wrap gap-2">
               {pricing.durations.map((d) => (
-                <button
-                  key={d.months}
-                  type="button"
-                  onClick={() => setMonths(d.months)}
-                  className={`rounded-[var(--radius-md)] border px-3 py-1.5 text-sm font-semibold transition-colors ${
-                    months === d.months
-                      ? "border-[var(--color-accent)] bg-[var(--color-accent-bg)] text-[var(--color-accent-fg)]"
-                      : "border-[var(--color-border)] text-[var(--color-text-muted)] hover:bg-[var(--color-surface-light)]"
-                  }`}
-                >
+                <button key={d.months} type="button" onClick={() => setMonths(d.months)} className={chipCls(months === d.months)}>
                   {d.label}
                   {d.discount > 0 && <span className="ml-1 text-[10px] font-bold text-[var(--color-success-fg)]">−{Math.round(d.discount * 100)}%</span>}
                 </button>
@@ -222,46 +286,180 @@ export default function SubscriptionManager({ ctx }: { ctx: SubscriptionContext 
             <span className="font-display text-2xl font-bold">{formatRupiah(amount)}</span>
           </div>
 
-          {/* Cara bayar */}
-          <PaymentInstructions payment={payment} />
+          {payMode === "auto" ? (
+            <>
+              {/* Sub-metode QRIS / VA */}
+              <div className="space-y-2">
+                <p className="text-xs font-medium text-[var(--color-text-muted)]">Metode pembayaran</p>
+                <div className="flex flex-wrap gap-2">
+                  <button type="button" onClick={() => setGwMethod("qris")} className={chipCls(gwMethod === "qris")}>QRIS</button>
+                  <button type="button" onClick={() => setGwMethod("va")} className={chipCls(gwMethod === "va")}>Virtual Account</button>
+                </div>
+                {gwMethod === "va" && (
+                  <select
+                    value={vaBank}
+                    onChange={(e) => setVaBank(e.target.value)}
+                    className="w-full rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2 text-sm"
+                  >
+                    {VA_BANKS.map((b) => (
+                      <option key={b.id} value={b.id}>Virtual Account {b.label}</option>
+                    ))}
+                  </select>
+                )}
+                {gwMethod === "qris" && (
+                  <p className="text-xs text-[var(--color-text-muted)]">QRIS bisa dibayar dari GoPay, OVO, DANA, ShopeePay, atau m-banking apa pun.</p>
+                )}
+              </div>
 
-          {/* Bukti opsional */}
-          <div className="flex flex-wrap items-center gap-2">
-            <Button type="button" variant="secondary" size="sm" loading={uploading} onClick={() => fileRef.current?.click()}>
-              {proofUrl ? "Ganti bukti" : "Unggah bukti (opsional)"}
-            </Button>
-            {proofUrl && <span className="text-xs text-[var(--color-success-fg)]">Bukti terlampir ✓</span>}
-            <input
-              ref={fileRef}
-              type="file"
-              accept="image/png,image/jpeg,image/webp"
-              className="hidden"
-              onChange={async (e) => {
-                const url = await onUpload(e.target.files?.[0]);
-                if (url) setProofUrl(url);
-                if (fileRef.current) fileRef.current.value = "";
-              }}
-            />
-          </div>
+              <div className="flex flex-col gap-2 border-t border-[var(--color-border)] pt-4">
+                <Button type="button" onClick={createGateway} loading={pending} disabled={!tier || amount <= 0} className="w-full">
+                  Bayar {formatRupiah(amount)} — {gwMethod === "qris" ? "QRIS" : `VA ${VA_BANKS.find((b) => b.id === vaBank)?.label ?? ""}`}
+                </Button>
+                <p className="text-center text-xs text-[var(--color-text-muted)]">Pembayaran diverifikasi otomatis — paket aktif begitu pembayaran diterima.</p>
+              </div>
+            </>
+          ) : (
+            <>
+              {/* Cara bayar manual */}
+              <PaymentInstructions payment={payment} />
 
-          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--color-border)] pt-4">
-            {customPlan && (
-              <a
-                href={buildWaLink(payment.whatsappNumber, `Halo, saya dari ${institutionName} tertarik paket ${customPlan.name}.`)}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="text-xs font-semibold text-[var(--color-primary-light)] hover:underline"
-              >
-                Butuh {customPlan.name}? Hubungi via WhatsApp →
-              </a>
-            )}
-            <Button type="button" onClick={submit} loading={pending} disabled={!tier} className="ml-auto">
-              Ajukan & Konfirmasi WhatsApp
-            </Button>
-          </div>
+              {/* Bukti opsional */}
+              <div className="flex flex-wrap items-center gap-2">
+                <Button type="button" variant="secondary" size="sm" loading={uploading} onClick={() => fileRef.current?.click()}>
+                  {proofUrl ? "Ganti bukti" : "Unggah bukti (opsional)"}
+                </Button>
+                {proofUrl && <span className="text-xs text-[var(--color-success-fg)]">Bukti terlampir ✓</span>}
+                <input
+                  ref={fileRef}
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp"
+                  className="hidden"
+                  onChange={async (e) => {
+                    const url = await onUpload(e.target.files?.[0]);
+                    if (url) setProofUrl(url);
+                    if (fileRef.current) fileRef.current.value = "";
+                  }}
+                />
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--color-border)] pt-4">
+                {customPlan && (
+                  <a
+                    href={buildWaLink(payment.whatsappNumber, `Halo, saya dari ${institutionName} tertarik paket ${customPlan.name}.`)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-xs font-semibold text-[var(--color-primary-light)] hover:underline"
+                  >
+                    Butuh {customPlan.name}? Hubungi via WhatsApp →
+                  </a>
+                )}
+                <Button type="button" onClick={submitManual} loading={pending} disabled={!tier} className="ml-auto">
+                  Ajukan & Konfirmasi WhatsApp
+                </Button>
+              </div>
+            </>
+          )}
         </Card>
       )}
     </div>
+  );
+}
+
+function GatewayInvoicePanel({ invoice, onDone }: { invoice: GatewayInvoice; onDone: () => void }) {
+  const toast = useToast();
+  const [checking, setChecking] = useState(false);
+  const [expired, setExpired] = useState(false);
+
+  const check = useCallback(
+    async (manual: boolean): Promise<void> => {
+      if (manual) setChecking(true);
+      try {
+        const s = await getGatewayPaymentStatus(invoice.requestId);
+        if (s.status === "approved") {
+          toast.success("Pembayaran diterima! Paket kamu sudah aktif. 🎉");
+          onDone();
+          return;
+        }
+        if (s.status === "expired" || s.status === "canceled") {
+          setExpired(true);
+          return;
+        }
+        if (manual) toast.error("Belum ada pembayaran masuk. Coba lagi setelah membayar.");
+      } finally {
+        if (manual) setChecking(false);
+      }
+    },
+    [invoice.requestId, toast, onDone]
+  );
+
+  useEffect(() => {
+    let alive = true;
+    const t = setInterval(() => {
+      if (alive) void check(false);
+    }, 5000);
+    return () => {
+      alive = false;
+      clearInterval(t);
+    };
+  }, [check]);
+
+  const isUrl = !!invoice.qr && /^https?:\/\//.test(invoice.qr);
+
+  return (
+    <Card className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="rounded-full bg-[var(--color-warning-bg)] px-2.5 py-0.5 text-xs font-bold text-[var(--color-warning-fg)]">Menunggu pembayaran</span>
+        <span className="font-display text-xl font-bold">{formatRupiah(invoice.amount)}</span>
+      </div>
+
+      {expired ? (
+        <div className="rounded-lg border border-[var(--color-danger)]/30 bg-[var(--color-danger-bg)] p-3 text-sm text-[var(--color-danger-fg)]">
+          Waktu pembayaran habis. Silakan buat pembayaran baru.
+        </div>
+      ) : invoice.method === "qris" && invoice.qr ? (
+        <div className="flex flex-col items-center gap-2">
+          {isUrl ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={invoice.qr} alt="QRIS" className="h-56 w-56 rounded-lg border border-[var(--color-border)] bg-white object-contain p-2" />
+          ) : (
+            <div className="rounded-lg border border-[var(--color-border)] bg-white p-3">
+              <QRCodeSVG value={invoice.qr} size={220} />
+            </div>
+          )}
+          <p className="text-center text-xs text-[var(--color-text-muted)]">Scan QRIS pakai m-banking / e-wallet apa pun (GoPay, OVO, DANA, ShopeePay, dll).</p>
+        </div>
+      ) : invoice.paymentNo ? (
+        <div className="space-y-1 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] p-4 text-center">
+          <p className="text-xs uppercase tracking-wider text-[var(--color-text-muted)]">Virtual Account {invoice.channel?.toUpperCase() ?? ""}</p>
+          <p className="font-mono text-2xl font-bold tracking-wide">{invoice.paymentNo}</p>
+          <p className="text-xs text-[var(--color-text-muted)]">Transfer tepat {formatRupiah(invoice.amount)} ke nomor VA di atas.</p>
+        </div>
+      ) : (
+        <p className="text-sm text-[var(--color-text-muted)]">Menyiapkan instruksi pembayaran…</p>
+      )}
+
+      {invoice.expiredAt && !expired && (
+        <p className="text-center text-xs text-[var(--color-text-muted)]">
+          Berlaku hingga {new Date(invoice.expiredAt).toLocaleString("id-ID", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}
+        </p>
+      )}
+
+      <div className="flex flex-wrap items-center justify-center gap-3 border-t border-[var(--color-border)] pt-4">
+        {!expired && (
+          <>
+            <span className="inline-flex items-center gap-1.5 text-xs text-[var(--color-text-muted)]">
+              <span className="h-2 w-2 animate-pulse rounded-full bg-[var(--color-success-fg)]" /> Menunggu pembayaran otomatis…
+            </span>
+            <Button type="button" variant="secondary" size="sm" loading={checking} onClick={() => check(true)}>
+              Cek status
+            </Button>
+          </>
+        )}
+        <Button type="button" variant="ghost" size="sm" onClick={onDone}>
+          {expired ? "Buat pembayaran baru" : "Batal"}
+        </Button>
+      </div>
+    </Card>
   );
 }
 

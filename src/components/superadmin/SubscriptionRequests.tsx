@@ -15,12 +15,14 @@ const STATUS_STYLE: Record<SubscriptionRequestItem["status"], string> = {
   approved: "bg-[var(--color-success-bg)] text-[var(--color-success-fg)]",
   rejected: "bg-[var(--color-danger-bg)] text-[var(--color-danger-fg)]",
   canceled: "bg-[var(--color-surface)] text-[var(--color-text-muted)]",
+  expired: "bg-[var(--color-surface)] text-[var(--color-text-muted)]",
 };
 const STATUS_LABEL: Record<SubscriptionRequestItem["status"], string> = {
   pending: "Menunggu",
   approved: "Disetujui",
   rejected: "Ditolak",
   canceled: "Dibatalkan",
+  expired: "Kedaluwarsa",
 };
 
 function fmtDate(s: string): string {

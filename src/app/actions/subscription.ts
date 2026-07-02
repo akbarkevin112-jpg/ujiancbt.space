@@ -2,7 +2,6 @@
 
 import { revalidatePath } from "next/cache";
 import { createServiceClient } from "@/lib/supabase/server";
-import { getActiveUser, isTenantManager } from "@/lib/auth";
 import { getEffectivePlan, type EffectivePlan } from "@/lib/plan";
 import { getPricingConfig } from "@/app/actions/pricing";
 import { getPaymentConfig } from "@/app/actions/payment-config";
@@ -10,15 +9,9 @@ import { computePlanPrice, type PricingConfig } from "@/lib/marketing";
 import { type PaymentConfig } from "@/lib/payment-config";
 import { notifyMany } from "@/lib/notify";
 import { recordAuditEvent } from "@/lib/security/audit-log";
+import { isIpaymuEnabled } from "@/lib/ipaymu";
+import { requireTenantManager, validPlansFor } from "@/lib/subscription-shared";
 import type { Institution, InstitutionPlan, SubscriptionRequest } from "@/types";
-
-const VALID_PAID_PLANS: InstitutionPlan[] = ["basic", "pro", "institusi"];
-const VALID_SOLO_PLANS: InstitutionPlan[] = ["guru"];
-
-/** Paket yang boleh diajukan menurut jenis tenant. */
-function validPlansFor(type: "school" | "individual"): InstitutionPlan[] {
-  return type === "individual" ? VALID_SOLO_PLANS : VALID_PAID_PLANS;
-}
 
 interface RequestRow {
   id: string;
@@ -35,10 +28,16 @@ interface RequestRow {
   reviewed_at: string | null;
   review_note: string | null;
   created_at: string;
+  payment_provider?: string | null;
+  payment_method?: string | null;
+  payment_channel?: string | null;
+  payment_no?: string | null;
+  payment_qr?: string | null;
+  payment_expired_at?: string | null;
 }
 
 function mapRequest(r: RequestRow): SubscriptionRequest {
-  const status = (["pending", "approved", "rejected", "canceled"] as const).find((s) => s === r.status) ?? "pending";
+  const status = (["pending", "approved", "rejected", "canceled", "expired"] as const).find((s) => s === r.status) ?? "pending";
   return {
     id: r.id,
     institution_id: r.institution_id,
@@ -54,6 +53,12 @@ function mapRequest(r: RequestRow): SubscriptionRequest {
     reviewed_at: r.reviewed_at ?? null,
     review_note: r.review_note ?? null,
     created_at: r.created_at,
+    payment_provider: r.payment_provider ?? null,
+    payment_method: r.payment_method ?? null,
+    payment_channel: r.payment_channel ?? null,
+    payment_no: r.payment_no ?? null,
+    payment_qr: r.payment_qr ?? null,
+    payment_expired_at: r.payment_expired_at ?? null,
   };
 }
 
@@ -71,28 +76,13 @@ export interface SubscriptionContext {
   supported: boolean;
   /** Jenis tenant: 'school' (sekolah) atau 'individual' (guru mandiri). */
   institutionType: "school" | "individual";
-}
-
-async function requireManager(): Promise<
-  | { ok: true; userId: string; institutionId: string; name: string; institutionType: "school" | "individual" }
-  | { ok: false; error: string }
-> {
-  const session = await getActiveUser();
-  if (!session) return { ok: false, error: "Akses ditolak." };
-  if (!isTenantManager(session.profile.role)) return { ok: false, error: "Hanya admin sekolah atau guru mandiri yang dapat mengelola langganan." };
-  const institutionId = session.profile.institution_id;
-  if (!institutionId) return { ok: false, error: "Akun belum terhubung ke institusi." };
-  // institution_type defensif (kolom mungkin belum dimigrasi → anggap 'school').
-  let institutionType: "school" | "individual" = "school";
-  const svc = createServiceClient();
-  const { data: instType } = await svc.from("institutions").select("institution_type").eq("id", institutionId).maybeSingle();
-  if (instType && (instType as { institution_type?: string }).institution_type === "individual") institutionType = "individual";
-  return { ok: true, userId: session.user.id, institutionId, name: session.profile.full_name ?? "Pengguna", institutionType };
+  /** true bila pembayaran otomatis (iPaymu) aktif (kredensial env tersedia). */
+  ipaymuEnabled: boolean;
 }
 
 /** Konteks halaman langganan sekolah (paket aktif + harga + cara bayar + status permintaan). */
 export async function getSubscriptionContext(): Promise<{ data?: SubscriptionContext; error?: string }> {
-  const guard = await requireManager();
+  const guard = await requireTenantManager();
   if (!guard.ok) return { error: guard.error };
 
   const svc = createServiceClient();
@@ -131,6 +121,7 @@ export async function getSubscriptionContext(): Promise<{ data?: SubscriptionCon
       recent,
       supported,
       institutionType: guard.institutionType,
+      ipaymuEnabled: isIpaymuEnabled(),
     },
   };
 }
@@ -147,7 +138,7 @@ export interface CreateRequestInput {
 export async function createSubscriptionRequest(
   input: CreateRequestInput
 ): Promise<{ request?: SubscriptionRequest; error?: string }> {
-  const guard = await requireManager();
+  const guard = await requireTenantManager();
   if (!guard.ok) return { error: guard.error };
 
   if (!validPlansFor(guard.institutionType).includes(input.plan)) return { error: "Paket tidak valid untuk diajukan." };
@@ -221,7 +212,7 @@ export async function createSubscriptionRequest(
 
 /** Sekolah membatalkan permintaan yang masih menunggu. */
 export async function cancelSubscriptionRequest(id: string): Promise<{ success?: boolean; error?: string }> {
-  const guard = await requireManager();
+  const guard = await requireTenantManager();
   if (!guard.ok) return { error: guard.error };
   if (!id) return { error: "Permintaan tidak valid." };
 

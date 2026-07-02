@@ -63,7 +63,7 @@ export interface Institution {
 }
 
 /** Status permintaan langganan dari sekolah (alur pembayaran manual). */
-export type SubscriptionRequestStatus = "pending" | "approved" | "rejected" | "canceled";
+export type SubscriptionRequestStatus = "pending" | "approved" | "rejected" | "canceled" | "expired";
 
 /**
  * Permintaan langganan yang diajukan admin sekolah lewat /admin/langganan.
@@ -85,6 +85,13 @@ export interface SubscriptionRequest {
   reviewed_at: string | null;
   review_note: string | null;
   created_at: string;
+  /** Pembayaran otomatis (iPaymu). Kolom additive — undefined bila belum dimigrasi/manual. */
+  payment_provider?: string | null;
+  payment_method?: string | null;
+  payment_channel?: string | null;
+  payment_no?: string | null;
+  payment_qr?: string | null;
+  payment_expired_at?: string | null;
 }
 
 export interface Profile {
