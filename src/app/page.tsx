@@ -223,8 +223,11 @@ export default async function HomePage() {
           </div>
           <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-sm text-[var(--color-text-muted)]">
             <a href="#harga" className="hover:text-[var(--color-text)]">Harga</a>
-            <a href="#faq" className="hover:text-[var(--color-text)]">FAQ</a>
-            <a href={`mailto:${CONTACT.email}`} className="hover:text-[var(--color-text)]">{CONTACT.email}</a>
+            <Link href="/faq" className="hover:text-[var(--color-text)]">FAQ</Link>
+            <Link href="/syarat-ketentuan" className="hover:text-[var(--color-text)]">Syarat &amp; Ketentuan</Link>
+            <Link href="/kebijakan-privasi" className="hover:text-[var(--color-text)]">Privasi</Link>
+            <Link href="/refund-policy" className="hover:text-[var(--color-text)]">Refund</Link>
+            <Link href="/kontak" className="hover:text-[var(--color-text)]">Kontak</Link>
             <Link href="/login" className="hover:text-[var(--color-text)]">Masuk</Link>
           </div>
           <p className="text-xs text-[var(--color-text-muted)]">© {new Date().getFullYear()} ujiancbt.space</p>
