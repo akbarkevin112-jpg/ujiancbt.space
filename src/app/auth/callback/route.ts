@@ -2,13 +2,15 @@ import { type NextRequest, NextResponse } from "next/server";
 import { createClient, createServiceClient } from "@/lib/supabase/server";
 import { getDashboardPath } from "@/lib/auth";
 import { recordAuditEvent } from "@/lib/security/audit-log";
+import { createSoloTeacherTenant } from "@/lib/services/solo-tenant";
 
 /**
  * Callback OAuth (Google) — tukar code jadi sesi, lalu arahkan sesuai profil:
  * - sudah punya profil aktif                    -> dashboard
  * - profil belum aktif                          -> /pending-approval
  * - belum punya profil + cookie undangan valid  -> gabung sebagai GURU ke sekolah pengundang
- * - belum punya profil tanpa undangan           -> /onboarding/complete-school (signup sekolah baru)
+ * - belum punya profil + niat 'solo'            -> buat tenant Guru Mandiri (teacher_solo) -> /admin
+ * - belum punya profil tanpa niat               -> /onboarding/complete-school (signup sekolah baru)
  */
 export async function GET(request: NextRequest) {
   const { searchParams, origin: rawOrigin } = new URL(request.url);
@@ -22,10 +24,12 @@ export async function GET(request: NextRequest) {
   const origin = forwardedHost ? `${forwardedProto}://${forwardedHost}` : rawOrigin;
 
   const inviteToken = request.cookies.get("invite_token")?.value;
-  // Helper: redirect sekaligus bersihkan cookie undangan.
+  const signupIntent = request.cookies.get("signup_intent")?.value;
+  // Helper: redirect sekaligus bersihkan cookie niat.
   const go = (path: string) => {
     const res = NextResponse.redirect(new URL(path, origin));
     if (inviteToken) res.cookies.set("invite_token", "", { path: "/", maxAge: 0 });
+    if (signupIntent) res.cookies.set("signup_intent", "", { path: "/", maxAge: 0 });
     return res;
   };
 
@@ -99,6 +103,16 @@ export async function GET(request: NextRequest) {
       }
     }
     // Undangan tak valid / gagal → fallback ke onboarding sekolah baru.
+  }
+
+  // Daftar via Google dari tab "Guru Mandiri" → buat tenant individual + teacher_solo.
+  if (signupIntent === "solo") {
+    const svc = createServiceClient();
+    const meta = user.user_metadata as { full_name?: string; name?: string } | null;
+    const fullName = meta?.full_name || meta?.name || user.email || "Guru";
+    const created = await createSoloTeacherTenant(svc, { userId: user.id, fullName, via: "google" });
+    if (created.ok) return go("/admin");
+    // gagal (mis. kolom belum dimigrasi) → jatuh ke onboarding sekolah sebagai fallback aman.
   }
 
   return go("/onboarding/complete-school");

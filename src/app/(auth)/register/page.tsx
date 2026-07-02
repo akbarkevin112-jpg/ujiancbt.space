@@ -101,7 +101,17 @@ export default async function RegisterPage({
           </div>
 
           {isSolo ? (
-            <RegisterSoloTeacherForm />
+            <>
+              <div className="mb-5">
+                <GoogleAuthButton label="Daftar dengan Google" soloIntent />
+                <div className="mt-5 flex items-center gap-3">
+                  <span className="h-px flex-1 bg-[var(--color-border)]" />
+                  <span className="text-xs font-medium text-[var(--color-text-muted)]">atau isi formulir</span>
+                  <span className="h-px flex-1 bg-[var(--color-border)]" />
+                </div>
+              </div>
+              <RegisterSoloTeacherForm />
+            </>
           ) : (
             <>
               <div className="mb-5">
