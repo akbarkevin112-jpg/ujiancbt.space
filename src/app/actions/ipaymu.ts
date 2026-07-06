@@ -186,12 +186,16 @@ export async function getGatewayPaymentStatus(requestId: string): Promise<Gatewa
   if (r.status === "approved") return { status: "approved", paid: true };
   if (r.status !== "pending") return { status: r.status as GatewayStatus["status"], paid: false };
 
-  // Safety-net: tanya iPaymu langsung; bila lunas → aktifkan (idempotent).
+  // Safety-net: tanya iPaymu langsung (memakai payment_ref milik server sendiri,
+  // bukan input klien); bila lunas & valid → aktifkan (idempotent via klaim atomik
+  // di activateSubscriptionRequest).
   if (r.payment_ref) {
     const trx = await getTransaction(r.payment_ref);
     if (trx.ok && trx.data.paid) {
       const expected = Number(r.amount) || 0;
-      if (expected <= 0 || Math.abs(trx.data.amount - expected) <= 1) {
+      const amountOk = expected > 0 && Math.abs(trx.data.amount - expected) <= 1;
+      const refOk = trx.data.referenceId === r.id;
+      if (amountOk && refOk) {
         const res = await activateSubscriptionRequest(svc, r, { amount: expected, method: r.method || "ipaymu", actorUserId: null, auto: true });
         if (res.success) {
           revalidatePath("/admin/langganan");
