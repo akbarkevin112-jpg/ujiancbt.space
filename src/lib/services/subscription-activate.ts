@@ -8,7 +8,10 @@ import { PLAN_LIMITS } from "@/lib/plan";
 import { notifyMany } from "@/lib/notify";
 import { recordAuditEvent } from "@/lib/security/audit-log";
 import { VALID_PAID_PLANS, VALID_SOLO_PLANS } from "@/lib/subscription-shared";
+import { computeRenewalBase } from "@/lib/services/renewal-base";
 import type { InstitutionPlan } from "@/types";
+
+export { computeRenewalBase };
 
 type Svc = ReturnType<typeof createServiceClient>;
 
@@ -52,7 +55,14 @@ export interface ActivateResult {
 /**
  * Aktifkan paket dari sebuah subscription_request: set institutions active + plan +
  * plan_expires_at (menumpuk bila masih aktif), catat billing, tandai request approved,
- * notif pemilik tenant, audit. IDEMPOTENT: bila sudah approved → no-op.
+ * notif pemilik tenant, audit.
+ *
+ * ATOMIK & IDEMPOTENT: langkah pertama adalah "klaim" baris via UPDATE bersyarat
+ * `WHERE status='pending'`. Ini satu-satunya sumber kebenaran idempotency — bukan
+ * `req.status` yang dibaca pemanggil sebelum getTransaction() (network call), yang bisa
+ * basi saat dua pemanggil (webhook + polling, atau retry) berjalan bersamaan. Baris yang
+ * BUKAN 'pending' (approved/canceled/expired/rejected) TIDAK PERNAH bisa diklaim ulang,
+ * jadi ini juga mencegah "ghost activation" dari invoice yang sudah dibatalkan/kedaluwarsa.
  */
 export async function activateSubscriptionRequest(
   svc: Svc,
@@ -61,19 +71,52 @@ export async function activateSubscriptionRequest(
 ): Promise<ActivateResult> {
   if (req.status === "approved") return { success: true, alreadyDone: true };
 
+  const now = new Date();
   const plan = (ACTIVATABLE_PLANS.includes(req.plan as InstitutionPlan) ? req.plan : "pro") as InstitutionPlan;
   const months = Number(req.duration_months) || 1;
   const amount =
     opts.amount != null && Number.isFinite(opts.amount) && opts.amount >= 0 ? Math.round(opts.amount) : Number(req.amount) || 0;
 
-  const { data: inst } = await svc.from("institutions").select("nama, founding, plan_expires_at").eq("id", req.institution_id).single();
-  if (!inst) return { error: "Institusi tidak ditemukan." };
-  if (inst.founding) return { error: "Institusi founding dikelola otomatis (tidak perlu langganan)." };
+  const claimFields = { status: "approved" as const, reviewed_by: opts.actorUserId ?? null, reviewed_at: now.toISOString() };
+  let claim = await svc
+    .from("subscription_requests")
+    .update(opts.auto ? { ...claimFields, paid_at: now.toISOString() } : claimFields)
+    .eq("id", req.id)
+    .eq("status", "pending")
+    .select("id");
+  if (claim.error?.code === "42703" && opts.auto) {
+    // paid_at belum ada (migration_ipaymu belum dijalankan) → klaim tanpa kolom itu.
+    claim = await svc.from("subscription_requests").update(claimFields).eq("id", req.id).eq("status", "pending").select("id");
+  }
+  if (claim.error) return { error: "Gagal mengklaim permintaan." };
+  if (!claim.data || claim.data.length === 0) {
+    // Kalah race (pemanggil lain menang) ATAU baris sudah bukan 'pending'. Bedakan:
+    // sudah 'approved' → idempotent, aman dilaporkan sukses. Selain itu (canceled/
+    // expired/rejected) → JANGAN laporkan sukses, meski pembayarannya valid.
+    const { data: cur } = await svc.from("subscription_requests").select("status").eq("id", req.id).maybeSingle();
+    if (cur?.status === "approved") return { success: true, alreadyDone: true };
+    return { error: "Permintaan tidak lagi berstatus pending (mungkin sudah diproses/dibatalkan/kedaluwarsa)." };
+  }
 
-  // Perpanjangan menumpuk bila masih aktif.
-  const now = new Date();
-  const curExp = inst.plan_expires_at ? new Date(inst.plan_expires_at as string) : null;
-  const base = curExp && curExp.getTime() > now.getTime() ? curExp : now;
+  // Baris berhasil diklaim (menang race) — dari sini boleh menulis efek samping.
+  const { data: inst } = await svc
+    .from("institutions")
+    .select("nama, founding, plan_expires_at, trial_ends_at")
+    .eq("id", req.institution_id)
+    .single();
+  const rollback = () => svc.from("subscription_requests").update({ status: "pending" }).eq("id", req.id).eq("status", "approved");
+  if (!inst) {
+    await rollback();
+    return { error: "Institusi tidak ditemukan." };
+  }
+  if (inst.founding) {
+    await rollback();
+    return { error: "Institusi founding dikelola otomatis (tidak perlu langganan)." };
+  }
+
+  // Perpanjangan menumpuk dari basis: sekarang, sisa paket aktif, atau sisa trial —
+  // yang paling besar (lihat computeRenewalBase).
+  const base = computeRenewalBase(now, inst.plan_expires_at as string | null, inst.trial_ends_at as string | null);
   const newExpiry = addMonths(base, months);
 
   const { error: upErr } = await svc
@@ -87,12 +130,15 @@ export async function activateSubscriptionRequest(
     })
     .eq("id", req.institution_id);
   if (upErr) {
+    // Gagal di tengah jalan → lepaskan klaim agar retry berikutnya (webhook/polling) bisa coba lagi.
+    await rollback();
     if (upErr.code === "42703") return { error: "Kolom plan_expires_at belum ada. Jalankan migration_subscription.sql." };
     return { error: "Gagal mengaktifkan paket." };
   }
 
-  // Catat pembayaran (defensif bila tabel billing belum ada).
-  await svc.from("billing_records").insert({
+  // Catat pembayaran (defensif bila tabel/kolom billing belum ada; dedup via
+  // source_request_id kalau migration_payment_hardening.sql sudah jalan).
+  const { error: billErr } = await svc.from("billing_records").insert({
     institution_id: req.institution_id,
     jumlah: amount,
     plan,
@@ -102,16 +148,10 @@ export async function activateSubscriptionRequest(
     catatan: `${opts.auto ? "Pembayaran otomatis (iPaymu)" : "Aktivasi via permintaan langganan"} (${months} bln)`,
     status: "paid",
     created_by: opts.actorUserId ?? null,
+    source_request_id: req.id,
   });
-
-  // Tandai request approved (+ paid_at bila otomatis; kolom baru → defensif via 2 langkah).
-  await svc
-    .from("subscription_requests")
-    .update({ status: "approved", reviewed_by: opts.actorUserId ?? null, reviewed_at: now.toISOString() })
-    .eq("id", req.id);
-  if (opts.auto) {
-    // paid_at kolom dari migration_ipaymu (fitur otomatis pasti sudah dimigrasi bila sampai sini).
-    await svc.from("subscription_requests").update({ paid_at: now.toISOString() }).eq("id", req.id);
+  if (billErr && billErr.code !== "23505" && billErr.code !== "42703") {
+    console.error("activateSubscriptionRequest: gagal mencatat billing_records", billErr);
   }
 
   // Notif pemilik tenant: admin sekolah ATAU guru mandiri.
