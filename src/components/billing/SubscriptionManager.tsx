@@ -5,6 +5,8 @@ import { useRouter } from "next/navigation";
 import { QRCodeSVG } from "qrcode.react";
 import { Card } from "@/components/ui/card";
 import Button from "@/components/ui/button";
+import Modal from "@/components/ui/modal";
+import ZoomableImage from "@/components/ui/ZoomableImage";
 import { useToast } from "@/components/ui/toast";
 import { formatRupiah, computePlanPrice, type PlanTier } from "@/lib/marketing";
 import { buildWaLink } from "@/lib/whatsapp";
@@ -69,9 +71,12 @@ function PaymentInstructions({ payment }: { payment: PaymentConfig }) {
       )}
       {payment.qrisImageUrl && (
         <div className="flex flex-col items-center gap-1 pt-1">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={payment.qrisImageUrl} alt="QRIS" className="h-44 w-44 rounded-[var(--radius-md)] border border-[var(--color-border)] object-contain" />
-          <span className="text-[11px] text-[var(--color-text-muted)]">Scan QRIS dari m-banking / e-wallet</span>
+          <ZoomableImage
+            src={payment.qrisImageUrl}
+            alt="QRIS"
+            className="h-44 w-44 rounded-[var(--radius-md)] border border-[var(--color-border)] object-contain"
+          />
+          <span className="text-[11px] text-[var(--color-text-muted)]">Klik QRIS untuk perbesar, lalu scan dari m-banking / e-wallet</span>
         </div>
       )}
     </div>
@@ -411,6 +416,7 @@ function GatewayInvoicePanel({
   const toast = useToast();
   const [checking, setChecking] = useState(false);
   const [expired, setExpired] = useState(false);
+  const [qrZoomOpen, setQrZoomOpen] = useState(false);
 
   const check = useCallback(
     async (manual: boolean): Promise<void> => {
@@ -461,14 +467,38 @@ function GatewayInvoicePanel({
       ) : invoice.method === "qris" && invoice.qr ? (
         <div className="flex flex-col items-center gap-2">
           {isUrl ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={invoice.qr} alt="QRIS" className="h-56 w-56 rounded-lg border border-[var(--color-border)] bg-white object-contain p-2" />
+            <ZoomableImage
+              src={invoice.qr}
+              alt="QRIS"
+              className="h-56 w-56 rounded-lg border border-[var(--color-border)] bg-white object-contain p-2"
+            />
           ) : (
-            <div className="rounded-lg border border-[var(--color-border)] bg-white p-3">
+            <button
+              type="button"
+              onClick={() => setQrZoomOpen(true)}
+              className="group relative cursor-zoom-in rounded-lg border border-[var(--color-border)] bg-white p-3 transition-shadow hover:shadow-token-md"
+              aria-label="Perbesar QRIS"
+              title="Klik untuk memperbesar"
+            >
               <QRCodeSVG value={invoice.qr} size={220} />
-            </div>
+              <span className="pointer-events-none absolute bottom-1.5 right-1.5 flex h-6 w-6 items-center justify-center rounded-md bg-black/55 text-white opacity-80 transition-opacity group-hover:opacity-100">
+                <svg viewBox="0 0 20 20" fill="currentColor" className="h-4 w-4">
+                  <path fillRule="evenodd" d="M9 3.5a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11ZM2 9a7 7 0 1 1 12.452 4.391l3.328 3.329a.75.75 0 1 1-1.06 1.06l-3.329-3.328A7 7 0 0 1 2 9Zm7-3a.75.75 0 0 1 .75.75v1.5h1.5a.75.75 0 0 1 0 1.5h-1.5v1.5a.75.75 0 0 1-1.5 0v-1.5h-1.5a.75.75 0 0 1 0-1.5h1.5v-1.5A.75.75 0 0 1 9 6Z" clipRule="evenodd" />
+                </svg>
+              </span>
+            </button>
           )}
-          <p className="text-center text-xs text-[var(--color-text-muted)]">Scan QRIS pakai m-banking / e-wallet apa pun (GoPay, OVO, DANA, ShopeePay, dll).</p>
+          <p className="text-center text-xs text-[var(--color-text-muted)]">Klik QRIS untuk perbesar, lalu scan pakai m-banking / e-wallet apa pun (GoPay, OVO, DANA, ShopeePay, dll).</p>
+          {!isUrl && (
+            <Modal open={qrZoomOpen} onClose={() => setQrZoomOpen(false)} size="sm" title="Scan QRIS">
+              <div className="flex flex-col items-center gap-3">
+                <div className="rounded-lg border border-[var(--color-border)] bg-white p-4">
+                  <QRCodeSVG value={invoice.qr} size={320} />
+                </div>
+                <p className="text-center text-sm font-bold">{formatRupiah(invoice.amount)}</p>
+              </div>
+            </Modal>
+          )}
         </div>
       ) : invoice.paymentNo ? (
         <div className="space-y-1 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] p-4 text-center">
