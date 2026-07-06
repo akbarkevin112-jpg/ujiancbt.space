@@ -4,13 +4,14 @@ import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { createServiceClient } from "@/lib/supabase/server";
 import { getAuthUser } from "@/lib/auth";
-import { requireTenantManager, validPlansFor } from "@/lib/subscription-shared";
+import { requireTenantManager } from "@/lib/subscription-shared";
 import { activateSubscriptionRequest } from "@/lib/services/subscription-activate";
-import { getPricingConfig } from "@/app/actions/pricing";
-import { computePlanPrice } from "@/lib/marketing";
-import { consumeRateLimit, getClientIpFromHeaders } from "@/lib/security/rate-limit";
-import { isIpaymuEnabled, createDirectPayment, getTransaction, type IpaymuMethod } from "@/lib/ipaymu";
+import { createGatewayInvoice, type GatewayInvoice } from "@/lib/services/gateway-payment";
+import { getClientIpFromHeaders } from "@/lib/security/rate-limit";
+import { isIpaymuEnabled, getTransaction, type IpaymuMethod } from "@/lib/ipaymu";
 import type { InstitutionPlan } from "@/types";
+
+export type { GatewayInvoice };
 
 /** Apakah fitur pembayaran otomatis (iPaymu) aktif (kredensial env tersedia). */
 export async function ipaymuEnabled(): Promise<boolean> {
@@ -24,20 +25,11 @@ async function getOrigin(): Promise<string> {
   return `${proto}://${host}`;
 }
 
-export interface GatewayInvoice {
-  requestId: string;
-  method: IpaymuMethod;
-  channel: string | null;
-  paymentNo: string | null; // nomor VA (bila VA)
-  qr: string | null; // QR string/URL (bila QRIS)
-  amount: number;
-  expiredAt: string | null;
-}
-
 /**
- * Buat invoice pembayaran otomatis (Direct API): QRIS atau VA. Menyimpan
- * subscription_requests (pending, provider ipaymu) lalu memanggil iPaymu untuk
- * mendapatkan QR/VA yang ditampilkan di dalam app.
+ * Buat invoice pembayaran otomatis (Direct API): QRIS atau VA, untuk pengguna
+ * yang sedang login (sesi web /admin/langganan). Guard sesi di sini; logika inti
+ * (validasi, insert, panggil iPaymu) ada di lib/services/gateway-payment.ts —
+ * dipakai bersama endpoint internal /api/internal/sales/create-payment-link.
  */
 export async function createGatewayPayment(input: {
   plan: InstitutionPlan;
@@ -49,114 +41,27 @@ export async function createGatewayPayment(input: {
   if (!guard.ok) return { error: guard.error };
   if (!isIpaymuEnabled()) return { error: "Pembayaran otomatis belum aktif. Hubungi admin platform." };
 
-  const ip = getClientIpFromHeaders(await headers());
-  const lim = await consumeRateLimit({ scope: "ipaymu_create_ip", identifier: ip, maxAttempts: 20, windowSeconds: 3600, blockSeconds: 1800 });
-  if (!lim.allowed) return { error: `Terlalu banyak percobaan. Coba lagi ~${lim.retryAfterSeconds ?? 1800} detik.` };
-
-  if (!validPlansFor(guard.institutionType).includes(input.plan)) return { error: "Paket tidak valid untuk diajukan." };
-  if (input.method !== "qris" && input.method !== "va") return { error: "Metode pembayaran tidak valid." };
-
-  const pricing = await getPricingConfig();
-  const months = Math.trunc(Number(input.durationMonths) || 0);
-  if (!pricing.durations.some((d) => d.months === months)) return { error: "Durasi tidak valid." };
-
-  const tier = pricing.plans.find((p) => p.id === input.plan);
-  const { total } = computePlanPrice(tier?.monthly ?? null, months, pricing.durations);
-  const amount = total ?? 0; // fee diserap → tagih persis harga paket
-  if (amount <= 0) return { error: "Paket ini tidak bisa dibayar otomatis. Silakan hubungi kami." };
-
   const svc = createServiceClient();
-
-  // Bersihkan invoice gateway 'pending' lama (mis. QR kedaluwarsa) agar tak menabrak
-  // unique-one-pending. Abaikan error (kolom belum ada → tak ada invoice gateway).
-  try {
-    await svc
-      .from("subscription_requests")
-      .update({ status: "canceled" })
-      .eq("institution_id", guard.institutionId)
-      .eq("status", "pending")
-      .eq("payment_provider", "ipaymu");
-  } catch {
-    /* ignore */
-  }
-
-  // Buat baris permintaan (pending, provider ipaymu).
-  const { data: row, error: insErr } = await svc
-    .from("subscription_requests")
-    .insert({
-      institution_id: guard.institutionId,
-      plan: input.plan,
-      duration_months: months,
-      amount,
-      method: `ipaymu:${input.method}`,
-      status: "pending",
-      requested_by: guard.userId,
-      payment_provider: "ipaymu",
-      payment_method: input.method,
-      payment_channel: input.channel || input.method,
-    })
-    .select("id")
-    .single();
-  if (insErr || !row) {
-    if (insErr?.code === "42703") return { error: "Fitur pembayaran otomatis belum aktif. Jalankan migration_ipaymu.sql." };
-    if (insErr?.code === "23505") return { error: "Masih ada permintaan yang menunggu. Selesaikan/batalkan dulu." };
-    if (insErr?.code === "42P01") return { error: "Fitur langganan belum aktif. Jalankan migration_subscription.sql." };
-    return { error: "Gagal membuat invoice pembayaran." };
-  }
-
-  // Info pembeli untuk iPaymu.
+  const ip = getClientIpFromHeaders(await headers());
   const auth = await getAuthUser();
   const { data: prof } = await svc.from("profiles").select("phone").eq("id", guard.userId).maybeSingle();
-  const buyerPhone = ((prof as { phone?: string | null } | null)?.phone || "08000000000").replace(/[^0-9+]/g, "") || "08000000000";
+  const buyerPhone = (prof as { phone?: string | null } | null)?.phone || "";
 
-  const origin = await getOrigin();
-  const pay = await createDirectPayment({
-    amount,
+  return createGatewayInvoice(svc, {
+    institutionId: guard.institutionId,
+    institutionType: guard.institutionType,
+    plan: input.plan,
+    durationMonths: input.durationMonths,
     method: input.method,
-    channel: input.method === "va" ? input.channel : undefined,
-    referenceId: row.id,
-    notifyUrl: `${origin}/api/ipaymu/callback`,
+    channel: input.channel,
     buyerName: guard.name,
     buyerEmail: auth?.email || "noreply@ujiancbt.space",
     buyerPhone,
-    expiredHours: 24,
+    requestedBy: guard.userId,
+    origin: await getOrigin(),
+    rateLimitScope: "ipaymu_create_ip",
+    rateLimitIdentifier: ip,
   });
-  if (!pay.ok) {
-    // rollback baris agar tak menyangkut sebagai pending.
-    await svc.from("subscription_requests").update({ status: "canceled" }).eq("id", row.id);
-    return { error: pay.error };
-  }
-
-  const expiredAt = (() => {
-    if (pay.data.expiredAt) {
-      const t = new Date(pay.data.expiredAt.replace(" ", "T"));
-      if (!Number.isNaN(t.getTime())) return t.toISOString();
-    }
-    return new Date(Date.now() + 24 * 3600_000).toISOString();
-  })();
-
-  await svc
-    .from("subscription_requests")
-    .update({
-      payment_ref: pay.data.trxId,
-      payment_no: pay.data.paymentNo,
-      payment_qr: pay.data.qr,
-      payment_channel: pay.data.channel || input.channel || input.method,
-      payment_expired_at: expiredAt,
-    })
-    .eq("id", row.id);
-
-  return {
-    invoice: {
-      requestId: row.id,
-      method: input.method,
-      channel: pay.data.channel,
-      paymentNo: pay.data.paymentNo,
-      qr: pay.data.qr,
-      amount,
-      expiredAt,
-    },
-  };
 }
 
 export interface GatewayStatus {
