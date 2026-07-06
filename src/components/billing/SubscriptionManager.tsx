@@ -189,6 +189,19 @@ export default function SubscriptionManager({ ctx }: { ctx: SubscriptionContext 
     router.refresh();
   }, [router]);
 
+  // Batal (atau "buat pembayaran baru" saat kedaluwarsa): batalkan baris di server
+  // dulu (idempotent — no-op aman bila sudah bukan 'pending', mis. baru saja
+  // diaktifkan webhook), baru bersihkan invoice lokal.
+  const cancelGatewayInvoice = (requestId: string) =>
+    startTransition(async () => {
+      const res = await cancelSubscriptionRequest(requestId);
+      if (res.error) {
+        toast.error(res.error);
+        return;
+      }
+      clearInvoice();
+    });
+
   if (!ctx.supported) {
     return (
       <Card className="space-y-2">
@@ -231,7 +244,12 @@ export default function SubscriptionManager({ ctx }: { ctx: SubscriptionContext 
       )}
 
       {activeInvoice ? (
-        <GatewayInvoicePanel invoice={activeInvoice} onDone={clearInvoice} />
+        <GatewayInvoicePanel
+          invoice={activeInvoice}
+          onDone={clearInvoice}
+          onCancel={() => cancelGatewayInvoice(activeInvoice.requestId)}
+          canceling={pending}
+        />
       ) : manualPending ? (
         <PendingCard req={manualPending} ctx={ctx} pending={pending} startTransition={startTransition} toast={toast} router={router} />
       ) : (
@@ -379,7 +397,17 @@ export default function SubscriptionManager({ ctx }: { ctx: SubscriptionContext 
   );
 }
 
-function GatewayInvoicePanel({ invoice, onDone }: { invoice: GatewayInvoice; onDone: () => void }) {
+function GatewayInvoicePanel({
+  invoice,
+  onDone,
+  onCancel,
+  canceling,
+}: {
+  invoice: GatewayInvoice;
+  onDone: () => void;
+  onCancel: () => void;
+  canceling: boolean;
+}) {
   const toast = useToast();
   const [checking, setChecking] = useState(false);
   const [expired, setExpired] = useState(false);
@@ -469,7 +497,7 @@ function GatewayInvoicePanel({ invoice, onDone }: { invoice: GatewayInvoice; onD
             </Button>
           </>
         )}
-        <Button type="button" variant="ghost" size="sm" onClick={onDone}>
+        <Button type="button" variant="ghost" size="sm" onClick={onCancel} loading={canceling}>
           {expired ? "Buat pembayaran baru" : "Batal"}
         </Button>
       </div>
