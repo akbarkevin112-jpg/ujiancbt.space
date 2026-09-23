@@ -85,7 +85,7 @@ export interface SubscriptionRequest {
   reviewed_at: string | null;
   review_note: string | null;
   created_at: string;
-  /** Pembayaran otomatis (iPaymu). Kolom additive — undefined bila belum dimigrasi/manual. */
+  /** Pembayaran otomatis (mis. Mayar). Kolom additive — undefined bila belum dimigrasi/manual. */
   payment_provider?: string | null;
   payment_method?: string | null;
   payment_channel?: string | null;

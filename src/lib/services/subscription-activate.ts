@@ -1,6 +1,6 @@
 // Inti aktivasi paket langganan — dipakai bersama oleh:
 //  - approveSubscriptionRequest (super admin, manual) di actions/platform.ts
-//  - webhook iPaymu (otomatis) di app/api/ipaymu/callback/route.ts
+//  - webhook payment gateway otomatis (mis. app/api/mayar/callback/route.ts)
 // Modul biasa (BUKAN "use server") agar bisa diimpor route handler & server action.
 
 import { createServiceClient } from "@/lib/supabase/server";
@@ -37,7 +37,7 @@ export interface ActivatableRequest {
 export interface ActivateOptions {
   /** Nominal final (override amount di baris). */
   amount?: number;
-  /** Metode pembayaran (mis. 'manual', 'ipaymu:qris'). */
+  /** Metode pembayaran (mis. 'manual', 'mayar'). */
   method?: string;
   /** User yang mengaktifkan (super admin). null untuk otomatis. */
   actorUserId?: string | null;
@@ -145,7 +145,7 @@ export async function activateSubscriptionRequest(
     periode_mulai: dateOnly(now),
     periode_selesai: dateOnly(newExpiry),
     metode: opts.method || req.method || "manual",
-    catatan: `${opts.auto ? "Pembayaran otomatis (iPaymu)" : "Aktivasi via permintaan langganan"} (${months} bln)`,
+    catatan: `${opts.auto ? `Pembayaran otomatis (${opts.method ?? "gateway"})` : "Aktivasi via permintaan langganan"} (${months} bln)`,
     status: "paid",
     created_by: opts.actorUserId ?? null,
     source_request_id: req.id,
@@ -172,7 +172,7 @@ export async function activateSubscriptionRequest(
   );
 
   await recordAuditEvent({
-    eventType: opts.auto ? "subscription_paid_ipaymu" : "subscription_approved",
+    eventType: opts.auto ? "subscription_paid_auto" : "subscription_approved",
     actorUserId: opts.actorUserId ?? undefined,
     metadata: { requestId: req.id, institutionId: req.institution_id, institutionName: inst.nama, plan, months, amount },
   });
