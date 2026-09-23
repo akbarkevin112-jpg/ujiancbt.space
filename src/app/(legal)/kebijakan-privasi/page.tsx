@@ -51,8 +51,8 @@ const content: LegalContent = {
     {
       "heading": "4. Pembayaran",
       "body": [
-        "Pembayaran langganan diproses melalui payment gateway pihak ketiga, iPaymu, dengan metode transfer bank, QRIS, e-wallet, dan Virtual Account.",
-        "Kami TIDAK menyimpan detail kartu atau kredensial pembayaran Anda. Data pembayaran diproses langsung oleh iPaymu sesuai kebijakan dan standar keamanan mereka."
+        "Pembayaran langganan diproses melalui payment gateway pihak ketiga, Mayar, dengan metode transfer bank, QRIS, e-wallet, kartu, dan Virtual Account.",
+        "Kami TIDAK menyimpan detail kartu atau kredensial pembayaran Anda. Data pembayaran diproses langsung oleh Mayar sesuai kebijakan dan standar keamanan mereka."
       ]
     },
     {
@@ -73,7 +73,7 @@ const content: LegalContent = {
       ],
       "bullets": [
         "Supabase — penyimpanan dan pengelolaan basis data.",
-        "iPaymu — pemrosesan pembayaran.",
+        "Mayar — pemrosesan pembayaran.",
         "Vercel — hosting dan penyediaan aplikasi.",
         "Kami TIDAK menjual data Anda kepada pihak mana pun."
       ]

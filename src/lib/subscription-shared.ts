@@ -1,4 +1,4 @@
-// Helper langganan yang dipakai bersama server action (subscription.ts, ipaymu.ts).
+// Helper langganan yang dipakai bersama server action (subscription.ts, mayar.ts).
 // Modul biasa (BUKAN "use server") agar boleh mengekspor fungsi/konstanta non-async.
 
 import { getActiveUser, isTenantManager } from "@/lib/auth";

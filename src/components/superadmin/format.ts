@@ -15,7 +15,8 @@ const EVENT_LABELS: Record<string, string> = {
   member_password_reset: "Sandi akun direset",
   member_deleted: "Akun dihapus",
   invite_revoked: "Undangan dicabut",
-  subscription_paid_ipaymu: "Langganan dibayar (iPaymu)",
+  subscription_paid_auto: "Langganan dibayar (otomatis)",
+  subscription_paid_ipaymu: "Langganan dibayar (iPaymu)", // riwayat lama, iPaymu sudah dihapus
   billing_record_added: "Pembayaran dicatat",
   billing_record_deleted: "Catatan pembayaran dihapus",
   platform_settings_updated: "Pengaturan platform diubah",

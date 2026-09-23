@@ -38,7 +38,7 @@ const content: LegalContent = {
       "heading": "4. Pengecualian: Kesalahan Teknis Pembayaran",
       "body": [
         "Satu-satunya pengecualian dari ketentuan non-refundable di atas adalah kesalahan teknis pada proses pembayaran, di mana dana Anda terpotong namun layanan tidak diberikan sebagaimana mestinya. Contoh kondisi yang memenuhi syarat pengecualian:",
-        "Pembayaran diproses melalui payment gateway iPaymu (transfer bank, QRIS, e-wallet, dan Virtual Account). Untuk kondisi pengecualian di atas, kami akan memverifikasi bukti transaksi bersama pihak terkait. Bila terbukti terjadi kesalahan teknis pembayaran, dana akan dikembalikan ke sumber pembayaran asal Anda. Perlu dicatat bahwa kami tidak menyimpan detail kartu atau kredensial pembayaran Anda."
+        "Pembayaran diproses melalui payment gateway Mayar (transfer bank, QRIS, e-wallet, kartu, dan Virtual Account). Untuk kondisi pengecualian di atas, kami akan memverifikasi bukti transaksi bersama pihak terkait. Bila terbukti terjadi kesalahan teknis pembayaran, dana akan dikembalikan ke sumber pembayaran asal Anda. Perlu dicatat bahwa kami tidak menyimpan detail kartu atau kredensial pembayaran Anda."
       ],
       "bullets": [
         "Tagihan ganda (double charge) atas satu transaksi langganan yang sama.",

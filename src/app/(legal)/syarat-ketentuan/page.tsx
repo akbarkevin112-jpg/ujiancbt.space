@@ -24,7 +24,7 @@ const content: LegalContent = {
         "\"Siswa/Peserta\" adalah pihak yang mengerjakan ujian yang dibuat oleh Guru melalui Layanan.",
         "\"Akun\" adalah akun terdaftar yang digunakan untuk mengakses Layanan.",
         "\"Paket\" atau \"Langganan\" adalah jenis paket layanan (Gratis, Basic, Pro, Institusi, atau Guru) yang dipilih Pengguna.",
-        "\"iPaymu\" adalah penyedia payment gateway pihak ketiga yang memproses pembayaran langganan."
+        "\"Mayar\" adalah penyedia payment gateway pihak ketiga yang memproses pembayaran langganan."
       ]
     },
     {
@@ -60,7 +60,7 @@ const content: LegalContent = {
       "heading": "5. Langganan & Pembayaran",
       "body": [
         "Ujian CBT menggunakan model langganan PRABAYAR. Tersedia Paket Gratis dan masa uji coba (trial) gratis selama 3 (tiga) hari sebelum Anda melakukan pembayaran. Paket berbayar terdiri atas Basic, Pro, dan Institusi untuk sekolah/lembaga, serta Paket Guru untuk guru mandiri.",
-        "Pembayaran langganan dilakukan di muka melalui payment gateway iPaymu, dengan metode antara lain transfer bank, QRIS, e-wallet, dan Virtual Account. Seluruh harga ditampilkan dalam Rupiah (IDR). Kami tidak menyimpan detail kartu maupun kredensial pembayaran Anda; seluruh proses pembayaran ditangani oleh iPaymu.",
+        "Pembayaran langganan dilakukan di muka melalui payment gateway Mayar, dengan metode antara lain transfer bank, QRIS, e-wallet, kartu, dan Virtual Account. Seluruh harga ditampilkan dalam Rupiah (IDR). Kami tidak menyimpan detail kartu maupun kredensial pembayaran Anda; seluruh proses pembayaran ditangani oleh Mayar.",
         "Layanan berbayar diaktifkan setelah pembayaran Anda berhasil dikonfirmasi. Masa aktif langganan berlaku selama periode Paket yang Anda pilih dan terhitung sejak aktivasi. Karena bersifat prabayar, Layanan tidak diperpanjang secara otomatis, kecuali dinyatakan lain. Untuk melanjutkan Layanan, Anda perlu melakukan perpanjangan dan pembayaran ulang sebelum masa aktif berakhir agar akses Anda tidak terputus.",
         "Kami menganjurkan Anda memanfaatkan Paket Gratis dan masa uji coba terlebih dahulu untuk memastikan Layanan sesuai kebutuhan sebelum berlangganan berbayar."
       ]

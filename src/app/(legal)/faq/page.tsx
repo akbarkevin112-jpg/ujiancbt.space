@@ -70,13 +70,13 @@ const content: LegalContent = {
       "heading": "Bagaimana cara membayar?",
       "body": [
         "Pembayaran dapat dilakukan melalui transfer bank, QRIS, e-wallet, maupun Virtual Account (VA).",
-        "Seluruh transaksi diproses melalui payment gateway iPaymu yang aman. Setelah pembayaran terkonfirmasi, paket Anda akan aktif sesuai pilihan langganan."
+        "Seluruh transaksi diproses melalui payment gateway Mayar yang aman. Setelah pembayaran terkonfirmasi, paket Anda akan aktif sesuai pilihan langganan."
       ]
     },
     {
       "heading": "Apakah pembayaran saya aman?",
       "body": [
-        "Ya. Pembayaran diproses melalui payment gateway iPaymu. Kami tidak menyimpan detail kartu maupun kredensial pembayaran Anda di sistem kami.",
+        "Ya. Pembayaran diproses melalui payment gateway Mayar. Kami tidak menyimpan detail kartu maupun kredensial pembayaran Anda di sistem kami.",
         "Dengan skema ini, data pembayaran ditangani langsung oleh penyedia payment gateway sehingga transaksi Anda lebih terjaga keamanannya."
       ]
     },
