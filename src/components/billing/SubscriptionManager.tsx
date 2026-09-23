@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState, useTransition, type TransitionStartFunction } from "react";
+import { useCallback, useEffect, useMemo, useState, useTransition, type TransitionStartFunction } from "react";
 import { useRouter } from "next/navigation";
 import { Card } from "@/components/ui/card";
 import Button from "@/components/ui/button";
@@ -10,12 +10,9 @@ import { formatRupiah, computePlanPrice, type PlanTier } from "@/lib/marketing";
 import { buildWaLink } from "@/lib/whatsapp";
 import type { PaymentConfig } from "@/lib/payment-config";
 import type { SubscriptionRequest, InstitutionPlan } from "@/types";
-import {
-  createSubscriptionRequest,
-  cancelSubscriptionRequest,
-  type SubscriptionContext,
-} from "@/app/actions/subscription";
-import { createMayarPayment, getMayarPaymentStatus, type MayarPaymentInvoice } from "@/app/actions/mayar";
+import { cancelSubscriptionRequest, type SubscriptionContext } from "@/app/actions/subscription";
+import { createMayarPayment, getMayarPaymentStatus } from "@/app/actions/mayar";
+import type { MayarPaymentInvoice } from "@/lib/services/mayar-payment";
 
 function waMessage(school: string, planName: string, months: number, amount: number, ref?: string): string {
   const rp = amount > 0 ? ` senilai ${formatRupiah(amount)}` : "";
@@ -76,8 +73,6 @@ export default function SubscriptionManager({ ctx }: { ctx: SubscriptionContext 
   const toast = useToast();
   const router = useRouter();
   const [pending, startTransition] = useTransition();
-  const [uploading, setUploading] = useState(false);
-  const fileRef = useRef<HTMLInputElement>(null);
 
   const { plan, pricing, payment, institutionName } = ctx;
 
@@ -101,8 +96,6 @@ export default function SubscriptionManager({ ctx }: { ctx: SubscriptionContext 
   const amount = total ?? 0;
   const durDiscount = pricing.durations.find((d) => d.months === months)?.discount ?? 0;
 
-  // Metode pembayaran: Mayar (redirect otomatis) vs manual + WA.
-  const [payMode, setPayMode] = useState<"mayar" | "manual">(ctx.mayarEnabled ? "mayar" : "manual");
   const [mayarInvoice, setMayarInvoice] = useState<MayarPaymentInvoice | null>(null);
 
   // Invoice Mayar yang masih pending dari server. payment_qr dipakai kembali untuk
@@ -125,42 +118,6 @@ export default function SubscriptionManager({ ctx }: { ctx: SubscriptionContext 
   // baris provider lama yang sudah tidak dipakai) ditangani lewat kartu generik + tombol
   // batal -- tidak perlu penanganan khusus per-provider di sini.
   const manualPending = ctx.pending && ctx.pending.payment_provider !== "mayar" ? ctx.pending : null;
-
-  const onUpload = async (file: File | undefined): Promise<string | null> => {
-    if (!file) return null;
-    setUploading(true);
-    try {
-      const fd = new FormData();
-      fd.append("file", file);
-      const res = await fetch("/api/upload/image", { method: "POST", body: fd });
-      const data = (await res.json()) as { url?: string; error?: string };
-      if (!res.ok || !data.url) {
-        toast.error(data.error ?? "Gagal mengunggah bukti.");
-        return null;
-      }
-      return data.url;
-    } catch {
-      toast.error("Gagal mengunggah bukti.");
-      return null;
-    } finally {
-      setUploading(false);
-    }
-  };
-
-  const [proofUrl, setProofUrl] = useState<string | null>(null);
-
-  const submitManual = () =>
-    startTransition(async () => {
-      const res = await createSubscriptionRequest({ plan: planId as InstitutionPlan, durationMonths: months, proofUrl });
-      if (res.error || !res.request) {
-        toast.error(res.error ?? "Gagal mengirim permintaan.");
-        return;
-      }
-      const link = buildWaLink(payment.whatsappNumber, waMessage(institutionName, tier?.name ?? planId, months, amount, res.request.id));
-      window.open(link, "_blank", "noopener,noreferrer");
-      toast.success("Permintaan terkirim. Lanjutkan konfirmasi via WhatsApp.");
-      router.refresh();
-    });
 
   const createMayar = () =>
     startTransition(async () => {
@@ -204,10 +161,6 @@ export default function SubscriptionManager({ ctx }: { ctx: SubscriptionContext 
     );
   }
 
-  const tabCls = (active: boolean) =>
-    `rounded-md px-3 py-2 text-center text-sm font-semibold transition-colors ${
-      active ? "bg-[var(--color-surface-light)] text-[var(--color-text)] shadow-token-sm" : "text-[var(--color-text-muted)] hover:text-[var(--color-text)]"
-    }`;
   const chipCls = (active: boolean) =>
     `rounded-[var(--radius-md)] border px-3 py-1.5 text-sm font-semibold transition-colors ${
       active ? "border-[var(--color-accent)] bg-[var(--color-accent-bg)] text-[var(--color-accent-fg)]" : "border-[var(--color-border)] text-[var(--color-text-muted)] hover:bg-[var(--color-surface-light)]"
@@ -240,20 +193,20 @@ export default function SubscriptionManager({ ctx }: { ctx: SubscriptionContext 
         />
       ) : manualPending ? (
         <PendingCard req={manualPending} ctx={ctx} pending={pending} startTransition={startTransition} toast={toast} router={router} />
+      ) : !ctx.mayarEnabled ? (
+        <Card className="space-y-2">
+          <p className="text-sm font-bold">Pembayaran otomatis belum aktif</p>
+          <p className="text-sm text-[var(--color-text-muted)]">Silakan hubungi kami untuk berlangganan.</p>
+          <a href={buildWaLink(payment.whatsappNumber, `Halo, saya dari ${institutionName} ingin berlangganan Portal Ujian CBT.`)} target="_blank" rel="noopener noreferrer">
+            <Button>Hubungi via WhatsApp</Button>
+          </a>
+        </Card>
       ) : (
         <Card className="space-y-5">
           <div>
             <h2 className="text-lg font-bold">Ajukan / Perpanjang Langganan</h2>
             <p className="mt-1 text-sm text-[var(--color-text-muted)]">Pilih paket & durasi, lalu bayar.</p>
           </div>
-
-          {/* Pemilih metode bayar */}
-          {ctx.mayarEnabled && (
-            <div className="grid grid-cols-2 gap-1 rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-[var(--color-surface)] p-1">
-              <button type="button" onClick={() => setPayMode("mayar")} className={tabCls(payMode === "mayar")}>⚡ Bayar Otomatis</button>
-              <button type="button" onClick={() => setPayMode("manual")} className={tabCls(payMode === "manual")}>💬 Manual + WhatsApp</button>
-            </div>
-          )}
 
           {/* Pilih paket */}
           <div className="grid gap-2 sm:grid-cols-2">
@@ -306,59 +259,25 @@ export default function SubscriptionManager({ ctx }: { ctx: SubscriptionContext 
             )}
           </div>
 
-          {payMode === "mayar" ? (
-            <>
-              <div className="rounded-[var(--radius-lg)] bg-[var(--color-surface)] p-4 text-sm text-[var(--color-text-muted)]">
-                Kamu akan diarahkan ke halaman pembayaran aman milik Mayar untuk menyelesaikan transaksi.
-              </div>
-              <div className="flex flex-col gap-2 border-t border-[var(--color-border)] pt-4">
-                <Button type="button" onClick={createMayar} loading={pending} disabled={!tier || amount <= 0} className="w-full">
-                  Bayar {formatRupiah(amount)} via Mayar →
-                </Button>
-                <p className="text-center text-xs text-[var(--color-text-muted)]">Pembayaran diverifikasi otomatis — paket aktif begitu pembayaran diterima.</p>
-              </div>
-            </>
-          ) : (
-            <>
-              {/* Cara bayar manual */}
-              <PaymentInstructions payment={payment} />
-
-              {/* Bukti opsional */}
-              <div className="flex flex-wrap items-center gap-2">
-                <Button type="button" variant="secondary" size="sm" loading={uploading} onClick={() => fileRef.current?.click()}>
-                  {proofUrl ? "Ganti bukti" : "Unggah bukti (opsional)"}
-                </Button>
-                {proofUrl && <span className="text-xs text-[var(--color-success-fg)]">Bukti terlampir ✓</span>}
-                <input
-                  ref={fileRef}
-                  type="file"
-                  accept="image/png,image/jpeg,image/webp"
-                  className="hidden"
-                  onChange={async (e) => {
-                    const url = await onUpload(e.target.files?.[0]);
-                    if (url) setProofUrl(url);
-                    if (fileRef.current) fileRef.current.value = "";
-                  }}
-                />
-              </div>
-
-              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--color-border)] pt-4">
-                {customPlan && (
-                  <a
-                    href={buildWaLink(payment.whatsappNumber, `Halo, saya dari ${institutionName} tertarik paket ${customPlan.name}.`)}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="text-xs font-semibold text-[var(--color-primary-light)] hover:underline"
-                  >
-                    Butuh {customPlan.name}? Hubungi via WhatsApp →
-                  </a>
-                )}
-                <Button type="button" onClick={submitManual} loading={pending} disabled={!tier} className="ml-auto">
-                  Ajukan & Konfirmasi WhatsApp
-                </Button>
-              </div>
-            </>
-          )}
+          <div className="rounded-[var(--radius-lg)] bg-[var(--color-surface)] p-4 text-sm text-[var(--color-text-muted)]">
+            Kamu akan diarahkan ke halaman pembayaran aman milik Mayar untuk menyelesaikan transaksi.
+          </div>
+          <div className="flex flex-col gap-2 border-t border-[var(--color-border)] pt-4">
+            <Button type="button" onClick={createMayar} loading={pending} disabled={!tier || amount <= 0} className="w-full">
+              Bayar {formatRupiah(amount)} via Mayar →
+            </Button>
+            <p className="text-center text-xs text-[var(--color-text-muted)]">Pembayaran diverifikasi otomatis — paket aktif begitu pembayaran diterima.</p>
+            {customPlan && (
+              <a
+                href={buildWaLink(payment.whatsappNumber, `Halo, saya dari ${institutionName} tertarik paket ${customPlan.name}.`)}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-center text-xs font-semibold text-[var(--color-primary-light)] hover:underline"
+              >
+                Butuh {customPlan.name}? Hubungi via WhatsApp →
+              </a>
+            )}
+          </div>
         </Card>
       )}
     </div>

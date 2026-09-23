@@ -11,7 +11,10 @@ import { getClientIpFromHeaders } from "@/lib/security/rate-limit";
 import { isMayarEnabled, getInvoiceDetail } from "@/lib/mayar";
 import type { InstitutionPlan } from "@/types";
 
-export type { MayarPaymentInvoice };
+// CATATAN: JANGAN "export type { MayarPaymentInvoice }" di sini -- file "use server"
+// di versi Next.js ini hanya boleh mengekspor fungsi async; re-export tipe dari modul
+// lain membuat transform server-action crash saat runtime (ReferenceError saat module
+// evaluation). Konsumen mengimpor tipe ini langsung dari lib/services/mayar-payment.
 
 /** Apakah fitur pembayaran otomatis Mayar aktif (kredensial env tersedia). */
 export async function mayarEnabled(): Promise<boolean> {
