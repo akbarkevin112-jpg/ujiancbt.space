@@ -18,6 +18,7 @@ import {
   type SubscriptionContext,
 } from "@/app/actions/subscription";
 import { createGatewayPayment, getGatewayPaymentStatus, type GatewayInvoice } from "@/app/actions/ipaymu";
+import { createMayarPayment, getMayarPaymentStatus, type MayarPaymentInvoice } from "@/app/actions/mayar";
 
 const VA_BANKS = [
   { id: "bca", label: "BCA" },
@@ -112,13 +113,16 @@ export default function SubscriptionManager({ ctx }: { ctx: SubscriptionContext 
   const amount = total ?? 0;
   const durDiscount = pricing.durations.find((d) => d.months === months)?.discount ?? 0;
 
-  // Metode pembayaran: otomatis (iPaymu) vs manual + WA.
-  const [payMode, setPayMode] = useState<"auto" | "manual">(ctx.ipaymuEnabled ? "auto" : "manual");
+  // Metode pembayaran: iPaymu (QRIS/VA in-app) vs Mayar (redirect) vs manual + WA.
+  const [payMode, setPayMode] = useState<"ipaymu" | "mayar" | "manual">(() =>
+    ctx.ipaymuEnabled ? "ipaymu" : ctx.mayarEnabled ? "mayar" : "manual"
+  );
   const [gwMethod, setGwMethod] = useState<"qris" | "va">("qris");
   const [vaBank, setVaBank] = useState("bca");
   const [invoice, setInvoice] = useState<GatewayInvoice | null>(null);
+  const [mayarInvoice, setMayarInvoice] = useState<MayarPaymentInvoice | null>(null);
 
-  // Invoice gateway yang masih pending dari server (mis. setelah reload halaman).
+  // Invoice iPaymu yang masih pending dari server (mis. setelah reload halaman).
   const serverInvoice = useMemo<GatewayInvoice | null>(() => {
     const p = ctx.pending;
     if (!p || p.payment_provider !== "ipaymu") return null;
@@ -135,8 +139,25 @@ export default function SubscriptionManager({ ctx }: { ctx: SubscriptionContext 
     };
   }, [ctx.pending]);
 
+  // Invoice Mayar yang masih pending dari server. payment_qr dipakai kembali untuk
+  // menyimpan link checkout (bukan string QR) -- lihat lib/services/mayar-payment.ts.
+  const serverMayarInvoice = useMemo<MayarPaymentInvoice | null>(() => {
+    const p = ctx.pending;
+    if (!p || p.payment_provider !== "mayar") return null;
+    if (!p.payment_qr) return null;
+    if (p.payment_expired_at && new Date(p.payment_expired_at).getTime() <= Date.now()) return null;
+    return {
+      requestId: p.id,
+      link: p.payment_qr,
+      amount: p.amount,
+      expiredAt: p.payment_expired_at ?? null,
+    };
+  }, [ctx.pending]);
+
   const activeInvoice = invoice ?? serverInvoice;
-  const manualPending = ctx.pending && ctx.pending.payment_provider !== "ipaymu" ? ctx.pending : null;
+  const activeMayarInvoice = mayarInvoice ?? serverMayarInvoice;
+  const manualPending =
+    ctx.pending && ctx.pending.payment_provider !== "ipaymu" && ctx.pending.payment_provider !== "mayar" ? ctx.pending : null;
 
   const onUpload = async (file: File | undefined): Promise<string | null> => {
     if (!file) return null;
@@ -189,8 +210,19 @@ export default function SubscriptionManager({ ctx }: { ctx: SubscriptionContext 
       setInvoice(res.invoice);
     });
 
+  const createMayar = () =>
+    startTransition(async () => {
+      const res = await createMayarPayment({ plan: planId as InstitutionPlan, durationMonths: months });
+      if (res.error || !res.invoice) {
+        toast.error(res.error ?? "Gagal membuat pembayaran.");
+        return;
+      }
+      setMayarInvoice(res.invoice);
+    });
+
   const clearInvoice = useCallback(() => {
     setInvoice(null);
+    setMayarInvoice(null);
     router.refresh();
   }, [router]);
 
@@ -255,6 +287,13 @@ export default function SubscriptionManager({ ctx }: { ctx: SubscriptionContext 
           onCancel={() => cancelGatewayInvoice(activeInvoice.requestId)}
           canceling={pending}
         />
+      ) : activeMayarInvoice ? (
+        <MayarInvoicePanel
+          invoice={activeMayarInvoice}
+          onDone={clearInvoice}
+          onCancel={() => cancelGatewayInvoice(activeMayarInvoice.requestId)}
+          canceling={pending}
+        />
       ) : manualPending ? (
         <PendingCard req={manualPending} ctx={ctx} pending={pending} startTransition={startTransition} toast={toast} router={router} />
       ) : (
@@ -265,9 +304,18 @@ export default function SubscriptionManager({ ctx }: { ctx: SubscriptionContext 
           </div>
 
           {/* Pemilih metode bayar */}
-          {ctx.ipaymuEnabled && (
-            <div className="grid grid-cols-2 gap-1 rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-[var(--color-surface)] p-1">
-              <button type="button" onClick={() => setPayMode("auto")} className={tabCls(payMode === "auto")}>⚡ Bayar Otomatis</button>
+          {(ctx.ipaymuEnabled || ctx.mayarEnabled) && (
+            <div
+              className={`grid gap-1 rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-[var(--color-surface)] p-1 ${
+                ctx.ipaymuEnabled && ctx.mayarEnabled ? "grid-cols-3" : "grid-cols-2"
+              }`}
+            >
+              {ctx.ipaymuEnabled && (
+                <button type="button" onClick={() => setPayMode("ipaymu")} className={tabCls(payMode === "ipaymu")}>⚡ QRIS/VA Otomatis</button>
+              )}
+              {ctx.mayarEnabled && (
+                <button type="button" onClick={() => setPayMode("mayar")} className={tabCls(payMode === "mayar")}>🔗 Bayar via Link</button>
+              )}
               <button type="button" onClick={() => setPayMode("manual")} className={tabCls(payMode === "manual")}>💬 Manual + WhatsApp</button>
             </div>
           )}
@@ -323,7 +371,7 @@ export default function SubscriptionManager({ ctx }: { ctx: SubscriptionContext 
             )}
           </div>
 
-          {payMode === "auto" ? (
+          {payMode === "ipaymu" ? (
             <>
               {/* Sub-metode QRIS / VA */}
               <div className="space-y-2">
@@ -351,6 +399,18 @@ export default function SubscriptionManager({ ctx }: { ctx: SubscriptionContext 
               <div className="flex flex-col gap-2 border-t border-[var(--color-border)] pt-4">
                 <Button type="button" onClick={createGateway} loading={pending} disabled={!tier || amount <= 0} className="w-full">
                   Bayar {formatRupiah(amount)} — {gwMethod === "qris" ? "QRIS" : `VA ${VA_BANKS.find((b) => b.id === vaBank)?.label ?? ""}`}
+                </Button>
+                <p className="text-center text-xs text-[var(--color-text-muted)]">Pembayaran diverifikasi otomatis — paket aktif begitu pembayaran diterima.</p>
+              </div>
+            </>
+          ) : payMode === "mayar" ? (
+            <>
+              <div className="rounded-[var(--radius-lg)] bg-[var(--color-surface)] p-4 text-sm text-[var(--color-text-muted)]">
+                Kamu akan diarahkan ke halaman pembayaran aman milik Mayar untuk menyelesaikan transaksi.
+              </div>
+              <div className="flex flex-col gap-2 border-t border-[var(--color-border)] pt-4">
+                <Button type="button" onClick={createMayar} loading={pending} disabled={!tier || amount <= 0} className="w-full">
+                  Bayar {formatRupiah(amount)} via Mayar →
                 </Button>
                 <p className="text-center text-xs text-[var(--color-text-muted)]">Pembayaran diverifikasi otomatis — paket aktif begitu pembayaran diterima.</p>
               </div>
@@ -508,6 +568,99 @@ function GatewayInvoicePanel({
         </div>
       ) : (
         <p className="text-sm text-[var(--color-text-muted)]">Menyiapkan instruksi pembayaran…</p>
+      )}
+
+      {invoice.expiredAt && !expired && (
+        <p className="text-center text-xs text-[var(--color-text-muted)]">
+          Berlaku hingga {new Date(invoice.expiredAt).toLocaleString("id-ID", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}
+        </p>
+      )}
+
+      <div className="flex flex-wrap items-center justify-center gap-3 border-t border-[var(--color-border)] pt-4">
+        {!expired && (
+          <>
+            <span className="inline-flex items-center gap-1.5 text-xs text-[var(--color-text-muted)]">
+              <span className="h-2 w-2 animate-pulse rounded-full bg-[var(--color-success-fg)]" /> Menunggu pembayaran otomatis…
+            </span>
+            <Button type="button" variant="secondary" size="sm" loading={checking} onClick={() => check(true)}>
+              Cek status
+            </Button>
+          </>
+        )}
+        <Button type="button" variant="ghost" size="sm" onClick={onCancel} loading={canceling}>
+          {expired ? "Buat pembayaran baru" : "Batal"}
+        </Button>
+      </div>
+    </Card>
+  );
+}
+
+function MayarInvoicePanel({
+  invoice,
+  onDone,
+  onCancel,
+  canceling,
+}: {
+  invoice: MayarPaymentInvoice;
+  onDone: () => void;
+  onCancel: () => void;
+  canceling: boolean;
+}) {
+  const toast = useToast();
+  const [checking, setChecking] = useState(false);
+  const [expired, setExpired] = useState(false);
+
+  const check = useCallback(
+    async (manual: boolean): Promise<void> => {
+      if (manual) setChecking(true);
+      try {
+        const s = await getMayarPaymentStatus(invoice.requestId);
+        if (s.status === "approved") {
+          toast.success("Pembayaran diterima! Paket kamu sudah aktif. 🎉");
+          onDone();
+          return;
+        }
+        if (s.status === "expired" || s.status === "canceled") {
+          setExpired(true);
+          return;
+        }
+        if (manual) toast.error("Belum ada pembayaran masuk. Coba lagi setelah membayar.");
+      } finally {
+        if (manual) setChecking(false);
+      }
+    },
+    [invoice.requestId, toast, onDone]
+  );
+
+  useEffect(() => {
+    let alive = true;
+    const t = setInterval(() => {
+      if (alive) void check(false);
+    }, 5000);
+    return () => {
+      alive = false;
+      clearInterval(t);
+    };
+  }, [check]);
+
+  return (
+    <Card className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="rounded-full bg-[var(--color-warning-bg)] px-2.5 py-0.5 text-xs font-bold text-[var(--color-warning-fg)]">Menunggu pembayaran</span>
+        <span className="font-display text-xl font-bold">{formatRupiah(invoice.amount)}</span>
+      </div>
+
+      {expired ? (
+        <div className="rounded-lg border border-[var(--color-danger)]/30 bg-[var(--color-danger-bg)] p-3 text-sm text-[var(--color-danger-fg)]">
+          Waktu pembayaran habis. Silakan buat pembayaran baru.
+        </div>
+      ) : (
+        <div className="flex flex-col items-center gap-3 py-2">
+          <p className="text-center text-sm text-[var(--color-text-muted)]">Klik tombol di bawah untuk menyelesaikan pembayaran di halaman aman Mayar.</p>
+          <a href={invoice.link} target="_blank" rel="noopener noreferrer">
+            <Button type="button">Buka halaman pembayaran →</Button>
+          </a>
+        </div>
       )}
 
       {invoice.expiredAt && !expired && (

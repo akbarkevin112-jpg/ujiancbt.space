@@ -10,6 +10,7 @@ import { type PaymentConfig } from "@/lib/payment-config";
 import { notifyMany } from "@/lib/notify";
 import { recordAuditEvent } from "@/lib/security/audit-log";
 import { isIpaymuEnabled } from "@/lib/ipaymu";
+import { isMayarEnabled } from "@/lib/mayar";
 import { requireTenantManager, validPlansFor } from "@/lib/subscription-shared";
 import type { Institution, InstitutionPlan, SubscriptionRequest } from "@/types";
 
@@ -78,6 +79,8 @@ export interface SubscriptionContext {
   institutionType: "school" | "individual";
   /** true bila pembayaran otomatis (iPaymu) aktif (kredensial env tersedia). */
   ipaymuEnabled: boolean;
+  /** true bila pembayaran otomatis (Mayar) aktif (kredensial env tersedia). */
+  mayarEnabled: boolean;
 }
 
 /** Konteks halaman langganan sekolah (paket aktif + harga + cara bayar + status permintaan). */
@@ -122,6 +125,7 @@ export async function getSubscriptionContext(): Promise<{ data?: SubscriptionCon
       supported,
       institutionType: guard.institutionType,
       ipaymuEnabled: isIpaymuEnabled(),
+      mayarEnabled: isMayarEnabled(),
     },
   };
 }
