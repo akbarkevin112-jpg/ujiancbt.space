@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
 import { Table, TableHead, TableBody, TableRow, TableCell } from "@/components/ui/table";
 import Badge from "@/components/ui/badge";
 import Button from "@/components/ui/button";
@@ -45,6 +46,7 @@ type SortKey = "newest" | "name" | "teachers" | "sessions" | "trial";
 
 export default function PlatformTable({ institutions }: { institutions: PlatformInstitution[] }) {
   const toast = useToast();
+  const router = useRouter();
   const [busy, setBusy] = useState<string | null>(null);
   const [confirm, setConfirm] = useState<{ inst: PlatformInstitution; action: "suspend" | "activate" } | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<PlatformInstitution | null>(null);
@@ -115,6 +117,7 @@ export default function PlatformTable({ institutions }: { institutions: Platform
       toast.success(`Sekolah "${deleteTarget.nama}" beserta seluruh datanya dihapus.`);
       setDeleteTarget(null);
       setConfirmText("");
+      router.refresh();
     }
   }
 
@@ -124,7 +127,10 @@ export default function PlatformTable({ institutions }: { institutions: Platform
     setBusy(null);
     setConfirm(null);
     if (res.error) toast.error(res.error);
-    else toast.success(status === "suspended" ? "Sekolah di-suspend." : "Sekolah diaktifkan.");
+    else {
+      toast.success(status === "suspended" ? "Sekolah di-suspend." : "Sekolah diaktifkan.");
+      router.refresh();
+    }
   }
 
   async function doExtend(id: string, days: number) {
@@ -132,7 +138,10 @@ export default function PlatformTable({ institutions }: { institutions: Platform
     const res = await extendTrial(id, days);
     setBusy(null);
     if (res.error) toast.error(res.error);
-    else toast.success(`Trial diperpanjang ${days} hari.`);
+    else {
+      toast.success(`Trial diperpanjang ${days} hari.`);
+      router.refresh();
+    }
   }
 
   async function doSetPlan(plan: InstitutionPlan) {
@@ -144,6 +153,7 @@ export default function PlatformTable({ institutions }: { institutions: Platform
     else {
       toast.success(`Paket "${planTarget.nama}" diubah ke ${plan}.`);
       setPlanTarget(null);
+      router.refresh();
     }
   }
 
@@ -167,6 +177,7 @@ export default function PlatformTable({ institutions }: { institutions: Platform
     else {
       toast.success(`Override "${ovTarget.nama}" tersimpan.`);
       setOvTarget(null);
+      router.refresh();
     }
   }
 
