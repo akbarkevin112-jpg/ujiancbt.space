@@ -297,20 +297,20 @@ export default function PlatformTable({ institutions }: { institutions: Platform
                 </TableCell>
                 <TableCell className="text-center">{i.studentSessionCount.toLocaleString("id-ID")}</TableCell>
                 <TableCell className="text-right">
-                  {i.founding ? (
-                    <span className="text-xs text-[var(--color-text-muted)]">dilindungi</span>
-                  ) : (
-                    <DropdownMenu>
-                      <DropdownItem onClick={() => openDetail(i)} disabled={busy === i.id}>Lihat detail</DropdownItem>
-                      <DropdownItem onClick={() => setPlanTarget(i)} disabled={busy === i.id}>Ubah paket…</DropdownItem>
-                      <DropdownItem onClick={() => openOverride(i)} disabled={busy === i.id}>Override lanjutan…</DropdownItem>
-                      <DropdownItem onClick={() => doExtend(i.id, 3)} disabled={busy === i.id}>Perpanjang trial +3 hari</DropdownItem>
-                      <DropdownItem onClick={() => doExtend(i.id, 30)} disabled={busy === i.id}>Perpanjang +30 hari</DropdownItem>
-                      {i.status === "suspended" ? (
+                  <DropdownMenu>
+                    <DropdownItem onClick={() => openDetail(i)} disabled={busy === i.id}>Lihat detail</DropdownItem>
+                    <DropdownItem onClick={() => setPlanTarget(i)} disabled={busy === i.id}>Ubah paket…</DropdownItem>
+                    <DropdownItem onClick={() => openOverride(i)} disabled={busy === i.id}>Override lanjutan…</DropdownItem>
+                    <DropdownItem onClick={() => doExtend(i.id, 3)} disabled={busy === i.id}>Perpanjang trial +3 hari</DropdownItem>
+                    <DropdownItem onClick={() => doExtend(i.id, 30)} disabled={busy === i.id}>Perpanjang +30 hari</DropdownItem>
+                    {!i.founding && (
+                      i.status === "suspended" ? (
                         <DropdownItem onClick={() => setConfirm({ inst: i, action: "activate" })} disabled={busy === i.id}>Aktifkan kembali</DropdownItem>
                       ) : (
                         <DropdownItem tone="danger" onClick={() => setConfirm({ inst: i, action: "suspend" })} disabled={busy === i.id}>Suspend sekolah</DropdownItem>
-                      )}
+                      )
+                    )}
+                    {!i.founding && (
                       <DropdownItem
                         tone="danger"
                         onClick={() => {
@@ -321,8 +321,8 @@ export default function PlatformTable({ institutions }: { institutions: Platform
                       >
                         Hapus sekolah permanen
                       </DropdownItem>
-                    </DropdownMenu>
-                  )}
+                    )}
+                  </DropdownMenu>
                 </TableCell>
               </TableRow>
             );
