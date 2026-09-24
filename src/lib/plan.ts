@@ -52,9 +52,13 @@ type InstitutionLike = Pick<
   "plan" | "status" | "trial_ends_at" | "founding" | "max_concurrent_students"
 > & { max_students_override?: number | null; plan_expires_at?: string | null; institution_type?: Institution["institution_type"] };
 
+/** Kuota konkuren maksimum yang realistis secara fisik (lab/laptop), dipakai sebagai
+ *  batas atas untuk founding & override super admin — bukan angka "unlimited" literal. */
+const MAX_REALISTIC_CONCURRENT_STUDENTS = 10_000;
+
 /**
  * Menentukan entitlement efektif sebuah institusi.
- * - founding → Institusi (unlimited), cap dari kolom (mis. 100000).
+ * - founding → Institusi (kuota besar), cap dari kolom institusi, dibatasi angka realistis.
  * - status 'active' (berbayar) → pakai plan tersimpan.
  * - status 'trial' & belum lewat → Pro (trial).
  * - trial lewat / status lain → Gratis.
@@ -63,14 +67,15 @@ export function getEffectivePlan(inst: InstitutionLike): EffectivePlan {
   const now = Date.now();
 
   if (inst.founding) {
+    const cap = Math.min(inst.max_concurrent_students || PLAN_LIMITS.institusi.maxConcurrentStudents, MAX_REALISTIC_CONCURRENT_STUDENTS);
     return {
       plan: "institusi",
       isTrial: false,
       trialDaysLeft: 0,
       planExpiresAt: null,
       planDaysLeft: 0,
-      limits: { ...PLAN_LIMITS.institusi, maxConcurrentStudents: inst.max_concurrent_students || PLAN_LIMITS.institusi.maxConcurrentStudents },
-      label: "Founding (Unlimited)",
+      limits: { ...PLAN_LIMITS.institusi, maxConcurrentStudents: cap },
+      label: "Founding",
     };
   }
 

@@ -515,7 +515,7 @@ export async function setInstitutionOverrides(
   const patch: Record<string, unknown> = {};
   if ("quotaOverride" in opts) {
     const v = opts.quotaOverride;
-    if (v != null && (!Number.isFinite(v) || v <= 0 || v > 1_000_000)) return { error: "Kuota override tidak valid." };
+    if (v != null && (!Number.isFinite(v) || v <= 0 || v > 10_000)) return { error: "Kuota override tidak valid (maks 10.000)." };
     patch.max_students_override = v != null ? Math.trunc(v) : null;
   }
   if (typeof opts.founding === "boolean") patch.founding = opts.founding;
