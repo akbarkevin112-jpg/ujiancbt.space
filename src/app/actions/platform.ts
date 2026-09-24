@@ -460,7 +460,10 @@ export async function extendTrial(
 /**
  * Ubah paket sekolah langsung (Gratis/Basic/Pro/Institusi). Super admin saja.
  * Set status='active' agar getEffectivePlan menghormati paket tersimpan, dan
- * bersihkan trial_ends_at. Founding dikelola otomatis → diblokir.
+ * bersihkan trial_ends_at. Boleh dipanggil walau institusi masih founding=true
+ * (getEffectivePlan mengabaikan plan/status tersimpan selama founding=true, jadi
+ * ini aman — nilai baru langsung berlaku begitu founding dicabut lewat Override
+ * lanjutan; lihat setInstitutionOverrides).
  */
 export async function setInstitutionPlan(
   institutionId: string,
@@ -473,7 +476,6 @@ export async function setInstitutionPlan(
   const svc = createServiceClient();
   const { data: inst } = await svc.from("institutions").select("nama, founding").eq("id", institutionId).single();
   if (!inst) return { error: "Sekolah tidak ditemukan." };
-  if (inst.founding) return { error: "Paket sekolah founding dikelola otomatis." };
 
   const { error } = await svc
     .from("institutions")
