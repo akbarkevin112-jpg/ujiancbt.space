@@ -235,6 +235,16 @@ export function computePlanPrice(
   return { perMonth, total: perMonth * Math.max(1, durationMonths) };
 }
 
+/** PPN Indonesia untuk pembelian paket otomatis (Mayar). Harga paket tetap net;
+ *  PPN ditambahkan di atas saat checkout, bukan dipotong dari harga yang tampil. */
+export const PPN_RATE = 0.11;
+
+/** Nominal PPN dari subtotal (dibulatkan ke rupiah terdekat). */
+export function computeTax(subtotal: number): number {
+  if (!Number.isFinite(subtotal) || subtotal <= 0) return 0;
+  return Math.round(subtotal * PPN_RATE);
+}
+
 /** Konfigurasi harga & paket yang bisa diedit super admin (DB-backed, fallback ke kode). */
 export interface PricingConfig {
   plans: PlanTier[];

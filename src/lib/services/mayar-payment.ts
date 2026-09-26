@@ -11,7 +11,7 @@
 import { createServiceClient } from "@/lib/supabase/server";
 import { validPlansFor } from "@/lib/subscription-shared";
 import { getPricingConfig } from "@/app/actions/pricing";
-import { computePlanPrice } from "@/lib/marketing";
+import { computePlanPrice, computeTax, PPN_RATE } from "@/lib/marketing";
 import { consumeRateLimit } from "@/lib/security/rate-limit";
 import { createInvoice } from "@/lib/mayar";
 import type { InstitutionPlan } from "@/types";
@@ -21,7 +21,12 @@ type Svc = ReturnType<typeof createServiceClient>;
 export interface MayarPaymentInvoice {
   requestId: string;
   link: string;
+  /** Total yang harus dibayar (subtotal + PPN). Ini yang disimpan & diverifikasi. */
   amount: number;
+  /** Harga paket sebelum pajak. */
+  subtotal: number;
+  /** Nominal PPN (lihat lib/marketing.ts PPN_RATE). */
+  tax: number;
   expiredAt: string | null;
 }
 
@@ -61,8 +66,11 @@ export async function createMayarInvoice(
 
   const tier = pricing.plans.find((p) => p.id === input.plan);
   const { total } = computePlanPrice(tier?.monthly ?? null, months, pricing.durations);
-  const amount = total ?? 0; // fee diserap -> tagih persis harga paket
-  if (amount <= 0) return { error: "Paket ini tidak bisa dibayar otomatis. Silakan hubungi kami." };
+  const subtotal = total ?? 0; // fee gateway diserap -> subtotal persis harga paket
+  if (subtotal <= 0) return { error: "Paket ini tidak bisa dibayar otomatis. Silakan hubungi kami." };
+  // PPN ditambahkan di atas harga paket (harga yang tampil ke sekolah tetap net).
+  const tax = computeTax(subtotal);
+  const amount = subtotal + tax; // total yang benar-benar ditagih & diverifikasi via webhook
 
   // Bersihkan invoice Mayar 'pending' lama (mis. link kedaluwarsa) agar tak menabrak
   // unique-one-pending. Abaikan error (kolom belum ada -> tak ada invoice gateway).
@@ -106,7 +114,10 @@ export async function createMayarInvoice(
     email: input.buyerEmail || "noreply@ujiancbt.space",
     mobile: buyerPhone,
     description: `Langganan ${input.plan.toUpperCase()} ${months} bulan - Portal Ujian CBT`,
-    amount,
+    items: [
+      { description: `Langganan ${input.plan.toUpperCase()} (${months} bulan)`, amount: subtotal },
+      { description: `PPN ${Math.round(PPN_RATE * 100)}%`, amount: tax },
+    ],
     redirectUrl: `${input.origin}/admin/langganan`,
     expiredHours: 24,
     refId: row.id,
@@ -134,6 +145,8 @@ export async function createMayarInvoice(
       requestId: row.id,
       link: inv.data.link,
       amount,
+      subtotal,
+      tax,
       expiredAt: inv.data.expiredAt,
     },
   };
