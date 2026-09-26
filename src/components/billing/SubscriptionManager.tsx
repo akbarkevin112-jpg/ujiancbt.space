@@ -6,7 +6,7 @@ import { Card } from "@/components/ui/card";
 import Button from "@/components/ui/button";
 import ZoomableImage from "@/components/ui/ZoomableImage";
 import { useToast } from "@/components/ui/toast";
-import { formatRupiah, computePlanPrice, type PlanTier } from "@/lib/marketing";
+import { formatRupiah, computePlanPrice, computeTax, PPN_RATE, type PlanTier } from "@/lib/marketing";
 import { buildWaLink } from "@/lib/whatsapp";
 import type { PaymentConfig } from "@/lib/payment-config";
 import type { SubscriptionRequest, InstitutionPlan } from "@/types";
@@ -94,6 +94,8 @@ export default function SubscriptionManager({ ctx }: { ctx: SubscriptionContext 
   const tier = selectablePlans.find((p) => p.id === planId) ?? selectablePlans[0];
   const { perMonth, total } = computePlanPrice(tier?.monthly ?? null, months, pricing.durations);
   const amount = total ?? 0;
+  const tax = computeTax(amount);
+  const amountWithTax = amount + tax;
   const durDiscount = pricing.durations.find((d) => d.months === months)?.discount ?? 0;
 
   const [mayarInvoice, setMayarInvoice] = useState<MayarPaymentInvoice | null>(null);
@@ -105,10 +107,15 @@ export default function SubscriptionManager({ ctx }: { ctx: SubscriptionContext 
     if (!p || p.payment_provider !== "mayar") return null;
     if (!p.payment_qr) return null;
     if (p.payment_expired_at && new Date(p.payment_expired_at).getTime() <= Date.now()) return null;
+    // subtotal/tax tidak disimpan terpisah di DB (cuma total) -- diturunkan balik dari
+    // amount untuk tampilan rincian; tidak memengaruhi nominal yang sudah ditagih.
+    const subtotal = Math.round(p.amount / (1 + PPN_RATE));
     return {
       requestId: p.id,
       link: p.payment_qr,
       amount: p.amount,
+      subtotal,
+      tax: p.amount - subtotal,
       expiredAt: p.payment_expired_at ?? null,
     };
   }, [ctx.pending]);
@@ -241,7 +248,7 @@ export default function SubscriptionManager({ ctx }: { ctx: SubscriptionContext 
             </div>
           </div>
 
-          {/* Ringkasan harga — pimpin per bulan (samakan dgn Landing Page), total ditagih di bawah */}
+          {/* Ringkasan harga — pimpin per bulan (samakan dgn Landing Page), rincian pajak di bawah */}
           <div className="flex items-center justify-between gap-3 rounded-[var(--radius-lg)] bg-[var(--color-surface)] px-4 py-3">
             <div>
               <p className="font-display text-2xl font-bold">
@@ -249,7 +256,7 @@ export default function SubscriptionManager({ ctx }: { ctx: SubscriptionContext 
                 <span className="text-sm font-medium text-[var(--color-text-muted)]">/bln</span>
               </p>
               <p className="mt-0.5 text-xs text-[var(--color-text-muted)]">
-                {months > 1 ? `Ditagih ${formatRupiah(amount)} untuk ${months} bulan` : `Ditagih ${formatRupiah(amount)} / bulan`}
+                {months > 1 ? `Harga paket ${formatRupiah(amount)} untuk ${months} bulan` : `Harga paket ${formatRupiah(amount)} / bulan`}
               </p>
             </div>
             {durDiscount > 0 && (
@@ -259,12 +266,27 @@ export default function SubscriptionManager({ ctx }: { ctx: SubscriptionContext 
             )}
           </div>
 
+          <div className="space-y-1.5 rounded-[var(--radius-lg)] bg-[var(--color-surface)] px-4 py-3 text-sm">
+            <div className="flex justify-between text-[var(--color-text-muted)]">
+              <span>Subtotal</span>
+              <span>{formatRupiah(amount)}</span>
+            </div>
+            <div className="flex justify-between text-[var(--color-text-muted)]">
+              <span>PPN {Math.round(PPN_RATE * 100)}%</span>
+              <span>{formatRupiah(tax)}</span>
+            </div>
+            <div className="flex justify-between border-t border-[var(--color-border)] pt-1.5 font-bold">
+              <span>Total dibayar</span>
+              <span>{formatRupiah(amountWithTax)}</span>
+            </div>
+          </div>
+
           <div className="rounded-[var(--radius-lg)] bg-[var(--color-surface)] p-4 text-sm text-[var(--color-text-muted)]">
             Kamu akan diarahkan ke halaman pembayaran aman milik Mayar untuk menyelesaikan transaksi.
           </div>
           <div className="flex flex-col gap-2 border-t border-[var(--color-border)] pt-4">
             <Button type="button" onClick={createMayar} loading={pending} disabled={!tier || amount <= 0} className="w-full">
-              Bayar {formatRupiah(amount)} via Mayar →
+              Bayar {formatRupiah(amountWithTax)} via Mayar →
             </Button>
             <p className="text-center text-xs text-[var(--color-text-muted)]">Pembayaran diverifikasi otomatis — paket aktif begitu pembayaran diterima.</p>
             {customPlan && (
@@ -338,6 +360,9 @@ function MayarInvoicePanel({
         <span className="rounded-full bg-[var(--color-warning-bg)] px-2.5 py-0.5 text-xs font-bold text-[var(--color-warning-fg)]">Menunggu pembayaran</span>
         <span className="font-display text-xl font-bold">{formatRupiah(invoice.amount)}</span>
       </div>
+      <p className="-mt-2 text-right text-xs text-[var(--color-text-muted)]">
+        Subtotal {formatRupiah(invoice.subtotal)} + PPN {formatRupiah(invoice.tax)}
+      </p>
 
       {expired ? (
         <div className="rounded-lg border border-[var(--color-danger)]/30 bg-[var(--color-danger-bg)] p-3 text-sm text-[var(--color-danger-fg)]">

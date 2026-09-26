@@ -77,7 +77,9 @@ export async function createInvoice(input: {
   email: string;
   mobile: string;
   description: string;
-  amount: number;
+  /** Rincian item invoice (mis. harga paket + PPN sebagai baris terpisah). Total
+   *  invoice = jumlah seluruh item -- tidak ada field "amount" terpisah di Mayar. */
+  items: { description: string; amount: number }[];
   redirectUrl: string;
   expiredHours?: number;
   /** Dikirim sebagai extraData.refId -- id baris subscription_requests kita sendiri. */
@@ -93,7 +95,7 @@ export async function createInvoice(input: {
       redirectUrl: input.redirectUrl,
       description: input.description,
       expiredAt,
-      items: [{ quantity: 1, rate: Math.round(input.amount), description: input.description }],
+      items: input.items.map((it) => ({ quantity: 1, rate: Math.round(it.amount), description: it.description })),
       extraData: { refId: input.refId },
     },
   });

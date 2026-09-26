@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { PLANS, DURATIONS, formatRupiah, computePlanPrice, schoolPlans, resolveGuruPlan, type PlanTier, type DurationOption } from "@/lib/marketing";
+import { PLANS, DURATIONS, formatRupiah, computePlanPrice, schoolPlans, resolveGuruPlan, PPN_RATE, type PlanTier, type DurationOption } from "@/lib/marketing";
 import Button from "@/components/ui/button";
 
 export default function PricingSection({ plans = PLANS, durations = DURATIONS }: { plans?: PlanTier[]; durations?: DurationOption[] }) {
@@ -18,7 +18,7 @@ export default function PricingSection({ plans = PLANS, durations = DURATIONS }:
         <p className="text-xs font-semibold uppercase tracking-wider text-[var(--color-accent-fg)]">Paket & Harga</p>
         <h2 className="mt-2 text-3xl font-bold tracking-tight sm:text-4xl">Pilih paket yang pas untuk sekolah Anda</h2>
         <p className="mx-auto mt-3 max-w-2xl text-[var(--color-text-muted)]">
-          Berlangganan prabayar. Semakin panjang durasi, semakin hemat per bulan. Harga belum termasuk pajak (bila berlaku).
+          Berlangganan prabayar. Semakin panjang durasi, semakin hemat per bulan. Harga belum termasuk PPN {Math.round(PPN_RATE * 100)}% (ditambahkan saat checkout).
         </p>
       </div>
 
