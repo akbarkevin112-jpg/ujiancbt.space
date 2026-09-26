@@ -6,6 +6,7 @@ import MarketingNav from "@/components/marketing/MarketingNav";
 import PricingSection from "@/components/marketing/PricingSection";
 import FaqSection from "@/components/marketing/FaqSection";
 import TestimonialsSection from "@/components/marketing/TestimonialsSection";
+import ScreenshotShowcase from "@/components/marketing/ScreenshotShowcase";
 import CtaButton from "@/components/marketing/CtaButton";
 import { listPublishedTestimonials } from "@/app/actions/testimonials";
 import { getPricingConfig } from "@/app/actions/pricing";
@@ -87,6 +88,9 @@ export default async function HomePage() {
             <p className="mt-4 text-xs text-[var(--color-text-muted)]">Gratis untuk dicoba • Tanpa kartu kredit</p>
           </div>
         </section>
+
+        {/* ── Screenshot Showcase ── */}
+        <ScreenshotShowcase />
 
         {/* ── Features ── */}
         <section id="fitur" className="mx-auto max-w-6xl px-4 py-20">
