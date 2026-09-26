@@ -360,7 +360,10 @@ export default function DashboardLayout({ children, role, userName, isSolo = fal
 
           {/* Profil + Tema + Keluar (kanan atas, selaras) */}
           <div className="ml-auto flex items-center gap-3">
-            <div className="hidden items-center gap-2.5 sm:flex">
+            <Link
+              href={`/${role}/akun`}
+              className="hidden items-center gap-2.5 rounded-[var(--radius-lg)] px-1.5 py-1 transition-colors hover:bg-[var(--color-surface-light)] sm:flex"
+            >
               <div className="flex h-9 w-9 items-center justify-center rounded-full bg-gradient-brand text-xs font-bold uppercase text-white shadow-token-sm">
                 {userName.charAt(0)}
               </div>
@@ -370,7 +373,7 @@ export default function DashboardLayout({ children, role, userName, isSolo = fal
                   {roleLabel}
                 </Badge>
               </div>
-            </div>
+            </Link>
             {(role === "admin" || role === "teacher") && <NotificationBell />}
             <ThemeToggle />
             <LogoutButton />

@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { registerSoloTeacherAction } from "@/app/(auth)/onboarding-actions";
 import type { AuthActionResult } from "@/app/(auth)/actions";
 import { FormField, Input } from "@/components/ui/form-field";
+import { PasswordInput } from "@/components/ui/password-input";
 import Button from "@/components/ui/button";
 import { Alert } from "@/components/ui/error-state";
 
@@ -47,10 +48,10 @@ export default function RegisterSoloTeacherForm() {
 
       <div className="grid gap-4 sm:grid-cols-2">
         <FormField label="Password" id="password" required>
-          <Input id="password" name="password" type="password" required minLength={8} autoComplete="new-password" placeholder="Min. 8 karakter" />
+          <PasswordInput id="password" name="password" required minLength={8} autoComplete="new-password" placeholder="Min. 8 karakter" />
         </FormField>
         <FormField label="Konfirmasi Password" id="confirm_password" required>
-          <Input id="confirm_password" name="confirm_password" type="password" required minLength={8} autoComplete="new-password" placeholder="Ulangi password" />
+          <PasswordInput id="confirm_password" name="confirm_password" required minLength={8} autoComplete="new-password" placeholder="Ulangi password" />
         </FormField>
       </div>
 
