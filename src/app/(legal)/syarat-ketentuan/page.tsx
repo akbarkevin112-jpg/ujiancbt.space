@@ -131,7 +131,7 @@ const content: LegalContent = {
         "Penyelenggara: Kevin Akbar Maulana",
         "Alamat: Jln. Ahmad Yani Timur, Garut, Jawa Barat 44182, Indonesia",
         "Email: halo@ujiancbt.space",
-        "Telepon/WhatsApp: 0877-1800-3215 (wa.me/6287718003215)"
+        "Telepon/WhatsApp: 0838-4058-7322 (wa.me/6283840587322)"
       ]
     }
   ]
