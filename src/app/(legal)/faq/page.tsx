@@ -97,7 +97,7 @@ const content: LegalContent = {
     {
       "heading": "Bagaimana cara menghubungi bantuan?",
       "body": [
-        "Anda dapat menghubungi kami melalui email di halo@ujiancbt.space atau melalui telepon/WhatsApp di 0877-1800-3215 (wa.me/6287718003215).",
+        "Anda dapat menghubungi kami melalui email di halo@ujiancbt.space atau melalui telepon/WhatsApp di 0838-4058-7322 (wa.me/6283840587322).",
         "Layanan Ujian CBT dioperasikan oleh Kevin Akbar Maulana, beralamat di Jln. Ahmad Yani Timur, Garut, Jawa Barat, 44182. Tim kami siap membantu pertanyaan seputar penggunaan layanan, pembayaran, maupun kendala teknis."
       ]
     }

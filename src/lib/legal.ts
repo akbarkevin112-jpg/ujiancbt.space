@@ -9,9 +9,9 @@ export const LEGAL = {
   operator: "Kevin Akbar Maulana",
   email: "halo@ujiancbt.space",
   /** Nomor telepon / WhatsApp yang dipajang. */
-  phone: "0877-1800-3215",
+  phone: "0838-4058-7322",
   /** Nomor untuk tautan wa.me (format internasional tanpa +). */
-  whatsapp: "6287718003215",
+  whatsapp: "6283840587322",
   address: "Jln. Ahmad Yani Timur, Garut, Jawa Barat, 44182",
   /** Tanggal berlaku terakhir dokumen legal. */
   updated: "3 Juli 2026",

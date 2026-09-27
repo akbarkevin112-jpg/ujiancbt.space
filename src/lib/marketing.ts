@@ -210,7 +210,7 @@ export const FAQS = [
 
 export const CONTACT = {
   email: "halo@ujiancbt.space",
-  whatsapp: "6287718003215", // WA bisnis 0877-1800-3215 (fallback bila konfig pembayaran kosong)
+  whatsapp: "6283840587322", // WA bisnis 0838-4058-7322 (fallback bila konfig pembayaran kosong)
 };
 
 export function formatRupiah(n: number): string {
