@@ -28,7 +28,7 @@ function buildAnswerPayload(qType: string, value: any /* eslint-disable-line @ty
     return { type: qType, option_id: value };
   }
 
-  if (qType === "ganda_kompleks" || qType === "menjodohkan") {
+  if (qType === "ganda_kompleks" || qType === "menjodohkan" || qType === "matriks") {
     return { type: qType, jawaban_json: value };
   }
 
