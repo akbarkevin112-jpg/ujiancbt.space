@@ -275,6 +275,7 @@ export type AnswerPayload =
   | { type: "benar_salah"; option_id: string | null }
   | { type: "ganda_kompleks"; jawaban_json: string[] | null }
   | { type: "menjodohkan"; jawaban_json: Record<string, string> | null }
+  | { type: "matriks"; jawaban_json: Record<string, string> | null }
   | { type: "essay"; jawaban_teks: string | null }
   | { type: "isian_singkat"; jawaban_teks: string | null };
 
@@ -349,7 +350,7 @@ export async function saveAnswer(
   };
 
   if (payload.type === "pilihan_ganda" || payload.type === "benar_salah") updateData.option_id = payload.option_id;
-  if (payload.type === "ganda_kompleks" || payload.type === "menjodohkan") updateData.jawaban_json = payload.jawaban_json;
+  if (payload.type === "ganda_kompleks" || payload.type === "menjodohkan" || payload.type === "matriks") updateData.jawaban_json = payload.jawaban_json;
   if (payload.type === "essay" || payload.type === "isian_singkat") updateData.jawaban_teks = payload.jawaban_teks;
 
   if (payload.type === "pilihan_ganda" || payload.type === "benar_salah") {
