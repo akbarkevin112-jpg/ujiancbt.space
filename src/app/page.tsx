@@ -175,6 +175,28 @@ export default async function HomePage() {
           </div>
         </section>
 
+        {/* ── Aplikasi Mobile ── */}
+        <section id="aplikasi" className="mx-auto max-w-5xl px-4 py-16">
+          <div className="flex flex-col items-center gap-6 rounded-[var(--radius-xl)] border border-[var(--color-border)] bg-[var(--color-surface-light)] p-8 text-center shadow-token-sm sm:flex-row sm:text-left">
+            <div className="mx-auto flex h-16 w-16 shrink-0 items-center justify-center rounded-[var(--radius-lg)] bg-[var(--color-accent-bg)] text-[var(--color-accent-fg)] sm:mx-0">
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="h-8 w-8">
+                <path fillRule="evenodd" d="M7 2a2 2 0 00-2 2v12a2 2 0 002 2h6a2 2 0 002-2V4a2 2 0 00-2-2H7zm3 14a1 1 0 100-2 1 1 0 000 2z" clipRule="evenodd" />
+              </svg>
+            </div>
+            <div className="flex-1">
+              <p className="text-xs font-semibold uppercase tracking-wider text-[var(--color-accent-fg)]">Aplikasi Mobile</p>
+              <h2 className="mt-1 text-2xl font-bold tracking-tight sm:text-3xl">Kelola ujian langsung dari HP</h2>
+              <p className="mt-2 text-sm text-[var(--color-text-muted)]">
+                Aplikasi Android untuk Admin &amp; Guru — pantau ujian, buat soal, dan cek hasil kapan saja tanpa buka browser.
+                (Siswa tetap ujian lewat Safe Exam Browser di laptop, tidak berubah.)
+              </p>
+            </div>
+            <a href="/downloads/UjianCBT.apk" download className="w-full sm:w-auto">
+              <Button size="lg" className="w-full min-w-[220px] sm:w-auto">Download APK Android</Button>
+            </a>
+          </div>
+        </section>
+
         {/* ── Pricing ── */}
         <PricingSection plans={pricing.plans} durations={pricing.durations} />
 
@@ -227,6 +249,7 @@ export default async function HomePage() {
           </div>
           <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-sm text-[var(--color-text-muted)]">
             <a href="#harga" className="hover:text-[var(--color-text)]">Harga</a>
+            <a href="#aplikasi" className="hover:text-[var(--color-text)]">Aplikasi Mobile</a>
             <Link href="/faq" className="hover:text-[var(--color-text)]">FAQ</Link>
             <Link href="/syarat-ketentuan" className="hover:text-[var(--color-text)]">Syarat &amp; Ketentuan</Link>
             <Link href="/kebijakan-privasi" className="hover:text-[var(--color-text)]">Privasi</Link>
