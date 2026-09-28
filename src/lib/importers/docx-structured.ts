@@ -152,9 +152,9 @@ function tokenizeBlocks(html: string): Block[] {
 
 const KUNCI_HEADER = /^kunci\s*jawaban\s*:?\s*$/i; // heading penuh "KUNCI JAWABAN"
 const ANSWER_ONLY = /^(jawaban|kunci)\s*:?\s*$/i; // standalone "Jawaban"/"Kunci" -> kunci bila sudah banyak soal
-const INLINE_KEY = /^(?:kunci|jawaban|answer)\s*[:.\-]?\s*([A-Ja-j])(?![a-z])/i;
+const INLINE_KEY = /^(?:kunci|jawaban|answer)\s*[:.\-]?\s*([A-Ja-jSs])(?![a-z])/i;
 const TIPE_LINE = /^tipe\s*[:.]?\s*(.+)$/i;
-const ANSWER_PAIR = /(\d{1,3})\s*[.):]\s*([A-Ea-e])(?![a-z])/g;
+const ANSWER_PAIR = /(\d{1,3})\s*[.):]\s*([A-Ea-eSs])(?![a-z])/g;
 
 const LEADIN_WORDS = /\b(perhatikan|cermati|bacalah|amatilah|amati|simak|jodohkan|pasangkan|lengkapi|isilah|berikut ini)\b/i;
 function wordCount(t: string): number {
@@ -440,9 +440,22 @@ function assemble(q: RawQ, answerMap: Map<number, string>): ParsedQuestion {
 
   // Sumber kunci: inline > bold > peta blok akhir.
   let keyLetters: string[] = [];
+  let keyFromBold = false;
   if (q.inlineKey) keyLetters = [q.inlineKey];
-  else if (boldKeys.length > 0) keyLetters = boldKeys;
-  else if (answerMap.has(q.nomor)) keyLetters = [answerMap.get(q.nomor)!];
+  else if (boldKeys.length > 0) {
+    keyLetters = boldKeys;
+    keyFromBold = true;
+  } else if (answerMap.has(q.nomor)) keyLetters = [answerMap.get(q.nomor)!];
+
+  // Benar/Salah: "Kunci: B/S" (inline) atau tabel kunci akhir ("1. B") ditulis
+  // dengan kode semantik Benar/Salah, BUKAN huruf posisi opsi — beda dari huruf
+  // tebal (keyFromBold) yang memang sudah merepresentasikan posisi opsi asli.
+  // Tanpa normalisasi ini, "B" (maksud: Benar) terbaca sbg posisi opsi ke-2
+  // ("Salah", kebalik), dan "S" (Salah) tak dikenali sama sekali → soal gagal
+  // validasi "tepat satu kunci benar" dan tidak ikut tersimpan.
+  if (jenis === "benar_salah" && !keyFromBold) {
+    keyLetters = keyLetters.map((k) => (k.toUpperCase() === "S" ? letterAt(1) : letterAt(0)));
+  }
 
   const options = q.options.map((o, i) => ({
     key: letterAt(i),
