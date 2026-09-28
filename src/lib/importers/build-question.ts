@@ -31,17 +31,26 @@ function resolveBenarSalahKey(kunciRaw: string | null, options: RawOption[]): st
   if (!kunciRaw) return null;
   const raw = kunciRaw.trim().toLowerCase();
 
+  // Kode semantik Benar/Salah (termasuk singkatan satu huruf "B"/"S") dicek LEBIH
+  // DULU: "B" kebetulan juga valid sebagai huruf posisi opsi ke-2 ("Salah"), tapi
+  // maksud penulis pada soal benar/salah nyaris selalu "Benar" (opsi pertama).
+  // Tanpa ini, "Kunci: B" tersimpan sebagai kunci "Salah" (kebalik), dan
+  // "Kunci: S" tidak dikenali sama sekali (di luar rentang huruf posisi) sehingga
+  // soal gagal validasi "tepat satu kunci benar" dan tidak ikut tersimpan.
+  const truthy = new Set(["benar", "true", "ya", "b"]);
+  const falsy = new Set(["salah", "false", "tidak", "s"]);
+  const wanted = truthy.has(raw) ? truthy : falsy.has(raw) ? falsy : null;
+  if (wanted) {
+    const byText = options.find((o) => wanted.has(o.teks.trim().toLowerCase()));
+    if (byText) return byText.key;
+  }
+
   const asLetter = raw.toUpperCase();
   if (/^[A-J]$/.test(asLetter) && options.some((o) => o.key === asLetter)) {
     return asLetter;
   }
 
-  const truthy = new Set(["benar", "true", "ya"]);
-  const falsy = new Set(["salah", "false", "tidak"]);
-  const wanted = truthy.has(raw) ? truthy : falsy.has(raw) ? falsy : null;
-  if (!wanted) return null;
-
-  return options.find((o) => wanted.has(o.teks.trim().toLowerCase()))?.key ?? null;
+  return null;
 }
 
 /** Baris yang "berakhir seperti pertanyaan" (penanda batas stem → opsi). */

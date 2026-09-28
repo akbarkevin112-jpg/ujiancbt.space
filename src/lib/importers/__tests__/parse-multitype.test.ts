@@ -84,6 +84,26 @@ Kunci: Salah`;
     expect(q.options.find((o) => o.key === "B")?.is_correct).toBe(true);
   });
 
+  it("benar/salah dengan kunci singkatan huruf (B/S) — bukan huruf posisi opsi", () => {
+    const textBenar = `2. Bumi itu datar.
+A. Benar
+B. Salah
+Kunci: B`;
+    const [qBenar] = parseTextToQuestions(textBenar, "docx");
+    expect(qBenar.jenis).toBe("benar_salah");
+    expect(qBenar.options.find((o) => o.teks === "Benar")?.is_correct).toBe(true);
+    expect(qBenar.options.find((o) => o.teks === "Salah")?.is_correct).toBe(false);
+
+    const textSalah = `3. Bumi itu datar.
+A. Benar
+B. Salah
+Kunci: S`;
+    const [qSalah] = parseTextToQuestions(textSalah, "docx");
+    expect(qSalah.jenis).toBe("benar_salah");
+    expect(qSalah.options.find((o) => o.teks === "Salah")?.is_correct).toBe(true);
+    expect(qSalah.options.find((o) => o.teks === "Benar")?.is_correct).toBe(false);
+  });
+
   it("essay (tanpa opsi & tanpa jawaban)", () => {
     const text = `3. Jelaskan proses fotosintesis.
 Tipe: essay`;

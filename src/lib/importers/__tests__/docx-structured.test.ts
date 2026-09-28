@@ -67,6 +67,20 @@ describe("parseDocxStructured — Word auto-numbering", () => {
     expect(q2.kunci).toBe("A");
   });
 
+  it("benar/salah dengan kunci inline singkatan huruf (B/S) — bukan huruf posisi opsi", () => {
+    const htmlBenar = "<ol><li>Bumi berbentuk bulat?</li><li>Benar</li><li>Salah</li></ol><p>Kunci: B</p>";
+    const [qBenar] = parseDocxStructured(htmlBenar);
+    expect(qBenar.jenis).toBe("benar_salah");
+    expect(qBenar.options[0].is_correct).toBe(true); // "Benar"
+    expect(qBenar.options[1].is_correct).toBe(false); // "Salah"
+
+    const htmlSalah = "<ol><li>Bumi berbentuk bulat?</li><li>Benar</li><li>Salah</li></ol><p>Kunci: S</p>";
+    const [qSalah] = parseDocxStructured(htmlSalah);
+    expect(qSalah.jenis).toBe("benar_salah");
+    expect(qSalah.options[0].is_correct).toBe(false); // "Benar"
+    expect(qSalah.options[1].is_correct).toBe(true); // "Salah"
+  });
+
   it("stem elipsis '….' / '……' terdeteksi", () => {
     const html = "<ol><li>Kandungan gas terbanyak di atmosfer adalah….</li><li>Oksigen</li><li>Nitrogen</li></ol>";
     const [q] = parseDocxStructured(html);
