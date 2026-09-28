@@ -56,7 +56,7 @@ export default function RegisterSchoolForm() {
 
       <label className="flex gap-3 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] p-3 text-sm text-[var(--color-text-muted)]">
         <input name="agreement" type="checkbox" required className="mt-0.5 h-4 w-4 rounded accent-[var(--color-primary)]" />
-        <span>Saya setuju dengan <a href="/syarat-ketentuan" target="_blank" rel="noopener noreferrer" className="font-medium text-[var(--color-accent-fg)] hover:underline">Syarat &amp; Ketentuan</a> dan <a href="/kebijakan-privasi" target="_blank" rel="noopener noreferrer" className="font-medium text-[var(--color-accent-fg)] hover:underline">Kebijakan Privasi</a>. Sekolah baru mendapat trial Pro 3 hari, lalu gratis (maks 50 peserta).</span>
+        <span>Saya setuju dengan <a href="/syarat-ketentuan" target="_blank" rel="noopener noreferrer" className="font-medium text-[var(--color-accent-fg)] hover:underline">Syarat &amp; Ketentuan</a> dan <a href="/kebijakan-privasi" target="_blank" rel="noopener noreferrer" className="font-medium text-[var(--color-accent-fg)] hover:underline">Kebijakan Privasi</a>. Sekolah baru mendapat trial Pro 3 hari, lalu gratis (maks 20 peserta).</span>
       </label>
 
       <Button type="submit" className="w-full" loading={isPending}>

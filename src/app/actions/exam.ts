@@ -40,6 +40,31 @@ async function countActiveExams(institutionId: string): Promise<number> {
   }
 }
 
+/**
+ * Hitung ujian yang DIBUAT (created_at) dalam 7 hari terakhir — untuk menegakkan
+ * batas paket "ujian baru per minggu" (gratis). Fail-open seperti countActiveExams.
+ */
+async function countExamsCreatedSince(institutionId: string, sinceIso: string): Promise<number> {
+  try {
+    const svc = createServiceClient();
+    const { count, error } = await svc
+      .from("exams")
+      .select("id", { count: "exact", head: true })
+      .eq("institution_id", institutionId)
+      .neq("tipe_ujian", "bank")
+      .gte("created_at", sinceIso);
+    if (error) return 0;
+    return count ?? 0;
+  } catch {
+    return 0;
+  }
+}
+
+/** Durasi jendela ujian (waktu_selesai - waktu_mulai) dalam jam. */
+function examDurationHours(waktuMulai: string, waktuSelesai: string): number {
+  return (new Date(waktuSelesai).getTime() - new Date(waktuMulai).getTime()) / 3600000;
+}
+
 export interface ActionResponse {
   error?: string;
   success?: boolean;
@@ -391,6 +416,25 @@ export async function createExam(
     }
   }
 
+  if (limits.maxExamDurationHours != null) {
+    const hours = examDurationHours(parsed.data.waktu_mulai, parsed.data.waktu_selesai);
+    if (hours > limits.maxExamDurationHours) {
+      return {
+        error: `Paket Anda membatasi jendela waktu ujian maksimal ${limits.maxExamDurationHours} jam. Perpendek rentang waktu mulai–selesai, atau upgrade paket.`,
+      };
+    }
+  }
+
+  if (limits.maxNewExamsPerWeek != null) {
+    const sinceIso = new Date(Date.now() - 7 * 86400000).toISOString();
+    const recent = await countExamsCreatedSince(session.profile.institution_id, sinceIso);
+    if (recent >= limits.maxNewExamsPerWeek) {
+      return {
+        error: `Paket Anda dibatasi ${limits.maxNewExamsPerWeek} ujian baru per minggu. Coba lagi nanti, atau upgrade paket untuk ujian tanpa batas.`,
+      };
+    }
+  }
+
   const supabase = await createClient();
   const { data: created, error } = await supabase
     .from("exams")
@@ -470,6 +514,17 @@ export async function updateExam(
     return { error: firstError };
   }
 
+  // Gating paket mengikuti institusi pemilik ujian (bukan editor yang di-grant).
+  const limits = await getLimitsFor(guarded.institution_id);
+  if (limits.maxExamDurationHours != null) {
+    const hours = examDurationHours(parsed.data.waktu_mulai, parsed.data.waktu_selesai);
+    if (hours > limits.maxExamDurationHours) {
+      return {
+        error: `Paket Anda membatasi jendela waktu ujian maksimal ${limits.maxExamDurationHours} jam. Perpendek rentang waktu mulai–selesai, atau upgrade paket.`,
+      };
+    }
+  }
+
   // Service-role: kita sudah otorisasi via getGuardedExam("edit") di atas, dan
   // hanya menulis field konfigurasi (tanpa created_by/institution_id).
   const supabase = createServiceClient();
@@ -490,8 +545,6 @@ export async function updateExam(
     return { error: "Gagal menyimpan perubahan" };
   }
 
-  // Gating paket mengikuti institusi pemilik ujian (bukan editor yang di-grant).
-  const limits = await getLimitsFor(guarded.institution_id);
   await applyPesertaMode(supabase, id, formData.get("peserta_mode"), limits.canRoster);
   await applyKkm(supabase, id, formData.get("kkm"), limits.canRoster);
   await applyKategori(supabase, id, formData.get("kategori"));
@@ -692,7 +745,7 @@ export async function duplicateExam(
 
   const institutionId = src.institution_id ?? session.profile.institution_id ?? null;
 
-  // Gating paket: duplikat = ujian baru → hormati batas ujian aktif.
+  // Gating paket: duplikat = ujian baru → hormati batas ujian aktif & kuota mingguan.
   if (institutionId) {
     const limits = await getLimitsFor(institutionId);
     if (limits.maxActiveExams != null) {
@@ -700,6 +753,15 @@ export async function duplicateExam(
       if (active >= limits.maxActiveExams) {
         return {
           error: `Paket Anda dibatasi ${limits.maxActiveExams} ujian aktif. Arsipkan/selesaikan ujian lain atau upgrade paket sebelum menduplikat.`,
+        };
+      }
+    }
+    if (limits.maxNewExamsPerWeek != null) {
+      const sinceIso = new Date(Date.now() - 7 * 86400000).toISOString();
+      const recent = await countExamsCreatedSince(institutionId, sinceIso);
+      if (recent >= limits.maxNewExamsPerWeek) {
+        return {
+          error: `Paket Anda dibatasi ${limits.maxNewExamsPerWeek} ujian baru per minggu. Coba lagi nanti, atau upgrade paket sebelum menduplikat.`,
         };
       }
     }

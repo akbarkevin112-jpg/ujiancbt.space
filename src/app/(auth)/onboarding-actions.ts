@@ -6,6 +6,7 @@ import { recordAuditEvent } from "@/lib/security/audit-log";
 import { consumeRateLimit, getClientIpFromHeaders } from "@/lib/security/rate-limit";
 import { schoolRegistrationSchema, soloTeacherRegistrationSchema, teacherJoinSchema, completeSchoolSchema } from "@/schemas";
 import { createSoloTeacherTenant } from "@/lib/services/solo-tenant";
+import { PLAN_LIMITS } from "@/lib/plan";
 import { getAuthUser, getCurrentProfile, getDashboardPath } from "@/lib/auth";
 import { notify } from "@/lib/notify";
 import { getPlatformSettings } from "@/app/actions/platform-settings";
@@ -14,7 +15,7 @@ import type { AuthActionResult } from "./actions";
 const WELCOME_TITLE = "Selamat datang di Ujian CBT 🎉";
 
 const TRIAL_DAYS = 3;
-const FREE_STUDENT_CAP = 50;
+const FREE_STUDENT_CAP = PLAN_LIMITS.gratis.maxConcurrentStudents;
 
 function slugify(s: string): string {
   return s
