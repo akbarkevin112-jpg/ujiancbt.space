@@ -30,13 +30,15 @@ describe("getEffectivePlan", () => {
     expect(p.limits.maxActiveExams).toBeNull();
   });
 
-  it("trial habis → Gratis (cap 50, fitur berbayar terkunci)", () => {
+  it("trial habis → Gratis (cap 20, fitur berbayar terkunci)", () => {
     const p = getEffectivePlan({ ...base, status: "trial", trial_ends_at: inDays(-1) });
     expect(p.plan).toBe("gratis");
     expect(p.isTrial).toBe(false);
-    expect(p.limits.maxConcurrentStudents).toBe(50);
+    expect(p.limits.maxConcurrentStudents).toBe(20);
     expect(p.limits.canImport).toBe(false);
     expect(p.limits.maxActiveExams).toBe(1);
+    expect(p.limits.maxExamDurationHours).toBe(24);
+    expect(p.limits.maxNewExamsPerWeek).toBe(1);
     expect(p.limits.canExportDocs).toBe(false);
     expect(p.limits.canRoster).toBe(false);
     expect(p.limits.canShareExam).toBe(false);
@@ -55,10 +57,10 @@ describe("getEffectivePlan", () => {
     expect(p.limits.canMinigame).toBe(false);
   });
 
-  it("gratis (non-trial, non-founding) → cap 50", () => {
+  it("gratis (non-trial, non-founding) → cap 20", () => {
     const p = getEffectivePlan({ ...base, status: "canceled", plan: "gratis" });
     expect(p.plan).toBe("gratis");
-    expect(p.limits.maxConcurrentStudents).toBe(50);
+    expect(p.limits.maxConcurrentStudents).toBe(20);
   });
 });
 
@@ -74,7 +76,7 @@ describe("getEffectivePlan — masa aktif paket berbayar (plan_expires_at)", () 
   it("active + masa aktif sudah lewat → turun ke Gratis (label undang perpanjang)", () => {
     const p = getEffectivePlan({ ...base, status: "active", plan: "pro", plan_expires_at: inDays(-1) });
     expect(p.plan).toBe("gratis");
-    expect(p.limits.maxConcurrentStudents).toBe(50);
+    expect(p.limits.maxConcurrentStudents).toBe(20);
     expect(p.limits.canShareExam).toBe(false);
     expect(p.label.toLowerCase()).toContain("berakhir");
     expect(p.planExpiresAt).not.toBeNull();
@@ -107,6 +109,15 @@ describe("PLAN_LIMITS — matriks gating fitur berbayar", () => {
     for (const tier of ["basic", "pro", "institusi"] as const) {
       expect(PLAN_LIMITS[tier].canExportDocs).toBe(true);
       expect(PLAN_LIMITS[tier].canRoster).toBe(true);
+    }
+  });
+
+  it("durasi ujian & kuota ujian baru/minggu: hanya gratis dibatasi, sisanya tak terbatas", () => {
+    expect(PLAN_LIMITS.gratis.maxExamDurationHours).toBe(24);
+    expect(PLAN_LIMITS.gratis.maxNewExamsPerWeek).toBe(1);
+    for (const tier of ["basic", "pro", "institusi", "guru"] as const) {
+      expect(PLAN_LIMITS[tier].maxExamDurationHours).toBeNull();
+      expect(PLAN_LIMITS[tier].maxNewExamsPerWeek).toBeNull();
     }
   });
 

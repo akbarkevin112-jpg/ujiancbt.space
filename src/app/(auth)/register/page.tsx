@@ -13,7 +13,7 @@ export const metadata: Metadata = {
 
 const schoolBenefits = [
   { title: "Ruang sekolah sendiri", desc: "Data sekolah Anda terisolasi total dari sekolah lain." },
-  { title: "Trial Pro 3 hari", desc: "Coba semua fitur premium, lalu lanjut gratis (maks 50 peserta)." },
+  { title: "Trial Pro 3 hari", desc: "Coba semua fitur premium, lalu lanjut gratis (maks 20 peserta)." },
   { title: "Langsung jadi admin", desc: "Anda mengelola ujian, soal, guru, dan hasil sekolah Anda." },
 ];
 

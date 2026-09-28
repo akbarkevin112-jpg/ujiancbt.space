@@ -22,8 +22,9 @@ export const PLANS: PlanTier[] = [
     cta: "Mulai Gratis",
     features: [
       "Trial fitur Pro 3 hari saat daftar",
-      "50 peserta ujian bersamaan",
-      "1 ujian aktif • 1 akun guru",
+      "20 peserta ujian bersamaan",
+      "1 ujian aktif, maks 24 jam • 1 ujian baru/minggu",
+      "1 akun guru",
       "50 soal di bank soal",
       "6 jenis soal, internal & eksternal",
       "Anti-cheat & Safe Exam Browser",
@@ -200,11 +201,11 @@ export const FAQS = [
   },
   {
     q: "Berapa siswa yang bisa ujian bersamaan?",
-    a: "Tergantung paket — mulai 50 (Gratis) hingga 1.000+ (Institusi). Ada fitur Ruang Tunggu untuk meratakan beban login serentak.",
+    a: "Tergantung paket — mulai 20 (Gratis) hingga 1.000+ (Institusi). Ada fitur Ruang Tunggu untuk meratakan beban login serentak.",
   },
   {
     q: "Apakah ada uji coba gratis?",
-    a: "Ada. Saat mendaftar, sekolah otomatis mendapat trial fitur Pro selama 3 hari. Setelah trial habis, akun tetap aktif di paket Gratis selamanya (maksimal 50 peserta) — upgrade kapan saja.",
+    a: "Ada. Saat mendaftar, sekolah otomatis mendapat trial fitur Pro selama 3 hari. Setelah trial habis, akun tetap aktif di paket Gratis selamanya (maksimal 20 peserta) — upgrade kapan saja.",
   },
 ];
 

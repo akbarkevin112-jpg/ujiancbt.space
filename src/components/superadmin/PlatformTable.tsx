@@ -27,7 +27,7 @@ import type { InstitutionPlan } from "@/types";
 const PAGE_SIZE = 20;
 
 const PLAN_OPTIONS: { key: InstitutionPlan; label: string; desc: string }[] = [
-  { key: "gratis", label: "Gratis", desc: "50 peserta · fitur dasar" },
+  { key: "gratis", label: "Gratis", desc: "20 peserta · fitur dasar" },
   { key: "guru", label: "Guru", desc: "50 peserta · paket guru mandiri" },
   { key: "basic", label: "Basic", desc: "150 peserta · import + acak" },
   { key: "pro", label: "Pro", desc: "500 peserta · semua fitur" },
