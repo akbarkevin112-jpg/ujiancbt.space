@@ -182,6 +182,25 @@ async function applyMinigame(
 }
 
 /**
+ * Simpan "soal per halaman" (1–20, default 1) secara defensif — terpisah dari
+ * insert/update inti agar create/edit ujian tidak rusak bila kolom
+ * `soal_per_halaman` belum ada (migrasi belum dijalankan).
+ */
+async function applySoalPerHalaman(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  examId: string,
+  raw: FormDataEntryValue | number | null | undefined
+) {
+  let n = Number(raw);
+  if (!Number.isFinite(n)) n = 1;
+  n = Math.max(1, Math.min(20, Math.round(n)));
+  const { error } = await supabase.from("exams").update({ soal_per_halaman: n }).eq("id", examId);
+  if (error && !isUndefinedColumnError(error)) {
+    console.error("Gagal menyimpan soal per halaman:", error);
+  }
+}
+
+/**
  * Mengambil daftar ujian untuk DIKELOLA (edit/hapus/kelola soal).
  * Admin: semua ujian se-institusi (RLS). Guru: HANYA ujian MILIKNYA —
  * ujian yang sekadar dibagikan (akses rekap) sengaja TIDAK masuk sini, karena
@@ -460,6 +479,7 @@ export async function createExam(
     await applyKkm(supabase, created.id, formData.get("kkm"), limits.canRoster);
     await applyKategori(supabase, created.id, formData.get("kategori"));
     await applyMinigame(supabase, created.id, formData.get("allow_minigame"), limits.canMinigame);
+    await applySoalPerHalaman(supabase, created.id, formData.get("soal_per_halaman"));
   }
 
   revalidatePath(`/${session.profile.role}/exams`);
@@ -549,6 +569,7 @@ export async function updateExam(
   await applyKkm(supabase, id, formData.get("kkm"), limits.canRoster);
   await applyKategori(supabase, id, formData.get("kategori"));
   await applyMinigame(supabase, id, formData.get("allow_minigame"), limits.canMinigame);
+  await applySoalPerHalaman(supabase, id, formData.get("soal_per_halaman"));
 
   revalidatePath(`/${session.profile.role}/exams`);
   // Guru yang di-grant edit (bukan pembuat) → kembalikan ke "Ujian Dibagikan"
@@ -821,6 +842,7 @@ export async function duplicateExam(
     ["kkm", src.kkm],
     ["peserta_mode", src.peserta_mode],
     ["allow_minigame", src.allow_minigame],
+    ["soal_per_halaman", src.soal_per_halaman],
   ] as const) {
     if (val === undefined || val === null) continue;
     const { error } = await supabase.from("exams").update({ [col]: val }).eq("id", newExam.id);

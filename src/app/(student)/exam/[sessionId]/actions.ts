@@ -151,6 +151,16 @@ export async function getExamPayload(
     }
   } catch { /* abaikan → anggap aktif */ }
 
+  // Soal per halaman (kolom baru, mungkin belum dimigrasi) → default 1 (satu
+  // soal per halaman, perilaku lama) bila kolom belum ada atau tak valid.
+  let soalPerHalaman = 1;
+  try {
+    const { data: sph } = await supabase.from("exams").select("soal_per_halaman").eq("id", exam.id).maybeSingle();
+    if (sph && typeof sph.soal_per_halaman === "number" && sph.soal_per_halaman >= 1) {
+      soalPerHalaman = sph.soal_per_halaman;
+    }
+  } catch { /* abaikan → default 1 */ }
+
   // Cek waktu
   const now = new Date();
   if (now > new Date(exam.waktu_selesai)) {
@@ -257,6 +267,7 @@ export async function getExamPayload(
         allowed_extensions: exam.allowed_extensions || [],
         acak_soal: exam.acak_soal,
         acak_opsi: exam.acak_opsi,
+        soal_per_halaman: soalPerHalaman,
       },
       questions,
       savedAnswers,

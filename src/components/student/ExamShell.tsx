@@ -8,6 +8,7 @@ import type { AnswerPayload } from "@/app/(student)/exam/[sessionId]/actions";
 import ExamTimer from "@/components/student/ExamTimer";
 import QuestionNav from "@/components/student/QuestionNav";
 import QuestionPanel from "@/components/student/QuestionPanel";
+import QuestionPageNav from "@/components/student/QuestionPageNav";
 import CbtLayout from '@/components/layout/cbt-layout';
 import Button from '@/components/ui/button';
 import ExtensionToolbar from "@/components/student/ExtensionToolbar";
@@ -108,7 +109,7 @@ export default function ExamShell({ payload }: ExamShellProps) {
     return serverNow < startTime;
   });
 
-  const [currentIndex, setCurrentIndex] = useState(0);
+  const [currentPageIndex, setCurrentPageIndex] = useState(0);
   const [answers, setAnswers] = useState<Record<string, any /* eslint-disable-line @typescript-eslint/no-explicit-any */>>(savedAnswers);
   const [doubts, setDoubts] = useState<Set<string>>(new Set(doubtedQuestions));
   const [canSubmit, setCanSubmit] = useState(false);
@@ -136,7 +137,6 @@ export default function ExamShell({ payload }: ExamShellProps) {
   const [activeZIndex, setActiveZIndex] = useState(100);
 
   const questionIds = questions.map((q) => q.id);
-  const currentQuestion = questions[currentIndex];
   const answeredSet = new Set(Object.keys(answers));
   const isLocked = isSubmitting || isTimeUp;
 
@@ -159,9 +159,68 @@ export default function ExamShell({ payload }: ExamShellProps) {
     return map;
   }, [questions]);
 
-  const currentQuestionExts = currentQuestion?.allowed_extensions === null || currentQuestion?.allowed_extensions === undefined
-    ? exam.allowed_extensions || []
-    : currentQuestion.allowed_extensions || [];
+  // Susun soal jadi "halaman" berisi N soal (setelan guru), TANPA pernah
+  // memecah blok soal berantai lintas halaman. N=1 (default) → identik
+  // perilaku lama: tiap soal 1 halaman sendiri, termasuk anggota blok
+  // (blok tetap ditampilkan satu-satu, cukup diberi banner keterkaitan).
+  const soalPerHalaman = Math.max(1, exam.soal_per_halaman || 1);
+  const pages = useMemo(() => {
+    if (soalPerHalaman <= 1) {
+      return questions.map((_, i) => [i]);
+    }
+    const result: number[][] = [];
+    let i = 0;
+    while (i < questions.length) {
+      const page: number[] = [];
+      let count = 0;
+      while (count < soalPerHalaman && i < questions.length) {
+        page.push(i);
+        count++;
+        i++;
+      }
+      // Halaman berakhir di tengah blok berantai → tarik sisa anggotanya ke
+      // halaman ini juga (jangan pernah dipecah lintas halaman).
+      while (i < questions.length && questions[i].terikat_sebelumnya) {
+        page.push(i);
+        i++;
+      }
+      result.push(page);
+    }
+    return result;
+  }, [questions, soalPerHalaman]);
+
+  // Indeks soal (flat) -> indeks halaman, untuk lompat cepat dari navigasi/review.
+  const questionIndexToPage = useMemo(() => {
+    const map = new Map<number, number>();
+    pages.forEach((page, pageIdx) => {
+      page.forEach((qIdx) => map.set(qIdx, pageIdx));
+    });
+    return map;
+  }, [pages]);
+
+  const currentPageIndices = pages[currentPageIndex] ?? [];
+  const currentPageQuestions = currentPageIndices.map((i) => questions[i]).filter(Boolean);
+  const isFirstPage = currentPageIndex === 0;
+  const isLastPage = currentPageIndex >= pages.length - 1;
+
+  const navigateToQuestionIndex = useCallback(
+    (qIdx: number) => {
+      const pageIdx = questionIndexToPage.get(qIdx);
+      if (pageIdx !== undefined) setCurrentPageIndex(pageIdx);
+    },
+    [questionIndexToPage]
+  );
+
+  // Gabungan ekstensi yang diizinkan untuk semua soal di halaman aktif.
+  const currentQuestionExts = Array.from(
+    new Set(
+      currentPageQuestions.flatMap((q) =>
+        q.allowed_extensions === null || q.allowed_extensions === undefined
+          ? exam.allowed_extensions || []
+          : q.allowed_extensions || []
+      )
+    )
+  );
   const autosaveIndicator = (
     <>
       <ConnectionStatusBadge isOnline={isOnline} />
@@ -380,21 +439,17 @@ export default function ExamShell({ payload }: ExamShellProps) {
   );
 
   const handleAnswerChange = useCallback(
-    async (value: any /* eslint-disable-line @typescript-eslint/no-explicit-any */) => {
+    async (qId: string, qType: string, value: any /* eslint-disable-line @typescript-eslint/no-explicit-any */) => {
       if (isLocked) return;
-
-      const qId = questions[currentIndex]?.id;
       if (!qId) return;
-      
-      const qType = questions[currentIndex]?.jenis_soal || "pilihan_ganda";
-      
+
       setAnswers((prev) => {
         const newAnswers = { ...prev };
-        
+
         // Cek jika kosong
-        const isEmpty = 
-          value === null || 
-          (Array.isArray(value) && value.length === 0) || 
+        const isEmpty =
+          value === null ||
+          (Array.isArray(value) && value.length === 0) ||
           (typeof value === "string" && value.trim() === "");
 
         if (isEmpty) {
@@ -402,34 +457,35 @@ export default function ExamShell({ payload }: ExamShellProps) {
         } else {
           newAnswers[qId] = value;
         }
-        
+
         return newAnswers;
       });
 
-      const payload = buildAnswerPayload(qType, value);
+      const payload = buildAnswerPayload(qType || "pilihan_ganda", value);
       const shouldDebounce = qType === "essay" || qType === "isian_singkat";
       queueAutosave(qId, payload, shouldDebounce ? 800 : 0);
     },
-    [currentIndex, isLocked, questions, queueAutosave]
+    [isLocked, queueAutosave]
   );
 
-  const handleToggleDoubt = useCallback(async () => {
-    if (isLocked) return;
-
-    const qId = questions[currentIndex]?.id;
-    if (!qId) return;
-    const newIsDoubted = !doubts.has(qId);
-    setDoubts((prev) => {
-      const next = new Set(prev);
-      if (newIsDoubted) {
-        next.add(qId);
-      } else {
-        next.delete(qId);
-      }
-      return next;
-    });
-    await toggleDoubt(session.id, qId, newIsDoubted);
-  }, [currentIndex, questions, session.id, doubts, isLocked]);
+  const handleToggleDoubt = useCallback(
+    async (qId: string) => {
+      if (isLocked) return;
+      if (!qId) return;
+      const newIsDoubted = !doubts.has(qId);
+      setDoubts((prev) => {
+        const next = new Set(prev);
+        if (newIsDoubted) {
+          next.add(qId);
+        } else {
+          next.delete(qId);
+        }
+        return next;
+      });
+      await toggleDoubt(session.id, qId, newIsDoubted);
+    },
+    [session.id, doubts, isLocked]
+  );
 
   const handleTimeUp = useCallback(async () => {
     if (autoSubmitStarted.current) return;
@@ -704,11 +760,12 @@ export default function ExamShell({ payload }: ExamShellProps) {
               <h3 className="mb-3 text-sm font-bold">Navigasi Soal</h3>
               <QuestionNav
                 totalQuestions={questions.length}
-                currentIndex={currentIndex}
+                pages={pages}
+                currentPageIndex={currentPageIndex}
                 answeredSet={answeredSet}
                 doubtSet={doubts}
                 questionIds={questionIds}
-                onNavigate={setCurrentIndex}
+                onNavigate={navigateToQuestionIndex}
                 disabled={isLocked}
               />
             </div>
@@ -726,21 +783,37 @@ export default function ExamShell({ payload }: ExamShellProps) {
           </div>
         }
       >
-        {currentQuestion ? (
-          <QuestionPanel
-            question={currentQuestion}
-            questionIndex={currentIndex}
-            totalQuestions={questions.length}
-            linkedBlock={linkedBlocks.get(currentIndex)}
-            currentAnswer={answers[currentQuestion.id] ?? null}
-            isDoubted={doubts.has(currentQuestion.id)}
-            onAnswerChange={handleAnswerChange}
-            onToggleDoubt={handleToggleDoubt}
-            onPrev={() => setCurrentIndex((i) => Math.max(0, i - 1))}
-            onNext={() => setCurrentIndex((i) => Math.min(questions.length - 1, i + 1))}
-            onOpenReview={() => setShowReview(true)}
-            disabled={isLocked}
-          />
+        {currentPageQuestions.length > 0 ? (
+          <div className="flex flex-1 flex-col">
+            <div className="flex flex-1 flex-col divide-y divide-[var(--color-border)] [&>*+*]:pt-6">
+              {currentPageIndices.map((qIdx) => {
+                const q = questions[qIdx];
+                return (
+                  <div key={q.id}>
+                    <QuestionPanel
+                      question={q}
+                      questionIndex={qIdx}
+                      totalQuestions={questions.length}
+                      linkedBlock={linkedBlocks.get(qIdx)}
+                      currentAnswer={answers[q.id] ?? null}
+                      isDoubted={doubts.has(q.id)}
+                      onAnswerChange={(value) => handleAnswerChange(q.id, q.jenis_soal || "pilihan_ganda", value)}
+                      onToggleDoubt={() => handleToggleDoubt(q.id)}
+                      disabled={isLocked}
+                    />
+                  </div>
+                );
+              })}
+            </div>
+            <QuestionPageNav
+              isFirstPage={isFirstPage}
+              isLastPage={isLastPage}
+              onPrev={() => setCurrentPageIndex((p) => Math.max(0, p - 1))}
+              onNext={() => setCurrentPageIndex((p) => Math.min(pages.length - 1, p + 1))}
+              onOpenReview={() => setShowReview(true)}
+              disabled={isLocked}
+            />
+          </div>
         ) : (
           <div className="flex h-full min-h-[50vh] items-center justify-center p-8 text-center text-[var(--color-text-muted)]">
             Soal belum tersedia untuk ujian ini.
@@ -858,7 +931,7 @@ export default function ExamShell({ payload }: ExamShellProps) {
           answers={answers}
           doubts={doubts}
           onClose={() => setShowReview(false)}
-          onNavigate={(idx) => setCurrentIndex(idx)}
+          onNavigate={navigateToQuestionIndex}
         />
       )}
 
