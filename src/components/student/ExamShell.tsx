@@ -760,7 +760,8 @@ export default function ExamShell({ payload }: ExamShellProps) {
               <h3 className="mb-3 text-sm font-bold">Navigasi Soal</h3>
               <QuestionNav
                 totalQuestions={questions.length}
-                activeIndices={new Set(currentPageIndices)}
+                pages={pages}
+                currentPageIndex={currentPageIndex}
                 answeredSet={answeredSet}
                 doubtSet={doubts}
                 questionIds={questionIds}
