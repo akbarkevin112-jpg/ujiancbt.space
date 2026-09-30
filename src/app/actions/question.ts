@@ -335,6 +335,17 @@ export async function duplicateQuestion(
 
   if (insertErr || !newQ) return { error: "Gagal menduplikat soal" };
 
+  // Salin "gabung halaman" secara defensif (kolom baru, mungkin belum ada).
+  if (source.gabung_halaman_sebelumnya) {
+    const { error: ghErr } = await supabase
+      .from("questions")
+      .update({ gabung_halaman_sebelumnya: true })
+      .eq("id", newQ.id);
+    if (ghErr && ghErr.code !== "42703" && ghErr.code !== "PGRST204") {
+      console.error("Gagal menyalin status gabung halaman:", ghErr);
+    }
+  }
+
   // Duplikat opsi kalau ada
   if (source.options && source.options.length > 0) {
     const newOptions = source.options.map(
@@ -351,6 +362,39 @@ export async function duplicateQuestion(
       await supabase.from("questions").delete().eq("id", newQ.id);
       return { error: "Gagal menduplikat opsi jawaban" };
     }
+  }
+
+  revalidatePath(`/${session.profile.role}/exams/${examId}/questions`);
+  return { success: true };
+}
+
+/**
+ * Ubah status "gabung ke halaman soal sebelumnya" langsung dari daftar (tanpa
+ * form) — murni pengelompokan tampilan halaman saat ujian, TIDAK memicu
+ * banner "soal berkaitan" (beda dari terikat_sebelumnya). Kolom mungkin belum
+ * dimigrasi → gagal secara senyap (fitur belum aktif) alih-alih error keras.
+ * RLS membatasi ke pemilik/admin institusi.
+ */
+export async function updateQuestionGabungHalaman(
+  questionId: string,
+  value: boolean,
+  examId: string
+): Promise<ActionResponse> {
+  const session = await getActiveUser();
+  if (!session) return { error: "Akses ditolak" };
+
+  const supabase = await createClient();
+  const { error } = await supabase
+    .from("questions")
+    .update({ gabung_halaman_sebelumnya: value })
+    .eq("id", questionId);
+
+  if (error) {
+    if (error.code === "42703" || error.code === "PGRST204") {
+      return { error: "Fitur belum aktif. Jalankan migration_gabung_halaman.sql di Supabase dulu." };
+    }
+    console.error("Gagal memperbarui status gabung halaman:", error);
+    return { error: "Gagal memperbarui status gabung halaman" };
   }
 
   revalidatePath(`/${session.profile.role}/exams/${examId}/questions`);

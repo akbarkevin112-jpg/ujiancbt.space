@@ -203,6 +203,8 @@ export interface Question {
   order_num: number;
   allowed_extensions?: string[] | null; // null = inherit from exam, [] = none, [...] = specific
   terikat_sebelumnya: boolean;
+  /** Gabung ke halaman soal sebelumnya saat ujian (tata letak saja, tanpa banner "saling berkaitan"). */
+  gabung_halaman_sebelumnya?: boolean;
   created_at: string;
 }
 

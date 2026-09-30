@@ -17,6 +17,7 @@ import AntiCheatGuard from "@/components/student/AntiCheatGuard";
 import WaitingRoom from "@/components/student/WaitingRoom";
 import ReviewModal from "@/components/student/ReviewModal";
 import { beginIntentionalReload, isIntentionalReloadInFlight, RELOAD_PARAM } from "@/lib/exam-reload";
+import { buildExamPages } from "@/lib/exam-pagination";
 
 interface ExamShellProps {
   payload: ExamPayload;
@@ -159,35 +160,10 @@ export default function ExamShell({ payload }: ExamShellProps) {
     return map;
   }, [questions]);
 
-  // Susun soal jadi "halaman" berisi N soal (setelan guru), TANPA pernah
-  // memecah blok soal berantai lintas halaman. N=1 (default) → identik
-  // perilaku lama: tiap soal 1 halaman sendiri, termasuk anggota blok
-  // (blok tetap ditampilkan satu-satu, cukup diberi banner keterkaitan).
+  // Susun soal jadi "halaman" (lihat lib/exam-pagination.ts untuk aturan
+  // penggabungan lengkap: N seragam + blok berantai + gabungan custom).
   const soalPerHalaman = Math.max(1, exam.soal_per_halaman || 1);
-  const pages = useMemo(() => {
-    if (soalPerHalaman <= 1) {
-      return questions.map((_, i) => [i]);
-    }
-    const result: number[][] = [];
-    let i = 0;
-    while (i < questions.length) {
-      const page: number[] = [];
-      let count = 0;
-      while (count < soalPerHalaman && i < questions.length) {
-        page.push(i);
-        count++;
-        i++;
-      }
-      // Halaman berakhir di tengah blok berantai → tarik sisa anggotanya ke
-      // halaman ini juga (jangan pernah dipecah lintas halaman).
-      while (i < questions.length && questions[i].terikat_sebelumnya) {
-        page.push(i);
-        i++;
-      }
-      result.push(page);
-    }
-    return result;
-  }, [questions, soalPerHalaman]);
+  const pages = useMemo(() => buildExamPages(questions, soalPerHalaman), [questions, soalPerHalaman]);
 
   // Indeks soal (flat) -> indeks halaman, untuk lompat cepat dari navigasi/review.
   const questionIndexToPage = useMemo(() => {
