@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useMemo, useState, useTransition } from "react";
-import { autoDistributeScores, bulkDeleteQuestions, deleteQuestion, duplicateQuestion, updateQuestionBobot, updateQuestionTerikat, updateQuestionGabungHalaman } from "@/app/actions/question";
+import { autoDistributeScores, bulkDeleteQuestions, deleteQuestion, duplicateQuestion, updateQuestionBobot, updateQuestionTerikat, bulkSetGabungHalaman } from "@/app/actions/question";
 import Badge from "@/components/ui/badge";
 import Button from "@/components/ui/button";
 import EmptyState from "@/components/ui/empty-state";
@@ -171,51 +171,15 @@ function TerikatToggle({
   );
 }
 
-/**
- * Toggle "gabung ke halaman soal sebelumnya" inline di kartu (tanpa buka form
- * Edit) — murni pengelompokan tata letak halaman saat ujian, TIDAK
- * menampilkan banner "soal berkaitan" (beda dari TerikatToggle di atas).
- */
-function GabungHalamanToggle({
-  questionId,
-  examId,
-  initial,
-}: {
-  questionId: string;
-  examId: string;
-  initial: boolean;
-}) {
-  const toast = useToast();
-  const [pending, startTransition] = useTransition();
-
-  const toggle = () => {
-    const next = !initial;
-    startTransition(async () => {
-      const res = await updateQuestionGabungHalaman(questionId, next, examId);
-      if (res?.error) {
-        toast.error(res.error);
-        return;
-      }
-      toast.success(
-        next ? "Soal digabung ke halaman soal sebelumnya." : "Gabungan halaman dilepas."
-      );
-    });
-  };
-
+/** Badge read-only: soal ini bagian dari halaman gabungan (rentang nomor tampil). Bukan interaktif — atur lewat centang + tombol "Gabungkan"/"Pisahkan" di atas daftar. */
+function GabungHalamanBadge({ start, end }: { start: number; end: number }) {
   return (
-    <button
-      type="button"
-      onClick={toggle}
-      disabled={pending}
-      title="Gabung ke halaman soal sebelumnya saat ujian (tata letak saja, tanpa banner 'saling berkaitan')."
-      className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-semibold transition-colors disabled:opacity-50 ${
-        initial
-          ? "border-[var(--color-accent)]/30 bg-[var(--color-accent-bg)] text-[var(--color-accent-fg)]"
-          : "border-dashed border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-text-muted)] hover:border-[var(--color-accent)]/40 hover:text-[var(--color-accent-fg)]"
-      }`}
+    <span
+      title="Soal ini tergabung dalam satu halaman ujian bersama soal lain (tata letak saja, tanpa banner 'saling berkaitan')."
+      className="inline-flex items-center gap-1 rounded-full border border-[var(--color-accent)]/30 bg-[var(--color-accent-bg)] px-2.5 py-1 text-xs font-semibold text-[var(--color-accent-fg)]"
     >
-      {initial ? "📄 Gabung Halaman" : "+ Gabung Halaman"}
-    </button>
+      📄 Halaman {start}–{end}
+    </span>
   );
 }
 
@@ -309,6 +273,23 @@ export default function QuestionList({ questions, exam, basePath }: QuestionList
     });
   }, [activeType, query, questions]);
 
+  // Kelompok "Gabung Halaman" (untuk badge read-only di tiap kartu): rentang
+  // nomor tampil (1-based) per soal yang tergabung. Grup = 2+ soal berurutan
+  // dengan gabung_halaman_sebelumnya berantai.
+  const gabungGroups = useMemo(() => {
+    const map = new Map<string, { start: number; end: number }>();
+    let i = 0;
+    while (i < questions.length) {
+      let j = i + 1;
+      while (j < questions.length && questions[j].gabung_halaman_sebelumnya) j++;
+      if (j - i >= 2) {
+        for (let k = i; k < j; k++) map.set(questions[k].id, { start: i + 1, end: j });
+      }
+      i = j;
+    }
+    return map;
+  }, [questions]);
+
   async function confirmDeleteQuestion() {
     if (!pendingDeleteId) return;
     const id = pendingDeleteId;
@@ -398,6 +379,65 @@ export default function QuestionList({ questions, exam, basePath }: QuestionList
     }
   }
 
+  // Soal terpilih HARUS berurutan (tanpa ada nomor yang terlewat) untuk bisa
+  // digabungkan jadi satu halaman — kembalikan indeks di `questions` (urut
+  // tampil) bila valid, null bila tidak (terpilih < 2 atau ada yang bolong).
+  const selectedContiguousIndices = useMemo(() => {
+    if (selected.size < 2) return null;
+    const indices = [...selected]
+      .map((id) => questions.findIndex((q) => q.id === id))
+      .filter((idx) => idx !== -1)
+      .sort((a, b) => a - b);
+    if (indices.length !== selected.size) return null;
+    const isContiguous = indices.every((idx, i) => i === 0 || idx === indices[i - 1] + 1);
+    return isContiguous ? indices : null;
+  }, [selected, questions]);
+
+  async function handleGabungkan() {
+    if (!selectedContiguousIndices) return;
+    const orderedIds = selectedContiguousIndices.map((idx) => questions[idx].id);
+    const updates: { id: string; value: boolean }[] = orderedIds.map((id, i) => ({ id, value: i > 0 }));
+    // Lepaskan soal SETELAH rentang ini dari kelompok lama, biar batas grup
+    // baru bersih (tidak diam-diam ikut menyambung ke soal sesudahnya).
+    const afterIdx = selectedContiguousIndices[selectedContiguousIndices.length - 1] + 1;
+    if (afterIdx < questions.length && questions[afterIdx].gabung_halaman_sebelumnya) {
+      updates.push({ id: questions[afterIdx].id, value: false });
+    }
+    setIsProcessing("gabung");
+    try {
+      const res = await bulkSetGabungHalaman(exam.id, updates);
+      if (res?.error) {
+        toast.error(res.error);
+        return;
+      }
+      toast.success(`${orderedIds.length} soal digabung jadi satu halaman.`);
+      clearSelection();
+    } catch {
+      toast.error("Gagal menggabungkan soal.");
+    } finally {
+      setIsProcessing(null);
+    }
+  }
+
+  async function handlePisahkan() {
+    const ids = [...selected];
+    if (ids.length === 0) return;
+    setIsProcessing("pisah");
+    try {
+      const res = await bulkSetGabungHalaman(exam.id, ids.map((id) => ({ id, value: false })));
+      if (res?.error) {
+        toast.error(res.error);
+        return;
+      }
+      toast.success(`${ids.length} soal dipisahkan dari halaman gabungan.`);
+      clearSelection();
+    } catch {
+      toast.error("Gagal memisahkan soal.");
+    } finally {
+      setIsProcessing(null);
+    }
+  }
+
   return (
     <div className="space-y-5">
       <section className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
@@ -481,15 +521,43 @@ export default function QuestionList({ questions, exam, basePath }: QuestionList
               Bersihkan
             </button>
           </div>
-          <Button
-            type="button"
-            variant="danger"
-            size="sm"
-            onClick={() => setConfirmBulkDelete(true)}
-            loading={isProcessing === "bulk-del"}
-          >
-            Hapus terpilih ({selected.size})
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              onClick={handleGabungkan}
+              disabled={!selectedContiguousIndices || isProcessing === "gabung"}
+              loading={isProcessing === "gabung"}
+              title={
+                selectedContiguousIndices
+                  ? "Gabungkan soal terpilih jadi satu halaman saat ujian"
+                  : "Pilih minimal 2 soal yang berurutan (tanpa nomor terlewat) untuk digabungkan"
+              }
+            >
+              📄 Gabungkan
+            </Button>
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              onClick={handlePisahkan}
+              disabled={isProcessing === "pisah"}
+              loading={isProcessing === "pisah"}
+              title="Lepaskan soal terpilih dari halaman gabungan (kembali satu soal per halaman)"
+            >
+              Pisahkan
+            </Button>
+            <Button
+              type="button"
+              variant="danger"
+              size="sm"
+              onClick={() => setConfirmBulkDelete(true)}
+              loading={isProcessing === "bulk-del"}
+            >
+              Hapus terpilih ({selected.size})
+            </Button>
+          </div>
         </section>
       )}
 
@@ -559,13 +627,8 @@ export default function QuestionList({ questions, exam, basePath }: QuestionList
                           initial={Boolean(question.terikat_sebelumnya)}
                         />
                       )}
-                      {originalIndex > 0 && (
-                        <GabungHalamanToggle
-                          key={`gabung-halaman-${question.id}-${question.gabung_halaman_sebelumnya ? 1 : 0}`}
-                          questionId={question.id}
-                          examId={exam.id}
-                          initial={Boolean(question.gabung_halaman_sebelumnya)}
-                        />
+                      {gabungGroups.has(question.id) && (
+                        <GabungHalamanBadge {...gabungGroups.get(question.id)!} />
                       )}
                     </div>
 
