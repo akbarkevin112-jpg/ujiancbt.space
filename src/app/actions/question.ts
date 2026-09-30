@@ -369,32 +369,45 @@ export async function duplicateQuestion(
 }
 
 /**
- * Ubah status "gabung ke halaman soal sebelumnya" langsung dari daftar (tanpa
- * form) — murni pengelompokan tampilan halaman saat ujian, TIDAK memicu
- * banner "soal berkaitan" (beda dari terikat_sebelumnya). Kolom mungkin belum
- * dimigrasi → gagal secara senyap (fitur belum aktif) alih-alih error keras.
- * RLS membatasi ke pemilik/admin institusi.
+ * Set/lepas "gabung ke halaman soal sebelumnya" untuk BANYAK soal sekaligus —
+ * dipakai tombol "Gabungkan"/"Pisahkan" di atas daftar soal yang terpilih
+ * (checkbox), bukan toggle per-soal. Murni pengelompokan tampilan halaman
+ * saat ujian, TIDAK memicu banner "soal berkaitan" (beda dari
+ * terikat_sebelumnya). Kolom mungkin belum dimigrasi → pesan jelas alih-alih
+ * error mentah. RLS membatasi ke pemilik/admin institusi; `.eq("exam_id")`
+ * jadi lapis isolasi tambahan (defense-in-depth, bukan cross-tenant).
  */
-export async function updateQuestionGabungHalaman(
-  questionId: string,
-  value: boolean,
-  examId: string
+export async function bulkSetGabungHalaman(
+  examId: string,
+  updates: { id: string; value: boolean }[]
 ): Promise<ActionResponse> {
   const session = await getActiveUser();
   if (!session) return { error: "Akses ditolak" };
 
-  const supabase = await createClient();
-  const { error } = await supabase
-    .from("questions")
-    .update({ gabung_halaman_sebelumnya: value })
-    .eq("id", questionId);
+  const items = (updates || []).filter((u) => u?.id);
+  if (items.length === 0) return { error: "Tidak ada soal dipilih" };
 
-  if (error) {
-    if (error.code === "42703" || error.code === "PGRST204") {
-      return { error: "Fitur belum aktif. Jalankan migration_gabung_halaman.sql di Supabase dulu." };
+  const supabase = await createClient();
+  const trueIds = items.filter((u) => u.value).map((u) => u.id);
+  const falseIds = items.filter((u) => !u.value).map((u) => u.id);
+
+  for (const [ids, value] of [
+    [trueIds, true],
+    [falseIds, false],
+  ] as const) {
+    if (ids.length === 0) continue;
+    const { error } = await supabase
+      .from("questions")
+      .update({ gabung_halaman_sebelumnya: value })
+      .eq("exam_id", examId)
+      .in("id", ids);
+    if (error) {
+      if (error.code === "42703" || error.code === "PGRST204") {
+        return { error: "Fitur belum aktif. Jalankan migration_gabung_halaman.sql di Supabase dulu." };
+      }
+      console.error("Gagal memperbarui status gabung halaman (massal):", error);
+      return { error: "Gagal memperbarui pengelompokan halaman" };
     }
-    console.error("Gagal memperbarui status gabung halaman:", error);
-    return { error: "Gagal memperbarui status gabung halaman" };
   }
 
   revalidatePath(`/${session.profile.role}/exams/${examId}/questions`);
