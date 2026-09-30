@@ -76,6 +76,7 @@ export default function ExamForm({ initialData, basePath, canRoster = true, canM
   const [proctorPin, setProctorPin] = useState(initialData?.proctor_pin || "");
   const [acakSoal, setAcakSoal] = useState(initialData?.acak_soal || false);
   const [acakOpsi, setAcakOpsi] = useState(initialData?.acak_opsi || false);
+  const [soalPerHalaman, setSoalPerHalaman] = useState(initialData?.soal_per_halaman || 1);
   const [extensionsOpen, setExtensionsOpen] = useState(false);
   const [selectedExtensions, setSelectedExtensions] = useState<Set<string>>(
     new Set(initialData?.allowed_extensions || [])
@@ -137,6 +138,7 @@ export default function ExamForm({ initialData, basePath, canRoster = true, canM
         waktuSelesai={waktuSelesai}
         acakSoal={acakSoal}
         acakOpsi={acakOpsi}
+        soalPerHalaman={soalPerHalaman}
         selectedExtensions={selectedExtensions}
       />
 
@@ -153,6 +155,7 @@ export default function ExamForm({ initialData, basePath, canRoster = true, canM
         proctorPin={proctorPin}
         acakSoal={acakSoal}
         acakOpsi={acakOpsi}
+        soalPerHalaman={soalPerHalaman}
         extensionsOpen={extensionsOpen}
         selectedExtensions={selectedExtensions}
         waktuMulai={waktuMulai}
@@ -165,6 +168,7 @@ export default function ExamForm({ initialData, basePath, canRoster = true, canM
         onProctorPinChange={setProctorPin}
         onAcakSoalChange={setAcakSoal}
         onAcakOpsiChange={setAcakOpsi}
+        onSoalPerHalamanChange={setSoalPerHalaman}
         onExtensionsOpenChange={setExtensionsOpen}
         onSelectedExtensionsChange={setSelectedExtensions}
         onWaktuMulaiChange={handleWaktuMulaiChange}
@@ -199,6 +203,7 @@ function ExamHiddenFields({
   waktuSelesai,
   acakSoal,
   acakOpsi,
+  soalPerHalaman,
   selectedExtensions,
 }: {
   tipeUjian: ExamType;
@@ -206,6 +211,7 @@ function ExamHiddenFields({
   waktuSelesai: string;
   acakSoal: boolean;
   acakOpsi: boolean;
+  soalPerHalaman: number;
   selectedExtensions: Set<string>;
 }) {
   return (
@@ -215,6 +221,7 @@ function ExamHiddenFields({
       <input type="hidden" name="waktu_selesai" value={waktuSelesai ? new Date(waktuSelesai).toISOString() : ""} />
       <input type="hidden" name="acak_soal" value={acakSoal ? "true" : "false"} />
       <input type="hidden" name="acak_opsi" value={acakOpsi ? "true" : "false"} />
+      <input type="hidden" name="soal_per_halaman" value={soalPerHalaman} />
       {Array.from(selectedExtensions).map((extensionId) => (
         <input key={extensionId} type="hidden" name="allowed_extensions" value={extensionId} />
       ))}
@@ -235,6 +242,7 @@ function ExamMainColumn({
   proctorPin,
   acakSoal,
   acakOpsi,
+  soalPerHalaman,
   extensionsOpen,
   selectedExtensions,
   waktuMulai,
@@ -247,6 +255,7 @@ function ExamMainColumn({
   onProctorPinChange,
   onAcakSoalChange,
   onAcakOpsiChange,
+  onSoalPerHalamanChange,
   onExtensionsOpenChange,
   onSelectedExtensionsChange,
   onWaktuMulaiChange,
@@ -265,6 +274,7 @@ function ExamMainColumn({
   proctorPin: string;
   acakSoal: boolean;
   acakOpsi: boolean;
+  soalPerHalaman: number;
   extensionsOpen: boolean;
   selectedExtensions: Set<string>;
   waktuMulai: string;
@@ -277,6 +287,7 @@ function ExamMainColumn({
   onProctorPinChange: (value: string) => void;
   onAcakSoalChange: (checked: boolean) => void;
   onAcakOpsiChange: (checked: boolean) => void;
+  onSoalPerHalamanChange: (value: number) => void;
   onExtensionsOpenChange: (next: boolean | ((value: boolean) => boolean)) => void;
   onSelectedExtensionsChange: (extensions: Set<string>) => void;
   onWaktuMulaiChange: (value: string) => void;
@@ -316,10 +327,12 @@ function ExamMainColumn({
         proctorPin={proctorPin}
         acakSoal={acakSoal}
         acakOpsi={acakOpsi}
+        soalPerHalaman={soalPerHalaman}
         onTokenChange={onTokenChange}
         onProctorPinChange={onProctorPinChange}
         onAcakSoalChange={onAcakSoalChange}
         onAcakOpsiChange={onAcakOpsiChange}
+        onSoalPerHalamanChange={onSoalPerHalamanChange}
       />
 
       <KategoriField initialValue={currentKategori} />
@@ -478,20 +491,24 @@ function ExamSecuritySection({
   proctorPin,
   acakSoal,
   acakOpsi,
+  soalPerHalaman,
   onTokenChange,
   onProctorPinChange,
   onAcakSoalChange,
   onAcakOpsiChange,
+  onSoalPerHalamanChange,
 }: {
   tipeUjian: ExamType;
   token: string;
   proctorPin: string;
   acakSoal: boolean;
   acakOpsi: boolean;
+  soalPerHalaman: number;
   onTokenChange: (value: string) => void;
   onProctorPinChange: (value: string) => void;
   onAcakSoalChange: (checked: boolean) => void;
   onAcakOpsiChange: (checked: boolean) => void;
+  onSoalPerHalamanChange: (value: number) => void;
 }) {
   return (
     <section className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface-light)] p-5">
@@ -518,20 +535,45 @@ function ExamSecuritySection({
       </div>
 
       {tipeUjian === "internal" && (
-        <div className="mt-4 grid gap-3 sm:grid-cols-2">
-          <ToggleRow
-            title="Acak Soal"
-            description="Urutan soal berbeda per siswa."
-            checked={acakSoal}
-            onChange={onAcakSoalChange}
-          />
-          <ToggleRow
-            title="Acak Opsi"
-            description="Posisi pilihan ganda diacak otomatis."
-            checked={acakOpsi}
-            onChange={onAcakOpsiChange}
-          />
-        </div>
+        <>
+          <div className="mt-4 grid gap-3 sm:grid-cols-2">
+            <ToggleRow
+              title="Acak Soal"
+              description="Urutan soal berbeda per siswa."
+              checked={acakSoal}
+              onChange={onAcakSoalChange}
+            />
+            <ToggleRow
+              title="Acak Opsi"
+              description="Posisi pilihan ganda diacak otomatis."
+              checked={acakOpsi}
+              onChange={onAcakOpsiChange}
+            />
+          </div>
+
+          <div className="mt-4 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] p-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="min-w-0">
+                <p className="text-sm font-bold text-[var(--color-text)]">Soal per Halaman</p>
+                <p className="mt-1 text-xs leading-relaxed text-[var(--color-text-muted)]">
+                  Berapa soal ditampilkan sekaligus dalam satu halaman saat siswa mengerjakan. Soal berantai
+                  (stimulus bersama) selalu digabung utuh walau melebihi angka ini.
+                </p>
+              </div>
+              <select
+                value={soalPerHalaman}
+                onChange={(event) => onSoalPerHalamanChange(Number(event.target.value))}
+                className="h-11 shrink-0 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface-light)] px-3 text-sm font-semibold text-[var(--color-text)] outline-none focus:border-[var(--color-primary-light)] focus:ring-1 focus:ring-[var(--color-primary-light)]"
+              >
+                {[1, 2, 3, 4, 5, 10].map((n) => (
+                  <option key={n} value={n}>
+                    {n} soal
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+        </>
       )}
     </section>
   );

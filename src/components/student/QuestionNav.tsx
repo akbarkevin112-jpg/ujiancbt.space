@@ -2,7 +2,8 @@
 
 interface QuestionNavProps {
   totalQuestions: number;
-  currentIndex: number;
+  /** Indeks soal (0-based) yang sedang tampil di halaman aktif — bisa >1 bila soal per halaman >1. */
+  activeIndices: Set<number>;
   answeredSet: Set<string>;
   doubtSet: Set<string>;
   questionIds: string[];
@@ -12,7 +13,7 @@ interface QuestionNavProps {
 
 export default function QuestionNav({
   totalQuestions,
-  currentIndex,
+  activeIndices,
   answeredSet,
   doubtSet,
   questionIds,
@@ -44,7 +45,7 @@ export default function QuestionNav({
       {/* Number Grid */}
       <div className="grid grid-cols-5 gap-2">
         {questionIds.map((qId, index) => {
-          const isActive = index === currentIndex;
+          const isActive = activeIndices.has(index);
           const isAnswered = answeredSet.has(qId);
           const isDoubted = doubtSet.has(qId);
 

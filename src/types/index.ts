@@ -188,6 +188,7 @@ export interface Exam {
   archived_at?: string | null; // waktu diarsipkan; null/undefined = aktif
   aktif?: boolean; // false = dinonaktifkan pengajar (siswa diblokir); default/undefined = aktif
   allow_minigame?: boolean; // izinkan minigame di layar tunggu (default false)
+  soal_per_halaman?: number; // berapa soal ditampilkan sekaligus per halaman saat ujian (default 1)
   created_at: string;
   updated_at: string;
 }
@@ -315,6 +316,7 @@ export interface ExamPayload {
     allowed_extensions?: string[];
     acak_soal: boolean;
     acak_opsi: boolean;
+    soal_per_halaman: number;
   };
   questions: ExamQuestion[];
   /** Jawaban yang sudah disimpan sebelumnya: question_id -> jawaban (bisa string, array, dll) */
