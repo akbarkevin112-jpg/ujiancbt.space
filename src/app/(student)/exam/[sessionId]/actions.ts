@@ -186,17 +186,38 @@ export async function getExamPayload(
     return { error: "Gagal mengambil soal" };
   }
 
+  // "Gabung halaman" (kolom baru, mungkin belum dimigrasi) diambil terpisah &
+  // defensif — Map kosong bila kolom belum ada. Murni tata letak halaman
+  // (beda dari terikat_sebelumnya yang juga menampilkan banner "berkaitan").
+  let gabungHalamanMap = new Map<string, boolean>();
+  try {
+    const { data: gh } = await supabase
+      .from("questions")
+      .select("id, gabung_halaman_sebelumnya")
+      .eq("exam_id", exam.id);
+    for (const row of gh ?? []) {
+      if (row.gabung_halaman_sebelumnya) gabungHalamanMap.set(row.id, true);
+    }
+  } catch { /* abaikan → default semua false */ }
+
   let questions: ExamQuestion[] = (rawQuestions || []).map((q) => ({
     ...q,
     jenis_soal: q.jenis_soal || "pilihan_ganda",
     teks_soal: sanitizeRichText(q.teks_soal),
     options: (q.options || []) as SafeOption[],
+    gabung_halaman_sebelumnya: gabungHalamanMap.get(q.id) ?? false,
   }));
 
   // --- LOGIKA PENGACAKAN (RANDOMIZATION) ---
   if (exam.acak_soal) {
     // Acak urutan soal, tapi pertahankan blok soal yang "terikat_sebelumnya"
-    questions = blockSeededShuffle(questions, (q) => q.terikat_sebelumnya, sessionId);
+    // ATAU digabung custom ("gabung_halaman_sebelumnya") — keduanya harus
+    // tetap berurutan (adjacent) agar penggabungan halaman tidak terpecah.
+    questions = blockSeededShuffle(
+      questions,
+      (q) => Boolean(q.terikat_sebelumnya) || Boolean(q.gabung_halaman_sebelumnya),
+      sessionId
+    );
   }
 
   if (exam.acak_opsi) {

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useMemo, useState, useTransition } from "react";
-import { autoDistributeScores, bulkDeleteQuestions, deleteQuestion, duplicateQuestion, updateQuestionBobot, updateQuestionTerikat } from "@/app/actions/question";
+import { autoDistributeScores, bulkDeleteQuestions, deleteQuestion, duplicateQuestion, updateQuestionBobot, updateQuestionTerikat, updateQuestionGabungHalaman } from "@/app/actions/question";
 import Badge from "@/components/ui/badge";
 import Button from "@/components/ui/button";
 import EmptyState from "@/components/ui/empty-state";
@@ -167,6 +167,54 @@ function TerikatToggle({
       }`}
     >
       {initial ? "🔗 Terikat" : "+ Terikat"}
+    </button>
+  );
+}
+
+/**
+ * Toggle "gabung ke halaman soal sebelumnya" inline di kartu (tanpa buka form
+ * Edit) — murni pengelompokan tata letak halaman saat ujian, TIDAK
+ * menampilkan banner "soal berkaitan" (beda dari TerikatToggle di atas).
+ */
+function GabungHalamanToggle({
+  questionId,
+  examId,
+  initial,
+}: {
+  questionId: string;
+  examId: string;
+  initial: boolean;
+}) {
+  const toast = useToast();
+  const [pending, startTransition] = useTransition();
+
+  const toggle = () => {
+    const next = !initial;
+    startTransition(async () => {
+      const res = await updateQuestionGabungHalaman(questionId, next, examId);
+      if (res?.error) {
+        toast.error(res.error);
+        return;
+      }
+      toast.success(
+        next ? "Soal digabung ke halaman soal sebelumnya." : "Gabungan halaman dilepas."
+      );
+    });
+  };
+
+  return (
+    <button
+      type="button"
+      onClick={toggle}
+      disabled={pending}
+      title="Gabung ke halaman soal sebelumnya saat ujian (tata letak saja, tanpa banner 'saling berkaitan')."
+      className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-semibold transition-colors disabled:opacity-50 ${
+        initial
+          ? "border-[var(--color-accent)]/30 bg-[var(--color-accent-bg)] text-[var(--color-accent-fg)]"
+          : "border-dashed border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-text-muted)] hover:border-[var(--color-accent)]/40 hover:text-[var(--color-accent-fg)]"
+      }`}
+    >
+      {initial ? "📄 Gabung Halaman" : "+ Gabung Halaman"}
     </button>
   );
 }
@@ -509,6 +557,14 @@ export default function QuestionList({ questions, exam, basePath }: QuestionList
                           questionId={question.id}
                           examId={exam.id}
                           initial={Boolean(question.terikat_sebelumnya)}
+                        />
+                      )}
+                      {originalIndex > 0 && (
+                        <GabungHalamanToggle
+                          key={`gabung-halaman-${question.id}-${question.gabung_halaman_sebelumnya ? 1 : 0}`}
+                          questionId={question.id}
+                          examId={exam.id}
+                          initial={Boolean(question.gabung_halaman_sebelumnya)}
                         />
                       )}
                     </div>
