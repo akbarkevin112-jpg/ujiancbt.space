@@ -4,7 +4,10 @@ import { createServiceClient } from "@/lib/supabase/server";
 import FloatingThemeToggle from "@/components/ui/floating-theme-toggle";
 import SebEmergencyExit from "@/components/student/SebEmergencyExit";
 import WaitingMiniGame from "@/components/student/WaitingMiniGame";
+import RetakeOffer from "@/components/student/RetakeOffer";
 import RefreshButton from "@/app/(student)/exam/refresh-button";
+import { isRetakeActive, retakeReasonMessage } from "@/lib/retake";
+import { getSessionRetakeStatus } from "@/lib/services/retake-service";
 
 /**
  * Fallback saat data sesi gagal dibaca SESAAT (cold start / jaringan putar-balik
@@ -53,10 +56,11 @@ export default async function ExamFinishPage({
   // Toleran error transient: JANGAN bounce siswa yang sudah submit ke /exam (login)
   // hanya karena query sesi gagal sesaat (mis. Supabase cold-start / koneksi baru
   // pulih). maybeSingle → 0 baris = data null + error null; gagal = error terisi.
+  // select * agar kolom percobaan ulang ikut bila sudah dimigrasi.
   const fetchSession = () =>
     supabase
       .from("student_sessions")
-      .select("id, nama, kelas, status, exam_id, score")
+      .select("*")
       .eq("id", sessionId)
       .maybeSingle();
 
@@ -79,12 +83,25 @@ export default async function ExamFinishPage({
   if (!validStatuses.includes(session.status)) {
     redirect(`/exam/${sessionId}`);
   }
+  // Sedang mengerjakan percobaan ulang → kembali ke halaman ujian.
+  if (isRetakeActive(session)) {
+    redirect(`/exam/${sessionId}`);
+  }
 
   const { data: exam } = await supabase
     .from("exams")
     .select("*")
     .eq("id", session.exam_id)
     .single();
+
+  // Pengulangan ujian (null bila fitur belum dimigrasi → tidak tampil apa-apa).
+  const retakeStatus = await getSessionRetakeStatus(supabase, session);
+  const retake = retakeStatus?.eligibility ?? null;
+  const attemptCount = Number(session.percobaan_ke) || 1;
+  const retakeNote =
+    retake && retakeStatus?.settings.ulang_aktif && retake.reason !== "passed"
+      ? retakeReasonMessage(retake.reason, retake.threshold)
+      : null;
 
   return (
     <main className="flex min-h-screen items-center justify-center bg-[var(--color-background)] p-4">
@@ -127,8 +144,24 @@ export default async function ExamFinishPage({
               }`}>
                 {session.score}
               </p>
-              <p className="text-xs text-[var(--color-text-muted)]">dari 100</p>
+              <p className="text-xs text-[var(--color-text-muted)]">
+                dari 100{attemptCount > 1 && ` · nilai tertinggi dari ${attemptCount} percobaan`}
+              </p>
             </div>
+          )}
+
+          {retake?.eligible && (
+            <RetakeOffer
+              sessionId={sessionId}
+              threshold={retake.threshold}
+              retakesLeft={retake.retakesLeft}
+              maxRetakes={retake.maxRetakes}
+            />
+          )}
+          {!retake?.eligible && retakeNote && (
+            <p className="mt-4 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-3 text-xs text-[var(--color-text-muted)]">
+              {retakeNote}
+            </p>
           )}
 
           <div className="mt-6 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-4">

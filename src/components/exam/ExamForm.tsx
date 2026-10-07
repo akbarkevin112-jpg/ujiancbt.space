@@ -341,6 +341,14 @@ function ExamMainColumn({
 
       <KkmField initialValue={initialData?.kkm ?? 75} locked={!canRoster} />
 
+      {tipeUjian === "internal" && (
+        <UlangUjianField
+          initialEnabled={initialData?.ulang_aktif ?? false}
+          initialThreshold={initialData?.ulang_batas_nilai ?? 75}
+          initialMax={initialData?.ulang_maks ?? 1}
+        />
+      )}
+
       <MinigameField initialValue={initialData?.allow_minigame ?? false} locked={!canMinigame} />
 
       <ExamExtensionsSection
@@ -693,6 +701,99 @@ function MinigameField({ initialValue, locked = false }: { initialValue: boolean
           <span className={`inline-block h-5 w-5 transform rounded-full bg-white shadow transition-transform ${on ? "translate-x-[22px]" : "translate-x-0.5"}`} />
         </button>
       </div>
+    </section>
+  );
+}
+
+function UlangUjianField({
+  initialEnabled,
+  initialThreshold,
+  initialMax,
+}: {
+  initialEnabled: boolean;
+  initialThreshold: number;
+  initialMax: number;
+}) {
+  const [on, setOn] = useState(initialEnabled);
+  const [threshold, setThreshold] = useState<number | "">(initialThreshold);
+  const [maxRetakes, setMaxRetakes] = useState(initialMax);
+
+  return (
+    <section className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface-light)] p-5">
+      <input type="hidden" name="ulang_aktif" value={on ? "true" : "false"} />
+      <input type="hidden" name="ulang_batas_nilai" value={threshold === "" ? 75 : threshold} />
+      <input type="hidden" name="ulang_maks" value={maxRetakes} />
+      <div className="mb-4 border-b border-[var(--color-border)] pb-4">
+        <SectionTitle eyebrow="Setelah Selesai" title="Pengulangan Ujian" />
+      </div>
+
+      <div className="flex items-start justify-between gap-4">
+        <div className="min-w-0">
+          <p className="text-sm font-semibold text-[var(--color-text)]">Izinkan siswa mengulang ujian</p>
+          <p className="mt-1 text-xs leading-relaxed text-[var(--color-text-muted)]">
+            Siswa yang nilainya di bawah batas bisa langsung mengulang dari halaman selesai, selama waktu ujian masih
+            ada. Yang disimpan adalah nilai tertinggi dari semua percobaan.
+          </p>
+        </div>
+        <button
+          type="button"
+          role="switch"
+          aria-checked={on}
+          aria-label="Izinkan siswa mengulang ujian"
+          onClick={() => setOn((v) => !v)}
+          className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors ${on ? "bg-emerald-600" : "bg-[var(--color-border)]"}`}
+        >
+          <span className={`inline-block h-5 w-5 transform rounded-full bg-white shadow transition-transform ${on ? "translate-x-[22px]" : "translate-x-0.5"}`} />
+        </button>
+      </div>
+
+      {on && (
+        <div className="mt-4 grid gap-3 sm:grid-cols-2">
+          <label className="block rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] p-4">
+            <span className="block text-sm font-bold text-[var(--color-text)]">Batas nilai</span>
+            <span className="mt-1 block text-xs leading-5 text-[var(--color-text-muted)]">
+              Nilai di bawah angka ini boleh mengulang. Default 75.
+            </span>
+            <input
+              id="ulang_batas_nilai_input"
+              type="number"
+              min={0}
+              max={100}
+              value={threshold}
+              onChange={(event) => {
+                const raw = event.target.value;
+                if (raw === "") return setThreshold("");
+                setThreshold(Math.max(0, Math.min(100, Math.round(Number(raw)))));
+              }}
+              onWheel={(event) => event.currentTarget.blur()}
+              className="mt-3 h-11 w-24 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface-light)] px-3 text-center text-xl font-bold text-[var(--color-text)] outline-none focus:border-[var(--color-primary-light)] focus:ring-1 focus:ring-[var(--color-primary-light)]"
+            />
+          </label>
+
+          <label className="block rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] p-4">
+            <span className="block text-sm font-bold text-[var(--color-text)]">Maksimal mengulang</span>
+            <span className="mt-1 block text-xs leading-5 text-[var(--color-text-muted)]">
+              Berapa kali siswa boleh mengulang (di luar percobaan pertama).
+            </span>
+            <select
+              id="ulang_maks_select"
+              value={maxRetakes}
+              onChange={(event) => setMaxRetakes(Number(event.target.value))}
+              className="mt-3 h-11 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface-light)] px-3 text-sm font-semibold text-[var(--color-text)] outline-none focus:border-[var(--color-primary-light)] focus:ring-1 focus:ring-[var(--color-primary-light)]"
+            >
+              {[1, 2, 3, 4, 5].map((n) => (
+                <option key={n} value={n}>
+                  {n} kali
+                </option>
+              ))}
+            </select>
+          </label>
+
+          <p className="text-xs leading-relaxed text-[var(--color-text-muted)] sm:col-span-2">
+            Tidak berlaku untuk ujian yang memuat soal essay (nilainya baru final setelah dikoreksi).
+          </p>
+        </div>
+      )}
     </section>
   );
 }

@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { getExamById } from "@/app/actions/exam";
 import { getQuestionsByExam } from "@/app/actions/question";
-import ExamPreview from "@/components/exam/ExamPreview";
+import ExamShell from "@/components/student/ExamShell";
+import { buildPreviewPayload } from "@/lib/exam-preview";
 import { getActiveUser, isProfileActive } from "@/lib/auth";
 
 export const metadata: Metadata = {
@@ -25,5 +26,10 @@ export default async function AdminExamPreviewPage({
 
   const questions = await getQuestionsByExam(id);
 
-  return <ExamPreview questions={questions} mapel={exam.mapel} backHref={`/admin/exams/${id}/questions`} />;
+  return (
+    <ExamShell
+      payload={buildPreviewPayload(exam, questions)}
+      preview={{ backHref: `/admin/exams/${id}/questions` }}
+    />
+  );
 }

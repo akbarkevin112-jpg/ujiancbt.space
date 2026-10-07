@@ -189,6 +189,9 @@ export interface Exam {
   aktif?: boolean; // false = dinonaktifkan pengajar (siswa diblokir); default/undefined = aktif
   allow_minigame?: boolean; // izinkan minigame di layar tunggu (default false)
   soal_per_halaman?: number; // berapa soal ditampilkan sekaligus per halaman saat ujian (default 1)
+  ulang_aktif?: boolean; // izinkan siswa mengulang ujian bila nilai < ulang_batas_nilai (default false)
+  ulang_batas_nilai?: number; // batas nilai untuk boleh mengulang (0–100, default 75)
+  ulang_maks?: number; // maksimal berapa kali boleh mengulang (1–5, default 1)
   created_at: string;
   updated_at: string;
 }
@@ -226,6 +229,10 @@ export interface StudentSession {
   waktu_selesai_pengerjaan: string | null;
   status: StudentStatus;
   score: number | null;
+  /** Percobaan yang sedang/terakhir dikerjakan (1 = pertama). */
+  percobaan_ke?: number;
+  /** null = tidak sedang mengulang; 'siap'/'berjalan' = percobaan ulang aktif. */
+  ulang_status?: "siap" | "berjalan" | null;
 }
 
 export interface StudentAnswer {
@@ -306,6 +313,8 @@ export interface ExamPayload {
     lockReason?: string | null;
     /** true bila sesi dibuka-ulang saat sudah in_progress (indikasi restart). */
     resumed?: boolean;
+    /** Terisi saat siswa sedang mengerjakan percobaan ULANG (bukan percobaan pertama). */
+    retake?: { attempt: number; maxAttempts: number };
   };
   exam: {
     id: string;

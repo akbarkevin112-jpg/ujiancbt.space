@@ -229,6 +229,14 @@ export default function ResultsTable({ results }: ResultsTableProps) {
                       row.score >= 75 ? "text-[var(--color-success-fg)]" : row.score >= 50 ? "text-[var(--color-warning-fg)]" : "text-[var(--color-danger-fg)]"
                     }`}>
                       {row.score === null ? "Pending" : row.score}
+                      {(row.attempts ?? 1) > 1 && (
+                        <span
+                          title="Siswa mengulang ujian; yang tersimpan adalah nilai tertinggi."
+                          className="block text-[10px] font-semibold text-[var(--color-text-muted)]"
+                        >
+                          ↻ {row.attempts} percobaan
+                        </span>
+                      )}
                     </td>
                   </tr>
                   

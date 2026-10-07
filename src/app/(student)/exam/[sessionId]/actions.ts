@@ -6,6 +6,8 @@ import { hasAnswerPayload } from "@/lib/answers";
 import { blockSeededShuffle, seededShuffle } from "@/lib/prng";
 import { recordAuditEvent } from "@/lib/security/audit-log";
 import { sanitizeRichText } from "@/lib/security/sanitize";
+import { getRetakeEligibility, isRetakeActive, normalizeRetakeSettings, retakeReasonMessage } from "@/lib/retake";
+import { finalizeRetake, loadRetakeExamSettings } from "@/lib/services/retake-service";
 import type { ExamPayload, ExamQuestion, SafeOption, ProctorSessionInfo } from "@/types";
 
 /** Deteksi kolom belum dimigrasi (42703 / PGRST204) agar tulis defensif. */
@@ -119,15 +121,22 @@ export async function getExamPayload(
     return { error: "Sesi ujian tidak ditemukan" };
   }
 
+  // Percobaan ULANG: status sesi tetap final (nilai terbaik tetap utuh di
+  // rekap), percobaan baru berjalan "di samping" lewat ulang_status.
+  const finalStatuses = ["submitted", "exit_verified", "time_expired"];
+  const isFinal = finalStatuses.includes(session.status);
+  const retakeActive = isFinal && isRetakeActive(session);
+
   // Buka-ulang: status TERSIMPAN sudah in_progress (siswa sudah mulai sebelumnya)
   // → indikasi restart/reload/tutup paksa. Status "login" = entri pertama.
   // Pengecualian: reload yang DISENGAJA siswa lewat tombol "Muat ulang"
   // (opts.intentionalReload) bukan pelanggaran — jangan tandai resumed.
-  const resumed = session.status === "in_progress" && !opts?.intentionalReload;
+  // Percobaan ulang: 'siap' = baru dimulai, 'berjalan' = sudah pernah dibuka.
+  const resumed = !opts?.intentionalReload &&
+    (retakeActive ? session.ulang_status === "berjalan" : session.status === "in_progress");
 
   // Cek status akhir
-  const finalStatuses = ["submitted", "exit_verified", "time_expired"];
-  if (finalStatuses.includes(session.status)) {
+  if (isFinal && !retakeActive) {
     return { error: "Ujian ini sudah diselesaikan" };
   }
 
@@ -164,6 +173,12 @@ export async function getExamPayload(
   // Cek waktu
   const now = new Date();
   if (now > new Date(exam.waktu_selesai)) {
+    if (retakeActive) {
+      // Percobaan ulang kehabisan waktu → selesaikan (nilai terbaik yang
+      // tersimpan), lalu arahkan ke halaman selesai.
+      await finalizeRetake(supabase, session, { requireComplete: false, reason: "time_expired" });
+      return { error: "Ujian ini sudah diselesaikan" };
+    }
     // Auto-expire session
     await supabase
       .from("student_sessions")
@@ -189,7 +204,7 @@ export async function getExamPayload(
   // "Gabung halaman" (kolom baru, mungkin belum dimigrasi) diambil terpisah &
   // defensif — Map kosong bila kolom belum ada. Murni tata letak halaman
   // (beda dari terikat_sebelumnya yang juga menampilkan banner "berkaitan").
-  let gabungHalamanMap = new Map<string, boolean>();
+  const gabungHalamanMap = new Map<string, boolean>();
   try {
     const { data: gh } = await supabase
       .from("questions")
@@ -237,9 +252,10 @@ export async function getExamPayload(
   }
   // ------------------------------------------
 
-  // 1d. Ambil jawaban yang sudah tersimpan
+  // 1d. Ambil jawaban yang sudah tersimpan (percobaan ulang → dari tabel
+  // percobaan, bukan jawaban terbaik yang tersimpan di student_answers).
   const { data: answers } = await supabase
-    .from("student_answers")
+    .from(retakeActive ? "student_retake_answers" : "student_answers")
     .select("question_id, option_id, jawaban_teks, jawaban_json")
     .eq("session_id", sessionId);
 
@@ -258,12 +274,24 @@ export async function getExamPayload(
     }
   });
 
-  // 1e. Update status ke in_progress jika masih login
-  if (session.status === "login") {
+  // 1e. Update status ke in_progress jika masih login (percobaan ulang:
+  // tandai sudah dibuka; status sesi tetap final).
+  if (retakeActive) {
+    if (session.ulang_status === "siap") {
+      await supabase.from("student_sessions").update({ ulang_status: "berjalan" }).eq("id", sessionId);
+    }
+  } else if (session.status === "login") {
     await supabase
       .from("student_sessions")
       .update({ status: "in_progress" })
       .eq("id", sessionId);
+  }
+
+  let retakeInfo: { attempt: number; maxAttempts: number } | undefined;
+  if (retakeActive) {
+    const settings = await loadRetakeExamSettings(supabase, session.exam_id);
+    const { maxRetakes } = normalizeRetakeSettings(settings ?? {});
+    retakeInfo = { attempt: Number(session.percobaan_ke) || 2, maxAttempts: maxRetakes + 1 };
   }
 
   return {
@@ -272,10 +300,11 @@ export async function getExamPayload(
         id: session.id,
         nama: session.nama,
         kelas: session.kelas,
-        status: session.status === "login" ? "in_progress" : session.status,
+        status: retakeActive || session.status === "login" ? "in_progress" : session.status,
         locked: session.locked === true,
         lockReason: session.lock_reason ?? null,
         resumed,
+        retake: retakeInfo,
       },
       exam: {
         id: exam.id,
@@ -318,16 +347,22 @@ export async function saveAnswer(
 ): Promise<{ error?: string }> {
   const supabase = createServiceClient();
 
-  // Validasi session masih aktif
+  // Validasi session masih aktif. select * agar kolom percobaan ulang ikut bila
+  // sudah dimigrasi (tanpa error bila belum).
   const { data: session } = await supabase
     .from("student_sessions")
-    .select("status, exam_id")
+    .select("*")
     .eq("id", sessionId)
     .single();
 
-  if (!session || !["login", "in_progress"].includes(session.status)) {
+  const retakeActive =
+    !!session && ["submitted", "exit_verified", "time_expired"].includes(session.status) && isRetakeActive(session);
+  if (!session || (!["login", "in_progress"].includes(session.status) && !retakeActive)) {
     return { error: "Sesi sudah tidak aktif" };
   }
+  // Percobaan ulang menulis ke tabel terpisah — jawaban & nilai terbaik di
+  // student_answers tetap utuh sampai percobaan ini terbukti lebih baik.
+  const answersTable = retakeActive ? "student_retake_answers" : "student_answers";
 
   // Cek waktu ujian belum habis
   const { data: exam } = await supabase
@@ -359,7 +394,7 @@ export async function saveAnswer(
 
   if (isEmptyPayload(payload)) {
     const { error } = await supabase
-      .from("student_answers")
+      .from(answersTable)
       .delete()
       .eq("session_id", sessionId)
       .eq("question_id", questionId);
@@ -434,7 +469,7 @@ export async function saveAnswer(
 
   // Upsert jawaban (unique constraint: session_id + question_id)
   const { error } = await supabase
-    .from("student_answers")
+    .from(answersTable)
     .upsert(
       updateData,
       { onConflict: "session_id,question_id" }
@@ -490,14 +525,16 @@ export async function reportInfraction(
 ): Promise<{ success?: boolean; error?: string }> {
   const supabase = createServiceClient();
 
-  // Verifikasi sesi dulu agar aman
+  // Verifikasi sesi dulu agar aman. Percobaan ulang yang berjalan (status
+  // tetap final) juga diawasi anti-cheat.
   const { data: session } = await supabase
     .from("student_sessions")
-    .select("status, infraction_count")
+    .select("*")
     .eq("id", sessionId)
     .single();
 
-  if (!session || session.status !== "in_progress") {
+  const retakeRunning = !!session && session.ulang_status === "berjalan";
+  if (!session || (session.status !== "in_progress" && !retakeRunning)) {
     return { error: "Sesi tidak valid atau sudah selesai" };
   }
 
@@ -586,10 +623,10 @@ export async function submitExam(
 ): Promise<{ error?: string; redirect?: string }> {
   const supabase = createServiceClient();
 
-  // 4a. Validasi session
+  // 4a. Validasi session (select * agar kolom percobaan ulang ikut bila ada)
   const { data: session } = await supabase
     .from("student_sessions")
-    .select("status, exam_id")
+    .select("*")
     .eq("id", sessionId)
     .single();
 
@@ -598,6 +635,19 @@ export async function submitExam(
   }
 
   if (["submitted", "exit_verified", "time_expired"].includes(session.status)) {
+    if (isRetakeActive(session)) {
+      // Kumpulkan percobaan ULANG: nilai baru hanya menggantikan bila lebih tinggi.
+      const { data: examType } = await supabase
+        .from("exams")
+        .select("tipe_ujian")
+        .eq("id", session.exam_id)
+        .single();
+      const res = await finalizeRetake(supabase, session, {
+        requireComplete: reason === "submitted" && examType?.tipe_ujian === "internal",
+        reason,
+      });
+      if (res.error) return { error: res.error };
+    }
     return { redirect: `/exam/${sessionId}/exit` };
   }
 
@@ -745,4 +795,87 @@ export async function verifyProctorPin(
   });
 
   return isValid;
+}
+
+// ============================================================
+// 7. MULAI PERCOBAAN ULANG (pengulangan ujian)
+// ============================================================
+
+/**
+ * Mulai percobaan ulang untuk sesi yang sudah selesai. Kelayakan dicek ulang
+ * di server (nilai < batas, jatah tersisa, waktu ujian masih ada, tanpa
+ * essay). Status sesi TETAP final — jawaban & nilai terbaik tidak disentuh;
+ * percobaan baru ditandai lewat percobaan_ke + ulang_status.
+ */
+export async function startRetake(sessionId: string): Promise<{ error?: string; redirect?: string }> {
+  if (!sessionId) return { error: "Sesi tidak ditemukan" };
+  const supabase = createServiceClient();
+
+  const { data: session } = await supabase
+    .from("student_sessions")
+    .select("*")
+    .eq("id", sessionId)
+    .maybeSingle();
+  if (!session) return { error: "Sesi tidak ditemukan" };
+
+  // Sudah berjalan (mis. klik dua kali / buka ulang) → lanjutkan saja.
+  if (isRetakeActive(session)) return { redirect: `/exam/${sessionId}` };
+
+  const settings = await loadRetakeExamSettings(supabase, session.exam_id);
+  if (!settings) return { error: "Pengulangan ujian belum tersedia untuk ujian ini." };
+
+  const eligibility = getRetakeEligibility(settings, session, Date.now());
+  if (!eligibility.eligible) {
+    return {
+      error: retakeReasonMessage(eligibility.reason, eligibility.threshold) ?? "Ujian ini tidak bisa diulang.",
+    };
+  }
+
+  // Kill-switch pengajar tetap berlaku untuk percobaan ulang.
+  try {
+    const { data: act } = await supabase.from("exams").select("aktif").eq("id", session.exam_id).maybeSingle();
+    if (act && act.aktif === false) {
+      return { error: "Ujian sedang dinonaktifkan oleh pengajar. Hubungi pengawas." };
+    }
+  } catch { /* abaikan → anggap aktif */ }
+
+  // Bersihkan sisa jawaban percobaan yang mungkin tertinggal.
+  await supabase.from("student_retake_answers").delete().eq("session_id", sessionId);
+
+  // Update bersyarat (ulang_status masih null & percobaan_ke belum berubah)
+  // → klik ganda / dua tab tidak menambah jatah percobaan dua kali.
+  const currentAttempt = Number(session.percobaan_ke) || 1;
+  const { data: updated, error } = await supabase
+    .from("student_sessions")
+    .update({ percobaan_ke: currentAttempt + 1, ulang_status: "siap" })
+    .eq("id", sessionId)
+    .eq("percobaan_ke", currentAttempt)
+    .is("ulang_status", null)
+    .select("id");
+  if (error) {
+    console.error("Gagal memulai percobaan ulang:", error);
+    return { error: "Gagal memulai percobaan ulang. Coba lagi." };
+  }
+  if (!updated || updated.length === 0) {
+    // Kalah balapan dengan klik lain yang sudah memulai → lanjutkan saja.
+    return { redirect: `/exam/${sessionId}` };
+  }
+
+  // Percobaan baru dimulai tanpa kunci anti-cheat sisa percobaan sebelumnya.
+  const { error: lockErr } = await supabase
+    .from("student_sessions")
+    .update({ locked: false, lock_reason: null })
+    .eq("id", sessionId);
+  if (lockErr && !isUndefinedColumnError(lockErr)) {
+    console.error("Gagal melepas kunci untuk percobaan ulang:", lockErr);
+  }
+
+  await recordAuditEvent({
+    eventType: "exam_retake_start",
+    examId: session.exam_id,
+    sessionId,
+    metadata: { attempt: currentAttempt + 1, previousBest: session.score },
+  });
+
+  return { redirect: `/exam/${sessionId}` };
 }
