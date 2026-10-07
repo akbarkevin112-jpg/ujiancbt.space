@@ -7,6 +7,8 @@ import { consumeRateLimit, checkRateLimit, clearRateLimit, getClientIpFromHeader
 import { studentLoginSchema } from "@/schemas";
 import { getEffectivePlan } from "@/lib/plan";
 import { normalizeRosterName } from "@/lib/roster";
+import { isRetakeActive } from "@/lib/retake";
+import { getSessionRetakeStatus } from "@/lib/services/retake-service";
 
 export interface StudentActionResponse {
   error?: string;
@@ -134,7 +136,7 @@ export async function studentLoginAction(
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const { data: existingSession, error: sessionError } = await supabase
     .from("student_sessions")
-    .select("id, status")
+    .select("*")
     .eq("exam_id", exam.id)
     .eq("nama", resolvedNama)
     .eq("kelas", resolvedKelas)
@@ -146,6 +148,16 @@ export async function studentLoginAction(
     // 4a. Resume Session Logic
     const finalStatuses = ["submitted", "exit_verified", "time_expired"];
     if (finalStatuses.includes(existingSession.status)) {
+      // Pengulangan ujian: lanjutkan percobaan ulang yang sedang berjalan, atau
+      // arahkan ke halaman selesai (di sana ada tombol "Ulangi Ujian") bila
+      // siswa masih layak mengulang. Selain itu → pesan lama.
+      if (isRetakeActive(existingSession)) {
+        redirect(`/exam/${existingSession.id}`);
+      }
+      const retake = await getSessionRetakeStatus(supabase, existingSession);
+      if (retake?.eligibility.eligible) {
+        redirect(`/exam/${existingSession.id}/exit`);
+      }
       return { error: "Anda telah menyelesaikan ujian ini" };
     }
     // Jika masih login/in_progress, lanjut gunakan ID lama

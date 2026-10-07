@@ -33,6 +33,8 @@ export interface StudentResult {
   kosong: number;
   has_pending_essay: boolean;
   infraction_count: number;
+  /** Jumlah percobaan (1 = tidak mengulang). Nilai yang tersimpan = tertinggi. */
+  attempts?: number;
   details: StudentResultDetail[];
 }
 
@@ -191,11 +193,13 @@ export async function getExamResults(examId: string): Promise<{ data?: ExamResul
     id: string; nama: string; kelas: string; status: string;
     waktu_login: string; waktu_selesai_pengerjaan: string | null;
     score: number | null; infraction_count: number | null;
+    percobaan_ke?: number | null; ulang_status?: string | null;
   }>(
     (f, t) =>
       serviceClient
         .from("student_sessions")
-        .select("id, nama, kelas, status, waktu_login, waktu_selesai_pengerjaan, score, infraction_count")
+        // select * → kolom percobaan_ke ikut bila sudah dimigrasi, tanpa error bila belum.
+        .select("*")
         .eq("exam_id", examId)
         .order("id")
         .range(f, t)
@@ -298,6 +302,9 @@ export async function getExamResults(examId: string): Promise<{ data?: ExamResul
       kosong,
       has_pending_essay: scoreResult.hasPendingManualGrade,
       infraction_count: s.infraction_count || 0,
+      // Percobaan ulang yang belum selesai belum dihitung (nilai tersimpan masih
+      // dari percobaan sebelumnya).
+      attempts: Math.max(1, (Number(s.percobaan_ke) || 1) - (s.ulang_status ? 1 : 0)),
       details,
     };
   });

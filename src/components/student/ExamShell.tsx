@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useCallback, useEffect, useMemo, useRef } from "react";
+import { useState, useCallback, useEffect, useMemo, useRef, type ComponentProps } from "react";
 import { useRouter } from "next/navigation";
 import type { ExamPayload } from "@/types";
 import { saveAnswer, toggleDoubt, submitExam, reportInfraction } from "@/app/(student)/exam/[sessionId]/actions";
@@ -21,9 +21,37 @@ import { buildExamPages } from "@/lib/exam-pagination";
 
 interface ExamShellProps {
   payload: ExamPayload;
+  /** Mode pratinjau guru/admin: tampilan persis siswa, tapi tanpa ruang tunggu,
+   *  anti-cheat, maupun simpan/kumpul ke server. */
+  preview?: { backHref: string };
 }
 
 type AutosaveStatus = "idle" | "saving" | "saved" | "error";
+
+/** Anti-cheat hanya untuk ujian sungguhan; mode pratinjau tampil apa adanya. */
+function ExamGuard({
+  preview,
+  children,
+  ...guardProps
+}: ComponentProps<typeof AntiCheatGuard> & { preview: boolean }) {
+  if (preview) return <>{children}</>;
+  return <AntiCheatGuard {...guardProps}>{children}</AntiCheatGuard>;
+}
+
+function PreviewBanner({ backHref }: { backHref: string }) {
+  return (
+    <div className="fixed bottom-4 left-1/2 z-[70] flex -translate-x-1/2 items-center gap-3 rounded-full border border-[var(--color-accent)]/40 bg-[var(--color-surface)]/95 px-4 py-2 text-xs shadow-2xl backdrop-blur">
+      <span className="font-bold text-[var(--color-accent-fg)]">Mode Pratinjau</span>
+      <span className="hidden text-[var(--color-text-muted)] sm:inline">Tampilan persis siswa · jawaban tidak disimpan</span>
+      <a
+        href={backHref}
+        className="rounded-full bg-[var(--color-accent-bg)] px-3 py-1 font-semibold text-[var(--color-accent-fg)] hover:brightness-125"
+      >
+        Keluar
+      </a>
+    </div>
+  );
+}
 
 function buildAnswerPayload(qType: string, value: any /* eslint-disable-line @typescript-eslint/no-explicit-any */): AnswerPayload {
   if (qType === "pilihan_ganda" || qType === "benar_salah") {
@@ -93,9 +121,10 @@ function ConnectionStatusBadge({ isOnline }: { isOnline: boolean }) {
   );
 }
 
-export default function ExamShell({ payload }: ExamShellProps) {
+export default function ExamShell({ payload, preview }: ExamShellProps) {
   const router = useRouter();
   const { session, exam, questions, savedAnswers, doubtedQuestions, serverTime } = payload;
+  const isPreview = Boolean(preview);
 
   // Kunci persisten (server). Buka-ulang sesi in_progress (restart/reload) →
   // kunci + dihitung pelanggaran (lihat efek di bawah).
@@ -103,8 +132,12 @@ export default function ExamShell({ payload }: ExamShellProps) {
   const sessionResumed = session.resumed === true;
   const initialLocked = sessionLocked || sessionResumed;
   const initialLockReason = session.lockReason ?? (sessionResumed ? "reload" : null);
+  const subjectName = session.retake
+    ? `${exam.mapel} · Percobaan ${session.retake.attempt} dari ${session.retake.maxAttempts}`
+    : exam.mapel;
 
   const [isWaiting, setIsWaiting] = useState(() => {
+    if (isPreview) return false;
     const serverNow = new Date(serverTime).getTime();
     const startTime = new Date(exam.waktu_mulai).getTime();
     return serverNow < startTime;
@@ -266,8 +299,8 @@ export default function ExamShell({ payload }: ExamShellProps) {
   // habis memakai router.push (navigasi klien) yang TIDAK memicu beforeunload,
   // jadi alur normal tidak terganggu.
   useEffect(() => {
-    blockUnloadRef.current = !isWaiting && !isLocked && exam.tipe_ujian === "internal";
-  }, [isWaiting, isLocked, exam.tipe_ujian]);
+    blockUnloadRef.current = !isPreview && !isWaiting && !isLocked && exam.tipe_ujian === "internal";
+  }, [isPreview, isWaiting, isLocked, exam.tipe_ujian]);
 
   useEffect(() => {
     const handleBeforeUnload = (event: BeforeUnloadEvent) => {
@@ -437,11 +470,13 @@ export default function ExamShell({ payload }: ExamShellProps) {
         return newAnswers;
       });
 
+      if (isPreview) return; // pratinjau: jawaban hanya di layar, tidak dikirim ke server
+
       const payload = buildAnswerPayload(qType || "pilihan_ganda", value);
       const shouldDebounce = qType === "essay" || qType === "isian_singkat";
       queueAutosave(qId, payload, shouldDebounce ? 800 : 0);
     },
-    [isLocked, queueAutosave]
+    [isLocked, isPreview, queueAutosave]
   );
 
   const handleToggleDoubt = useCallback(
@@ -458,13 +493,19 @@ export default function ExamShell({ payload }: ExamShellProps) {
         }
         return next;
       });
+      if (isPreview) return;
       await toggleDoubt(session.id, qId, newIsDoubted);
     },
-    [session.id, doubts, isLocked]
+    [session.id, doubts, isLocked, isPreview]
   );
 
   const handleTimeUp = useCallback(async () => {
     if (autoSubmitStarted.current) return;
+    if (isPreview) {
+      autoSubmitStarted.current = true;
+      setAlertMessage("Waktu pratinjau habis. Di ujian sungguhan, jawaban siswa otomatis dikumpulkan di titik ini.");
+      return;
+    }
 
     autoSubmitStarted.current = true;
     setIsSubmitting(true);
@@ -492,9 +533,14 @@ export default function ExamShell({ payload }: ExamShellProps) {
     if (res.redirect) {
       router.push(res.redirect);
     }
-  }, [flushPendingAutosaves, session.id, router]);
+  }, [flushPendingAutosaves, session.id, router, isPreview]);
 
   const handleSubmit = useCallback(async () => {
+    if (isPreview) {
+      setShowConfirm(false);
+      setAlertMessage("Ini mode pratinjau — di ujian sungguhan, jawaban siswa dikumpulkan di titik ini. Tidak ada yang disimpan.");
+      return;
+    }
     if (!isOnline) {
       setAlertMessage("Koneksi perangkat sedang terputus. Sambungkan kembali internet sebelum mengumpulkan ujian.");
       return;
@@ -521,7 +567,7 @@ export default function ExamShell({ payload }: ExamShellProps) {
     if (res.redirect) {
       router.push(res.redirect);
     }
-  }, [isOnline, saveStatus, session.id, router]);
+  }, [isPreview, isOnline, saveStatus, session.id, router]);
 
   const handleCanSubmitChange = useCallback((value: boolean) => {
     setCanSubmit(value);
@@ -548,9 +594,10 @@ export default function ExamShell({ payload }: ExamShellProps) {
   const [quote] = useState(() => QUOTES[Math.floor(Math.random() * QUOTES.length)]);
 
   const handleInfraction = useCallback(async () => {
+    if (isPreview) return;
     // Jalankan action di background secara asinkron tanpa menunggu
     reportInfraction(session.id).catch((err) => console.error("Gagal lapor:", err));
-  }, [session.id]);
+  }, [isPreview, session.id]);
 
   // Muat ulang halaman dengan AMAN (tombol "Muat ulang"):
   //  1) simpan dulu jawaban yang masih tertunda,
@@ -715,9 +762,10 @@ export default function ExamShell({ payload }: ExamShellProps) {
   }
 
   return (
-    <AntiCheatGuard onInfraction={handleInfraction} examId={exam.id} sessionId={session.id} initialLocked={initialLocked} initialLockReason={initialLockReason}>
+    <ExamGuard preview={isPreview} onInfraction={handleInfraction} examId={exam.id} sessionId={session.id} initialLocked={initialLocked} initialLockReason={initialLockReason}>
+      {preview && <PreviewBanner backHref={preview.backHref} />}
       <CbtLayout
-        subjectName={exam.mapel}
+        subjectName={subjectName}
         timer={
           <ExamTimer
             waktuSelesai={exam.waktu_selesai}
@@ -728,7 +776,7 @@ export default function ExamShell({ payload }: ExamShellProps) {
             onCanSubmit={handleCanSubmitChange}
           />
         }
-        refreshButton={refreshControl}
+        refreshButton={isPreview ? undefined : refreshControl}
         submitButton={autosaveIndicator}
         navigation={
           <div className="flex flex-col gap-4">
@@ -921,6 +969,6 @@ export default function ExamShell({ payload }: ExamShellProps) {
           onFocus={bringToFront}
         />
       ))}
-    </AntiCheatGuard>
+    </ExamGuard>
   );
 }

@@ -8,6 +8,7 @@ import { getGuardedExam, teacherHasEditGrant } from "@/lib/exam-access";
 import { getLimitsFor } from "@/lib/entitlements";
 import { recordAuditEvent } from "@/lib/security/audit-log";
 import { examConfigSchema } from "@/schemas";
+import { normalizeRetakeSettings } from "@/lib/retake";
 import { EXAM_CATEGORIES } from "@/types";
 
 /**
@@ -197,6 +198,30 @@ async function applySoalPerHalaman(
   const { error } = await supabase.from("exams").update({ soal_per_halaman: n }).eq("id", examId);
   if (error && !isUndefinedColumnError(error)) {
     console.error("Gagal menyimpan soal per halaman:", error);
+  }
+}
+
+/**
+ * Simpan pengaturan pengulangan ujian (aktif, batas nilai 0–100 default 75,
+ * maksimal 1–5 kali) secara defensif — terpisah dari insert/update inti agar
+ * create/edit ujian tidak rusak bila kolomnya belum dimigrasi.
+ */
+async function applyUlang(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  examId: string,
+  formData: FormData
+) {
+  const { enabled, threshold, maxRetakes } = normalizeRetakeSettings({
+    ulang_aktif: String(formData.get("ulang_aktif") ?? "") === "true",
+    ulang_batas_nilai: formData.get("ulang_batas_nilai") === null ? null : Number(formData.get("ulang_batas_nilai")),
+    ulang_maks: formData.get("ulang_maks") === null ? null : Number(formData.get("ulang_maks")),
+  });
+  const { error } = await supabase
+    .from("exams")
+    .update({ ulang_aktif: enabled, ulang_batas_nilai: threshold, ulang_maks: maxRetakes })
+    .eq("id", examId);
+  if (error && !isUndefinedColumnError(error)) {
+    console.error("Gagal menyimpan pengaturan pengulangan ujian:", error);
   }
 }
 
@@ -480,6 +505,7 @@ export async function createExam(
     await applyKategori(supabase, created.id, formData.get("kategori"));
     await applyMinigame(supabase, created.id, formData.get("allow_minigame"), limits.canMinigame);
     await applySoalPerHalaman(supabase, created.id, formData.get("soal_per_halaman"));
+    await applyUlang(supabase, created.id, formData);
   }
 
   revalidatePath(`/${session.profile.role}/exams`);
@@ -570,6 +596,7 @@ export async function updateExam(
   await applyKategori(supabase, id, formData.get("kategori"));
   await applyMinigame(supabase, id, formData.get("allow_minigame"), limits.canMinigame);
   await applySoalPerHalaman(supabase, id, formData.get("soal_per_halaman"));
+  await applyUlang(supabase, id, formData);
 
   revalidatePath(`/${session.profile.role}/exams`);
   // Guru yang di-grant edit (bukan pembuat) → kembalikan ke "Ujian Dibagikan"
@@ -843,6 +870,9 @@ export async function duplicateExam(
     ["peserta_mode", src.peserta_mode],
     ["allow_minigame", src.allow_minigame],
     ["soal_per_halaman", src.soal_per_halaman],
+    ["ulang_aktif", src.ulang_aktif],
+    ["ulang_batas_nilai", src.ulang_batas_nilai],
+    ["ulang_maks", src.ulang_maks],
   ] as const) {
     if (val === undefined || val === null) continue;
     const { error } = await supabase.from("exams").update({ [col]: val }).eq("id", newExam.id);
