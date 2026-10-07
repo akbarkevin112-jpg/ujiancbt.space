@@ -18,6 +18,30 @@ export interface PaginationQuestion {
   gabung_halaman_sebelumnya?: boolean | null;
 }
 
+/**
+ * Segmen tampilan navigasi soal: halaman 1-soal yang berdampingan digabung
+ * jadi satu grid polos (tampilan lama, rapat 5 kolom); halaman berisi >1 soal
+ * jadi kotak berlabel. Ujian tanpa penggabungan apa pun → satu segmen polos,
+ * identik dengan navigasi sebelum fitur soal per halaman ada.
+ */
+export type NavSegment =
+  | { kind: "plain"; indices: number[] }
+  | { kind: "group"; pageIndex: number; indices: number[] };
+
+export function buildNavSegments(pages: number[][]): NavSegment[] {
+  const segments: NavSegment[] = [];
+  pages.forEach((page, pageIndex) => {
+    if (page.length > 1) {
+      segments.push({ kind: "group", pageIndex, indices: [...page] });
+      return;
+    }
+    const last = segments[segments.length - 1];
+    if (last && last.kind === "plain") last.indices.push(...page);
+    else segments.push({ kind: "plain", indices: [...page] });
+  });
+  return segments;
+}
+
 /** Hasil: array halaman, tiap halaman = daftar indeks soal (0-based, urutan asli). */
 export function buildExamPages(questions: PaginationQuestion[], soalPerHalamanRaw: number): number[][] {
   const soalPerHalaman = Math.max(1, soalPerHalamanRaw || 1);

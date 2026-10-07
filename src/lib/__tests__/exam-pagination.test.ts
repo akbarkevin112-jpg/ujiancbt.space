@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { buildExamPages, type PaginationQuestion } from "@/lib/exam-pagination";
+import { buildExamPages, buildNavSegments, type PaginationQuestion } from "@/lib/exam-pagination";
 
 const q = (over: Partial<PaginationQuestion> = {}): PaginationQuestion => ({
   terikat_sebelumnya: false,
@@ -83,5 +83,24 @@ describe("buildExamPages", () => {
     expect(buildExamPages(questions, 0)).toEqual([[0], [1]]);
     expect(buildExamPages(questions, -5)).toEqual([[0], [1]]);
     expect(buildExamPages(questions, NaN)).toEqual([[0], [1]]);
+  });
+});
+
+describe("buildNavSegments", () => {
+  it("tanpa penggabungan → satu grid polos berisi semua nomor (tampilan lama)", () => {
+    expect(buildNavSegments([[0], [1], [2], [3]])).toEqual([{ kind: "plain", indices: [0, 1, 2, 3] }]);
+  });
+
+  it("halaman bergabung jadi kotak; nomor tunggal di sekitarnya tetap satu grid", () => {
+    expect(buildNavSegments([[0, 1, 2, 3, 4], [5], [6], [7, 8, 9], [10], [11]])).toEqual([
+      { kind: "group", pageIndex: 0, indices: [0, 1, 2, 3, 4] },
+      { kind: "plain", indices: [5, 6] },
+      { kind: "group", pageIndex: 3, indices: [7, 8, 9] },
+      { kind: "plain", indices: [10, 11] },
+    ]);
+  });
+
+  it("tanpa soal → tanpa segmen", () => {
+    expect(buildNavSegments([])).toEqual([]);
   });
 });
