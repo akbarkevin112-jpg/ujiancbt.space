@@ -6,7 +6,8 @@ import { Card } from "@/components/ui/card";
 import Button from "@/components/ui/button";
 import ZoomableImage from "@/components/ui/ZoomableImage";
 import { useToast } from "@/components/ui/toast";
-import { formatRupiah, computePlanPrice, type PlanTier } from "@/lib/marketing";
+import { formatRupiah, computePlanPrice, durationDiscount, type PlanTier } from "@/lib/marketing";
+import CustomMonthsPicker from "@/components/billing/CustomMonthsPicker";
 import { buildWaLink } from "@/lib/whatsapp";
 import type { PaymentConfig } from "@/lib/payment-config";
 import type { SubscriptionRequest, InstitutionPlan } from "@/types";
@@ -90,11 +91,13 @@ export default function SubscriptionManager({ ctx }: { ctx: SubscriptionContext 
   const [planId, setPlanId] = useState<string>(() => selectablePlans.find((p) => p.highlight)?.id ?? selectablePlans[0]?.id ?? "pro");
   // Default ke durasi terpanjang (paling hemat) — samakan dengan tampilan Landing Page.
   const [months, setMonths] = useState<number>(() => pricing.durations[pricing.durations.length - 1]?.months ?? pricing.durations[0]?.months ?? 1);
+  // Durasi custom: pelanggan tentukan jumlah bulan sendiri (mis. 2, 4, 5 bulan).
+  const [customMonths, setCustomMonths] = useState(false);
 
   const tier = selectablePlans.find((p) => p.id === planId) ?? selectablePlans[0];
   const { perMonth, total } = computePlanPrice(tier?.monthly ?? null, months, pricing.durations);
   const amount = total ?? 0;
-  const durDiscount = pricing.durations.find((d) => d.months === months)?.discount ?? 0;
+  const durDiscount = durationDiscount(months, pricing.durations);
 
   const [mayarInvoice, setMayarInvoice] = useState<MayarPaymentInvoice | null>(null);
 
@@ -233,12 +236,28 @@ export default function SubscriptionManager({ ctx }: { ctx: SubscriptionContext 
             <p className="mb-1.5 text-xs font-medium text-[var(--color-text-muted)]">Durasi</p>
             <div className="flex flex-wrap gap-2">
               {pricing.durations.map((d) => (
-                <button key={d.months} type="button" onClick={() => setMonths(d.months)} className={chipCls(months === d.months)}>
+                <button
+                  key={d.months}
+                  type="button"
+                  onClick={() => {
+                    setCustomMonths(false);
+                    setMonths(d.months);
+                  }}
+                  className={chipCls(!customMonths && months === d.months)}
+                >
                   {d.label}
                   {d.discount > 0 && <span className="ml-1 text-[10px] font-bold text-[var(--color-success-fg)]">−{Math.round(d.discount * 100)}%</span>}
                 </button>
               ))}
+              <button type="button" onClick={() => setCustomMonths(true)} className={chipCls(customMonths)}>
+                Custom
+              </button>
             </div>
+            {customMonths && (
+              <div className="mt-3 rounded-[var(--radius-lg)] border border-[var(--color-border)] p-3">
+                <CustomMonthsPicker value={months} onChange={setMonths} durations={pricing.durations} />
+              </div>
+            )}
           </div>
 
           {/* Ringkasan harga — pimpin per bulan (samakan dgn Landing Page), total ditagih di bawah */}

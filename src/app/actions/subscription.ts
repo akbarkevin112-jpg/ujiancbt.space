@@ -5,7 +5,7 @@ import { createServiceClient } from "@/lib/supabase/server";
 import { getEffectivePlan, type EffectivePlan } from "@/lib/plan";
 import { getPricingConfig } from "@/app/actions/pricing";
 import { getPaymentConfig } from "@/app/actions/payment-config";
-import { computePlanPrice, type PricingConfig } from "@/lib/marketing";
+import { computePlanPrice, isValidDurationMonths, type PricingConfig } from "@/lib/marketing";
 import { type PaymentConfig } from "@/lib/payment-config";
 import { notifyMany } from "@/lib/notify";
 import { recordAuditEvent } from "@/lib/security/audit-log";
@@ -145,7 +145,7 @@ export async function createSubscriptionRequest(
 
   const pricing = await getPricingConfig();
   const months = Math.trunc(Number(input.durationMonths) || 0);
-  if (!pricing.durations.some((d) => d.months === months)) return { error: "Durasi tidak valid." };
+  if (!isValidDurationMonths(months, pricing.durations)) return { error: "Durasi tidak valid." };
 
   const tier = pricing.plans.find((p) => p.id === input.plan);
   const { total } = computePlanPrice(tier?.monthly ?? null, months, pricing.durations);

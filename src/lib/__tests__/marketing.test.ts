@@ -1,0 +1,75 @@
+import { describe, it, expect } from "vitest";
+import {
+  DURATIONS,
+  computePlanPrice,
+  durationDiscount,
+  durationDiscountTiers,
+  isValidDurationMonths,
+  maxDurationMonths,
+  type DurationOption,
+} from "@/lib/marketing";
+
+describe("durationDiscount (berjenjang)", () => {
+  it("durasi preset tetap dapat diskon presetnya", () => {
+    expect(durationDiscount(1)).toBe(0);
+    expect(durationDiscount(3)).toBe(0.05);
+    expect(durationDiscount(6)).toBe(0.12);
+    expect(durationDiscount(12)).toBe(0.2);
+  });
+
+  it("durasi custom ikut preset terpanjang yang <= jumlah bulan", () => {
+    expect(durationDiscount(2)).toBe(0);
+    expect(durationDiscount(4)).toBe(0.05);
+    expect(durationDiscount(5)).toBe(0.05);
+    expect(durationDiscount(7)).toBe(0.12);
+    expect(durationDiscount(11)).toBe(0.12);
+  });
+
+  it("di bawah preset terpendek -> tanpa diskon", () => {
+    const durations: DurationOption[] = [{ months: 3, label: "3 Bulan", discount: 0.1 }];
+    expect(durationDiscount(2, durations)).toBe(0);
+  });
+});
+
+describe("isValidDurationMonths", () => {
+  it("menerima 1..12 bulan, termasuk yang bukan preset", () => {
+    for (const m of [1, 2, 4, 5, 7, 12]) expect(isValidDurationMonths(m)).toBe(true);
+  });
+
+  it("menolak 0, negatif, pecahan, NaN, dan > 12", () => {
+    for (const m of [0, -1, 2.5, NaN, 13]) expect(isValidDurationMonths(m)).toBe(false);
+  });
+
+  it("preset lebih panjang dari 12 (disetel super admin) tetap sah", () => {
+    const durations: DurationOption[] = [...DURATIONS, { months: 24, label: "24 Bulan", discount: 0.25 }];
+    expect(maxDurationMonths(durations)).toBe(24);
+    expect(isValidDurationMonths(18, durations)).toBe(true);
+    expect(isValidDurationMonths(25, durations)).toBe(false);
+  });
+});
+
+describe("computePlanPrice durasi custom", () => {
+  it("Pro 2 bulan = harga normal x 2", () => {
+    expect(computePlanPrice(399000, 2)).toEqual({ perMonth: 399000, total: 798000 });
+  });
+
+  it("Pro 4 bulan = diskon 5% (ikut 3 bulan), dibulatkan ke ribuan", () => {
+    // 399.000 x 0,95 = 379.050 -> 379.000/bln
+    expect(computePlanPrice(399000, 4)).toEqual({ perMonth: 379000, total: 1516000 });
+  });
+
+  it("harga preset tidak berubah", () => {
+    expect(computePlanPrice(399000, 1)).toEqual({ perMonth: 399000, total: 399000 });
+    expect(computePlanPrice(399000, 12)).toEqual({ perMonth: 319000, total: 3828000 });
+  });
+});
+
+describe("durationDiscountTiers", () => {
+  it("rentang bulan per tingkat diskon untuk keterangan UI", () => {
+    expect(durationDiscountTiers()).toEqual([
+      { from: 3, to: 5, discount: 0.05 },
+      { from: 6, to: 11, discount: 0.12 },
+      { from: 12, to: 12, discount: 0.2 },
+    ]);
+  });
+});
