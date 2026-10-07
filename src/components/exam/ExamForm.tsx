@@ -559,31 +559,71 @@ function ExamSecuritySection({
             />
           </div>
 
-          <div className="mt-4 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] p-4">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="min-w-0">
-                <p className="text-sm font-bold text-[var(--color-text)]">Soal per Halaman</p>
-                <p className="mt-1 text-xs leading-relaxed text-[var(--color-text-muted)]">
-                  Berapa soal ditampilkan sekaligus dalam satu halaman saat siswa mengerjakan. Soal berantai
-                  (stimulus bersama) selalu digabung utuh walau melebihi angka ini.
-                </p>
-              </div>
-              <select
-                value={soalPerHalaman}
-                onChange={(event) => onSoalPerHalamanChange(Number(event.target.value))}
-                className="h-11 shrink-0 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface-light)] px-3 text-sm font-semibold text-[var(--color-text)] outline-none focus:border-[var(--color-primary-light)] focus:ring-1 focus:ring-[var(--color-primary-light)]"
-              >
-                {[1, 2, 3, 4, 5, 10].map((n) => (
-                  <option key={n} value={n}>
-                    {n} soal
-                  </option>
-                ))}
-              </select>
-            </div>
-          </div>
+          <SoalPerHalamanField value={soalPerHalaman} onChange={onSoalPerHalamanChange} />
         </>
       )}
     </section>
+  );
+}
+
+const SOAL_PER_HALAMAN_OPTIONS = [2, 3, 4, 5, 10];
+
+/**
+ * "Soal per Halaman" opsional: tidak dicentang = 1 soal per halaman (tampilan
+ * & navigasi seperti dulu); dicentang = pilih berapa soal per halaman.
+ */
+function SoalPerHalamanField({ value, onChange }: { value: number; onChange: (value: number) => void }) {
+  const enabled = value > 1;
+  // Ingat pilihan terakhir agar centang ulang tidak mereset angkanya.
+  const [lastChoice, setLastChoice] = useState(enabled ? value : 2);
+
+  return (
+    <div className="mt-4 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] p-4">
+      <label className="flex cursor-pointer items-start justify-between gap-4">
+        <span className="min-w-0">
+          <span className="block text-sm font-bold text-[var(--color-text)]">Beberapa Soal per Halaman</span>
+          <span className="mt-1 block text-xs leading-relaxed text-[var(--color-text-muted)]">
+            Tampilkan beberapa soal sekaligus dalam satu halaman. Bila tidak dicentang, siswa mengerjakan satu soal per
+            halaman seperti biasa.
+          </span>
+        </span>
+        <input
+          type="checkbox"
+          checked={enabled}
+          onChange={(event) => onChange(event.target.checked ? lastChoice : 1)}
+          className="mt-0.5 h-5 w-5 shrink-0 rounded border-[var(--color-border)] accent-[var(--color-primary)]"
+        />
+      </label>
+
+      {enabled && (
+        <div className="mt-4 border-t border-[var(--color-border)] pt-4">
+          <div className="flex flex-wrap items-center gap-3">
+            <label htmlFor="soal_per_halaman_select" className="text-sm font-semibold text-[var(--color-text)]">
+              Jumlah soal per halaman
+            </label>
+            <select
+              id="soal_per_halaman_select"
+              value={value}
+              onChange={(event) => {
+                const n = Number(event.target.value);
+                setLastChoice(n);
+                onChange(n);
+              }}
+              className="h-11 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface-light)] px-3 text-sm font-semibold text-[var(--color-text)] outline-none focus:border-[var(--color-primary-light)] focus:ring-1 focus:ring-[var(--color-primary-light)]"
+            >
+              {SOAL_PER_HALAMAN_OPTIONS.map((n) => (
+                <option key={n} value={n}>
+                  {n} soal
+                </option>
+              ))}
+            </select>
+          </div>
+          <p className="mt-2 text-xs leading-relaxed text-[var(--color-text-muted)]">
+            Soal berantai (stimulus bersama) selalu digabung utuh walau melebihi angka ini.
+          </p>
+        </div>
+      )}
+    </div>
   );
 }
 
