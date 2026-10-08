@@ -2,15 +2,20 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { PLANS, DURATIONS, formatRupiah, computePlanPrice, schoolPlans, resolveGuruPlan, type PlanTier, type DurationOption } from "@/lib/marketing";
+import { PLANS, DURATIONS, formatRupiah, computePlanPrice, durationDiscount, schoolPlans, resolveGuruPlan, type PlanTier, type DurationOption } from "@/lib/marketing";
 import Button from "@/components/ui/button";
+import CustomMonthsPicker from "@/components/billing/CustomMonthsPicker";
 
 export default function PricingSection({ plans = PLANS, durations = DURATIONS }: { plans?: PlanTier[]; durations?: DurationOption[] }) {
   const [durIdx, setDurIdx] = useState(Math.max(0, durations.length - 1)); // default durasi terpanjang (paling hemat)
+  // null = pakai preset; angka = durasi custom pilihan pengunjung (mis. 2, 4, 5 bulan).
+  const [customMonths, setCustomMonths] = useState<number | null>(null);
   const dur = durations[Math.min(durIdx, durations.length - 1)] ?? durations[0];
+  const months = customMonths ?? dur.months;
+  const customDiscount = customMonths != null ? durationDiscount(customMonths, durations) : 0;
   const schoolTiers = schoolPlans(plans);
   const guru = resolveGuruPlan(plans);
-  const guruPrice = computePlanPrice(guru.monthly, dur.months, durations).perMonth;
+  const guruPrice = computePlanPrice(guru.monthly, months, durations).perMonth;
 
   return (
     <section id="harga" className="mx-auto max-w-6xl px-4 py-20">
@@ -18,43 +23,70 @@ export default function PricingSection({ plans = PLANS, durations = DURATIONS }:
         <p className="text-xs font-semibold uppercase tracking-wider text-[var(--color-accent-fg)]">Paket & Harga</p>
         <h2 className="mt-2 text-3xl font-bold tracking-tight sm:text-4xl">Pilih paket yang pas untuk sekolah Anda</h2>
         <p className="mx-auto mt-3 max-w-2xl text-[var(--color-text-muted)]">
-          Berlangganan prabayar. Semakin panjang durasi, semakin hemat per bulan. Harga belum termasuk pajak (bila berlaku).
+          Berlangganan prabayar. Semakin panjang durasi, semakin hemat per bulan — atau pilih jumlah bulan sendiri.
         </p>
       </div>
 
       {/* Duration toggle */}
       <div className="mt-8 flex justify-center">
         <div className="inline-flex flex-wrap justify-center gap-1 rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-[var(--color-surface)] p-1">
-          {durations.map((d, i) => (
-            <button
-              key={d.months}
-              onClick={() => setDurIdx(i)}
-              className={`relative rounded-[var(--radius-md)] px-4 py-2 text-sm font-semibold transition-colors ${
-                i === durIdx
-                  ? "bg-gradient-brand text-white shadow-token-sm"
-                  : "text-[var(--color-text-muted)] hover:bg-[var(--color-surface-light)] hover:text-[var(--color-text)]"
-              }`}
-            >
-              {d.label}
-              {d.discount > 0 && (
-                <span className={`ml-1.5 text-[10px] font-bold ${i === durIdx ? "text-white/90" : "text-[var(--color-success-fg)]"}`}>
-                  −{Math.round(d.discount * 100)}%
-                </span>
-              )}
-              {d.note && i === durIdx && (
-                <span className="absolute -top-2 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-[var(--color-success-fg)] px-2 py-0.5 text-[9px] font-bold text-white">
-                  {d.note}
-                </span>
-              )}
-            </button>
-          ))}
+          {durations.map((d, i) => {
+            const active = customMonths == null && i === durIdx;
+            return (
+              <button
+                key={d.months}
+                onClick={() => {
+                  setDurIdx(i);
+                  setCustomMonths(null);
+                }}
+                className={`relative rounded-[var(--radius-md)] px-4 py-2 text-sm font-semibold transition-colors ${
+                  active
+                    ? "bg-gradient-brand text-white shadow-token-sm"
+                    : "text-[var(--color-text-muted)] hover:bg-[var(--color-surface-light)] hover:text-[var(--color-text)]"
+                }`}
+              >
+                {d.label}
+                {d.discount > 0 && (
+                  <span className={`ml-1.5 text-[10px] font-bold ${active ? "text-white/90" : "text-[var(--color-success-fg)]"}`}>
+                    −{Math.round(d.discount * 100)}%
+                  </span>
+                )}
+                {d.note && active && (
+                  <span className="absolute -top-2 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-[var(--color-success-fg)] px-2 py-0.5 text-[9px] font-bold text-white">
+                    {d.note}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+          <button
+            onClick={() => setCustomMonths(customMonths ?? dur.months)}
+            className={`rounded-[var(--radius-md)] px-4 py-2 text-sm font-semibold transition-colors ${
+              customMonths != null
+                ? "bg-gradient-brand text-white shadow-token-sm"
+                : "text-[var(--color-text-muted)] hover:bg-[var(--color-surface-light)] hover:text-[var(--color-text)]"
+            }`}
+          >
+            Custom
+          </button>
         </div>
       </div>
+
+      {customMonths != null && (
+        <div className="mx-auto mt-4 flex max-w-md flex-col items-center gap-2">
+          <CustomMonthsPicker value={customMonths} onChange={setCustomMonths} durations={durations} />
+          {customDiscount > 0 && (
+            <span className="rounded-full bg-[var(--color-success-bg)] px-2.5 py-0.5 text-xs font-bold text-[var(--color-success-fg)]">
+              Hemat {Math.round(customDiscount * 100)}% untuk {customMonths} bulan
+            </span>
+          )}
+        </div>
+      )}
 
       {/* Plan cards (sekolah) */}
       <div className="mt-10 grid gap-5 lg:grid-cols-4">
         {schoolTiers.map((p) => {
-          const { perMonth } = computePlanPrice(p.monthly, dur.months, durations);
+          const { perMonth } = computePlanPrice(p.monthly, months, durations);
           return (
             <div
               key={p.id}
@@ -81,9 +113,9 @@ export default function PricingSection({ plans = PLANS, durations = DURATIONS }:
                       {formatRupiah(perMonth)}
                       <span className="text-sm font-medium text-[var(--color-text-muted)]">/bln</span>
                     </p>
-                    {dur.months > 1 && (
+                    {months > 1 && (
                       <p className="mt-1 text-xs text-[var(--color-text-muted)]">
-                        Ditagih {formatRupiah(perMonth * dur.months)} / {dur.months} bln
+                        Ditagih {formatRupiah(perMonth * months)} / {months} bln
                       </p>
                     )}
                   </>
@@ -140,9 +172,9 @@ export default function PricingSection({ plans = PLANS, durations = DURATIONS }:
                     {formatRupiah(guruPrice)}
                     <span className="text-sm font-medium text-[var(--color-text-muted)]">/bln</span>
                   </p>
-                  {dur.months > 1 && (
+                  {months > 1 && (
                     <p className="mt-1 text-xs text-[var(--color-text-muted)]">
-                      Ditagih {formatRupiah(guruPrice * dur.months)} / {dur.months} bln
+                      Ditagih {formatRupiah(guruPrice * months)} / {months} bln
                     </p>
                   )}
                 </>

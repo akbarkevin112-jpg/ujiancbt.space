@@ -11,7 +11,7 @@
 import { createServiceClient } from "@/lib/supabase/server";
 import { validPlansFor } from "@/lib/subscription-shared";
 import { getPricingConfig } from "@/app/actions/pricing";
-import { computePlanPrice } from "@/lib/marketing";
+import { computePlanPrice, isValidDurationMonths } from "@/lib/marketing";
 import { consumeRateLimit } from "@/lib/security/rate-limit";
 import { createInvoice } from "@/lib/mayar";
 import type { InstitutionPlan } from "@/types";
@@ -57,7 +57,7 @@ export async function createMayarInvoice(
 
   const pricing = await getPricingConfig();
   const months = Math.trunc(Number(input.durationMonths) || 0);
-  if (!pricing.durations.some((d) => d.months === months)) return { error: "Durasi tidak valid." };
+  if (!isValidDurationMonths(months, pricing.durations)) return { error: "Durasi tidak valid." };
 
   const tier = pricing.plans.find((p) => p.id === input.plan);
   const { total } = computePlanPrice(tier?.monthly ?? null, months, pricing.durations);

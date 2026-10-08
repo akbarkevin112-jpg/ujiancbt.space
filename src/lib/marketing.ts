@@ -140,6 +140,44 @@ export const DURATIONS: DurationOption[] = [
   { months: 12, label: "12 Bulan", discount: 0.2, note: "Paling Hemat" },
 ];
 
+/**
+ * Batas atas durasi custom (pelanggan bebas pilih jumlah bulan, mis. 2, 4, 5).
+ * Durasi preset yang lebih panjang dari ini (bila disetel super admin) tetap valid.
+ */
+export const MAX_CUSTOM_MONTHS = 12;
+
+export function maxDurationMonths(durations: DurationOption[] = DURATIONS): number {
+  return Math.max(MAX_CUSTOM_MONTHS, ...durations.map((d) => d.months));
+}
+
+/** Durasi sah = bilangan bulat 1..maxDurationMonths — tidak harus sama dengan preset. */
+export function isValidDurationMonths(months: number, durations: DurationOption[] = DURATIONS): boolean {
+  return Number.isInteger(months) && months >= 1 && months <= maxDurationMonths(durations);
+}
+
+/**
+ * Diskon durasi berjenjang: ikut preset terpanjang yang <= jumlah bulan.
+ * Preset 1/3/6/12 → 2 bln 0%, 4–5 bln 5%, 7–11 bln 12%, 12 bln 20%.
+ */
+export function durationDiscount(months: number, durations: DurationOption[] = DURATIONS): number {
+  let best: DurationOption | undefined;
+  for (const d of durations) {
+    if (d.months <= months && (!best || d.months > best.months)) best = d;
+  }
+  return best?.discount ?? 0;
+}
+
+/** Rentang bulan per tingkat diskon (untuk keterangan "3–5 bln −5%"), hanya yang diskonnya > 0. */
+export function durationDiscountTiers(
+  durations: DurationOption[] = DURATIONS
+): { from: number; to: number; discount: number }[] {
+  const max = maxDurationMonths(durations);
+  const sorted = [...durations].sort((a, b) => a.months - b.months);
+  return sorted
+    .map((d, i) => ({ from: d.months, to: Math.min(max, (sorted[i + 1]?.months ?? max + 1) - 1), discount: d.discount }))
+    .filter((t) => t.discount > 0 && t.from <= t.to);
+}
+
 export const FEATURES = [
   {
     title: "Aman dengan Safe Exam Browser",
@@ -197,7 +235,7 @@ export const FAQS = [
   },
   {
     q: "Bagaimana cara pembayarannya?",
-    a: "Berlangganan prabayar (1, 3, 6, atau 12 bulan). Pembayaran manual lewat transfer bank, QRIS, atau e-wallet, lalu konfirmasi cepat via WhatsApp — paket diaktifkan setelah pembayaran kami verifikasi. Semakin panjang durasi, semakin hemat per bulan.",
+    a: "Berlangganan prabayar mulai 1 bulan — pilih 1, 3, 6, 12 bulan, atau tentukan jumlah bulan sendiri (hingga 12 bulan). Pembayaran manual lewat transfer bank, QRIS, atau e-wallet, lalu konfirmasi cepat via WhatsApp — paket diaktifkan setelah pembayaran kami verifikasi. Semakin panjang durasi, semakin hemat per bulan.",
   },
   {
     q: "Berapa siswa yang bisa ujian bersamaan?",
@@ -231,7 +269,7 @@ export function computePlanPrice(
 ): { perMonth: number | null; total: number | null } {
   if (monthly == null) return { perMonth: null, total: null };
   if (monthly === 0) return { perMonth: 0, total: 0 };
-  const discount = durations.find((d) => d.months === durationMonths)?.discount ?? 0;
+  const discount = durationDiscount(durationMonths, durations);
   const perMonth = Math.round((monthly * (1 - discount)) / 1000) * 1000;
   return { perMonth, total: perMonth * Math.max(1, durationMonths) };
 }
