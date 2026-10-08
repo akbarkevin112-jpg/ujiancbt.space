@@ -23,7 +23,7 @@ export default function PricingSection({ plans = PLANS, durations = DURATIONS }:
         <p className="text-xs font-semibold uppercase tracking-wider text-[var(--color-accent-fg)]">Paket & Harga</p>
         <h2 className="mt-2 text-3xl font-bold tracking-tight sm:text-4xl">Pilih paket yang pas untuk sekolah Anda</h2>
         <p className="mx-auto mt-3 max-w-2xl text-[var(--color-text-muted)]">
-          Berlangganan prabayar. Semakin panjang durasi, semakin hemat per bulan. Harga belum termasuk pajak (bila berlaku).
+          Berlangganan prabayar. Semakin panjang durasi, semakin hemat per bulan — atau pilih jumlah bulan sendiri.
         </p>
       </div>
 
