@@ -35,7 +35,24 @@ export default function FaqSection() {
                 </svg>
               </button>
               {isOpen && (
-                <p className="px-5 pb-5 text-sm leading-relaxed text-[var(--color-text-muted)]">{item.a}</p>
+                <div className="px-5 pb-5">
+                  <p className="text-sm leading-relaxed text-[var(--color-text-muted)]">{item.a}</p>
+                  {item.links && item.links.length > 0 && (
+                    <div className="mt-3 flex flex-wrap gap-x-4 gap-y-2">
+                      {item.links.map((l) => (
+                        <a
+                          key={l.href}
+                          href={l.href}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-sm font-semibold text-[var(--color-primary-light)] hover:underline"
+                        >
+                          {l.label} →
+                        </a>
+                      ))}
+                    </div>
+                  )}
+                </div>
               )}
             </div>
           );

@@ -1,17 +1,24 @@
 /* eslint-disable @next/next/no-img-element */
 import type { Metadata } from "next";
+import { headers } from "next/headers";
 import StudentLoginForm from "./student-login-form";
 import RefreshButton from "./refresh-button";
 import FloatingThemeToggle from "@/components/ui/floating-theme-toggle";
+import SebDownloadBanner from "@/components/student/SebDownloadBanner";
+import { isSebUserAgent } from "@/lib/seb";
 
 export const metadata: Metadata = {
   title: "Masuk Ujian CBT",
   description: "Portal masuk ujian sekolah. Masukkan token untuk memulai.",
 };
 
-export default function ExamLoginPage() {
+export default async function ExamLoginPage() {
+  // Info unduh SEB hanya untuk yang membuka dari browser biasa — di dalam SEB
+  // layar token tetap bersih.
+  const inSeb = isSebUserAgent((await headers()).get("user-agent"));
+
   return (
-    <main className="flex min-h-screen items-center justify-center bg-[var(--color-background)] p-4">
+    <main className="flex min-h-screen flex-col items-center justify-center gap-4 bg-[var(--color-background)] p-4">
       <FloatingThemeToggle />
       <div className="w-full max-w-md overflow-hidden rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface-light)] shadow-2xl">
         <div className="bg-[var(--color-primary)] p-8 text-center text-white flex flex-col items-center">
@@ -26,6 +33,7 @@ export default function ExamLoginPage() {
           <RefreshButton />
         </div>
       </div>
+      {!inSeb && <SebDownloadBanner />}
     </main>
   );
 }
