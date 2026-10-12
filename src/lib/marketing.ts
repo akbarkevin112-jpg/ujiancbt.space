@@ -1,6 +1,8 @@
 // Konten marketing landing page. Angka harga masih DRAFT — sesuaikan nanti.
 // Sumber: plan_saas.md §3.
 
+import { SEB_DOWNLOAD } from "@/lib/seb";
+
 export interface PlanTier {
   id: string;
   name: string;
@@ -220,14 +222,25 @@ export const STEPS = [
   { n: 6, title: "Lihat & ekspor hasil", desc: "Skor otomatis, rekap nilai, analisis butir soal — ekspor Excel/CSV." },
 ];
 
-export const FAQS = [
+export interface FaqItem {
+  q: string;
+  a: string;
+  /** Tautan tambahan di bawah jawaban (mis. unduhan). */
+  links?: { label: string; href: string }[];
+}
+
+export const FAQS: FaqItem[] = [
   {
     q: "Apakah data ujian & siswa kami aman?",
     a: "Ya. Setiap sekolah punya isolasi data total di level database (Row Level Security). Kunci jawaban, token, dan kode keluar tidak pernah dikirim ke perangkat siswa.",
   },
   {
     q: "Apakah wajib pakai Safe Exam Browser (SEB)?",
-    a: "Untuk keamanan maksimal sangat disarankan. Tapi sistem tetap punya lapisan anti-cheat sendiri (kunci fullscreen, blokir pindah tab) walau tanpa SEB.",
+    a: "Untuk keamanan maksimal sangat disarankan. Tapi sistem tetap punya lapisan anti-cheat sendiri (kunci fullscreen, blokir pindah tab) walau tanpa SEB. SEB gratis — unduh installernya di bawah, lalu buka file config .seb dari menu Kode SEB.",
+    links: [
+      { label: "Download SEB untuk Windows", href: SEB_DOWNLOAD.windowsUrl },
+      { label: "Situs resmi SEB (Windows/macOS)", href: SEB_DOWNLOAD.officialUrl },
+    ],
   },
   {
     q: "Bisa ujian dengan Google Form / Wordwall?",

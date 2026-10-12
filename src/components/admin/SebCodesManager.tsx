@@ -15,6 +15,7 @@ import {
   revokeSebCodeForExam,
 } from "@/app/actions/seb";
 import type { SebCodeOverview, SebExamCodeItem } from "@/app/actions/seb";
+import { SEB_DOWNLOAD } from "@/lib/seb";
 
 type PendingAction = "generate" | "revoke";
 
@@ -151,6 +152,17 @@ export default function SebCodesManager() {
               </svg>
             </Button>
             <a
+              href={SEB_DOWNLOAD.windowsUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center justify-center rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-[var(--color-surface-light)] px-4 py-2 text-sm font-semibold transition-colors hover:bg-[var(--color-surface)]"
+            >
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="mr-2 h-4 w-4">
+                <path fillRule="evenodd" d="M10 3a1 1 0 011 1v8.586l2.293-2.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 111.414-1.414L9 12.586V4a1 1 0 011-1z" clipRule="evenodd" />
+              </svg>
+              Download Installer SEB
+            </a>
+            <a
               href="/api/seb/generate"
               className="inline-flex items-center justify-center rounded-[var(--radius-lg)] border border-[var(--color-success)]/20 bg-[var(--color-success-bg)] px-4 py-2 text-sm font-semibold text-[var(--color-success-fg)] transition-colors hover:opacity-80"
               download
@@ -169,6 +181,61 @@ export default function SebCodesManager() {
           {error}
         </div>
       )}
+
+      <Card>
+        <h2 className="text-lg font-bold">Pasang Safe Exam Browser di Perangkat Siswa</h2>
+        <p className="mt-1 text-sm text-[var(--color-text-muted)]">
+          Lakukan sekali di setiap komputer/laptop yang dipakai ujian.
+        </p>
+        <ol className="mt-4 grid gap-3 md:grid-cols-3">
+          <li className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] p-4">
+            <p className="text-xs font-bold uppercase tracking-wide text-[var(--color-text-muted)]">Langkah 1</p>
+            <p className="mt-1 font-semibold">Install SEB</p>
+            <p className="mt-1 text-sm text-[var(--color-text-muted)]">
+              Installer Windows (SEB {SEB_DOWNLOAD.windowsVersion}). Bila Google Drive menampilkan peringatan pindai virus, pilih &ldquo;Tetap download&rdquo;.
+            </p>
+            <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2">
+              <a
+                href={SEB_DOWNLOAD.windowsUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center rounded-[var(--radius-md)] bg-[var(--color-primary)] px-3 py-1.5 text-xs font-bold text-white transition-opacity hover:opacity-90"
+              >
+                Download SEB untuk Windows
+              </a>
+              <a
+                href={SEB_DOWNLOAD.officialUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-xs font-semibold text-[var(--color-primary-light)] hover:underline"
+              >
+                Situs resmi (Windows/macOS) →
+              </a>
+            </div>
+          </li>
+          <li className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] p-4">
+            <p className="text-xs font-bold uppercase tracking-wide text-[var(--color-text-muted)]">Langkah 2</p>
+            <p className="mt-1 font-semibold">Download config .seb</p>
+            <p className="mt-1 text-sm text-[var(--color-text-muted)]">
+              File ini mengunci SEB ke halaman ujian sekolah Anda. Bagikan ke perangkat siswa (flashdisk/grup).
+            </p>
+            <a
+              href="/api/seb/generate"
+              download
+              className="mt-3 inline-flex items-center rounded-[var(--radius-md)] border border-[var(--color-success)]/20 bg-[var(--color-success-bg)] px-3 py-1.5 text-xs font-bold text-[var(--color-success-fg)] transition-opacity hover:opacity-80"
+            >
+              Download Config SEB
+            </a>
+          </li>
+          <li className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] p-4">
+            <p className="text-xs font-bold uppercase tracking-wide text-[var(--color-text-muted)]">Langkah 3</p>
+            <p className="mt-1 font-semibold">Buka file .seb</p>
+            <p className="mt-1 text-sm text-[var(--color-text-muted)]">
+              Klik dua kali file .seb — SEB terbuka layar penuh langsung ke halaman token ujian ({startUrl}).
+            </p>
+          </li>
+        </ol>
+      </Card>
 
       <div className="grid gap-4 lg:grid-cols-[1.2fr_0.8fr]">
         <Card>
@@ -226,6 +293,7 @@ export default function SebCodesManager() {
             <h2 className="text-lg font-bold">Checklist Tes SEB</h2>
             <ol className="mt-4 space-y-2 text-sm text-[var(--color-text-muted)]">
               {[
+                "Install Safe Exam Browser di perangkat Windows.",
                 "Download config dari domain resmi.",
                 "Generate Kode Keluar SEB pada ujian yang akan dipakai.",
                 "Buka file .seb di perangkat Windows.",
