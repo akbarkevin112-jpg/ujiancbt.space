@@ -137,6 +137,8 @@ export interface DurationOption {
 
 export const DURATIONS: DurationOption[] = [
   { months: 1, label: "1 Bulan", discount: 0 },
+  // Diskon mulai berlaku dari pembelian 2 bulan (setingkat 3 bulan).
+  { months: 2, label: "2 Bulan", discount: 0.05 },
   { months: 3, label: "3 Bulan", discount: 0.05 },
   { months: 6, label: "6 Bulan", discount: 0.12 },
   { months: 12, label: "12 Bulan", discount: 0.2, note: "Paling Hemat" },
@@ -159,7 +161,7 @@ export function isValidDurationMonths(months: number, durations: DurationOption[
 
 /**
  * Diskon durasi berjenjang: ikut preset terpanjang yang <= jumlah bulan.
- * Preset 1/3/6/12 → 2 bln 0%, 4–5 bln 5%, 7–11 bln 12%, 12 bln 20%.
+ * Preset 1/2/3/6/12 → 1 bln 0%, 2–5 bln 5%, 6–11 bln 12%, 12 bln 20%.
  */
 export function durationDiscount(months: number, durations: DurationOption[] = DURATIONS): number {
   let best: DurationOption | undefined;
@@ -169,15 +171,25 @@ export function durationDiscount(months: number, durations: DurationOption[] = D
   return best?.discount ?? 0;
 }
 
-/** Rentang bulan per tingkat diskon (untuk keterangan "3–5 bln −5%"), hanya yang diskonnya > 0. */
+/**
+ * Rentang bulan per tingkat diskon (untuk keterangan "2–5 bln −5%"), hanya yang
+ * diskonnya > 0. Preset berurutan dengan diskon sama digabung jadi satu rentang.
+ */
 export function durationDiscountTiers(
   durations: DurationOption[] = DURATIONS
 ): { from: number; to: number; discount: number }[] {
   const max = maxDurationMonths(durations);
   const sorted = [...durations].sort((a, b) => a.months - b.months);
-  return sorted
+  const tiers = sorted
     .map((d, i) => ({ from: d.months, to: Math.min(max, (sorted[i + 1]?.months ?? max + 1) - 1), discount: d.discount }))
-    .filter((t) => t.discount > 0 && t.from <= t.to);
+    .filter((t) => t.from <= t.to);
+  const merged: { from: number; to: number; discount: number }[] = [];
+  for (const t of tiers) {
+    const last = merged[merged.length - 1];
+    if (last && last.discount === t.discount && last.to + 1 === t.from) last.to = t.to;
+    else merged.push({ ...t });
+  }
+  return merged.filter((t) => t.discount > 0);
 }
 
 export const FEATURES = [
@@ -248,7 +260,7 @@ export const FAQS: FaqItem[] = [
   },
   {
     q: "Bagaimana cara pembayarannya?",
-    a: "Berlangganan prabayar mulai 1 bulan — pilih 1, 3, 6, 12 bulan, atau tentukan jumlah bulan sendiri (hingga 12 bulan). Pembayaran manual lewat transfer bank, QRIS, atau e-wallet, lalu konfirmasi cepat via WhatsApp — paket diaktifkan setelah pembayaran kami verifikasi. Semakin panjang durasi, semakin hemat per bulan.",
+    a: "Berlangganan prabayar mulai 1 bulan — pilih 1, 2, 3, 6, 12 bulan, atau tentukan jumlah bulan sendiri (hingga 12 bulan). Diskon berlaku mulai pembelian 2 bulan. Pembayaran manual lewat transfer bank, QRIS, atau e-wallet, lalu konfirmasi cepat via WhatsApp — paket diaktifkan setelah pembayaran kami verifikasi. Semakin panjang durasi, semakin hemat per bulan.",
   },
   {
     q: "Berapa siswa yang bisa ujian bersamaan?",
