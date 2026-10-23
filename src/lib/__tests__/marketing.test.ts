@@ -17,8 +17,12 @@ describe("durationDiscount (berjenjang)", () => {
     expect(durationDiscount(12)).toBe(0.2);
   });
 
+  it("diskon mulai berlaku dari pembelian 2 bulan", () => {
+    expect(durationDiscount(1)).toBe(0);
+    expect(durationDiscount(2)).toBe(0.05);
+  });
+
   it("durasi custom ikut preset terpanjang yang <= jumlah bulan", () => {
-    expect(durationDiscount(2)).toBe(0);
     expect(durationDiscount(4)).toBe(0.05);
     expect(durationDiscount(5)).toBe(0.05);
     expect(durationDiscount(7)).toBe(0.12);
@@ -49,8 +53,8 @@ describe("isValidDurationMonths", () => {
 });
 
 describe("computePlanPrice durasi custom", () => {
-  it("Pro 2 bulan = harga normal x 2", () => {
-    expect(computePlanPrice(399000, 2)).toEqual({ perMonth: 399000, total: 798000 });
+  it("Pro 2 bulan = diskon 5%: 399.000 x 0,95 = 379.050 -> 379.000/bln", () => {
+    expect(computePlanPrice(399000, 2)).toEqual({ perMonth: 379000, total: 758000 });
   });
 
   it("Pro 4 bulan = diskon 5% (ikut 3 bulan), dibulatkan ke ribuan", () => {
@@ -65,11 +69,23 @@ describe("computePlanPrice durasi custom", () => {
 });
 
 describe("durationDiscountTiers", () => {
-  it("rentang bulan per tingkat diskon untuk keterangan UI", () => {
+  it("rentang bulan per tingkat diskon untuk keterangan UI (preset 2 & 3 bulan digabung)", () => {
     expect(durationDiscountTiers()).toEqual([
-      { from: 3, to: 5, discount: 0.05 },
+      { from: 2, to: 5, discount: 0.05 },
       { from: 6, to: 11, discount: 0.12 },
       { from: 12, to: 12, discount: 0.2 },
+    ]);
+  });
+
+  it("preset dengan diskon berbeda tidak digabung", () => {
+    const durations: DurationOption[] = [
+      { months: 1, label: "1 Bulan", discount: 0 },
+      { months: 2, label: "2 Bulan", discount: 0.03 },
+      { months: 3, label: "3 Bulan", discount: 0.05 },
+    ];
+    expect(durationDiscountTiers(durations)).toEqual([
+      { from: 2, to: 2, discount: 0.03 },
+      { from: 3, to: 12, discount: 0.05 },
     ]);
   });
 });
