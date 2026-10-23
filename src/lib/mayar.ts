@@ -77,7 +77,8 @@ export async function createInvoice(input: {
   email: string;
   mobile: string;
   description: string;
-  amount: number;
+  /** Baris rincian (qty × rate). Total invoice = jumlah qty × rate semua baris. */
+  items: { quantity: number; rate: number; description: string }[];
   redirectUrl: string;
   expiredHours?: number;
   /** Dikirim sebagai extraData.refId -- id baris subscription_requests kita sendiri. */
@@ -93,7 +94,7 @@ export async function createInvoice(input: {
       redirectUrl: input.redirectUrl,
       description: input.description,
       expiredAt,
-      items: [{ quantity: 1, rate: Math.round(input.amount), description: input.description }],
+      items: input.items.map((it) => ({ quantity: it.quantity, rate: Math.round(it.rate), description: it.description })),
       extraData: { refId: input.refId },
     },
   });

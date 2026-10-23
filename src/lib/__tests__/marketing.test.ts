@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import {
   DURATIONS,
+  buildSubscriptionInvoiceItems,
   computePlanPrice,
   durationDiscount,
   durationDiscountTiers,
@@ -87,5 +88,35 @@ describe("durationDiscountTiers", () => {
       { from: 2, to: 2, discount: 0.03 },
       { from: 3, to: 12, discount: 0.05 },
     ]);
+  });
+});
+
+describe("buildSubscriptionInvoiceItems (rincian invoice per bulan)", () => {
+  it("Pro 2 bulan: 1 baris per bulan x 2, dengan keterangan harga normal & diskon", () => {
+    expect(buildSubscriptionInvoiceItems("Pro", 399000, 2)).toEqual({
+      items: [{ quantity: 2, rate: 379000, description: "Langganan Paket Pro (per bulan) - harga normal Rp 399.000, diskon 5%" }],
+      total: 758000,
+    });
+  });
+
+  it("1 bulan tanpa diskon: tanpa keterangan diskon", () => {
+    expect(buildSubscriptionInvoiceItems("Basic", 149000, 1)).toEqual({
+      items: [{ quantity: 1, rate: 149000, description: "Langganan Paket Basic (per bulan)" }],
+      total: 149000,
+    });
+  });
+
+  it("total = qty x rate = computePlanPrice().total untuk semua durasi 1-12", () => {
+    for (let m = 1; m <= 12; m++) {
+      const r = buildSubscriptionInvoiceItems("Pro", 399000, m)!;
+      const sum = r.items.reduce((s, it) => s + it.quantity * it.rate, 0);
+      expect(sum).toBe(r.total);
+      expect(r.total).toBe(computePlanPrice(399000, m).total);
+    }
+  });
+
+  it("paket gratis / custom tidak bisa ditagih -> null", () => {
+    expect(buildSubscriptionInvoiceItems("Gratis", 0, 1)).toBeNull();
+    expect(buildSubscriptionInvoiceItems("Institusi", null, 1)).toBeNull();
   });
 });
