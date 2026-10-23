@@ -11,7 +11,7 @@
 import { createServiceClient } from "@/lib/supabase/server";
 import { validPlansFor } from "@/lib/subscription-shared";
 import { getPricingConfig } from "@/app/actions/pricing";
-import { computePlanPrice, isValidDurationMonths } from "@/lib/marketing";
+import { buildSubscriptionInvoiceItems, isValidDurationMonths } from "@/lib/marketing";
 import { consumeRateLimit } from "@/lib/security/rate-limit";
 import { createInvoice } from "@/lib/mayar";
 import type { InstitutionPlan } from "@/types";
@@ -60,9 +60,10 @@ export async function createMayarInvoice(
   if (!isValidDurationMonths(months, pricing.durations)) return { error: "Durasi tidak valid." };
 
   const tier = pricing.plans.find((p) => p.id === input.plan);
-  const { total } = computePlanPrice(tier?.monthly ?? null, months, pricing.durations);
-  const amount = total ?? 0; // fee diserap -> tagih persis harga paket
-  if (amount <= 0) return { error: "Paket ini tidak bisa dibayar otomatis. Silakan hubungi kami." };
+  // Rincian per bulan × jumlah bulan; total = harga paket persis (fee diserap).
+  const billing = buildSubscriptionInvoiceItems(tier?.name ?? input.plan, tier?.monthly ?? null, months, pricing.durations);
+  if (!billing || billing.total <= 0) return { error: "Paket ini tidak bisa dibayar otomatis. Silakan hubungi kami." };
+  const amount = billing.total;
 
   // Bersihkan invoice Mayar 'pending' lama (mis. link kedaluwarsa) agar tak menabrak
   // unique-one-pending. Abaikan error (kolom belum ada -> tak ada invoice gateway).
@@ -106,7 +107,7 @@ export async function createMayarInvoice(
     email: input.buyerEmail || "noreply@ujiancbt.space",
     mobile: buyerPhone,
     description: `Langganan ${input.plan.toUpperCase()} ${months} bulan - Portal Ujian CBT`,
-    amount,
+    items: billing.items,
     redirectUrl: `${input.origin}/admin/langganan`,
     expiredHours: 24,
     refId: row.id,

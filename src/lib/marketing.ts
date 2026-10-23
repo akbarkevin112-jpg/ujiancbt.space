@@ -299,6 +299,33 @@ export function computePlanPrice(
   return { perMonth, total: perMonth * Math.max(1, durationMonths) };
 }
 
+export interface InvoiceItem {
+  quantity: number;
+  rate: number;
+  description: string;
+}
+
+/**
+ * Rincian invoice langganan: satu baris harga PER BULAN × jumlah bulan, supaya
+ * pelanggan melihat harga per bulannya lalu dikali durasi. Total selalu sama
+ * dengan computePlanPrice().total. null = paket tanpa harga tetap (gratis/custom).
+ */
+export function buildSubscriptionInvoiceItems(
+  planName: string,
+  monthly: number | null,
+  months: number,
+  durations: DurationOption[] = DURATIONS
+): { items: InvoiceItem[]; total: number } | null {
+  const { perMonth, total } = computePlanPrice(monthly, months, durations);
+  if (perMonth == null || total == null || perMonth <= 0 || monthly == null) return null;
+  const discount = durationDiscount(months, durations);
+  const note = discount > 0 ? ` - harga normal ${formatRupiah(monthly)}, diskon ${Math.round(discount * 100)}%` : "";
+  return {
+    items: [{ quantity: Math.max(1, months), rate: perMonth, description: `Langganan Paket ${planName} (per bulan)${note}` }],
+    total,
+  };
+}
+
 /** Konfigurasi harga & paket yang bisa diedit super admin (DB-backed, fallback ke kode). */
 export interface PricingConfig {
   plans: PlanTier[];
