@@ -5,6 +5,8 @@ import BatteryIndicator from "@/components/student/BatteryIndicator";
 
 interface CbtLayoutProps {
   subjectName: string;
+  /** Logo sekolah; kosong = logo Ujian CBT. */
+  logoUrl?: string | null;
   timer: React.ReactNode;
   submitButton: React.ReactNode;
   navigation: React.ReactNode;
@@ -15,6 +17,7 @@ interface CbtLayoutProps {
 
 export default function CbtLayout({
   subjectName,
+  logoUrl,
   timer,
   submitButton,
   navigation,
@@ -26,7 +29,11 @@ export default function CbtLayout({
       {/* ── Sticky Header ── */}
       <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-[var(--color-border)] bg-[var(--color-surface)]/95 px-4 backdrop-blur-sm lg:px-6">
         <div className="flex items-center gap-3 min-w-0">
-          <img src="/logo-mark.png" alt="Ujian CBT" className="app-logo h-8 sm:h-9 w-auto object-contain drop-shadow-sm transition-all" />
+          {logoUrl ? (
+            <img src={logoUrl} alt="Logo sekolah" className="h-8 w-8 shrink-0 object-contain sm:h-9 sm:w-9" />
+          ) : (
+            <img src="/logo-mark.png" alt="Ujian CBT" className="app-logo h-8 sm:h-9 w-auto object-contain drop-shadow-sm transition-all" />
+          )}
           <h1 className="truncate text-sm font-bold">{subjectName}</h1>
         </div>
 

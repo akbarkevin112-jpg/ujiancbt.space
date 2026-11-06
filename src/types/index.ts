@@ -303,6 +303,8 @@ export interface FullExamQuestion extends Question {
 
 /** Payload ujian lengkap yang aman dikirim ke browser siswa */
 export interface ExamPayload {
+  /** Logo sekolah di layar ujian; null bila paket tidak mencakup logo. */
+  schoolLogoUrl?: string | null;
   session: {
     id: string;
     nama: string;
