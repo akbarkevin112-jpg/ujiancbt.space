@@ -4,6 +4,7 @@ import { getExamById } from "@/app/actions/exam";
 import { getQuestionsByExam } from "@/app/actions/question";
 import ExamShell from "@/components/student/ExamShell";
 import { buildPreviewPayload } from "@/lib/exam-preview";
+import { loadSchoolLogo } from "@/lib/services/school-logo-service";
 import { getActiveUser, isProfileActive } from "@/lib/auth";
 import { teacherHasEditGrant } from "@/lib/exam-access";
 
@@ -32,7 +33,7 @@ export default async function TeacherExamPreviewPage({
 
   return (
     <ExamShell
-      payload={buildPreviewPayload(exam, questions)}
+      payload={{ ...buildPreviewPayload(exam, questions), schoolLogoUrl: await loadSchoolLogo(exam.institution_id) }}
       preview={{ backHref: `/teacher/exams/${id}/questions` }}
     />
   );

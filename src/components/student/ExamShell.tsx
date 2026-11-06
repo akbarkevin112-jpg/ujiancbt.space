@@ -123,7 +123,7 @@ function ConnectionStatusBadge({ isOnline }: { isOnline: boolean }) {
 
 export default function ExamShell({ payload, preview }: ExamShellProps) {
   const router = useRouter();
-  const { session, exam, questions, savedAnswers, doubtedQuestions, serverTime } = payload;
+  const { session, exam, questions, savedAnswers, doubtedQuestions, serverTime, schoolLogoUrl } = payload;
   const isPreview = Boolean(preview);
 
   // Kunci persisten (server). Buka-ulang sesi in_progress (restart/reload) →
@@ -677,6 +677,7 @@ export default function ExamShell({ payload, preview }: ExamShellProps) {
       <AntiCheatGuard onInfraction={handleInfraction} examId={exam.id} sessionId={session.id} initialLocked={initialLocked} initialLockReason={initialLockReason}>
         <CbtLayout
           subjectName={exam.mapel}
+          logoUrl={schoolLogoUrl}
           timer={
             <ExamTimer
               waktuSelesai={exam.waktu_selesai}
@@ -766,6 +767,7 @@ export default function ExamShell({ payload, preview }: ExamShellProps) {
       {preview && <PreviewBanner backHref={preview.backHref} />}
       <CbtLayout
         subjectName={subjectName}
+        logoUrl={schoolLogoUrl}
         timer={
           <ExamTimer
             waktuSelesai={exam.waktu_selesai}

@@ -1,4 +1,3 @@
-/* eslint-disable @next/next/no-img-element */
 "use client";
 
 import React, { Suspense, useState } from "react";
@@ -14,6 +13,7 @@ import NavProgress from "@/components/layout/NavProgress";
 import ChatWidget from "@/components/chat/ChatWidget";
 import AnnouncementBanner from "@/components/layout/AnnouncementBanner";
 import MaintenanceBanner from "@/components/layout/MaintenanceBanner";
+import SchoolBrand from "@/components/layout/SchoolBrand";
 
 interface DashboardLayoutProps {
   children: React.ReactNode;
@@ -96,6 +96,15 @@ const adminNav: NavItem[] = [
     icon: (
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="h-5 w-5">
         <path fillRule="evenodd" d="M10 1a4.5 4.5 0 00-4.5 4.5V9H5a2 2 0 00-2 2v6a2 2 0 002 2h10a2 2 0 002-2v-6a2 2 0 00-2-2h-.5V5.5A4.5 4.5 0 0010 1zm3 8V5.5a3 3 0 10-6 0V9h6z" clipRule="evenodd" />
+      </svg>
+    ),
+  },
+  {
+    label: "Profil Sekolah",
+    href: "/admin/sekolah",
+    icon: (
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="h-5 w-5">
+        <path d="M10 2 2 6v2h16V6l-8-4ZM4 9.5v6H3v1.5h14V15.5h-1v-6h-2v6h-2v-6H8v6H6v-6H4Z" />
       </svg>
     ),
   },
@@ -249,12 +258,14 @@ function NavEntry({
   );
 }
 
+const SCHOOL_ONLY_HREFS = ["/admin/teachers", "/admin/sekolah"];
+
 export default function DashboardLayout({ children, role, userName, isSolo = false }: DashboardLayoutProps) {
   const pathname = usePathname();
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  // Guru mandiri: pakai nav admin tanpa "Kelola Guru" (tidak punya guru di bawahnya).
+  // Guru mandiri: pakai nav admin tanpa menu yang khusus sekolah.
   const navItems =
-    role === "admin" ? (isSolo ? adminNav.filter((i) => i.href !== "/admin/teachers") : adminNav) : teacherNav;
+    role === "admin" ? (isSolo ? adminNav.filter((i) => !SCHOOL_ONLY_HREFS.includes(i.href)) : adminNav) : teacherNav;
   const roleLabel = role === "admin" ? (isSolo ? "Guru Mandiri" : "Admin") : "Guru";
 
   return (
@@ -283,11 +294,7 @@ export default function DashboardLayout({ children, role, userName, isSolo = fal
       >
         {/* Brand */}
         <div className="flex h-16 items-center gap-3 border-b border-[var(--color-border)] px-4 sm:px-5">
-          <img src="/logo-mark.png" alt="Ujian CBT" className="app-logo h-10 w-auto object-contain drop-shadow-sm transition-all" />
-          <div>
-            <p className="text-sm font-bold leading-tight">Portal Ujian</p>
-            <p className="text-[10px] uppercase tracking-widest text-[var(--color-text-muted)]">CBT System</p>
-          </div>
+          <SchoolBrand />
         </div>
 
         {/* Navigation */}

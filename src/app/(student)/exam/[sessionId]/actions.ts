@@ -9,6 +9,7 @@ import { sanitizeRichText } from "@/lib/security/sanitize";
 import { getRetakeEligibility, isRetakeActive, normalizeRetakeSettings, retakeReasonMessage } from "@/lib/retake";
 import { finalizeRetake, loadRetakeExamSettings } from "@/lib/services/retake-service";
 import type { ExamPayload, ExamQuestion, SafeOption, ProctorSessionInfo } from "@/types";
+import { loadSchoolLogo } from "@/lib/services/school-logo-service";
 
 /** Deteksi kolom belum dimigrasi (42703 / PGRST204) agar tulis defensif. */
 function isUndefinedColumnError(error: { code?: string; message?: string } | null): boolean {
@@ -143,7 +144,7 @@ export async function getExamPayload(
   // 1b. Ambil exam (hanya field yang aman)
   const { data: exam, error: eErr } = await supabase
     .from("exams")
-    .select("id, mapel, waktu_mulai, waktu_selesai, durasi_minimal_tombol_selesai, tipe_ujian, link_eksternal, allowed_extensions, acak_soal, acak_opsi")
+    .select("id, institution_id, mapel, waktu_mulai, waktu_selesai, durasi_minimal_tombol_selesai, tipe_ujian, link_eksternal, allowed_extensions, acak_soal, acak_opsi")
     .eq("id", session.exam_id)
     .single();
 
@@ -323,6 +324,7 @@ export async function getExamPayload(
       savedAnswers,
       doubtedQuestions,
       serverTime: new Date().toISOString(),
+      schoolLogoUrl: await loadSchoolLogo(exam.institution_id),
     },
   };
 }

@@ -25,15 +25,17 @@ export interface PlanLimits {
   canShareExam: boolean;
   /** Minigame di layar ruang tunggu. */
   canMinigame: boolean;
+  /** Logo sekolah di menu aplikasi dan layar ujian (white-label). */
+  canSchoolLogo: boolean;
 }
 
 export const PLAN_LIMITS: Record<InstitutionPlan, PlanLimits> = {
-  gratis: { maxConcurrentStudents: 20, canImport: false, canRandomize: false, canAnalytics: false, canAllExtensions: false, bankSoalLimit: 50, teacherLimit: 1, maxActiveExams: 1, maxExamDurationHours: 24, maxNewExamsPerWeek: 1, canExportDocs: false, canRoster: false, canShareExam: false, canMinigame: false },
-  basic: { maxConcurrentStudents: 150, canImport: true, canRandomize: true, canAnalytics: false, canAllExtensions: false, bankSoalLimit: 1000, teacherLimit: 5, maxActiveExams: null, maxExamDurationHours: null, maxNewExamsPerWeek: null, canExportDocs: true, canRoster: true, canShareExam: false, canMinigame: false },
-  pro: { maxConcurrentStudents: 500, canImport: true, canRandomize: true, canAnalytics: true, canAllExtensions: true, bankSoalLimit: null, teacherLimit: null, maxActiveExams: null, maxExamDurationHours: null, maxNewExamsPerWeek: null, canExportDocs: true, canRoster: true, canShareExam: true, canMinigame: true },
-  institusi: { maxConcurrentStudents: 1000, canImport: true, canRandomize: true, canAnalytics: true, canAllExtensions: true, bankSoalLimit: null, teacherLimit: null, maxActiveExams: null, maxExamDurationHours: null, maxNewExamsPerWeek: null, canExportDocs: true, canRoster: true, canShareExam: true, canMinigame: true },
+  gratis: { maxConcurrentStudents: 20, canImport: false, canRandomize: false, canAnalytics: false, canAllExtensions: false, bankSoalLimit: 50, teacherLimit: 1, maxActiveExams: 1, maxExamDurationHours: 24, maxNewExamsPerWeek: 1, canExportDocs: false, canRoster: false, canShareExam: false, canMinigame: false, canSchoolLogo: false },
+  basic: { maxConcurrentStudents: 150, canImport: true, canRandomize: true, canAnalytics: false, canAllExtensions: false, bankSoalLimit: 1000, teacherLimit: 5, maxActiveExams: null, maxExamDurationHours: null, maxNewExamsPerWeek: null, canExportDocs: true, canRoster: true, canShareExam: false, canMinigame: false, canSchoolLogo: false },
+  pro: { maxConcurrentStudents: 500, canImport: true, canRandomize: true, canAnalytics: true, canAllExtensions: true, bankSoalLimit: null, teacherLimit: null, maxActiveExams: null, maxExamDurationHours: null, maxNewExamsPerWeek: null, canExportDocs: true, canRoster: true, canShareExam: true, canMinigame: true, canSchoolLogo: true },
+  institusi: { maxConcurrentStudents: 1000, canImport: true, canRandomize: true, canAnalytics: true, canAllExtensions: true, bankSoalLimit: null, teacherLimit: null, maxActiveExams: null, maxExamDurationHours: null, maxNewExamsPerWeek: null, canExportDocs: true, canRoster: true, canShareExam: true, canMinigame: true, canSchoolLogo: true },
   // Paket khusus guru mandiri (1 guru): fitur lengkap, kuota se-kelas, tanpa berbagi antar-guru.
-  guru: { maxConcurrentStudents: 50, canImport: true, canRandomize: true, canAnalytics: true, canAllExtensions: true, bankSoalLimit: null, teacherLimit: 1, maxActiveExams: null, maxExamDurationHours: null, maxNewExamsPerWeek: null, canExportDocs: true, canRoster: true, canShareExam: false, canMinigame: true },
+  guru: { maxConcurrentStudents: 50, canImport: true, canRandomize: true, canAnalytics: true, canAllExtensions: true, bankSoalLimit: null, teacherLimit: 1, maxActiveExams: null, maxExamDurationHours: null, maxNewExamsPerWeek: null, canExportDocs: true, canRoster: true, canShareExam: false, canMinigame: true, canSchoolLogo: false },
 };
 
 export interface EffectivePlan {
