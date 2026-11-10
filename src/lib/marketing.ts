@@ -243,6 +243,11 @@ export interface FaqItem {
 
 export const FAQS: FaqItem[] = [
   {
+    q: "Ada panduan cara memakainya?",
+    a: "Ada. Tersedia video singkat untuk guru, siswa, dan admin sekolah, mulai dari membuat ujian pertama sampai mengunduh rekap nilai.",
+    links: [{ label: "Buka Video Panduan", href: "/panduan" }],
+  },
+  {
     q: "Apakah data ujian & siswa kami aman?",
     a: "Ya. Setiap sekolah punya isolasi data total di level database (Row Level Security). Kunci jawaban, token, dan kode keluar tidak pernah dikirim ke perangkat siswa.",
   },

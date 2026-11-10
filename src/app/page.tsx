@@ -8,9 +8,11 @@ import FaqSection from "@/components/marketing/FaqSection";
 import TestimonialsSection from "@/components/marketing/TestimonialsSection";
 import ScreenshotShowcase from "@/components/marketing/ScreenshotShowcase";
 import CtaButton from "@/components/marketing/CtaButton";
+import TutorialCard from "@/components/tutorial/TutorialCard";
 import { listPublishedTestimonials } from "@/app/actions/testimonials";
 import { getPricingConfig } from "@/app/actions/pricing";
 import { FEATURES, STEPS, CONTACT } from "@/lib/marketing";
+import { canWatch, getTutorial } from "@/lib/tutorials";
 
 export const metadata: Metadata = {
   title: "Ujian CBT — Ujian sekolah yang aman & terpercaya",
@@ -52,6 +54,7 @@ const jsonLd = {
 
 export default async function HomePage() {
   const [testimonials, pricing] = await Promise.all([listPublishedTestimonials(), getPricingConfig()]);
+  const explainer = getTutorial("A1");
   return (
     <div className="flex min-h-screen flex-col">
       <script
@@ -88,6 +91,12 @@ export default async function HomePage() {
             <p className="mt-4 text-xs text-[var(--color-text-muted)]">Gratis untuk dicoba • Tanpa kartu kredit</p>
           </div>
         </section>
+
+        {canWatch(explainer) && (
+          <section className="mx-auto max-w-3xl px-4 pt-14">
+            <TutorialCard tutorial={explainer} />
+          </section>
+        )}
 
         {/* ── Screenshot Showcase ── */}
         <ScreenshotShowcase />
@@ -250,6 +259,7 @@ export default async function HomePage() {
           <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-sm text-[var(--color-text-muted)]">
             <a href="#harga" className="hover:text-[var(--color-text)]">Harga</a>
             <a href="#aplikasi" className="hover:text-[var(--color-text)]">Aplikasi Mobile</a>
+            <Link href="/panduan" className="hover:text-[var(--color-text)]">Video Panduan</Link>
             <Link href="/faq" className="hover:text-[var(--color-text)]">FAQ</Link>
             <Link href="/syarat-ketentuan" className="hover:text-[var(--color-text)]">Syarat &amp; Ketentuan</Link>
             <Link href="/kebijakan-privasi" className="hover:text-[var(--color-text)]">Privasi</Link>

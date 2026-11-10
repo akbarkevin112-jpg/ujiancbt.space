@@ -33,7 +33,20 @@ interface NavItem {
   href: string;
   icon: React.ReactNode;
   children?: NavChild[];
+  /** Buka di tab baru supaya dashboard tetap terbuka, mis. saat memantau ujian. */
+  newTab?: boolean;
 }
+
+const PANDUAN_NAV: NavItem = {
+  label: "Panduan",
+  href: "/panduan",
+  newTab: true,
+  icon: (
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="h-5 w-5">
+      <path fillRule="evenodd" d="M2 10a8 8 0 1 1 16 0 8 8 0 0 1-16 0Zm6.39-2.91A.75.75 0 0 0 7.25 7.75v4.5a.75.75 0 0 0 1.14.66l3.75-2.25a.75.75 0 0 0 0-1.3L8.39 7.09Z" clipRule="evenodd" />
+    </svg>
+  ),
+};
 
 const examCategoryChildren = (base: string): NavChild[] => [
   { label: "Ulangan Harian", href: `${base}?kategori=ulangan_harian` },
@@ -118,6 +131,7 @@ const adminNav: NavItem[] = [
       </svg>
     ),
   },
+  PANDUAN_NAV,
 ];
 
 const teacherNav: NavItem[] = [
@@ -177,6 +191,7 @@ const teacherNav: NavItem[] = [
       </svg>
     ),
   },
+  PANDUAN_NAV,
 ];
 
 const NAV_BASE =
@@ -207,7 +222,7 @@ function NavEntry({
 
   if (!item.children?.length) {
     return (
-      <Link href={item.href} onClick={onNavigate} className={clsx(NAV_BASE, stateClasses)}>
+      <Link href={item.href} target={item.newTab ? "_blank" : undefined} onClick={onNavigate} className={clsx(NAV_BASE, stateClasses)}>
         <span className={clsx(ACCENT_BAR, active ? "opacity-100" : "opacity-0")} />
         {item.icon}
         {item.label}

@@ -7,11 +7,12 @@ import ThemeToggle from "@/components/ui/theme-toggle";
 import CtaButton from "@/components/marketing/CtaButton";
 
 const LINKS = [
-  { href: "#fitur", label: "Fitur" },
-  { href: "#cara-kerja", label: "Cara Kerja" },
-  { href: "#harga", label: "Harga" },
-  { href: "#faq", label: "FAQ" },
-  { href: "#kontak", label: "Kontak" },
+  { href: "/#fitur", label: "Fitur" },
+  { href: "/#cara-kerja", label: "Cara Kerja" },
+  { href: "/#harga", label: "Harga" },
+  { href: "/panduan", label: "Panduan" },
+  { href: "/#faq", label: "FAQ" },
+  { href: "/#kontak", label: "Kontak" },
 ];
 
 export default function MarketingNav() {

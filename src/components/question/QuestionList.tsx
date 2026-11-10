@@ -1,5 +1,6 @@
 "use client";
 
+import TutorialLink from "@/components/tutorial/TutorialLink";
 import Link from "next/link";
 import { useMemo, useState, useTransition } from "react";
 import { autoDistributeScores, bulkDeleteQuestions, deleteQuestion, duplicateQuestion, updateQuestionBobot, updateQuestionTerikat, bulkSetGabungHalaman } from "@/app/actions/question";
@@ -499,6 +500,7 @@ export default function QuestionList({ questions, exam, basePath }: QuestionList
           <span>PG {countByType(questions, "pilihan_ganda")}</span>
           <span>GK {countByType(questions, "ganda_kompleks")}</span>
           <span>Essay {manualCount}</span>
+          <span className="ml-auto"><TutorialLink id="B3" label="Panduan jenis soal" /></span>
         </div>
       </section>
 

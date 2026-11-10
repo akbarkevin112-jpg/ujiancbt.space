@@ -1,5 +1,6 @@
 "use client";
 
+import TutorialLink from "@/components/tutorial/TutorialLink";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import Button from "@/components/ui/button";
@@ -86,6 +87,7 @@ export default function RosterManager({ initial, locked = false }: { initial: Ro
 
   return (
     <div className="space-y-6">
+      <TutorialLink id="E2" label="Panduan roster" />
       {!initial.supported && (
         <div className="rounded-[var(--radius-lg)] border border-[var(--color-warning)]/30 bg-[var(--color-warning-bg)] px-4 py-3 text-sm text-[var(--color-warning-fg)]">
           Fitur roster belum aktif di database. Jalankan migrasi <code>migration_e2_roster.sql</code> di Supabase agar roster bisa disimpan.

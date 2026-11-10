@@ -1,5 +1,6 @@
 "use client";
 
+import TutorialLink from "@/components/tutorial/TutorialLink";
 import { useActionState, useMemo, useState } from "react";
 import Link from "next/link";
 import { createExam, updateExam, type ActionResponse } from "@/app/actions/exam";
@@ -296,6 +297,7 @@ function ExamMainColumn({
 }) {
   return (
     <div className="min-w-0 space-y-4">
+      <TutorialLink id="B2" />
       {errorMsg && (
         <div className="rounded-lg border border-[var(--color-danger)]/30 bg-[var(--color-danger-bg)] px-4 py-3 text-sm text-[var(--color-danger-fg)]">
           {errorMsg}

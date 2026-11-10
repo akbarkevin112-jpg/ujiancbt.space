@@ -10,11 +10,13 @@ const ADMIN_LINKS = [
   { href: "/admin/exams", label: "Buat Ujian" },
   { href: "/admin/roster", label: "Isi Roster" },
   { href: "/admin/langganan", label: "Langganan" },
+  { href: "/panduan", label: "Video Panduan" },
 ];
 const TEACHER_LINKS = [
   { href: "/teacher/exams", label: "Buat Ujian" },
   { href: "/teacher/bank-soal", label: "Bank Soal" },
   { href: "/teacher/roster", label: "Isi Roster" },
+  { href: "/panduan", label: "Video Panduan" },
 ];
 
 export default function WelcomeModal() {

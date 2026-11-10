@@ -1,5 +1,6 @@
 "use client";
 
+import TutorialLink from "@/components/tutorial/TutorialLink";
 import { useState, useEffect, useCallback, useRef, useMemo, useTransition } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { usePathname } from "next/navigation";
@@ -412,6 +413,7 @@ export default function MonitorTable({
           <span className="text-xs text-[var(--color-text-muted)]">
             Update terakhir: {formatTime(lastUpdated.toISOString())}
           </span>
+          <TutorialLink id="B6" />
         </div>
         <button
           onClick={() => void handleRefresh()}

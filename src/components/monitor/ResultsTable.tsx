@@ -1,5 +1,6 @@
 "use client";
 
+import TutorialLink from "@/components/tutorial/TutorialLink";
 import React, { useState, useMemo } from "react";
 import type { StudentResult } from "@/app/actions/results";
 import { STUDENT_STATUS_VALUES } from "@/types";
@@ -125,8 +126,9 @@ export default function ResultsTable({ results }: ResultsTableProps) {
             ))}
           </select>
         </div>
-        <div className="text-sm text-[var(--color-text-muted)]">
-          Menampilkan {filteredAndSorted.length} dari {results.length} data
+        <div className="flex items-center gap-3 text-sm text-[var(--color-text-muted)]">
+          <TutorialLink id="B7" />
+          <span>Menampilkan {filteredAndSorted.length} dari {results.length} data</span>
         </div>
       </div>
 
