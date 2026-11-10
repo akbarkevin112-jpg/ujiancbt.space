@@ -1,5 +1,6 @@
 "use client";
 
+import TutorialLink from "@/components/tutorial/TutorialLink";
 import React, { useState } from "react";
 import { useRouter } from "next/navigation";
 import type { ParsedQuestion, PreviewRow } from "@/lib/importers/types";
@@ -116,6 +117,7 @@ export default function UnifiedImporter({ examId, basePath }: UnifiedImporterPro
 
   return (
     <div className="space-y-6">
+      <TutorialLink id="B4" label="Panduan import soal" />
       {/* Kartu Upload */}
       <div className="rounded-xl border border-[var(--color-border)] bg-[var(--color-surface-light)] overflow-hidden">
         

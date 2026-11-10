@@ -1,3 +1,4 @@
+import TutorialLink from "@/components/tutorial/TutorialLink";
 import { SEB_DOWNLOAD } from "@/lib/seb";
 
 /**
@@ -31,6 +32,10 @@ export default function SebDownloadBanner() {
         >
           Situs resmi (Windows/macOS) →
         </a>
+      </div>
+      <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1">
+        <TutorialLink id="C1" label="Cara memasang SEB" />
+        <TutorialLink id="D1" label="Cara mengerjakan ujian" />
       </div>
     </div>
   );

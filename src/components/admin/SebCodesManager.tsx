@@ -1,5 +1,6 @@
 "use client";
 
+import TutorialLink from "@/components/tutorial/TutorialLink";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { usePathname } from "next/navigation";
 import Link from "next/link";
@@ -187,6 +188,11 @@ export default function SebCodesManager() {
         <p className="mt-1 text-sm text-[var(--color-text-muted)]">
           Lakukan sekali di setiap komputer/laptop yang dipakai ujian.
         </p>
+        <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1">
+          <TutorialLink id="C1" label="Cara memasang SEB" />
+          <TutorialLink id="C2" label="Kode Keluar SEB" />
+          <TutorialLink id="C3" label="SOP pengawas (internal)" />
+        </div>
         <ol className="mt-4 grid gap-3 md:grid-cols-3">
           <li className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] p-4">
             <p className="text-xs font-bold uppercase tracking-wide text-[var(--color-text-muted)]">Langkah 1</p>

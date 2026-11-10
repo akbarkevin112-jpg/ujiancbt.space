@@ -1,5 +1,6 @@
 "use client";
 
+import TutorialLink from "@/components/tutorial/TutorialLink";
 import { useState } from "react";
 import Button from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -121,6 +122,7 @@ export default function InviteManager({ initial }: { initial: InviteRow[] }) {
             Buat link undangan lalu bagikan ke guru — mereka langsung gabung tanpa approval.
             <strong> Link permanen</strong> bisa dipakai banyak guru sampai kamu cabut; link sekali pakai berlaku 14 hari.
           </p>
+          <div className="mt-2"><TutorialLink id="E1" label="Panduan admin sekolah" /></div>
         </div>
         <div className="flex shrink-0 flex-col items-stretch gap-2">
           <Button onClick={() => handleCreate(true)} loading={creating === "permanen"}>
