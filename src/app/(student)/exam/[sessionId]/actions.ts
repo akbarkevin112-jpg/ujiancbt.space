@@ -10,6 +10,7 @@ import { getRetakeEligibility, isRetakeActive, normalizeRetakeSettings, retakeRe
 import { finalizeRetake, loadRetakeExamSettings } from "@/lib/services/retake-service";
 import type { ExamPayload, ExamQuestion, SafeOption, ProctorSessionInfo } from "@/types";
 import { loadSchoolLogo } from "@/lib/services/school-logo-service";
+import { isPastAnswerDeadline } from "@/lib/exam-capacity";
 
 /** Deteksi kolom belum dimigrasi (42703 / PGRST204) agar tulis defensif. */
 function isUndefinedColumnError(error: { code?: string; message?: string } | null): boolean {
@@ -373,7 +374,7 @@ export async function saveAnswer(
     .eq("id", session.exam_id)
     .single();
 
-  if (!exam || new Date() > new Date(exam.waktu_selesai)) {
+  if (!exam || isPastAnswerDeadline(exam.waktu_selesai)) {
     return { error: "Waktu ujian telah berakhir" };
   }
 

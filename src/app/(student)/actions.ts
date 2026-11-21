@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { headers } from "next/headers";
 import { createServiceClient } from "@/lib/supabase/server";
 import { consumeRateLimit, checkRateLimit, clearRateLimit, getClientIpFromHeaders } from "@/lib/security/rate-limit";
+import { activeSessionsQuery } from "@/lib/exam-capacity";
 import { studentLoginSchema } from "@/schemas";
 import { getEffectivePlan } from "@/lib/plan";
 import { normalizeRosterName } from "@/lib/roster";
@@ -173,11 +174,8 @@ export async function studentLoginAction(
           .single();
         if (inst) {
           const cap = getEffectivePlan(inst).limits.maxConcurrentStudents;
-          const { count } = await supabase
-            .from("student_sessions")
-            .select("id", { count: "exact", head: true })
-            .eq("institution_id", exam.institution_id)
-            .in("status", ["login", "in_progress"]);
+          const { count, error: countErr } = await activeSessionsQuery(supabase, exam.institution_id);
+          if (countErr) throw countErr;
           if ((count ?? 0) >= cap) {
             return {
               error: `Kuota peserta bersamaan sekolah ini sudah penuh (maks ${cap}). Hubungi pengelola sekolah untuk meningkatkan paket.`,

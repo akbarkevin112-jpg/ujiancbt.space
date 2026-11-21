@@ -11,6 +11,7 @@ import { notifyMany } from "@/lib/notify";
 import { computeBusinessMetrics, emptyBusinessMetrics, type BusinessMetrics } from "@/lib/platform-metrics";
 import { activateSubscriptionRequest } from "@/lib/services/subscription-activate";
 import type { Institution, InstitutionStatus, InstitutionPlan } from "@/types";
+import { activeSessionsQuery } from "@/lib/exam-capacity";
 
 const VALID_PLANS: InstitutionPlan[] = ["gratis", "basic", "pro", "institusi", "guru"];
 
@@ -187,7 +188,7 @@ async function loadInstitutionMetrics(svc: Svc, institutions: Institution[]): Pr
       svc.from("profiles").select("id", { count: "exact", head: true }).eq("institution_id", inst.id).eq("role", "teacher").eq("status", "pending"),
       svc.from("exams").select("id", { count: "exact", head: true }).eq("institution_id", inst.id),
       svc.from("student_sessions").select("id", { count: "exact", head: true }).eq("institution_id", inst.id),
-      svc.from("student_sessions").select("id", { count: "exact", head: true }).eq("institution_id", inst.id).in("status", ["login", "in_progress"]),
+      activeSessionsQuery(svc, inst.id),
       svc.from("student_sessions").select("id", { count: "exact", head: true }).eq("institution_id", inst.id).gte("waktu_login", weekAgo),
     ]);
     map.set(inst.id, {
