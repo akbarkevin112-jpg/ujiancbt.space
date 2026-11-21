@@ -45,3 +45,6 @@ staging_bootstrap.sql
 .codex-dev-server*.log
 
 screenshots-phase-preview/
+
+# hasil uji beban lokal
+/scripts/loadtest/out/
