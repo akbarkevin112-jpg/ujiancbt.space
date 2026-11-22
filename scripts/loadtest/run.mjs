@@ -151,8 +151,8 @@ async function student(i, examEnd) {
     await callAction(port, page, "submitExam", [sessionId, "submitted"]);
     return;
   }
-  // Waktu habis: sama seperti ExamShell — jeda acak 0-15 dtk, lalu coba ulang bila gagal.
-  await sleep(Math.max(0, examEnd - Date.now()) + rand(0, 15_000));
+  // Waktu habis: sama seperti ExamShell — jeda acak 0-45 dtk, lalu coba ulang bila gagal.
+  await sleep(Math.max(0, examEnd - Date.now()) + rand(0, 45_000));
   for (const wait of [3_000, 6_000, 12_000, null]) {
     const r = await callAction(port, page, "submitExam", [sessionId, "time_expired"]);
     if (!r.failed && !r.error) return;

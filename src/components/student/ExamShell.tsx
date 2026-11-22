@@ -583,7 +583,7 @@ export default function ExamShell({ payload, preview }: ExamShellProps) {
     if (!flushed) {
       setTimeUpMessage("Jawaban terakhir belum mendapat konfirmasi penuh, sistem tetap mengumpulkan jawaban yang sudah diterima server.");
     } else {
-      setTimeUpMessage("Jawaban terakhir sudah diproses. Sistem sedang mengumpulkan ujian otomatis.");
+      setTimeUpMessage("Jawaban sudah tersimpan. Ujian sedang dikumpulkan otomatis (bisa sampai 1 menit), jangan tutup halaman ini.");
     }
 
     // Sebar pengumpulan beberapa detik supaya server tidak menerima semua siswa di detik yang sama.

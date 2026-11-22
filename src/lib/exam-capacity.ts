@@ -16,8 +16,13 @@ export function isPastAnswerDeadline(waktuSelesai: string, now: number = Date.no
   return now > new Date(waktuSelesai).getTime() + ANSWER_GRACE_MS;
 }
 
-/** Rentang jeda acak sebelum submit otomatis, supaya pengumpulan tidak serentak di detik yang sama. */
-export const AUTO_SUBMIT_SPREAD_MS = 15_000;
+/**
+ * Rentang jeda acak sebelum submit otomatis, supaya pengumpulan tidak serentak di detik yang sama.
+ * Uji beban: 1.000 siswa terkumpul dalam 15 detik (±67/dtk) sudah melewati batas database Free;
+ * 45 detik menurunkannya ke ±22/dtk. Submit tidak dibatasi waktu, dan jawaban sudah tersimpan
+ * sebelum jeda ini (toleransi simpan 60 detik).
+ */
+export const AUTO_SUBMIT_SPREAD_MS = 45_000;
 
 export function autoSubmitDelay(random: number = Math.random()): number {
   return Math.floor(Math.min(Math.max(random, 0), 1) * AUTO_SUBMIT_SPREAD_MS);
