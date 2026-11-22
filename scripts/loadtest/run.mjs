@@ -163,7 +163,11 @@ async function student(i, examEnd) {
 
 // ---- pengawas: Live Monitor refresh tiap 10 detik (query sama dengan getMonitorPayload) ----
 const { createClient } = (await import("node:module")).createRequire(path.join(ROOT, "package.json"))("@supabase/supabase-js");
-const svc = createClient(env.LOADTEST_SUPABASE_URL, env.LOADTEST_SERVICE_ROLE_KEY, { auth: { persistSession: false } });
+// Batas waktu 30 dtk per permintaan: bila database macet, pengawas tidak boleh menggantung selamanya.
+const svc = createClient(env.LOADTEST_SUPABASE_URL, env.LOADTEST_SERVICE_ROLE_KEY, {
+  auth: { persistSession: false },
+  global: { fetch: (url, init = {}) => fetch(url, { ...init, signal: AbortSignal.timeout(30_000) }) },
+});
 const PROCTORS_PER_EXAM = Number(process.env.PENGAWAS ?? 5);
 let monitorRows = 0;
 async function proctor(exam, examEnd) {
@@ -204,14 +208,22 @@ async function dbCpu() {
     const auth = Buffer.from(`service_role:${env.LOADTEST_SERVICE_ROLE_KEY}`).toString("base64");
     const res = await fetch(`${env.LOADTEST_SUPABASE_URL}/customer/v1/privileged/metrics`, { headers: { Authorization: `Basic ${auth}` }, signal: AbortSignal.timeout(8000) });
     const txt = await res.text();
-    let idle = 0, total = 0, conns = 0;
+    let idle = 0, total = 0, conns = 0, iowait = 0, memAvail = null, swapUsed = null, ioTime = 0;
+    let swapTotal = 0, swapFree = 0;
     for (const line of txt.split("\n")) {
       const m = line.match(/^node_cpu_seconds_total\{[^}]*mode="(\w+)"[^}]*\} ([\d.e+]+)/);
-      if (m) { total += Number(m[2]); if (m[1] === "idle" || m[1] === "iowait") idle += Number(m[2]); }
+      if (m) { total += Number(m[2]); if (m[1] === "idle" || m[1] === "iowait") idle += Number(m[2]); if (m[1] === "iowait") iowait += Number(m[2]); }
+      const mem = line.match(/^node_memory_(MemAvailable|SwapTotal|SwapFree)_bytes\S* ([\d.e+]+)/);
+      if (mem?.[1] === "MemAvailable") memAvail = Number(mem[2]);
+      if (mem?.[1] === "SwapTotal") swapTotal = Number(mem[2]);
+      if (mem?.[1] === "SwapFree") swapFree = Number(mem[2]);
+      const io = line.match(/^node_disk_io_time_seconds_total\{[^}]*\} ([\d.e+]+)/);
+      if (io) ioTime += Number(io[1]);
       const c = line.match(/^pg_stat_database_num_backends\{[^}]*datname="postgres"[^}]*\} ([\d.]+)/) ?? line.match(/^pg_stat_activity_count\{[^}]*\} ([\d.]+)/);
       if (c) conns += Number(c[1]);
     }
-    return { idle, total, conns };
+    if (swapTotal) swapUsed = swapTotal - swapFree;
+    return { idle, total, conns, iowait, memAvail, swapUsed, ioTime, at: Date.now() };
   } catch {
     return null;
   }
@@ -240,13 +252,17 @@ const sampler = setInterval(async () => {
   const point = { t: Math.round((Date.now() - start) / 1000) };
   if (db && prevDb && db.total > prevDb.total) point.dbCpu = Math.round(100 * (1 - (db.idle - prevDb.idle) / (db.total - prevDb.total)));
   if (db) point.dbConn = db.conns;
+  if (db && prevDb && db.total > prevDb.total) point.ioWait = Math.round((100 * (db.iowait - prevDb.iowait)) / (db.total - prevDb.total));
+  if (db && prevDb && db.ioTime > prevDb.ioTime) point.diskBusy = Math.round((100 * (db.ioTime - prevDb.ioTime)) / ((db.at - prevDb.at) / 1000));
+  if (db?.memAvail != null) point.memMB = Math.round(db.memAvail / 1e6);
+  if (db?.swapUsed != null) point.swapMB = Math.round(db.swapUsed / 1e6);
   point.localCpu = Math.round(100 * (1 - (loc.idle - prevLocal.idle) / (loc.total - prevLocal.total)));
   const done = Object.values(stats).reduce((a, s) => a + s.ok + s.fail, 0);
   point.req = done;
   timeline.push(point);
   prevDb = db ?? prevDb;
   prevLocal = loc;
-  process.stdout.write(`t=${point.t}s req=${done} dbCPU=${point.dbCpu ?? "?"}% lokalCPU=${point.localCpu}% gagal=${Object.values(stats).reduce((a, s) => a + s.fail, 0)}\n`);
+  process.stdout.write(`t=${point.t}s req=${done} dbCPU=${point.dbCpu ?? "?"}% iowait=${point.ioWait ?? "?"}% disk=${point.diskBusy ?? "?"}% RAM=${point.memMB ?? "?"}MB swap=${point.swapMB ?? "?"}MB lokalCPU=${point.localCpu}% gagal=${Object.values(stats).reduce((a, s) => a + s.fail, 0)}\n`);
 }, 5000);
 
 await Promise.all([
@@ -261,6 +277,9 @@ const summary = {
   aksi: Object.fromEntries(Object.entries(stats).map(([k, s]) => [k, { jumlah: s.ok + s.fail, gagal: s.fail, p50: pct(s.ms, 50), p95: pct(s.ms, 95), p99: pct(s.ms, 99), maks: pct(s.ms, 100) }])),
   errors,
   puncakDbCpu: Math.max(0, ...timeline.map((p) => p.dbCpu ?? 0)),
+  puncakIowait: Math.max(0, ...timeline.map((p) => p.ioWait ?? 0)),
+  ramTersisaMinMB: Math.min(...timeline.map((p) => p.memMB ?? Infinity)),
+  swapMaksMB: Math.max(0, ...timeline.map((p) => p.swapMB ?? 0)),
   barisJawabanPerRefreshMonitor: monitorRows,
   puncakLokalCpu: Math.max(0, ...timeline.map((p) => p.localCpu ?? 0)),
   timeline,
