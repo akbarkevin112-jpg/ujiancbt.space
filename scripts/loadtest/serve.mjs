@@ -28,7 +28,6 @@ const childEnv = {
   SUPABASE_SERVICE_ROLE_KEY: env.LOADTEST_SERVICE_ROLE_KEY,
   NEXT_TELEMETRY_DISABLED: "1",
 };
-const npx = process.platform === "win32" ? "npx.cmd" : "npx";
 
 if (!process.argv.includes("--skip-build")) {
   console.log("Build aplikasi untuk project uji beban...");
