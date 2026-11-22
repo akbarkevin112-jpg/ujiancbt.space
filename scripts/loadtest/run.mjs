@@ -1,7 +1,7 @@
 /**
  * Uji beban alur siswa lewat server action asli aplikasi (bukan tiruan query).
  *
- *   node scripts/loadtest/run.mjs <jumlah-siswa> [menit-login] [port,port,...]
+ *   node scripts/loadtest/run.mjs <jumlah-siswa> [menit-login] [port,port,... | https://alamat-deploy]
  *
  * Membaca scripts/loadtest/out/seed.json (hasil seed.mjs): token ujian dan ID soal/opsi.
  * Setiap siswa virtual: cek token -> login -> buka halaman ujian -> jawab semua soal
@@ -17,17 +17,19 @@ const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname.replace
 const OUT = path.join(ROOT, "scripts/loadtest/out");
 const env = loadEnv(path.join(ROOT, ".env.loadtest"));
 const seed = JSON.parse(fs.readFileSync(path.join(OUT, "seed.json"), "utf8"));
-const manifest = JSON.parse(fs.readFileSync(path.join(process.env.APP_DIR || ROOT, ".next/server/server-reference-manifest.json"), "utf8"));
+const manifest = process.env.ACTIONS_FILE ? {} : JSON.parse(fs.readFileSync(path.join(process.env.APP_DIR || ROOT, ".next/server/server-reference-manifest.json"), "utf8"));
 
 const prodUrl = loadEnv(path.join(ROOT, ".env.local")).NEXT_PUBLIC_SUPABASE_URL?.replace(/^"|"$/g, "");
 if (!env.LOADTEST_SUPABASE_URL || env.LOADTEST_SUPABASE_URL === prodUrl) throw new Error("STOP: URL uji beban kosong atau sama dengan produksi.");
 
 const N = Number(process.argv[2] ?? 50);
 const LOGIN_MINUTES = Number(process.argv[3] ?? 2);
-const PORTS = (process.argv[4] ?? "3101").split(",").map(Number);
+// Target: daftar port server lokal, atau alamat deploy (mis. https://xxx.vercel.app).
+const PORTS = (process.argv[4] ?? "3101").split(",").map((t) => (/^https?:\/\//.test(t) ? t.replace(/\/$/, "") : `http://localhost:${Number(t)}`));
 
-const ACTION = {};
-for (const [id, v] of Object.entries(manifest.node ?? {})) {
+// ID action berbeda di tiap build: untuk deploy, pakai hasil discover-actions.mjs (ACTIONS_FILE).
+const ACTION = process.env.ACTIONS_FILE ? JSON.parse(fs.readFileSync(process.env.ACTIONS_FILE, "utf8")) : {};
+if (!process.env.ACTIONS_FILE) for (const [id, v] of Object.entries(manifest.node ?? {})) {
   if (["lookupExamToken", "studentLoginAction", "saveAnswer", "submitExam", "toggleDoubt"].includes(v.exportedName)) ACTION[v.exportedName] = id;
 }
 
@@ -62,7 +64,7 @@ async function callAction(port, page, name, args, { form } = {}) {
   const t0 = performance.now();
   let res, text;
   try {
-    const headers = { "Next-Action": ACTION[name], Origin: `http://localhost:${port}`, Accept: "text/x-component" };
+    const headers = { "Next-Action": ACTION[name], Origin: port, Accept: "text/x-component" };
     let body;
     if (form) {
       // Bentuk kiriman React untuk (prevState, formData): bagian "0" = argumen, isian form diberi awalan "_1_".
@@ -74,7 +76,7 @@ async function callAction(port, page, name, args, { form } = {}) {
       headers["Content-Type"] = "text/plain;charset=UTF-8";
       body = JSON.stringify(args);
     }
-    res = await fetch(`http://localhost:${port}${page}`, { method: "POST", headers, body, redirect: "manual", signal: AbortSignal.timeout(60_000) });
+    res = await fetch(`${port}${page}`, { method: "POST", headers, body, redirect: "manual", signal: AbortSignal.timeout(60_000) });
     text = await res.text();
   } catch (e) {
     record(name, performance.now() - t0, false, e.name === "TimeoutError" ? "timeout 60 dtk" : e.message);
@@ -96,7 +98,7 @@ async function callAction(port, page, name, args, { form } = {}) {
 async function getPage(port, url, name) {
   const t0 = performance.now();
   try {
-    const res = await fetch(`http://localhost:${port}${url}`, { signal: AbortSignal.timeout(60_000) });
+    const res = await fetch(`${port}${url}`, { signal: AbortSignal.timeout(60_000) });
     const html = await res.text();
     const bad = !res.ok || html.includes("Waktu ujian telah berakhir") || html.includes("Sesi tidak ditemukan");
     record(name, performance.now() - t0, !bad, bad ? `HTTP ${res.status}` : "");
@@ -149,8 +151,8 @@ async function student(i, examEnd) {
     await callAction(port, page, "submitExam", [sessionId, "submitted"]);
     return;
   }
-  // Waktu habis: sama seperti ExamShell — jeda acak 0-15 dtk, lalu coba ulang bila gagal.
-  await sleep(Math.max(0, examEnd - Date.now()) + rand(0, 15_000));
+  // Waktu habis: sama seperti ExamShell — jeda acak 0-45 dtk, lalu coba ulang bila gagal.
+  await sleep(Math.max(0, examEnd - Date.now()) + rand(0, 45_000));
   for (const wait of [3_000, 6_000, 12_000, null]) {
     const r = await callAction(port, page, "submitExam", [sessionId, "time_expired"]);
     if (!r.failed && !r.error) return;

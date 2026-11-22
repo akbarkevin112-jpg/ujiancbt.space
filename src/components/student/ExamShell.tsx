@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import type { ExamPayload } from "@/types";
 import { saveAnswer, toggleDoubt, submitExam, reportInfraction } from "@/app/(student)/exam/[sessionId]/actions";
 import { AUTO_SUBMIT_RETRY_MS, autoSubmitDelay } from "@/lib/exam-capacity";
+import { isRetryableSaveError, saveRetryDelay } from "@/lib/autosave-retry";
 import type { AnswerPayload } from "@/app/(student)/exam/[sessionId]/actions";
 import ExamTimer from "@/components/student/ExamTimer";
 import QuestionNav from "@/components/student/QuestionNav";
@@ -162,6 +163,12 @@ export default function ExamShell({ payload, preview }: ExamShellProps) {
   const pendingSaveTimers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
   const pendingSavePayloads = useRef(new Map<string, AnswerPayload>());
   const inFlightSaves = useRef(new Set<Promise<void>>());
+  // Percobaan ulang autosave per soal: versi jawaban terbaru yang wajib tersimpan + jumlah percobaan.
+  const latestSavePayloads = useRef(new Map<string, AnswerPayload>());
+  const saveRetryAttempts = useRef(new Map<string, number>());
+  const scheduleSaveRetryRef = useRef<(questionId: string, payload: AnswerPayload) => number | null>(() => null);
+  const retryPendingNowRef = useRef<() => void>(() => {});
+  const unmounted = useRef(false);
   const autoSubmitStarted = useRef(false);
   const blockUnloadRef = useRef(false);
   const resumeHandledRef = useRef(false);
@@ -279,7 +286,11 @@ export default function ExamShell({ payload, preview }: ExamShellProps) {
   ) : null;
 
   useEffect(() => {
-    const handleOnline = () => setIsOnline(true);
+    const handleOnline = () => {
+      setIsOnline(true);
+      // Koneksi pulih: jawaban yang menunggu percobaan ulang langsung dikirim.
+      retryPendingNowRef.current();
+    };
     const handleOffline = () => {
       setIsOnline(false);
       setSaveStatus("error");
@@ -339,8 +350,10 @@ export default function ExamShell({ payload, preview }: ExamShellProps) {
   useEffect(() => {
     const timers = pendingSaveTimers.current;
     const payloads = pendingSavePayloads.current;
+    unmounted.current = false;
 
     return () => {
+      unmounted.current = true;
       timers.forEach((timer) => clearTimeout(timer));
       timers.clear();
       payloads.clear();
@@ -357,21 +370,31 @@ export default function ExamShell({ payload, preview }: ExamShellProps) {
 
       const savePromise = saveAnswer(session.id, questionId, payload)
         .then((result) => {
-          if (requestId !== saveRequestId.current) return;
-
           if (result.error) {
+            // Gangguan sementara dijadwalkan ulang otomatis; penolakan yang benar tidak.
+            const retryIn = isRetryableSaveError(result.error) ? scheduleSaveRetryRef.current(questionId, payload) : null;
+            if (requestId !== saveRequestId.current) return;
             setSaveStatus("error");
-            setSaveMessage(result.error);
+            setSaveMessage(
+              retryIn ? `Server sedang sibuk. Jawaban dicoba simpan ulang dalam ${Math.round(retryIn / 1000)} detik...` : result.error
+            );
             return;
           }
 
+          if (latestSavePayloads.current.get(questionId) === payload) saveRetryAttempts.current.delete(questionId);
+          if (requestId !== saveRequestId.current) return;
           setSaveStatus("saved");
           setSaveMessage("Jawaban terakhir sudah tersimpan.");
         })
         .catch(() => {
+          const retryIn = scheduleSaveRetryRef.current(questionId, payload);
           if (requestId !== saveRequestId.current) return;
           setSaveStatus("error");
-          setSaveMessage("Gagal menyimpan jawaban. Periksa koneksi lalu ubah jawaban untuk mencoba lagi.");
+          setSaveMessage(
+            retryIn
+              ? `Koneksi terputus. Jawaban dicoba simpan ulang otomatis dalam ${Math.round(retryIn / 1000)} detik...`
+              : "Gagal menyimpan jawaban. Periksa koneksi internet."
+          );
         })
         .finally(() => {
           inFlightSaves.current.delete(savePromise);
@@ -382,6 +405,36 @@ export default function ExamShell({ payload, preview }: ExamShellProps) {
     },
     [session.id]
   );
+
+  // Jadwalkan simpan ulang untuk jawaban yang gagal tersimpan. Mengembalikan jeda (ms),
+  // atau null bila tidak perlu: jawaban sudah berubah, versi baru sudah antre, atau
+  // halaman ujian sudah ditinggalkan. Antrean ini ikut dikirim saat waktu habis.
+  const scheduleSaveRetry = useCallback(
+    (questionId: string, payload: AnswerPayload): number | null => {
+      if (unmounted.current) return null;
+      if (latestSavePayloads.current.get(questionId) !== payload) return null;
+      if (pendingSavePayloads.current.has(questionId)) return null;
+
+      const attempt = saveRetryAttempts.current.get(questionId) ?? 0;
+      saveRetryAttempts.current.set(questionId, attempt + 1);
+      const delay = saveRetryDelay(attempt);
+
+      pendingSavePayloads.current.set(questionId, payload);
+      const timer = setTimeout(() => {
+        const latest = pendingSavePayloads.current.get(questionId);
+        pendingSaveTimers.current.delete(questionId);
+        pendingSavePayloads.current.delete(questionId);
+        if (latest) runAutosave(questionId, latest);
+      }, delay);
+      pendingSaveTimers.current.set(questionId, timer);
+      return delay;
+    },
+    [runAutosave]
+  );
+
+  useEffect(() => {
+    scheduleSaveRetryRef.current = scheduleSaveRetry;
+  }, [scheduleSaveRetry]);
 
   const flushPendingAutosaves = useCallback(
     async (timeoutMs = 3000) => {
@@ -415,8 +468,17 @@ export default function ExamShell({ payload, preview }: ExamShellProps) {
     [runAutosave]
   );
 
+  useEffect(() => {
+    retryPendingNowRef.current = () => {
+      if (pendingSavePayloads.current.size > 0) void flushPendingAutosaves(0);
+    };
+  }, [flushPendingAutosaves]);
+
   const queueAutosave = useCallback(
     (questionId: string, payload: AnswerPayload, delayMs: number) => {
+      // Jawaban baru menggantikan versi yang sedang menunggu percobaan ulang.
+      latestSavePayloads.current.set(questionId, payload);
+      saveRetryAttempts.current.delete(questionId);
       pendingSavePayloads.current.set(questionId, payload);
 
       const existingTimer = pendingSaveTimers.current.get(questionId);
@@ -521,7 +583,7 @@ export default function ExamShell({ payload, preview }: ExamShellProps) {
     if (!flushed) {
       setTimeUpMessage("Jawaban terakhir belum mendapat konfirmasi penuh, sistem tetap mengumpulkan jawaban yang sudah diterima server.");
     } else {
-      setTimeUpMessage("Jawaban terakhir sudah diproses. Sistem sedang mengumpulkan ujian otomatis.");
+      setTimeUpMessage("Jawaban sudah tersimpan. Ujian sedang dikumpulkan otomatis (bisa sampai 1 menit), jangan tutup halaman ini.");
     }
 
     // Sebar pengumpulan beberapa detik supaya server tidak menerima semua siswa di detik yang sama.
