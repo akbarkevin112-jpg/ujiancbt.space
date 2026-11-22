@@ -1,5 +1,6 @@
 /* eslint-disable @next/next/no-img-element */
 import type { Metadata } from "next";
+import Image from "next/image";
 import Link from "next/link";
 import Button from "@/components/ui/button";
 import MarketingNav from "@/components/marketing/MarketingNav";
@@ -66,8 +67,7 @@ export default async function HomePage() {
       <main className="flex-1">
         {/* ── Hero ── */}
         <section className="surface-mesh relative overflow-hidden">
-          <div className="mx-auto max-w-4xl px-4 py-20 text-center sm:py-28">
-            <img src="/logo.png" alt="Ujian CBT" className="app-logo mx-auto mb-6 h-20 w-auto object-contain drop-shadow-sm sm:h-24" />
+          <div className="mx-auto max-w-4xl px-4 pb-12 pt-20 text-center sm:pb-14 sm:pt-28">
             <span className="inline-flex items-center gap-2 rounded-full border border-[var(--color-border)] bg-[var(--color-surface-light)] px-3 py-1 text-xs font-semibold text-[var(--color-text-muted)] shadow-token-sm">
               <span className="h-1.5 w-1.5 rounded-full bg-[var(--color-success-fg)]" />
               Untuk SMA / SMK / MA & Sekolah Rakyat se-Indonesia
@@ -89,6 +89,17 @@ export default async function HomePage() {
               </a>
             </div>
             <p className="mt-4 text-xs text-[var(--color-text-muted)]">Gratis untuk dicoba • Tanpa kartu kredit</p>
+          </div>
+          <div className="mx-auto max-w-6xl px-4 pb-16 sm:pb-20">
+            <Image
+              src="/foto/lab-ujian.webp"
+              alt="Siswa mengerjakan ujian berbasis komputer di lab sekolah sementara pengawas berkeliling"
+              width={1600}
+              height={900}
+              priority
+              sizes="(min-width: 1152px) 1120px, 100vw"
+              className="h-auto w-full rounded-[var(--radius-xl)] border border-[var(--color-border)] shadow-token-md"
+            />
           </div>
         </section>
 
@@ -146,21 +157,19 @@ export default async function HomePage() {
                   ))}
                 </ul>
               </div>
-              <div className="rounded-[var(--radius-xl)] border border-[var(--color-border)] bg-[var(--color-surface-light)] p-8 shadow-token-md">
-                <div className="grid grid-cols-2 gap-6 text-center">
-                  {[
-                    { n: "6", l: "Jenis soal" },
-                    { n: "27", l: "Alat bantu ujian" },
-                    { n: "100%", l: "Skor di server" },
-                    { n: "Real-time", l: "Monitoring" },
-                  ].map((s) => (
-                    <div key={s.l}>
-                      <p className="font-display text-3xl font-bold text-gradient-brand">{s.n}</p>
-                      <p className="mt-1 text-xs text-[var(--color-text-muted)]">{s.l}</p>
-                    </div>
-                  ))}
-                </div>
-              </div>
+              <figure className="overflow-hidden rounded-[var(--radius-xl)] border border-[var(--color-border)] bg-[var(--color-surface-light)] shadow-token-md">
+                <Image
+                  src="/foto/kertas-ujian.webp"
+                  alt="Tumpukan lembar jawaban kertas dan pena merah di meja guru"
+                  width={1000}
+                  height={1067}
+                  sizes="(min-width: 1024px) 480px, 100vw"
+                  className="h-auto w-full"
+                />
+                <figcaption className="px-5 py-3 text-sm text-[var(--color-text-muted)]">
+                  Yang digantikan: fotokopi, tumpukan lembar jawaban, dan koreksi berhari-hari.
+                </figcaption>
+              </figure>
             </div>
           </div>
         </section>
@@ -171,7 +180,16 @@ export default async function HomePage() {
             <p className="text-xs font-semibold uppercase tracking-wider text-[var(--color-accent-fg)]">Cara Kerja</p>
             <h2 className="mt-2 text-3xl font-bold tracking-tight sm:text-4xl">Dari setup ke hasil, dalam 6 langkah</h2>
           </div>
-          <div className="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="relative mt-10 aspect-[16/9] overflow-hidden rounded-[var(--radius-xl)] border border-[var(--color-border)] sm:aspect-[21/9]">
+            <Image
+              src="/foto/pengawas-papan.webp"
+              alt="Pengawas menulis token ujian di papan tulis sebelum siswa masuk"
+              fill
+              sizes="(min-width: 1152px) 1120px, 100vw"
+              className="object-cover object-[50%_35%]"
+            />
+          </div>
+          <div className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
             {STEPS.map((s) => (
               <div key={s.n} className="rounded-[var(--radius-xl)] border border-[var(--color-border)] bg-[var(--color-surface-light)] p-6 shadow-token-sm">
                 <div className="flex h-10 w-10 items-center justify-center rounded-full bg-gradient-brand font-display text-lg font-bold text-white shadow-token-sm">
@@ -187,10 +205,14 @@ export default async function HomePage() {
         {/* ── Aplikasi Mobile ── */}
         <section id="aplikasi" className="mx-auto max-w-5xl px-4 py-16">
           <div className="flex flex-col items-center gap-6 rounded-[var(--radius-xl)] border border-[var(--color-border)] bg-[var(--color-surface-light)] p-8 text-center shadow-token-sm sm:flex-row sm:text-left">
-            <div className="mx-auto flex h-16 w-16 shrink-0 items-center justify-center rounded-[var(--radius-lg)] bg-[var(--color-accent-bg)] text-[var(--color-accent-fg)] sm:mx-0">
-              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="h-8 w-8">
-                <path fillRule="evenodd" d="M7 2a2 2 0 00-2 2v12a2 2 0 002 2h6a2 2 0 002-2V4a2 2 0 00-2-2H7zm3 14a1 1 0 100-2 1 1 0 000 2z" clipRule="evenodd" />
-              </svg>
+            <div className="relative h-56 w-full shrink-0 overflow-hidden rounded-[var(--radius-lg)] sm:h-48 sm:w-40">
+              <Image
+                src="/foto/guru-hp.webp"
+                alt="Guru memantau ujian lewat HP di lab komputer"
+                fill
+                sizes="(min-width: 640px) 160px, 100vw"
+                className="object-cover object-top"
+              />
             </div>
             <div className="flex-1">
               <p className="text-xs font-semibold uppercase tracking-wider text-[var(--color-accent-fg)]">Aplikasi Mobile</p>
@@ -211,6 +233,14 @@ export default async function HomePage() {
 
         {/* ── About ── */}
         <section id="tentang" className="mx-auto max-w-3xl px-4 py-20 text-center">
+          <Image
+            src="/foto/ruang-guru.webp"
+            alt="Tiga guru berdiskusi di depan laptop di ruang guru"
+            width={1200}
+            height={900}
+            sizes="(min-width: 768px) 720px, 100vw"
+            className="mb-10 h-auto w-full rounded-[var(--radius-xl)] border border-[var(--color-border)]"
+          />
           <p className="text-xs font-semibold uppercase tracking-wider text-[var(--color-accent-fg)]">Tentang Kami</p>
           <h2 className="mt-2 text-3xl font-bold tracking-tight sm:text-4xl">Lahir dari kebutuhan nyata sekolah</h2>
           <p className="mt-5 text-[var(--color-text-muted)]">

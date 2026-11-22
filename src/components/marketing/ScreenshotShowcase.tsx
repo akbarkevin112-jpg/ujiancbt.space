@@ -80,24 +80,28 @@ export default function ScreenshotShowcase() {
         ))}
       </div>
 
-      <div className="mt-8 grid items-center gap-8 lg:grid-cols-[3fr_2fr]">
-        <div className="overflow-hidden rounded-[var(--radius-xl)] border border-[var(--color-border)] bg-[#0b0e14] shadow-token-lg">
-          <div className="flex items-center gap-1.5 border-b border-white/10 px-4 py-2.5">
-            <span className="h-2.5 w-2.5 rounded-full bg-red-500/80" />
-            <span className="h-2.5 w-2.5 rounded-full bg-yellow-500/80" />
-            <span className="h-2.5 w-2.5 rounded-full bg-green-500/80" />
-            <span className="ml-3 truncate text-xs text-white/40">ujiancbt.space/exam</span>
-          </div>
+      <div className="mt-8 grid items-center gap-8 lg:grid-cols-[2fr_1fr]">
+        {/* Foto laptop di meja sekolah; layarnya diisi screenshot asli sesuai tab. */}
+        <div className="relative overflow-hidden rounded-[var(--radius-xl)] border border-[var(--color-border)] shadow-token-lg">
           <Image
-            key={shot.key}
-            src={shot.src}
-            alt={shot.title}
-            width={1440}
-            height={900}
-            className="w-full h-auto"
-            sizes="(min-width: 1024px) 60vw, 100vw"
-            priority={active === 0}
+            src="/foto/laptop-sekolah.webp"
+            alt=""
+            width={1070}
+            height={710}
+            className="h-auto w-full"
+            sizes="(min-width: 1024px) 760px, 100vw"
           />
+          <div className="absolute overflow-hidden bg-[#0b0e14]" style={{ left: "12.99%", top: "7.04%", width: "73.74%", height: "61.69%" }}>
+            <Image
+              key={shot.key}
+              src={shot.src}
+              alt={shot.title}
+              fill
+              className="object-cover object-top"
+              sizes="(min-width: 1024px) 560px, 74vw"
+              priority={active === 0}
+            />
+          </div>
         </div>
         <div>
           <h3 className="text-xl font-bold sm:text-2xl">{shot.title}</h3>
