@@ -4,6 +4,7 @@ import { useState, useCallback, useEffect, useMemo, useRef, type ComponentProps 
 import { useRouter } from "next/navigation";
 import type { ExamPayload } from "@/types";
 import { saveAnswer, toggleDoubt, submitExam, reportInfraction } from "@/app/(student)/exam/[sessionId]/actions";
+import { AUTO_SUBMIT_RETRY_MS, autoSubmitDelay } from "@/lib/exam-capacity";
 import type { AnswerPayload } from "@/app/(student)/exam/[sessionId]/actions";
 import ExamTimer from "@/components/student/ExamTimer";
 import QuestionNav from "@/components/student/QuestionNav";
@@ -515,14 +516,29 @@ export default function ExamShell({ payload, preview }: ExamShellProps) {
     setSaveMessage("Waktu habis. Menyimpan jawaban terakhir sebelum submit otomatis...");
     setTimeUpMessage("Waktu habis. Sistem sedang menyimpan jawaban terakhir sebelum mengumpulkan ujian otomatis.");
 
-    const flushed = await flushPendingAutosaves(3000);
+    // Saat waktu habis, ratusan siswa menyimpan bersamaan, jadi tunggu konfirmasi lebih lama.
+    const flushed = await flushPendingAutosaves(10000);
     if (!flushed) {
       setTimeUpMessage("Jawaban terakhir belum mendapat konfirmasi penuh, sistem tetap mengumpulkan jawaban yang sudah diterima server.");
     } else {
       setTimeUpMessage("Jawaban terakhir sudah diproses. Sistem sedang mengumpulkan ujian otomatis.");
     }
 
-    const res = await submitExam(session.id, "time_expired");
+    // Sebar pengumpulan beberapa detik supaya server tidak menerima semua siswa di detik yang sama.
+    await new Promise((resolve) => window.setTimeout(resolve, autoSubmitDelay()));
+
+    // Server ramai atau koneksi sempat putus: coba lagi beberapa kali sebelum menyerah.
+    let res: Awaited<ReturnType<typeof submitExam>> = { error: "Gagal mengumpulkan ujian." };
+    for (let attempt = 0; attempt <= AUTO_SUBMIT_RETRY_MS.length; attempt++) {
+      try {
+        res = await submitExam(session.id, "time_expired");
+      } catch {
+        res = { error: "Koneksi terputus saat mengumpulkan ujian. Jawaban yang sudah tersimpan tetap aman." };
+      }
+      if (!res.error || attempt === AUTO_SUBMIT_RETRY_MS.length) break;
+      setTimeUpMessage("Server sedang ramai. Mencoba mengumpulkan ujian lagi...");
+      await new Promise((resolve) => window.setTimeout(resolve, AUTO_SUBMIT_RETRY_MS[attempt]));
+    }
     if (res.error) {
       setSaveStatus("error");
       setSaveMessage(res.error);
