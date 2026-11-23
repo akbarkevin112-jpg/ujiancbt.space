@@ -12,6 +12,7 @@ import Subscript from "@tiptap/extension-subscript";
 import Superscript from "@tiptap/extension-superscript";
 import { Table, TableRow, TableHeader, TableCell } from "@tiptap/extension-table";
 import clsx from "clsx";
+import { toEditorHtml } from "@/lib/rich-text";
 
 interface RichTextEditorProps {
   value: string;
@@ -91,7 +92,8 @@ export default function RichTextEditor({
       TableHeader,
       TableCell,
     ],
-    content: value,
+    // Teks biasa berisi enter (hasil import) diubah dulu supaya enter tidak hilang saat diedit.
+    content: toEditorHtml(value),
     editable: !disabled,
     onUpdate({ editor: ed }) {
       const html = ed.getHTML();
@@ -111,7 +113,7 @@ export default function RichTextEditor({
   useEffect(() => {
     if (!editor) return;
     const current = editor.getHTML();
-    const normalized = value === "" ? "<p></p>" : value;
+    const normalized = value === "" ? "<p></p>" : toEditorHtml(value);
     if (current !== normalized) {
       editor.commands.setContent(normalized);
     }
