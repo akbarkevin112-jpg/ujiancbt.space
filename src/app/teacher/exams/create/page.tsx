@@ -5,6 +5,7 @@ import DashboardLayout from "@/components/layout/dashboard-layout";
 import PageHeader from "@/components/ui/page-header";
 import { getActiveUser, isProfileActive } from "@/lib/auth";
 import { getLimitsFor } from "@/lib/entitlements";
+import { getExamFolders } from "@/app/actions/exam-folders";
 import { EXAM_CATEGORIES, type ExamCategory } from "@/types";
 
 export const metadata: Metadata = {
@@ -14,7 +15,7 @@ export const metadata: Metadata = {
 export default async function TeacherCreateExamPage({
   searchParams,
 }: {
-  searchParams: Promise<{ kategori?: string }>;
+  searchParams: Promise<{ kategori?: string; folder?: string }>;
 }) {
   const session = await getActiveUser();
   if (!session) redirect("/login");
@@ -26,7 +27,12 @@ export default async function TeacherCreateExamPage({
     ? (sp!.kategori as ExamCategory)
     : undefined;
 
-  const limits = await getLimitsFor(session.profile.institution_id);
+  const [limits, folders] = await Promise.all([
+    getLimitsFor(session.profile.institution_id),
+    getExamFolders(),
+  ]);
+  // Buat dari daftar yang sedang difilter per folder → folder itu dipra-pilih.
+  const defaultFolderId = folders.some((f) => f.id === sp?.folder) ? sp!.folder : undefined;
 
   return (
     <DashboardLayout role="teacher" userName={session.profile.full_name}>
@@ -38,7 +44,7 @@ export default async function TeacherCreateExamPage({
         />
       </div>
 
-      <ExamForm basePath="/teacher/exams" defaultCategory={defaultCategory} canRoster={limits.canRoster} canMinigame={limits.canMinigame} />
+      <ExamForm basePath="/teacher/exams" defaultCategory={defaultCategory} canRoster={limits.canRoster} canMinigame={limits.canMinigame} folders={folders} defaultFolderId={defaultFolderId} />
     </DashboardLayout>
   );
 }

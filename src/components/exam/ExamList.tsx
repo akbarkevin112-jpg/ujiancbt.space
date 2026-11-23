@@ -3,9 +3,10 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { formatDateTime } from "@/lib/utils";
-import type { Exam, ExamCategory } from "@/types";
+import type { Exam, ExamCategory, ExamFolder } from "@/types";
 import { EXAM_CATEGORY_LABELS, EXAM_CATEGORIES } from "@/types";
-import { deleteExam, bulkDeleteExams, bulkSetExamCategory, bulkSetExamArchived, duplicateExam, setExamActive } from "@/app/actions/exam";
+import { deleteExam, bulkDeleteExams, bulkSetExamCategory, bulkSetExamArchived, bulkSetExamFolder, duplicateExam, setExamActive } from "@/app/actions/exam";
+import { NO_FOLDER, countByFolder, matchesFolder } from "@/lib/exam-folders";
 import { useMemo, useState, useTransition } from "react";
 import { Table, TableHead, TableBody, TableRow, TableCell } from "@/components/ui/table";
 import Badge from "@/components/ui/badge";
@@ -18,6 +19,7 @@ import { useToast } from "@/components/ui/toast";
 import ExamAccessModal from "./ExamAccessModal";
 import BulkExamAccessModal from "./BulkExamAccessModal";
 import ExamStatusBadge from "./ExamStatusBadge";
+import ExamFolderManager, { FolderIcon } from "./ExamFolderManager";
 
 interface ExamListProps {
   exams: Exam[];
@@ -26,6 +28,10 @@ interface ExamListProps {
   initialCategory?: string;
   /** Gating paket: berbagi & akses edit ujian (Pro+). Default true. */
   canShareExam?: boolean;
+  /** Folder ujian sekolah (mis. "ASAS 2026"); dibuat admin, terlihat semua guru. */
+  folders?: ExamFolder[];
+  /** Admin sekolah: tampilkan tombol "Kelola Folder". */
+  canManageFolders?: boolean;
 }
 
 const CHECKBOX_CLASS =
@@ -219,6 +225,56 @@ function CategoryBadge({ kategori }: { kategori: ExamCategory }) {
   );
 }
 
+/* Chip folder ujian (mis. "ASAS 2026"). */
+function FolderBadge({ nama }: { nama: string }) {
+  return (
+    <span
+      title={`Folder: ${nama}`}
+      className="inline-flex max-w-[12rem] items-center gap-1 rounded-full border border-[var(--color-primary)]/30 bg-[var(--color-primary)]/10 px-2.5 py-1 text-xs font-semibold text-[var(--color-text)]"
+    >
+      <FolderIcon className="h-3 w-3" />
+      <span className="truncate">{nama}</span>
+    </span>
+  );
+}
+
+/* Tombol filter folder (chip). */
+function FolderChip({
+  active,
+  onClick,
+  label,
+  count,
+  muted = false,
+}: {
+  active: boolean;
+  onClick: () => void;
+  label: string;
+  count?: number;
+  muted?: boolean;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-pressed={active}
+      className={`inline-flex max-w-[16rem] shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors ${
+        active
+          ? "border-[var(--color-primary)] bg-[var(--color-primary)]/10 text-[var(--color-text)]"
+          : `border-[var(--color-border)] bg-[var(--color-surface)] hover:border-[var(--color-primary-light)]/60 hover:text-[var(--color-text)] ${
+              muted ? "text-[var(--color-text-muted)]" : "text-[var(--color-text)]"
+            }`
+      }`}
+    >
+      <span className="truncate">{label}</span>
+      {count !== undefined && (
+        <span className="rounded-full bg-[var(--color-surface-light)] px-1.5 py-0.5 text-[10px] font-bold text-[var(--color-text-muted)]">
+          {count}
+        </span>
+      )}
+    </button>
+  );
+}
+
 /* Shared row action menu — kebab with secondary actions */
 function RowActions({
   exam,
@@ -282,7 +338,14 @@ function RowActions({
   );
 }
 
-export default function ExamList({ exams, basePath, initialCategory, canShareExam = true }: ExamListProps) {
+export default function ExamList({
+  exams,
+  basePath,
+  initialCategory,
+  canShareExam = true,
+  folders = [],
+  canManageFolders = false,
+}: ExamListProps) {
   const toast = useToast();
   const router = useRouter();
   const [isDeleting, setIsDeleting] = useState<string | null>(null);
@@ -295,9 +358,21 @@ export default function ExamList({ exams, basePath, initialCategory, canShareExa
     initialCategory && (EXAM_CATEGORIES as string[]).includes(initialCategory)
       ? (initialCategory as ExamCategory)
       : "all";
-  // Buat-baru membawa kategori aktif → setelah simpan kembali ke laman kategori itu.
-  const createHref =
-    categoryFilter === "all" ? `${basePath}/create` : `${basePath}/create?kategori=${categoryFilter}`;
+  // Filter folder: "all", NO_FOLDER, atau id folder. Folder yang baru dihapus → kembali ke "all".
+  const [folderFilterRaw, setFolderFilter] = useState<string>("all");
+  const folderFilter =
+    folderFilterRaw === "all" || folderFilterRaw === NO_FOLDER || folders.some((f) => f.id === folderFilterRaw)
+      ? folderFilterRaw
+      : "all";
+  const [folderManagerOpen, setFolderManagerOpen] = useState(false);
+  const folderNames = useMemo(() => new Map(folders.map((f) => [f.id, f.nama])), [folders]);
+  const showFolderBar = folders.length > 0 || canManageFolders;
+  // Buat-baru membawa kategori & folder aktif → pra-pilih di form, lalu kembali ke laman kategori itu.
+  const createParams = new URLSearchParams();
+  if (categoryFilter !== "all") createParams.set("kategori", categoryFilter);
+  if (folderNames.has(folderFilter)) createParams.set("folder", folderFilter);
+  const createQuery = createParams.toString();
+  const createHref = createQuery ? `${basePath}/create?${createQuery}` : `${basePath}/create`;
   const [sort, setSort] = useState<SortKey>("created_desc");
   // Tampilan arsip: false = daftar aktif (default), true = hanya ujian arsip.
   const [showArchived, setShowArchived] = useState(false);
@@ -355,6 +430,25 @@ export default function ExamList({ exams, basePath, initialCategory, canShareExa
 
   const archivedCount = useMemo(() => exams.filter(isArchived).length, [exams]);
 
+  // Jumlah per folder mengikuti tampilan (aktif/arsip) & kategori yang sedang dibuka.
+  const folderCounts = useMemo(
+    () =>
+      countByFolder(
+        exams.filter(
+          (exam) =>
+            (showArchived ? isArchived(exam) : !isArchived(exam)) &&
+            (categoryFilter === "all" || examCategory(exam) === categoryFilter)
+        )
+      ),
+    [exams, showArchived, categoryFilter]
+  );
+  const folderCountTotal = useMemo(
+    () => Object.values(folderCounts).reduce((sum, n) => sum + n, 0),
+    [folderCounts]
+  );
+  // Untuk modal kelola: semua ujian (aktif + arsip) per folder.
+  const folderCountsAll = useMemo(() => countByFolder(exams), [exams]);
+
   const visibleExams = useMemo(() => {
     const q = searchQuery.toLowerCase();
     const filtered = exams.filter((exam) => {
@@ -366,10 +460,10 @@ export default function ExamList({ exams, basePath, initialCategory, canShareExa
         (exam.tipe_ujian && exam.tipe_ujian.toLowerCase().includes(q));
       const matchesFilter = filter === "all" || getExamStatus(exam) === filter;
       const matchesCategory = categoryFilter === "all" || examCategory(exam) === categoryFilter;
-      return matchesArchive && matchesQuery && matchesFilter && matchesCategory;
+      return matchesArchive && matchesQuery && matchesFilter && matchesCategory && matchesFolder(exam, folderFilter);
     });
     return filtered.sort((a, b) => compareExams(a, b, sort));
-  }, [exams, searchQuery, filter, categoryFilter, sort, showArchived]);
+  }, [exams, searchQuery, filter, categoryFilter, sort, showArchived, folderFilter]);
 
   const allVisibleSelected = visibleExams.length > 0 && visibleExams.every((e) => selected.has(e.id));
   const toggleSelect = (id: string) =>
@@ -397,6 +491,24 @@ export default function ExamList({ exams, basePath, initialCategory, canShareExa
       else {
         toast.success(`${ids.length} ujian dipindah ke ${EXAM_CATEGORY_LABELS[kategori].full}.`);
         clearSelection();
+      }
+    });
+  };
+  const handleBulkFolder = (value: string) => {
+    const ids = [...selected];
+    if (ids.length === 0 || !value) return;
+    const folderId = value === NO_FOLDER ? null : value;
+    startBulk(async () => {
+      const res = await bulkSetExamFolder(ids, folderId);
+      if (res?.error) toast.error(res.error);
+      else {
+        toast.success(
+          folderId
+            ? `${ids.length} ujian dimasukkan ke folder "${folderNames.get(folderId) ?? ""}".`
+            : `${ids.length} ujian dikeluarkan dari folder.`
+        );
+        clearSelection();
+        router.refresh();
       }
     });
   };
@@ -564,6 +676,43 @@ export default function ExamList({ exams, basePath, initialCategory, canShareExa
         </div>
       </div>
 
+      {showFolderBar && (
+        <div className="flex items-center gap-2 overflow-x-auto pb-1" role="group" aria-label="Filter folder ujian">
+          <span className="inline-flex shrink-0 items-center gap-1 text-xs font-semibold text-[var(--color-text-muted)]">
+            <FolderIcon className="h-3.5 w-3.5" />
+            Folder
+          </span>
+          <FolderChip active={folderFilter === "all"} onClick={() => setFolderFilter("all")} label="Semua" count={folderCountTotal} />
+          {folders.map((folder) => (
+            <FolderChip
+              key={folder.id}
+              active={folderFilter === folder.id}
+              onClick={() => setFolderFilter(folder.id)}
+              label={folder.nama}
+              count={folderCounts[folder.id] ?? 0}
+            />
+          ))}
+          {folders.length > 0 && (
+            <FolderChip
+              active={folderFilter === NO_FOLDER}
+              onClick={() => setFolderFilter(NO_FOLDER)}
+              label="Tanpa folder"
+              count={folderCounts[NO_FOLDER] ?? 0}
+              muted
+            />
+          )}
+          {canManageFolders && (
+            <button
+              type="button"
+              onClick={() => setFolderManagerOpen(true)}
+              className="inline-flex shrink-0 items-center gap-1 rounded-full border border-dashed border-[var(--color-border)] px-3 py-1.5 text-xs font-semibold text-[var(--color-text-muted)] transition-colors hover:border-[var(--color-primary-light)] hover:text-[var(--color-text)]"
+            >
+              {folders.length === 0 ? "+ Buat Folder (mis. ASAS 2026)" : "Kelola Folder"}
+            </button>
+          )}
+        </div>
+      )}
+
       {selected.size > 0 && (
         <div className="sticky top-16 z-20 flex flex-wrap items-center gap-2 rounded-[var(--radius-lg)] border border-[var(--color-primary)]/40 bg-[var(--color-primary)]/10 px-4 py-2.5 shadow-token-sm backdrop-blur-sm">
           <span className="text-sm font-bold text-[var(--color-text)]">{selected.size} dipilih</span>
@@ -583,6 +732,23 @@ export default function ExamList({ exams, basePath, initialCategory, canShareExa
                   {EXAM_CATEGORY_LABELS[cat].short}
                 </button>
               ))}
+              {folders.length > 0 && (
+                <select
+                  value=""
+                  onChange={(e) => handleBulkFolder(e.target.value)}
+                  disabled={isBulkProcessing}
+                  aria-label="Pindahkan ujian terpilih ke folder"
+                  className="max-w-[12rem] rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface)] px-2 py-1 text-xs font-semibold text-[var(--color-text)] outline-none transition-colors hover:border-[var(--color-primary-light)] disabled:opacity-50"
+                >
+                  <option value="">Folder…</option>
+                  {folders.map((folder) => (
+                    <option key={folder.id} value={folder.id}>
+                      {folder.nama}
+                    </option>
+                  ))}
+                  <option value={NO_FOLDER}>Keluarkan dari folder</option>
+                </select>
+              )}
             </>
           )}
           <span className="mx-1 hidden h-5 w-px bg-[var(--color-border)] sm:block" />
@@ -637,7 +803,9 @@ export default function ExamList({ exams, basePath, initialCategory, canShareExa
         <div className="py-12 text-center text-[var(--color-text-muted)]">
           {showArchived
             ? "Belum ada ujian yang diarsipkan."
-            : "Tidak ada ujian yang cocok dengan filter atau pencarian saat ini."}
+            : folderFilter !== "all"
+              ? "Belum ada ujian di folder ini. Pilih folder saat membuat/mengedit ujian, atau centang ujian lalu pakai menu Folder."
+              : "Tidak ada ujian yang cocok dengan filter atau pencarian saat ini."}
         </div>
       ) : (
         <>
@@ -668,6 +836,9 @@ export default function ExamList({ exams, basePath, initialCategory, canShareExa
                           {exam.tipe_ujian}
                         </Badge>
                         <CategoryBadge kategori={examCategory(exam)} />
+                        {exam.folder_id && folderNames.has(exam.folder_id) && (
+                          <FolderBadge nama={folderNames.get(exam.folder_id)!} />
+                        )}
                         {exam.peserta_mode === "roster" && <RosterBadge />}
                         {isArchived(exam) && <ArchivedBadge />}
                       </div>
@@ -735,6 +906,9 @@ export default function ExamList({ exams, basePath, initialCategory, canShareExa
                             {exam.tipe_ujian}
                           </Badge>
                           <CategoryBadge kategori={examCategory(exam)} />
+                          {exam.folder_id && folderNames.has(exam.folder_id) && (
+                            <FolderBadge nama={folderNames.get(exam.folder_id)!} />
+                          )}
                           {exam.peserta_mode === "roster" && <RosterBadge />}
                           {isArchived(exam) && <ArchivedBadge />}
                         </div>
@@ -784,6 +958,15 @@ export default function ExamList({ exams, basePath, initialCategory, canShareExa
         onConfirm={confirmBulkDelete}
         onCancel={() => setBulkDeleteOpen(false)}
       />
+
+      {canManageFolders && (
+        <ExamFolderManager
+          open={folderManagerOpen}
+          onClose={() => setFolderManagerOpen(false)}
+          folders={folders}
+          counts={folderCountsAll}
+        />
+      )}
 
       <ExamAccessModal
         key={accessExam?.id ?? "none"}

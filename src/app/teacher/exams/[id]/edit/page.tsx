@@ -7,6 +7,7 @@ import DashboardLayout from "@/components/layout/dashboard-layout";
 import PageHeader from "@/components/ui/page-header";
 import { getActiveUser, isProfileActive } from "@/lib/auth";
 import { getLimitsFor } from "@/lib/entitlements";
+import { getExamFolders } from "@/app/actions/exam-folders";
 import { teacherHasEditGrant } from "@/lib/exam-access";
 
 export const metadata: Metadata = {
@@ -35,7 +36,10 @@ export default async function TeacherEditExamPage({
     redirect("/teacher/exams");
   }
 
-  const limits = await getLimitsFor(exam.institution_id ?? session.profile.institution_id);
+  const [limits, folders] = await Promise.all([
+    getLimitsFor(exam.institution_id ?? session.profile.institution_id),
+    getExamFolders(),
+  ]);
 
   return (
     <DashboardLayout role="teacher" userName={session.profile.full_name}>
@@ -48,7 +52,7 @@ export default async function TeacherEditExamPage({
         />
       </div>
 
-      <ExamForm initialData={exam} basePath="/teacher/exams" canRoster={limits.canRoster} canMinigame={limits.canMinigame} />
+      <ExamForm initialData={exam} basePath="/teacher/exams" canRoster={limits.canRoster} canMinigame={limits.canMinigame} folders={folders} />
     </DashboardLayout>
   );
 }

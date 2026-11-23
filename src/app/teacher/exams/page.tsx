@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { getActiveUser } from "@/lib/auth";
 import { getLimitsFor } from "@/lib/entitlements";
 import { getExams } from "@/app/actions/exam";
+import { getExamFolders } from "@/app/actions/exam-folders";
 import DashboardLayout from "@/components/layout/dashboard-layout";
 import ExamList from "@/components/exam/ExamList";
 import PageHeader from "@/components/ui/page-header";
@@ -21,8 +22,11 @@ export default async function TeacherExamsPage({
   if (session.profile.role !== "teacher") redirect("/unauthorized");
 
   const { kategori } = await searchParams;
-  const exams = await getExams();
-  const limits = await getLimitsFor(session.profile.institution_id);
+  const [exams, limits, folders] = await Promise.all([
+    getExams(),
+    getLimitsFor(session.profile.institution_id),
+    getExamFolders(),
+  ]);
 
   return (
     <DashboardLayout role="teacher" userName={session.profile.full_name}>
@@ -39,7 +43,7 @@ export default async function TeacherExamsPage({
         />
       </div>
 
-      <ExamList key={kategori ?? "all"} exams={exams} basePath="/teacher/exams" initialCategory={kategori} canShareExam={limits.canShareExam} />
+      <ExamList key={kategori ?? "all"} exams={exams} basePath="/teacher/exams" initialCategory={kategori} canShareExam={limits.canShareExam} folders={folders} />
     </DashboardLayout>
   );
 }

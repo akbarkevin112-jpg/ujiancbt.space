@@ -164,6 +164,42 @@ async function applyKategori(
   }
 }
 
+/** Folder ujian sah hanya bila milik sekolah yang sama (cegah memasukkan ujian ke folder sekolah lain). */
+async function folderBelongsTo(folderId: string, institutionId: string): Promise<boolean> {
+  const svc = createServiceClient();
+  const { data, error } = await svc
+    .from("exam_folders")
+    .select("id")
+    .eq("id", folderId)
+    .eq("institution_id", institutionId)
+    .maybeSingle();
+  return !error && !!data;
+}
+
+/**
+ * Simpan folder ujian dari form (defensif, terpisah dari insert/update inti).
+ * Form hanya mengirim `folder_id` bila sekolah punya folder; tanpa field itu folder
+ * tidak diubah. Nilai kosong = tanpa folder.
+ */
+async function applyFolder(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  examId: string,
+  formData: FormData,
+  institutionId: string | null | undefined
+) {
+  if (!formData.has("folder_id")) return;
+  const raw = String(formData.get("folder_id") ?? "").trim();
+  let folderId: string | null = null;
+  if (raw) {
+    if (!institutionId || !(await folderBelongsTo(raw, institutionId))) return;
+    folderId = raw;
+  }
+  const { error } = await supabase.from("exams").update({ folder_id: folderId }).eq("id", examId);
+  if (error && !isUndefinedColumnError(error)) {
+    console.error("Gagal menyimpan folder ujian:", error);
+  }
+}
+
 /**
  * Simpan opsi minigame layar tunggu (default false) secara defensif — terpisah
  * dari insert/update inti agar aman bila kolom `allow_minigame` belum ada.
@@ -503,6 +539,7 @@ export async function createExam(
     await applyPesertaMode(supabase, created.id, formData.get("peserta_mode"), limits.canRoster);
     await applyKkm(supabase, created.id, formData.get("kkm"), limits.canRoster);
     await applyKategori(supabase, created.id, formData.get("kategori"));
+    await applyFolder(supabase, created.id, formData, session.profile.institution_id);
     await applyMinigame(supabase, created.id, formData.get("allow_minigame"), limits.canMinigame);
     await applySoalPerHalaman(supabase, created.id, formData.get("soal_per_halaman"));
     await applyUlang(supabase, created.id, formData);
@@ -594,6 +631,7 @@ export async function updateExam(
   await applyPesertaMode(supabase, id, formData.get("peserta_mode"), limits.canRoster);
   await applyKkm(supabase, id, formData.get("kkm"), limits.canRoster);
   await applyKategori(supabase, id, formData.get("kategori"));
+  await applyFolder(supabase, id, formData, session.profile.institution_id);
   await applyMinigame(supabase, id, formData.get("allow_minigame"), limits.canMinigame);
   await applySoalPerHalaman(supabase, id, formData.get("soal_per_halaman"));
   await applyUlang(supabase, id, formData);
@@ -752,6 +790,38 @@ export async function bulkSetExamCategory(ids: string[], rawKategori: string) {
 }
 
 /**
+ * Masukkan banyak ujian ke satu folder sekolah (folderId null = keluarkan dari folder).
+ * Guru hanya bisa memindahkan ujian miliknya; admin ujian mana pun di sekolahnya.
+ */
+export async function bulkSetExamFolder(ids: string[], folderId: string | null) {
+  const session = await getActiveUser();
+  if (!session) return { error: "Akses ditolak" };
+  if (!Array.isArray(ids) || ids.length === 0) return { error: "Tidak ada ujian dipilih" };
+
+  if (folderId) {
+    const institutionId = session.profile.institution_id;
+    if (!institutionId || !(await folderBelongsTo(folderId, institutionId))) {
+      return { error: "Folder tidak ditemukan." };
+    }
+  }
+
+  const supabase = await createClient();
+  let folderQuery = supabase.from("exams").update({ folder_id: folderId }).in("id", ids);
+  folderQuery = scopeExamMutation(folderQuery, session);
+  const { error } = await folderQuery;
+  if (error) {
+    if (isUndefinedColumnError(error)) {
+      return { error: "Fitur folder belum aktif. Jalankan migration_exam_folders.sql di Supabase SQL Editor dulu." };
+    }
+    console.error("Gagal memindah ujian ke folder (bulk):", error);
+    return { error: "Gagal memindah ujian ke folder" };
+  }
+
+  revalidatePath(`/${session.profile.role}/exams`);
+  return { success: true };
+}
+
+/**
  * Menduplikat satu ujian (beserta seluruh soal & opsinya) dan menempatkannya
  * pada kategori tujuan (UH / STS / SAS / Remedial). Cocok untuk membuat ujian
  * Remedial dari ujian yang sudah ada. Token baru digenerate agar tidak bentrok;
@@ -873,6 +943,8 @@ export async function duplicateExam(
     ["ulang_aktif", src.ulang_aktif],
     ["ulang_batas_nilai", src.ulang_batas_nilai],
     ["ulang_maks", src.ulang_maks],
+    // Folder milik sekolah yang sama dengan sumber → salinan tetap di folder itu.
+    ["folder_id", src.institution_id === institutionId ? src.folder_id : null],
   ] as const) {
     if (val === undefined || val === null) continue;
     const { error } = await supabase.from("exams").update({ [col]: val }).eq("id", newExam.id);

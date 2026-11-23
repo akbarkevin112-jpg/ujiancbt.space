@@ -192,8 +192,16 @@ export interface Exam {
   ulang_aktif?: boolean; // izinkan siswa mengulang ujian bila nilai < ulang_batas_nilai (default false)
   ulang_batas_nilai?: number; // batas nilai untuk boleh mengulang (0–100, default 75)
   ulang_maks?: number; // maksimal berapa kali boleh mengulang (1–5, default 1)
+  folder_id?: string | null; // folder ujian sekolah (mis. "ASAS 2026"); null = tanpa folder
   created_at: string;
   updated_at: string;
+}
+
+/** Folder ujian per sekolah, dibuat admin dan terlihat semua guru sekolah itu. */
+export interface ExamFolder {
+  id: string;
+  nama: string;
+  created_at: string;
 }
 
 export interface Question {

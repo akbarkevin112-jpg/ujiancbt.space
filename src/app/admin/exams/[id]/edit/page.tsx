@@ -7,6 +7,7 @@ import DashboardLayout from "@/components/layout/dashboard-layout";
 import PageHeader from "@/components/ui/page-header";
 import { getActiveUser, isProfileActive } from "@/lib/auth";
 import { getLimitsFor } from "@/lib/entitlements";
+import { getExamFolders } from "@/app/actions/exam-folders";
 
 export const metadata: Metadata = {
   title: "Edit Ujian - Admin",
@@ -29,7 +30,10 @@ export default async function AdminEditExamPage({
     notFound();
   }
 
-  const limits = await getLimitsFor(exam.institution_id ?? session.profile.institution_id);
+  const [limits, folders] = await Promise.all([
+    getLimitsFor(exam.institution_id ?? session.profile.institution_id),
+    getExamFolders(),
+  ]);
 
   return (
     <DashboardLayout role="admin" isSolo={session.profile.role === "teacher_solo"} userName={session.profile.full_name}>
@@ -42,7 +46,7 @@ export default async function AdminEditExamPage({
         />
       </div>
 
-      <ExamForm initialData={exam} basePath="/admin/exams" canRoster={limits.canRoster} canMinigame={limits.canMinigame} />
+      <ExamForm initialData={exam} basePath="/admin/exams" canRoster={limits.canRoster} canMinigame={limits.canMinigame} folders={folders} />
     </DashboardLayout>
   );
 }
