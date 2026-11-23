@@ -6,6 +6,7 @@ import { createServiceClient } from "@/lib/supabase/server";
 import { EXAM_CATEGORY_LABELS, type ExamCategory } from "@/types";
 import type { StudentResult } from "@/app/actions/results";
 import { orderStudents, type RosterEntry, type StudentOrderMode } from "@/lib/student-order";
+import { roundScore } from "@/lib/scoring";
 
 export interface ReportExam {
   id: string;
@@ -153,7 +154,7 @@ function median(values: number[]): number | null {
   const sorted = [...values].sort((a, b) => a - b);
   const mid = Math.floor(sorted.length / 2);
   return sorted.length % 2 === 0
-    ? Math.round((sorted[mid - 1] + sorted[mid]) / 2)
+    ? roundScore((sorted[mid - 1] + sorted[mid]) / 2)
     : sorted[mid];
 }
 

@@ -40,7 +40,7 @@ describe("calculateScore — matriks Benar/Salah", () => {
         },
       },
     ];
-    expect(calculateScore([q], options, ans).score).toBe(Math.round((2 / 3) * 100)); // 67
+    expect(calculateScore([q], options, ans).score).toBe(66.67);
   });
 
   it("tidak dijawab → skor 0 & tidak dihitung terjawab", () => {
@@ -54,6 +54,6 @@ describe("calculateScore — matriks Benar/Salah", () => {
       { question_id: "q1", jawaban_json: { "Air mendidih pada 100C": "benar" } },
     ];
     // hanya 1 dari 3 benar
-    expect(calculateScore([q], options, ans).score).toBe(Math.round((1 / 3) * 100)); // 33
+    expect(calculateScore([q], options, ans).score).toBe(33.33);
   });
 });

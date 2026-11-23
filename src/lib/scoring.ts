@@ -62,6 +62,12 @@ function hasAnswerValue(answer: ScoringAnswer | undefined) {
   return answer.nilai_diperoleh !== null && answer.nilai_diperoleh !== undefined;
 }
 
+/** Nilai 0–100 dengan maksimal 2 desimal (82.5, 82.33). */
+export function roundScore(value: number) {
+  if (!Number.isFinite(value)) return 0;
+  return Math.round((value + Number.EPSILON) * 100) / 100;
+}
+
 function clampScore(value: number, max: number) {
   if (!Number.isFinite(value)) return 0;
   return Math.max(0, Math.min(value, max));
@@ -257,8 +263,10 @@ export function calculateScore(
     }
   }
 
-  // Skor final: (earned / total) * 100
-  let score: number | null = totalBobot > 0 ? Math.round((earnedBobot / totalBobot) * 100) : 0;
+  // Skor final: (earned / total) * 100, 2 desimal (kolom student_sessions.score =
+  // numeric(5,2)). Tidak dibulatkan ke bilangan bulat supaya 74,5 tidak terbaca
+  // 75 (Tuntas) dan 82,5 tidak tersimpan 83.
+  let score: number | null = totalBobot > 0 ? roundScore((earnedBobot / totalBobot) * 100) : 0;
   if (hasPendingManualGrade) {
     score = null;
   }
