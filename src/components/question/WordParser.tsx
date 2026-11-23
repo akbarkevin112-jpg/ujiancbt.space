@@ -13,8 +13,16 @@ interface WordParserProps {
   onError: (error: string) => void;
 }
 
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
-const TEMPLATE_DOCX_URL = "/templates/template_soal_word.docx"; // Placeholder
+// Template Word siap pakai (dibuat oleh scripts/build-word-templates.mjs, diuji di word-templates.test.ts).
+const WORD_TEMPLATES = [
+  { file: "template-soal-lengkap.docx", label: "Lengkap (semua jenis)", name: "Template Soal - Lengkap.docx" },
+  { file: "template-pilihan-ganda.docx", label: "Pilihan Ganda", name: "Template Soal - Pilihan Ganda.docx" },
+  { file: "template-pg-kompleks.docx", label: "PG Kompleks", name: "Template Soal - PG Kompleks.docx" },
+  { file: "template-benar-salah.docx", label: "Benar/Salah", name: "Template Soal - Benar Salah.docx" },
+  { file: "template-isian-singkat.docx", label: "Isian Singkat", name: "Template Soal - Isian Singkat.docx" },
+  { file: "template-menjodohkan.docx", label: "Menjodohkan", name: "Template Soal - Menjodohkan.docx" },
+  { file: "template-essay.docx", label: "Essay", name: "Template Soal - Essay.docx" },
+];
 
 export default function WordParser({ examId, onParsed, onError }: WordParserProps) {
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -81,6 +89,33 @@ export default function WordParser({ examId, onParsed, onError }: WordParserProp
           </svg>
           Lihat Format Word
         </button>
+      </div>
+
+      <div className="rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-4">
+        <p className="text-sm font-semibold text-[var(--color-text)]">Unduh template Word</p>
+        <p className="mt-0.5 text-xs text-[var(--color-text-muted)]">
+          Ganti contoh soal di dalamnya dengan soal Anda, simpan, lalu unggah di bawah. Petunjuk singkat ada di bagian atas tiap halaman.
+        </p>
+        <div className="mt-3 flex flex-wrap gap-2">
+          {WORD_TEMPLATES.map((t, i) => (
+            <a
+              key={t.file}
+              href={`/templates/${t.file}`}
+              download={t.name}
+              className={
+                i === 0
+                  ? "inline-flex items-center gap-1.5 rounded-lg bg-gradient-brand px-3 py-1.5 text-xs font-semibold text-white shadow-token-sm transition-opacity hover:opacity-90"
+                  : "inline-flex items-center gap-1.5 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface-light)] px-3 py-1.5 text-xs font-semibold text-[var(--color-text)] transition-colors hover:bg-[var(--color-surface-hover)]"
+              }
+            >
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="h-3.5 w-3.5" aria-hidden="true">
+                <path d="M10.75 2.75a.75.75 0 0 0-1.5 0v8.614L6.295 8.235a.75.75 0 1 0-1.09 1.03l4.25 4.5a.75.75 0 0 0 1.09 0l4.25-4.5a.75.75 0 0 0-1.09-1.03l-2.955 3.129V2.75Z" />
+                <path d="M3.5 12.75a.75.75 0 0 0-1.5 0v2.5A2.75 2.75 0 0 0 4.75 18h10.5A2.75 2.75 0 0 0 18 15.25v-2.5a.75.75 0 0 0-1.5 0v2.5c0 .69-.56 1.25-1.25 1.25H4.75c-.69 0-1.25-.56-1.25-1.25v-2.5Z" />
+              </svg>
+              {t.label}
+            </a>
+          ))}
+        </div>
       </div>
 
       <div className="mt-2 flex flex-col items-center justify-center rounded-xl border-2 border-dashed border-[var(--color-border)] bg-[var(--color-surface)] p-8">
