@@ -5,6 +5,7 @@ import { htmlToTextWithMarkers } from "./html-to-text";
 import { uploadImportImage } from "./upload-image";
 import { docxXmlToHtml } from "./docx-xml";
 import { extractTablesToMarkers, reinsertTablesIntoQuestions, applyAnswerKeyFromTables } from "./extract-tables";
+import { cleanImportedQuestions } from "./clean-text";
 import type { ParsedQuestion } from "./types";
 
 /**
@@ -66,7 +67,7 @@ function htmlToQuestions(html: string): ParsedQuestion[] {
   if (!text || text.trim() === "") return [];
   const literalQs = parseTextToQuestions(text, "docx");
   const structuralQs = parseDocxStructured(html);
-  return wellFormedScore(structuralQs) > wellFormedScore(literalQs) ? structuralQs : literalQs;
+  return cleanImportedQuestions(wellFormedScore(structuralQs) > wellFormedScore(literalQs) ? structuralQs : literalQs);
 }
 
 export async function parseDocxBuffer(buffer: Buffer): Promise<{ data?: ParsedQuestion[]; error?: string }> {

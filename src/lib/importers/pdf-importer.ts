@@ -1,5 +1,6 @@
 import pdfParse from "pdf-parse";
 import { parseTextToQuestions } from "./base-text-importer";
+import { cleanImportedQuestions } from "./clean-text";
 import type { ParsedQuestion } from "./types";
 
 export async function parsePdfBuffer(buffer: Buffer): Promise<{ data?: ParsedQuestion[]; error?: string }> {
@@ -13,7 +14,7 @@ export async function parsePdfBuffer(buffer: Buffer): Promise<{ data?: ParsedQue
       return { error: "Dokumen PDF sepertinya berupa gambar/scan. Harap gunakan PDF hasil export teks asli." };
     }
 
-    const questions = parseTextToQuestions(text, "pdf");
+    const questions = cleanImportedQuestions(parseTextToQuestions(text, "pdf"));
     
     if (questions.length === 0) {
       return { error: "Tidak ada soal terdeteksi. Pastikan format penomoran sesuai (misal: 1. Teks Soal)." };
