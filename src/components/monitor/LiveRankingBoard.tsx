@@ -2,6 +2,7 @@
 
 import { useMemo } from "react";
 import type { MonitorSession } from "@/app/actions/monitor";
+import { roundScore } from "@/lib/scoring";
 
 interface LiveRankingBoardProps {
   sessions: MonitorSession[];
@@ -34,7 +35,7 @@ export default function LiveRankingBoard({ sessions, totalBobot }: LiveRankingBo
         absoluteScore = s.score;
       } else {
         // Masih mengerjakan, gunakan live_score (raw bobot)
-        absoluteScore = totalBobot > 0 ? Math.round((s.live_score / totalBobot) * 100) : 0;
+        absoluteScore = totalBobot > 0 ? roundScore((s.live_score / totalBobot) * 100) : 0;
       }
 
       return {

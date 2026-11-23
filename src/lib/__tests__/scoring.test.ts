@@ -155,8 +155,8 @@ describe("calculateScore", () => {
     expect(result2.score).toBe(90); // 90/100 * 100
   });
 
-  it("membulatkan skor ke bilangan bulat terdekat", () => {
-    // 1 benar dari 3 soal bobot sama = 33.33... -> 33
+  it("skor disimpan 2 desimal, tidak dibulatkan ke bilangan bulat", () => {
+    // 1 benar dari 3 soal bobot sama = 33.333... -> 33.33
     const questions = [makeQuestion("q1", 1), makeQuestion("q2", 1), makeQuestion("q3", 1)];
     const options = [
       makeOption("o1a", "q1", true),
@@ -166,7 +166,19 @@ describe("calculateScore", () => {
     const answers = [makeAnswer("q1", "o1a")];
 
     const result = calculateScore(questions, options, answers);
-    expect(result.score).toBe(33); // Math.round(1/3 * 100) = 33
+    expect(result.score).toBe(33.33);
+  });
+
+  it("nilai .5 tidak dibulatkan naik melewati KKM", () => {
+    // 40 soal @2.5: benar 33 → 82.5 (dulu tersimpan 83); benar 29.8 bobot → 74.5 (dulu 75).
+    const questions = Array.from({ length: 40 }, (_, i) => makeQuestion(`q${i}`, 2.5));
+    const options = questions.map((q) => makeOption(`o-${q.id}`, q.id, true));
+    const answers = questions.slice(0, 33).map((q) => makeAnswer(q.id, `o-${q.id}`));
+    expect(calculateScore(questions, options, answers).score).toBe(82.5);
+
+    const half = [makeQuestion("a", 74.5), makeQuestion("b", 25.5)];
+    const halfOptions = [makeOption("oa", "a", true), makeOption("ob", "b", true)];
+    expect(calculateScore(half, halfOptions, [makeAnswer("a", "oa")]).score).toBe(74.5);
   });
 
   it("menggunakan nilai_diperoleh tersimpan untuk breakdown hasil", () => {
@@ -249,8 +261,8 @@ describe("calculateScore", () => {
     // Siswa benar q1 & q2, salah q3.
     const answers = [makeAnswer("q1", "o1a"), makeAnswer("q2", "o2a"), makeAnswer("q3", "o3b")];
 
-    // Semua 3 soal dinilai → 2/3 = 67.
-    expect(calculateScore(questions, options, answers).score).toBe(67);
+    // Semua 3 soal dinilai → 2/3 = 66.67.
+    expect(calculateScore(questions, options, answers).score).toBe(66.67);
 
     // q3 (yang salah) dikeluarkan → dinilai atas 2 soal → 2/2 = 100.
     const tanpaQ3 = questions.filter((q) => q.id !== "q3");

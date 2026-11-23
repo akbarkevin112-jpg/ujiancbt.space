@@ -259,7 +259,7 @@ function styleScoreCell(cell: ExcelJS.Cell, score: number | null, kkm: number) {
   const tone = scoreTone(score, kkm);
   cell.font = { name: "Arial", size: 10, bold: true, color: { argb: tone.fg } };
   cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: tone.bg } };
-  cell.numFmt = "0";
+  cell.numFmt = "General"; // skor 2 desimal (82.5) tanpa dibulatkan
 }
 
 function addKpiCard(
@@ -553,9 +553,9 @@ function buildSummarySheet(
     ];
     styleBodyRow(row, index % 2 === 0);
     row.getCell(2).font = { bold: true, color: { argb: THEME.slateText } };
-    row.getCell(5).numFmt = "0.0";
-    row.getCell(6).numFmt = "0";
-    row.getCell(7).numFmt = "0";
+    row.getCell(5).numFmt = "0.00";
+    row.getCell(6).numFmt = "General";
+    row.getCell(7).numFmt = "General";
     row.getCell(8).numFmt = "0%";
   });
 
@@ -610,7 +610,7 @@ function styleRecapRow(
   row.getCell("catatan").alignment = { vertical: "middle", horizontal: "left", wrapText: true };
   // Skor: teks tebal berwarna tanpa fill berat (biar data bar yang menonjol).
   const skorCell = row.getCell("skor");
-  skorCell.numFmt = "0";
+  skorCell.numFmt = "General";
   skorCell.font = { name: "Arial", size: 11, bold: true, color: { argb: scoreTone(result.score, kkm).fg } };
   // Keterangan: badge lembut.
   const ketCell = row.getCell("keterangan");
@@ -715,7 +715,7 @@ function buildDaftarNilaiSheet(
       ketCell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: THEME.border } };
     } else {
       const skorCell = excelRow.getCell("skor");
-      skorCell.numFmt = "0";
+      skorCell.numFmt = "General";
       skorCell.font = { name: "Arial", size: 11, bold: true, color: { argb: scoreTone(result.score, kkm).fg } };
       const ketTone =
         result.score === null
@@ -928,7 +928,7 @@ function buildQuestionAnalysisSheet(
 
     styleBodyRow(row, index % 2 === 0);
     row.getCell("soal").alignment = { vertical: "middle", horizontal: "left", wrapText: true };
-    row.getCell("bobot").numFmt = "0.##";
+    row.getCell("bobot").numFmt = "General";
     row.getCell("persen").numFmt = "0%";
     row.getCell("rataBobot").numFmt = "0.00";
     if (kategori === "Sulit") {
@@ -1018,7 +1018,7 @@ function buildKunciSheet(
       kunci: formatKunci(question.jenis_soal, opts),
     });
     styleBodyRow(row, index % 2 === 0);
-    row.getCell("bobot").numFmt = "0.##";
+    row.getCell("bobot").numFmt = "General";
     row.getCell("soal").alignment = { vertical: "middle", horizontal: "left", wrapText: true };
     const kunciCell = row.getCell("kunci");
     kunciCell.alignment = { vertical: "middle", horizontal: "left", wrapText: true };
@@ -1232,8 +1232,8 @@ function buildEssayAnswerSheet(workbook: ExcelJS.Workbook, questions: QuestionRo
         row.getCell(key).alignment = { vertical: "top", horizontal: "left", wrapText: true };
       }
       row.getCell("pertanyaan").font = { name: "Arial", size: 9, color: { argb: THEME.muted } };
-      row.getCell("nilai").numFmt = "0.##";
-      row.getCell("maks").numFmt = "0.##";
+      row.getCell("nilai").numFmt = "General";
+      row.getCell("maks").numFmt = "General";
 
       const statusCell = row.getCell("status");
       if (status === "Dinilai") statusCell.font = { name: "Arial", size: 10, bold: true, color: { argb: THEME.green } };
