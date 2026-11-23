@@ -4,7 +4,7 @@ import TutorialLink from "@/components/tutorial/TutorialLink";
 import { useActionState, useMemo, useState } from "react";
 import Link from "next/link";
 import { createExam, updateExam, type ActionResponse } from "@/app/actions/exam";
-import type { Exam, ExamType, ExamCategory } from "@/types";
+import type { Exam, ExamType, ExamCategory, ExamFolder } from "@/types";
 import { EXAM_CATEGORY_LABELS } from "@/types";
 import { AVAILABLE_EXTENSIONS, EXTENSION_CATEGORIES } from "@/lib/extensions";
 
@@ -24,6 +24,10 @@ interface ExamFormProps {
   /** Kategori awal saat buat-baru dari daftar terfilter (?kategori=) → pra-pilih
    *  & kembali ke laman kategori itu saat Batal. */
   defaultCategory?: ExamCategory;
+  /** Folder ujian sekolah (dibuat admin). Kosong = pilihan folder disembunyikan. */
+  folders?: ExamFolder[];
+  /** Folder awal saat buat-baru dari daftar yang sedang difilter per folder (?folder=). */
+  defaultFolderId?: string;
 }
 
 /** Badge kecil penanda fitur terkunci paket (mis. "Basic" / "Pro"). */
@@ -64,7 +68,7 @@ function getInitialDuration(initialData?: Exam) {
   return 120;
 }
 
-export default function ExamForm({ initialData, basePath, canRoster = true, canMinigame = true, defaultCategory }: ExamFormProps) {
+export default function ExamForm({ initialData, basePath, canRoster = true, canMinigame = true, defaultCategory, folders = [], defaultFolderId }: ExamFormProps) {
   const isEditing = !!initialData;
   // Kategori asal (untuk pra-pilih & link Batal kembali ke laman kategori yang sama).
   const currentKategori: ExamCategory = initialData?.kategori ?? defaultCategory ?? "ulangan_harian";
@@ -148,6 +152,8 @@ export default function ExamForm({ initialData, basePath, canRoster = true, canM
         isEditing={isEditing}
         initialData={initialData}
         currentKategori={currentKategori}
+        folders={folders}
+        initialFolderId={initialData ? (initialData.folder_id ?? "") : (defaultFolderId ?? "")}
         canRoster={canRoster}
         canMinigame={canMinigame}
         mapel={mapel}
@@ -235,6 +241,8 @@ function ExamMainColumn({
   isEditing,
   initialData,
   currentKategori,
+  folders,
+  initialFolderId,
   canRoster,
   canMinigame,
   mapel,
@@ -267,6 +275,8 @@ function ExamMainColumn({
   isEditing: boolean;
   initialData?: Exam;
   currentKategori: ExamCategory;
+  folders: ExamFolder[];
+  initialFolderId: string;
   canRoster: boolean;
   canMinigame: boolean;
   mapel: string;
@@ -338,6 +348,8 @@ function ExamMainColumn({
       />
 
       <KategoriField initialValue={currentKategori} />
+
+      {folders.length > 0 && <FolderField folders={folders} initialValue={initialFolderId} />}
 
       <PesertaModeSection initialValue={initialData?.peserta_mode ?? "bebas"} locked={!canRoster} />
 
@@ -912,6 +924,39 @@ function KategoriField({ initialValue }: { initialValue: ExamCategory }) {
             </button>
           );
         })}
+      </div>
+    </section>
+  );
+}
+
+/** Pilih folder sekolah (mis. "ASAS 2026"). Hanya tampil bila admin sudah membuat folder. */
+function FolderField({ folders, initialValue }: { folders: ExamFolder[]; initialValue: string }) {
+  const known = folders.some((f) => f.id === initialValue);
+  const [folderId, setFolderId] = useState(known ? initialValue : "");
+  return (
+    <section className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface-light)] p-5">
+      <div className="mb-4 border-b border-[var(--color-border)] pb-4">
+        <SectionTitle eyebrow="Pengelompokan" title="Folder Ujian" />
+      </div>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-4">
+        <select
+          name="folder_id"
+          value={folderId}
+          onChange={(event) => setFolderId(event.target.value)}
+          aria-label="Folder ujian"
+          className="h-11 w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3 text-sm font-semibold text-[var(--color-text)] outline-none focus:border-[var(--color-primary-light)] focus:ring-1 focus:ring-[var(--color-primary-light)] sm:max-w-xs"
+        >
+          <option value="">Tanpa folder</option>
+          {folders.map((folder) => (
+            <option key={folder.id} value={folder.id}>
+              {folder.nama}
+            </option>
+          ))}
+        </select>
+        <p className="text-xs leading-relaxed text-[var(--color-text-muted)]">
+          Kelompokkan ujian semua mapel dalam satu folder, mis. <span className="font-semibold">ASAS 2026</span>. Folder
+          dibuat oleh admin sekolah.
+        </p>
       </div>
     </section>
   );
