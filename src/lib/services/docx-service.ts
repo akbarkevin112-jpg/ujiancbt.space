@@ -82,6 +82,7 @@ function tableBorders() {
 function ketFill(ket: string): { fill: string; color: string } {
   if (ket === "Tuntas") return { fill: C.greenBg, color: C.green };
   if (ket === "Remedial") return { fill: C.redBg, color: C.red };
+  if (ket === "Tidak ikut") return { fill: C.zebra, color: C.muted };
   return { fill: C.amberBg, color: C.amber };
 }
 
@@ -163,7 +164,7 @@ export async function generateExamWordBuffer(model: ReportModel, opts: DocxOptio
   }
 
   // Rekap Nilai
-  children.push(new Paragraph({ spacing: { before: 240, after: 80 }, heading: HeadingLevel.HEADING_3, children: [txt("Rekap Nilai (urut peringkat)", { bold: true, color: C.navy, size: 22 })] }));
+  children.push(new Paragraph({ spacing: { before: 240, after: 80 }, heading: HeadingLevel.HEADING_3, children: [txt(`Rekap Nilai (${model.studentOrderTitle ?? "urut peringkat"})`, { bold: true, color: C.navy, size: 22 })] }));
   const rekapRows: TableRow[] = [
     new TableRow({
       tableHeader: true,
@@ -178,12 +179,12 @@ export async function generateExamWordBuffer(model: ReportModel, opts: DocxOptio
       const k = ketFill(r.ketLabel);
       return new TableRow({
         children: [
-          dataCell(String(r.rank), 7, { align: AlignmentType.CENTER, color: C.muted, fill: z }),
+          dataCell(r.noLabel ?? String(r.rank), 7, { align: AlignmentType.CENTER, color: C.muted, fill: z }),
           dataCell(r.nama, 28, { bold: true, color: C.navy, fill: z }),
           dataCell(r.kelas, 12, { fill: z }),
-          dataCell(String(r.benar), 7, { align: AlignmentType.CENTER, color: C.green, fill: z }),
-          dataCell(String(r.salah), 7, { align: AlignmentType.CENTER, color: C.red, fill: z }),
-          dataCell(String(r.kosong), 7, { align: AlignmentType.CENTER, color: C.muted, fill: z }),
+          dataCell(r.benar === null ? "—" : String(r.benar), 7, { align: AlignmentType.CENTER, color: C.green, fill: z }),
+          dataCell(r.salah === null ? "—" : String(r.salah), 7, { align: AlignmentType.CENTER, color: C.red, fill: z }),
+          dataCell(r.kosong === null ? "—" : String(r.kosong), 7, { align: AlignmentType.CENTER, color: C.muted, fill: z }),
           dataCell(r.score !== null ? String(r.score) : "—", 13, { align: AlignmentType.CENTER, bold: true, color: C.navy, fill: z }),
           dataCell(r.ketLabel, 19, { align: AlignmentType.CENTER, bold: true, color: k.color, fill: k.fill }),
         ],

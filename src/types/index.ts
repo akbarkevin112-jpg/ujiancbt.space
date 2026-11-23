@@ -216,6 +216,10 @@ export interface Question {
   terikat_sebelumnya: boolean;
   /** Gabung ke halaman soal sebelumnya saat ujian (tata letak saja, tanpa banner "saling berkaitan"). */
   gabung_halaman_sebelumnya?: boolean;
+  /** Bobot diatur sendiri oleh guru; "Set Total 100" tidak mengubahnya. */
+  bobot_manual?: boolean;
+  /** Tetap di nomor aslinya saat soal diacak. */
+  kunci_nomor?: boolean;
   created_at: string;
 }
 

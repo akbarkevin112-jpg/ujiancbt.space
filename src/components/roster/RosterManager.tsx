@@ -21,6 +21,7 @@ export default function RosterManager({ initial, locked = false }: { initial: Ro
   const router = useRouter();
   const [kelas, setKelas] = useState("");
   const [names, setNames] = useState("");
+  const [urutUlang, setUrutUlang] = useState(false);
   const [pending, startTransition] = useTransition();
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [pendingDeleteClass, setPendingDeleteClass] = useState<string | null>(null);
@@ -36,6 +37,7 @@ export default function RosterManager({ initial, locked = false }: { initial: Ro
       const fd = new FormData();
       fd.set("kelas", kelas);
       fd.set("names", names);
+      fd.set("urutUlang", urutUlang ? "1" : "0");
       const res = await importRoster(fd);
       if (res.error) {
         toast.error(res.error);
@@ -43,12 +45,17 @@ export default function RosterManager({ initial, locked = false }: { initial: Ro
       }
       const added = res.added ?? 0;
       const skipped = res.skipped ?? 0;
+      const renumbered = res.renumbered ?? 0;
+      const parts: string[] = [];
+      if (added > 0) parts.push(`${added} siswa ditambahkan ke kelas ${kelas}`);
+      if (renumbered > 0) parts.push(`nomor absen ${renumbered} siswa diperbarui`);
       toast.success(
-        added > 0
-          ? `${added} siswa ditambahkan ke kelas ${kelas}${skipped > 0 ? ` (${skipped} duplikat dilewati)` : ""}.`
-          : `Tidak ada nama baru (${skipped} duplikat dilewati).`
+        parts.length > 0
+          ? `${parts.join(", ")}${skipped > 0 && added > 0 ? ` (${skipped} nama sudah ada)` : ""}.`
+          : `Tidak ada perubahan (${skipped} nama sudah ada).`
       );
       setNames("");
+      setUrutUlang(false);
       router.refresh();
     });
   };
@@ -114,8 +121,10 @@ export default function RosterManager({ initial, locked = false }: { initial: Ro
         <div>
           <h2 className="text-lg font-bold">Tambah Siswa ke Kelas</h2>
           <p className="mt-1 text-sm text-[var(--color-text-muted)]">
-            Pilih/ketik nama kelas, lalu tempel daftar nama (satu nama per baris). Duplikat
-            otomatis dilewati. Roster dipakai untuk ujian bermode &quot;Dari roster&quot; agar rekap nilai bebas typo.
+            Pilih/ketik nama kelas, lalu tempel daftar nama (satu nama per baris). Urutan daftar menjadi
+            nomor absen, dan nomor di depan nama (mis. <code>1. Andi Saputra</code>, atau salin kolom No &amp; Nama
+            dari Excel) dipakai apa adanya. Duplikat otomatis dilewati. Nomor absen dipakai untuk mengurutkan
+            rekap nilai saat ekspor.
           </p>
         </div>
 
@@ -149,14 +158,27 @@ export default function RosterManager({ initial, locked = false }: { initial: Ro
               value={names}
               onChange={(e) => setNames(e.target.value)}
               rows={6}
-              placeholder={"Andi Saputra\nBudi Santoso\nCitra Lestari"}
+              placeholder={"1. Andi Saputra\n2. Budi Santoso\n3. Citra Lestari"}
               disabled={locked}
               className="w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2 text-sm outline-none focus:border-[var(--color-primary-light)] disabled:cursor-not-allowed disabled:opacity-60"
             />
           </div>
         </div>
 
-        <div className="flex justify-end">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <label className="flex items-start gap-2 text-sm text-[var(--color-text-muted)]">
+            <input
+              type="checkbox"
+              checked={urutUlang}
+              onChange={(e) => setUrutUlang(e.target.checked)}
+              disabled={locked}
+              className="mt-0.5 h-4 w-4 shrink-0 accent-[var(--color-primary)]"
+            />
+            <span>
+              <span className="font-semibold text-[var(--color-text)]">Atur ulang nomor absen</span> sesuai urutan
+              daftar ini (untuk kelas yang sudah ada). Nama yang tidak ada di daftar ditaruh di belakang.
+            </span>
+          </label>
           <Button
             type="button"
             onClick={handleImport}
@@ -201,6 +223,9 @@ export default function RosterManager({ initial, locked = false }: { initial: Ro
                     key={s.id}
                     className="inline-flex items-center gap-1.5 rounded-full border border-[var(--color-border)] bg-[var(--color-surface)] py-1 pl-3 pr-1.5 text-sm"
                   >
+                    {typeof s.no_absen === "number" && (
+                      <span className="text-xs font-bold tabular-nums text-[var(--color-text-muted)]">{s.no_absen}.</span>
+                    )}
                     {s.nama}
                     <button
                       type="button"

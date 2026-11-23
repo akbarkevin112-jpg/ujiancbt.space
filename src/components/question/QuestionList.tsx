@@ -3,14 +3,16 @@
 import TutorialLink from "@/components/tutorial/TutorialLink";
 import Link from "next/link";
 import { useMemo, useState, useTransition } from "react";
-import { autoDistributeScores, bulkDeleteQuestions, deleteQuestion, duplicateQuestion, updateQuestionBobot, updateQuestionTerikat, bulkSetGabungHalaman } from "@/app/actions/question";
+import { autoDistributeScores, bulkDeleteQuestions, deleteQuestion, duplicateQuestion, updateQuestionBobot, updateQuestionTerikat, bulkSetGabungHalaman, bulkSetBobotManual, bulkSetKunciNomor } from "@/app/actions/question";
 import Badge from "@/components/ui/badge";
 import Button from "@/components/ui/button";
 import EmptyState from "@/components/ui/empty-state";
 import ConfirmDialog from "@/components/ui/confirm-dialog";
+import Modal from "@/components/ui/modal";
 import { useToast } from "@/components/ui/toast";
 import MathText from "@/components/ui/MathText";
 import { formatPoin } from "@/lib/utils";
+import { planScoreDistribution, type DistributionMode } from "@/lib/bobot-distribution";
 import type { Exam, FullExamQuestion, QuestionType } from "@/types";
 
 interface QuestionListProps {
@@ -66,10 +68,12 @@ function BobotEditor({
   questionId,
   examId,
   initial,
+  manual,
 }: {
   questionId: string;
   examId: string;
   initial: number;
+  manual: boolean;
 }) {
   const toast = useToast();
   const [value, setValue] = useState(formatPoin(initial));
@@ -102,10 +106,29 @@ function BobotEditor({
     });
   };
 
+  const unpin = () => {
+    startTransition(async () => {
+      const res = await bulkSetBobotManual(examId, [questionId], false);
+      if (res?.error) {
+        toast.error(res.error);
+        return;
+      }
+      toast.success("Bobot soal ini kembali otomatis. Tekan Set Total 100 untuk membagi ulang.");
+    });
+  };
+
   return (
     <span
-      className="inline-flex items-center gap-1 rounded-full border border-[var(--color-border)] bg-[var(--color-surface)] py-1 pl-1.5 pr-2.5 text-xs font-semibold text-[var(--color-text-muted)]"
-      title="Ubah bobot soal langsung di sini"
+      className={`inline-flex items-center gap-1 rounded-full border py-1 pl-1.5 pr-2.5 text-xs font-semibold text-[var(--color-text-muted)] ${
+        manual
+          ? "border-[var(--color-warning)]/40 bg-[var(--color-warning-bg)]"
+          : "border-[var(--color-border)] bg-[var(--color-surface)]"
+      }`}
+      title={
+        manual
+          ? "Bobot manual: tidak diubah oleh Set Total 100."
+          : "Ubah bobot soal langsung di sini. Bobot yang Anda ubah tidak diubah oleh Set Total 100."
+      }
     >
       <input
         type="number"
@@ -124,7 +147,62 @@ function BobotEditor({
       />
       poin
       {ok && <span className="text-[var(--color-success-fg)]">✓</span>}
+      {manual && (
+        <button
+          type="button"
+          onClick={unpin}
+          disabled={pending}
+          title="Bobot manual (tidak diubah Set Total 100). Klik untuk menjadikan otomatis lagi."
+          className="ml-1 rounded-full bg-[var(--color-warning)]/15 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-[var(--color-warning-fg)] hover:bg-[var(--color-warning)]/25 disabled:opacity-50"
+        >
+          📌 Manual
+        </button>
+      )}
     </span>
+  );
+}
+
+/** Toggle "kunci nomor": soal tetap di nomor aslinya saat soal diacak. */
+function KunciNomorToggle({
+  questionId,
+  examId,
+  initial,
+  nomor,
+}: {
+  questionId: string;
+  examId: string;
+  initial: boolean;
+  nomor: number;
+}) {
+  const toast = useToast();
+  const [pending, startTransition] = useTransition();
+
+  const toggle = () => {
+    const next = !initial;
+    startTransition(async () => {
+      const res = await bulkSetKunciNomor(examId, [questionId], next);
+      if (res?.error) {
+        toast.error(res.error);
+        return;
+      }
+      toast.success(next ? `Soal ${nomor} tetap di nomor ${nomor} saat soal diacak.` : "Kunci nomor dilepas.");
+    });
+  };
+
+  return (
+    <button
+      type="button"
+      onClick={toggle}
+      disabled={pending}
+      title="Kunci nomor: soal ini tetap di nomor aslinya untuk semua siswa walau Acak Soal aktif. Soal lain diacak di sekitarnya."
+      className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-semibold transition-colors disabled:opacity-50 ${
+        initial
+          ? "border-[var(--color-success)]/30 bg-[var(--color-success-bg)] text-[var(--color-success-fg)]"
+          : "border-dashed border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-text-muted)] hover:border-[var(--color-success)]/40 hover:text-[var(--color-success-fg)]"
+      }`}
+    >
+      {initial ? `🔒 Tetap no. ${nomor}` : "+ Kunci nomor"}
+    </button>
   );
 }
 
@@ -251,6 +329,15 @@ export default function QuestionList({ questions, exam, basePath }: QuestionList
   const [confirmBulkDelete, setConfirmBulkDelete] = useState(false);
 
   const totalBobot = questions.reduce((sum, question) => sum + question.bobot, 0);
+  const lockedCount = questions.filter((question) => question.kunci_nomor).length;
+  const distribution = useMemo(
+    () =>
+      planScoreDistribution(
+        questions.map((q) => ({ id: q.id, bobot: q.bobot, bobot_manual: q.bobot_manual })),
+        "keep_manual"
+      ),
+    [questions]
+  );
   const manualCount = countByType(questions, "essay");
   const keyedCount = questions.filter((question) =>
     question.jenis_soal === "essay" || question.options?.some((option) => option.is_correct)
@@ -327,16 +414,48 @@ export default function QuestionList({ questions, exam, basePath }: QuestionList
     }
   }
 
-  async function runAutoDistribute() {
-    setIsProcessing("auto-dist");
-    const result = await autoDistributeScores(exam.id);
+  async function runAutoDistribute(mode: DistributionMode) {
+    setIsProcessing(mode === "all" ? "auto-dist-all" : "auto-dist");
+    const result = await autoDistributeScores(exam.id, mode);
     if (result?.error) {
       toast.error(result.error);
     } else {
-      toast.success("Bobot soal didistribusikan ulang menjadi total 100.");
+      toast.success(
+        mode === "all"
+          ? "Semua bobot diratakan menjadi total 100."
+          : "Total bobot menjadi 100. Bobot manual tidak diubah."
+      );
+      setConfirmAutoDist(false);
     }
     setIsProcessing(null);
-    setConfirmAutoDist(false);
+  }
+
+  async function handleBulkFlag(kind: "kunci-on" | "kunci-off" | "bobot-auto") {
+    const ids = [...selected];
+    if (ids.length === 0) return;
+    setIsProcessing(kind);
+    try {
+      const res =
+        kind === "bobot-auto"
+          ? await bulkSetBobotManual(exam.id, ids, false)
+          : await bulkSetKunciNomor(exam.id, ids, kind === "kunci-on");
+      if (res?.error) {
+        toast.error(res.error);
+        return;
+      }
+      toast.success(
+        kind === "kunci-on"
+          ? `${ids.length} soal dikunci di nomor aslinya.`
+          : kind === "kunci-off"
+            ? `Kunci nomor dilepas dari ${ids.length} soal.`
+            : `${ids.length} soal kembali berbobot otomatis. Tekan Set Total 100 untuk membagi ulang.`
+      );
+      clearSelection();
+    } catch {
+      toast.error("Gagal memperbarui soal terpilih.");
+    } finally {
+      setIsProcessing(null);
+    }
   }
 
   const toggleSelect = (id: string) =>
@@ -476,8 +595,8 @@ export default function QuestionList({ questions, exam, basePath }: QuestionList
               type="button"
               variant="secondary"
               onClick={() => setConfirmAutoDist(true)}
-              disabled={isProcessing === "auto-dist" || questions.length === 0}
-              loading={isProcessing === "auto-dist"}
+              disabled={isProcessing?.startsWith("auto-dist") || questions.length === 0}
+              loading={isProcessing?.startsWith("auto-dist") ?? false}
             >
               Set Total 100
             </Button>
@@ -500,6 +619,14 @@ export default function QuestionList({ questions, exam, basePath }: QuestionList
           <span>PG {countByType(questions, "pilihan_ganda")}</span>
           <span>GK {countByType(questions, "ganda_kompleks")}</span>
           <span>Essay {manualCount}</span>
+          {lockedCount > 0 && (
+            <span
+              className="text-[var(--color-success-fg)]"
+              title={exam.acak_soal ? "Soal ini tetap di nomor aslinya saat diacak." : "Berlaku bila Acak Soal diaktifkan di pengaturan ujian."}
+            >
+              🔒 {lockedCount} nomor terkunci{exam.acak_soal ? "" : " (Acak Soal belum aktif)"}
+            </span>
+          )}
           <span className="ml-auto"><TutorialLink id="B3" label="Panduan jenis soal" /></span>
         </div>
       </section>
@@ -549,6 +676,39 @@ export default function QuestionList({ questions, exam, basePath }: QuestionList
               title="Lepaskan soal terpilih dari halaman gabungan (kembali satu soal per halaman)"
             >
               Pisahkan
+            </Button>
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              onClick={() => handleBulkFlag("kunci-on")}
+              disabled={isProcessing === "kunci-on"}
+              loading={isProcessing === "kunci-on"}
+              title="Soal terpilih tetap di nomor aslinya saat soal diacak"
+            >
+              🔒 Kunci nomor
+            </Button>
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              onClick={() => handleBulkFlag("kunci-off")}
+              disabled={isProcessing === "kunci-off"}
+              loading={isProcessing === "kunci-off"}
+              title="Lepas kunci nomor dari soal terpilih"
+            >
+              Lepas kunci
+            </Button>
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              onClick={() => handleBulkFlag("bobot-auto")}
+              disabled={isProcessing === "bobot-auto"}
+              loading={isProcessing === "bobot-auto"}
+              title="Lepas tanda bobot manual: bobot soal terpilih ikut dibagi saat Set Total 100"
+            >
+              Bobot otomatis
             </Button>
             <Button
               type="button"
@@ -617,7 +777,13 @@ export default function QuestionList({ questions, exam, basePath }: QuestionList
                         {originalIndex + 1}
                       </span>
                       <Badge variant={meta.tone}>{meta.short}</Badge>
-                      <BobotEditor key={`bobot-${question.id}-${question.bobot}`} questionId={question.id} examId={exam.id} initial={question.bobot} />
+                      <BobotEditor
+                        key={`bobot-${question.id}-${question.bobot}-${question.bobot_manual ? 1 : 0}`}
+                        questionId={question.id}
+                        examId={exam.id}
+                        initial={question.bobot}
+                        manual={Boolean(question.bobot_manual)}
+                      />
                       <span className={`rounded-full border px-2.5 py-1 text-xs font-semibold ${keyStatus.tone}`}>
                         {keyStatus.label}
                       </span>
@@ -631,6 +797,15 @@ export default function QuestionList({ questions, exam, basePath }: QuestionList
                       )}
                       {gabungGroups.has(question.id) && (
                         <GabungHalamanBadge {...gabungGroups.get(question.id)!} />
+                      )}
+                      {(exam.acak_soal || question.kunci_nomor) && (
+                        <KunciNomorToggle
+                          key={`kunci-${question.id}-${question.kunci_nomor ? 1 : 0}`}
+                          questionId={question.id}
+                          examId={exam.id}
+                          initial={Boolean(question.kunci_nomor)}
+                          nomor={originalIndex + 1}
+                        />
                       )}
                     </div>
 
@@ -774,15 +949,53 @@ export default function QuestionList({ questions, exam, basePath }: QuestionList
         onCancel={() => setConfirmBulkDelete(false)}
       />
 
-      <ConfirmDialog
+      <Modal
         open={confirmAutoDist}
-        title="Distribusikan ulang bobot?"
-        description="Bobot semua soal akan diubah agar totalnya menjadi 100 poin secara merata."
-        confirmLabel="Ya, Lanjutkan"
-        tone="primary"
-        loading={isProcessing === "auto-dist"}
-        onConfirm={runAutoDistribute}
-        onCancel={() => setConfirmAutoDist(false)}
+        onClose={() => (isProcessing?.startsWith("auto-dist") ? undefined : setConfirmAutoDist(false))}
+        dismissible={!isProcessing?.startsWith("auto-dist")}
+        size="md"
+        title="Set total bobot jadi 100?"
+        description={
+          distribution.plan && distribution.plan.manualCount > 0 ? (
+            <>
+              <b>{distribution.plan.manualCount} soal berbobot manual</b> (total {formatPoin(distribution.plan.manualTotal)} poin) tidak diubah.
+              Sisa <b>{formatPoin(distribution.plan.remaining)} poin</b> dibagi rata ke {distribution.plan.autoCount} soal lain
+              (±{formatPoin(distribution.plan.remaining / distribution.plan.autoCount)} per soal).
+            </>
+          ) : distribution.plan ? (
+            "Bobot semua soal dibagi rata sehingga totalnya tepat 100 poin."
+          ) : (
+            <span className="text-[var(--color-danger-fg)]">{distribution.error}</span>
+          )
+        }
+        footer={
+          <>
+            <Button variant="secondary" size="sm" onClick={() => setConfirmAutoDist(false)} disabled={isProcessing?.startsWith("auto-dist")}>
+              Batal
+            </Button>
+            {(!distribution.plan || distribution.plan.manualCount > 0) && (
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => runAutoDistribute("all")}
+                loading={isProcessing === "auto-dist-all"}
+                disabled={isProcessing === "auto-dist"}
+                title="Ratakan semua soal termasuk yang berbobot manual, lalu lepas tanda manualnya"
+              >
+                Ratakan semua soal
+              </Button>
+            )}
+            <Button
+              variant="primary"
+              size="sm"
+              onClick={() => runAutoDistribute("keep_manual")}
+              loading={isProcessing === "auto-dist"}
+              disabled={!distribution.plan || isProcessing === "auto-dist-all"}
+            >
+              Ya, Set Total 100
+            </Button>
+          </>
+        }
       />
     </div>
   );

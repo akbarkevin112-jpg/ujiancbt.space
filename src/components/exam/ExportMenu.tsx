@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useToast } from "@/components/ui/toast";
+import { parseStudentOrderMode, type StudentOrderMode } from "@/lib/student-order";
 
 interface ExportItem {
   format: string;
@@ -41,6 +42,18 @@ function filenameFromHeader(cd: string | null, fallback: string): string {
   return plain ? plain[1] : fallback;
 }
 
+const ORDER_OPTIONS: { value: StudentOrderMode; label: string; hint: string }[] = [
+  {
+    value: "absen",
+    label: "No. absen",
+    hint: "Per kelas, sesuai nomor absen di menu Roster. Siswa roster yang tidak ikut ujian ikut tercantum.",
+  },
+  { value: "nama", label: "Nama A–Z", hint: "Per kelas, urut nama A–Z." },
+  { value: "nilai", label: "Nilai", hint: "Nilai tertinggi lebih dulu (peringkat)." },
+];
+
+const ORDER_STORAGE_KEY = "cbt-export-urut";
+
 /** Format yang termasuk paket berbayar (PDF & Word). CSV/Excel selalu terbuka. */
 const PAID_FORMATS = new Set(["pdf", "docx"]);
 
@@ -55,7 +68,26 @@ export default function ExportMenu({
   const toast = useToast();
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState<string | null>(null);
+  // Ingat pilihan urutan terakhir guru (per perangkat). Menu tertutup saat
+  // render awal, jadi nilai dari localStorage tidak memicu beda hidrasi.
+  const [urut, setUrut] = useState<StudentOrderMode>(() => {
+    if (typeof window === "undefined") return "absen";
+    try {
+      return parseStudentOrderMode(window.localStorage.getItem(ORDER_STORAGE_KEY));
+    } catch {
+      return "absen";
+    }
+  });
   const ref = useRef<HTMLDivElement>(null);
+
+  function chooseUrut(value: StudentOrderMode) {
+    setUrut(value);
+    try {
+      window.localStorage.setItem(ORDER_STORAGE_KEY, value);
+    } catch {
+      /* abaikan */
+    }
+  }
   const base = `/api/exams/${examId}/export`;
 
   useEffect(() => {
@@ -84,7 +116,7 @@ export default function ExportMenu({
     }
     setLoading(item.format);
     try {
-      const res = await fetch(`${base}?format=${item.format}`, { credentials: "same-origin" });
+      const res = await fetch(`${base}?format=${item.format}&urut=${urut}`, { credentials: "same-origin" });
       if (!res.ok) {
         let msg = "Gagal mengekspor file.";
         try {
@@ -148,6 +180,31 @@ export default function ExportMenu({
           role="menu"
           className="animate-dialog-in absolute right-0 z-50 mt-2 w-72 overflow-hidden rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-[var(--color-surface-light)] py-1 shadow-token-lg"
         >
+          <div className="border-b border-[var(--color-border)] px-3 pb-2.5 pt-1.5">
+            <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--color-text-muted)]">Urutan siswa</p>
+            <div role="radiogroup" aria-label="Urutan siswa" className="mt-1.5 grid grid-cols-3 gap-1 rounded-lg bg-[var(--color-surface)] p-1">
+              {ORDER_OPTIONS.map((option) => (
+                <button
+                  key={option.value}
+                  type="button"
+                  role="radio"
+                  aria-checked={urut === option.value}
+                  onClick={() => chooseUrut(option.value)}
+                  disabled={!!loading}
+                  className={`rounded-md px-1.5 py-1 text-[11px] font-semibold transition-colors disabled:opacity-60 ${
+                    urut === option.value
+                      ? "bg-[var(--color-primary)] text-white"
+                      : "text-[var(--color-text-muted)] hover:text-[var(--color-text)]"
+                  }`}
+                >
+                  {option.label}
+                </button>
+              ))}
+            </div>
+            <p className="mt-1.5 text-[11px] leading-4 text-[var(--color-text-muted)]">
+              {ORDER_OPTIONS.find((option) => option.value === urut)?.hint}
+            </p>
+          </div>
           <p className="px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-[var(--color-text-muted)]">Unduh sebagai</p>
           {ITEMS.map((it) => {
             const isLoading = loading === it.format;

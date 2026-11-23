@@ -975,6 +975,9 @@ export async function duplicateExam(
         order_num: q.order_num,
         allowed_extensions: q.allowed_extensions ?? null,
         terikat_sebelumnya: q.terikat_sebelumnya ?? false,
+        // Kolom baru hanya ikut bila ada di sumber (select * → sudah dimigrasi).
+        ...(typeof q.bobot_manual === "boolean" ? { bobot_manual: q.bobot_manual } : {}),
+        ...(typeof q.kunci_nomor === "boolean" ? { kunci_nomor: q.kunci_nomor } : {}),
       })
       .select("id")
       .single();

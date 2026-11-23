@@ -243,7 +243,8 @@ export default function QuestionForm({
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [teksSoal, setTeksSoal] = useState(initialData?.teks_soal || "");
   const [gambar, setGambar] = useState<string | null>(initialData?.gambar || null);
-  const [bobot, setBobot] = useState(initialData?.bobot || 1);
+  const initialBobot = initialData?.bobot || 1;
+  const [bobot, setBobot] = useState(initialBobot);
   const [terikatSebelumnya, setTerikatSebelumnya] = useState(
     initialData?.terikat_sebelumnya || false
   );
@@ -434,6 +435,8 @@ export default function QuestionForm({
       teks_soal: teksSoal,
       gambar,
       bobot: Number(bobot),
+      // Bobot diubah guru → server menandai "bobot manual" (tak diubah Set Total 100).
+      bobot_diubah: Number(bobot) !== Number(initialBobot),
       jenis_soal: jenisSoal,
       terikat_sebelumnya: terikatSebelumnya,
       options: finalOptions,
@@ -682,7 +685,7 @@ function QuestionFormatSection({
             className="mt-2 h-12 w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-surface-light)] px-3 text-2xl font-bold text-[var(--color-text)] outline-none focus:border-[var(--color-primary-light)] focus:ring-1 focus:ring-[var(--color-primary-light)]"
           />
           <span className="mt-2 block text-xs leading-5 text-[var(--color-text-muted)]">
-            Poin maksimal soal ini. Boleh 1 angka desimal (mis. 1.5 atau 2.5).
+            Poin maksimal soal ini. Boleh 1 angka desimal (mis. 1.5 atau 2.5). Bobot yang Anda ubah di sini tidak diubah oleh Set Total 100.
           </span>
         </label>
       </div>

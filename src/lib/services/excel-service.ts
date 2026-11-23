@@ -1,8 +1,18 @@
 import ExcelJS from "exceljs";
 import { createServiceClient } from "@/lib/supabase/server";
 import { LOGO_MARK_BASE64 } from "./logo-base64";
+import {
+  orderStudents,
+  STUDENT_ORDER_LABELS,
+  type OrderedStudent,
+  type RosterEntry,
+  type StudentOrderMode,
+} from "@/lib/student-order";
 
-type ExportExam = {
+/** Urutan siswa di ekspor: mode + roster sekolah (untuk nomor absen & siswa tidak ikut). */
+export type StudentOrderOptions = { mode?: StudentOrderMode; roster?: RosterEntry[] };
+
+export type ExportExam = {
   id: string;
   mapel: string;
   tipe_ujian: string;
@@ -21,9 +31,13 @@ type ExportDetail = {
   earned_bobot?: number;
   max_bobot?: number;
   student_option_id: string | null;
+  /** Esai dijawab tetapi belum dinilai guru. */
+  pending_grade?: boolean;
+  /** Teks jawaban esai (hanya terisi saat ekspor Excel). */
+  jawaban_teks?: string | null;
 };
 
-type ExportResult = {
+export type ExportResult = {
   session_id: string;
   nama: string;
   kelas: string;
@@ -40,7 +54,7 @@ type ExportResult = {
   details: ExportDetail[];
 };
 
-type QuestionRow = {
+export type QuestionRow = {
   id: string;
   teks_soal: string | null;
   order_num: number;
@@ -48,7 +62,7 @@ type QuestionRow = {
   jenis_soal: string | null;
 };
 
-type OptionRow = {
+export type OptionRow = {
   question_id: string;
   teks_pilihan: string | null;
   is_correct: boolean;
@@ -161,9 +175,10 @@ function ketuntasanLabel(score: number | null, kkm: number) {
   return score >= kkm ? "Tuntas" : "Remedial";
 }
 
-function toCsv(results: ExportResult[], kkm: number) {
+function toCsv(rows: OrderedStudent<ExportResult>[], kkm: number) {
   const headers = [
     "No",
+    "No Absen",
     "Nama",
     "Kelas",
     "Status",
@@ -179,26 +194,33 @@ function toCsv(results: ExportResult[], kkm: number) {
     "Catatan",
   ];
 
-  const rows = results.map((result, index) => [
-    index + 1,
-    result.nama,
-    result.kelas,
-    getStatusLabel(result.status),
-    result.waktu_login ? new Date(result.waktu_login).toLocaleString("id-ID") : "",
-    result.waktu_selesai ? new Date(result.waktu_selesai).toLocaleString("id-ID") : "",
-    result.durasi_menit ?? "",
-    result.benar,
-    result.salah,
-    result.kosong,
-    result.infraction_count || 0,
-    result.score ?? "",
-    ketuntasanLabel(result.score, kkm),
-    getReviewReasons(result, kkm).join("; "),
-  ]);
+  const body = rows.map((row, index) => {
+    const result = row.result;
+    if (!result) {
+      return [index + 1, row.noAbsen ?? "", row.nama, row.kelas, "Tidak ikut", "", "", "", "", "", "", "", "", "Tidak ikut", ""];
+    }
+    return [
+      index + 1,
+      row.noAbsen ?? "",
+      result.nama,
+      result.kelas,
+      getStatusLabel(result.status),
+      result.waktu_login ? new Date(result.waktu_login).toLocaleString("id-ID") : "",
+      result.waktu_selesai ? new Date(result.waktu_selesai).toLocaleString("id-ID") : "",
+      result.durasi_menit ?? "",
+      result.benar,
+      result.salah,
+      result.kosong,
+      result.infraction_count || 0,
+      result.score ?? "",
+      ketuntasanLabel(result.score, kkm),
+      getReviewReasons(result, kkm).join("; "),
+    ];
+  });
 
   return [
     headers.map(csvSafe).join(","),
-    ...rows.map((row) => row.map(csvSafe).join(",")),
+    ...body.map((row) => row.map(csvSafe).join(",")),
   ].join("\r\n");
 }
 
@@ -597,6 +619,133 @@ function styleRecapRow(
   ketCell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: ketTone.bg } };
 }
 
+/**
+ * SHEET "Daftar Nilai": per kelas, urut sesuai pilihan guru (nomor absen /
+ * nama / nilai). Siswa roster yang tidak ikut ujian ikut dicantumkan agar
+ * daftar per kelas lengkap seperti leger.
+ */
+function buildDaftarNilaiSheet(
+  workbook: ExcelJS.Workbook,
+  rows: OrderedStudent<ExportResult>[],
+  mode: StudentOrderMode,
+  kkm: number,
+  hasRoster: boolean
+) {
+  const sheet = workbook.addWorksheet("Daftar Nilai", {
+    views: [{ state: "frozen", ySplit: 4, showGridLines: false }],
+    pageSetup: { orientation: "portrait", fitToPage: true, fitToWidth: 1, fitToHeight: 0 },
+  });
+
+  sheet.columns = [
+    { key: "no", width: 6 },
+    { key: "absen", width: 9 },
+    { key: "nama", width: 32 },
+    { key: "kelas", width: 14 },
+    { key: "skor", width: 10 },
+    { key: "keterangan", width: 15 },
+    { key: "status", width: 15 },
+    { key: "benar", width: 8 },
+    { key: "salah", width: 8 },
+    { key: "kosong", width: 8 },
+    { key: "catatan", width: 30 },
+  ];
+
+  sheet.mergeCells("A1:K2");
+  styleTitle(sheet.getCell("A1"), `Daftar Nilai — Urutan: ${STUDENT_ORDER_LABELS[mode]}  (KKM ${kkm})`);
+  sheet.getRow(1).height = 26;
+  sheet.getRow(2).height = 26;
+
+  const headerRow = sheet.getRow(4);
+  headerRow.values = ["No", "No Absen", "Nama Lengkap", "Kelas", "Nilai", "Keterangan", "Status", "Benar", "Salah", "Kosong", "Catatan"];
+  styleSectionHeader(headerRow);
+
+  // Hitung ringkasan per kelas untuk baris pembatas.
+  const classCounts = new Map<string, { ikut: number; tidak: number }>();
+  for (const row of rows) {
+    const cls = getClassGroup(row.kelas).toLowerCase();
+    const c = classCounts.get(cls) ?? { ikut: 0, tidak: 0 };
+    if (row.result) c.ikut += 1;
+    else c.tidak += 1;
+    classCounts.set(cls, c);
+  }
+
+  let currentClass: string | null = null;
+  let noInClass = 0;
+  for (const row of rows) {
+    const cls = getClassGroup(row.kelas);
+    if (cls.toLowerCase() !== currentClass) {
+      currentClass = cls.toLowerCase();
+      noInClass = 0;
+      const counts = classCounts.get(currentClass) ?? { ikut: 0, tidak: 0 };
+      const dividerRow = sheet.addRow([]);
+      sheet.mergeCells(`A${dividerRow.number}:K${dividerRow.number}`);
+      const dCell = dividerRow.getCell(1);
+      dCell.value = `KELAS ${cls}  ·  ${counts.ikut} ikut ujian${counts.tidak > 0 ? `  ·  ${counts.tidak} tidak ikut` : ""}`;
+      dCell.font = { name: "Arial", size: 10, bold: true, color: { argb: THEME.navy } };
+      dCell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: THEME.lightBlue } };
+      dCell.alignment = { vertical: "middle", horizontal: "left", indent: 1 };
+      dividerRow.height = 20;
+    }
+    noInClass += 1;
+
+    const result = row.result;
+    const excelRow = sheet.addRow({
+      no: noInClass,
+      absen: row.noAbsen ?? "-",
+      nama: row.nama,
+      kelas: row.kelas,
+      skor: result ? result.score : null,
+      keterangan: result ? ketuntasanLabel(result.score, kkm) : "Tidak ikut",
+      status: result ? getStatusLabel(result.status) : "Tidak ikut",
+      benar: result ? result.benar : null,
+      salah: result ? result.salah : null,
+      kosong: result ? result.kosong : null,
+      catatan: result ? getReviewReasons(result, kkm).join("; ") : "Belum mengikuti ujian",
+    });
+    styleBodyRow(excelRow, noInClass % 2 === 0);
+    excelRow.getCell("nama").alignment = { vertical: "middle", horizontal: "left", wrapText: true };
+    excelRow.getCell("catatan").alignment = { vertical: "middle", horizontal: "left", wrapText: true };
+
+    const ketCell = excelRow.getCell("keterangan");
+    if (!result) {
+      for (const key of ["nama", "kelas", "status", "catatan"]) {
+        excelRow.getCell(key).font = { name: "Arial", size: 10, italic: true, color: { argb: THEME.muted } };
+      }
+      ketCell.font = { name: "Arial", size: 10, bold: true, color: { argb: THEME.muted } };
+      ketCell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: THEME.border } };
+    } else {
+      const skorCell = excelRow.getCell("skor");
+      skorCell.numFmt = "0";
+      skorCell.font = { name: "Arial", size: 11, bold: true, color: { argb: scoreTone(result.score, kkm).fg } };
+      const ketTone =
+        result.score === null
+          ? { fg: THEME.amber, bg: THEME.amberBg }
+          : isTuntas(result.score, kkm)
+            ? { fg: THEME.green, bg: THEME.greenBg }
+            : { fg: THEME.red, bg: THEME.redBg };
+      ketCell.font = { name: "Arial", size: 10, bold: true, color: { argb: ketTone.fg } };
+      ketCell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: ketTone.bg } };
+    }
+  }
+
+  if (rows.length === 0) {
+    const empty = sheet.addRow(["", "", "Belum ada peserta."]);
+    styleBodyRow(empty, true);
+    return;
+  }
+
+  sheet.addRow([]);
+  const note = sheet.addRow([]);
+  sheet.mergeCells(`A${note.number}:K${note.number}`);
+  const noteCell = note.getCell(1);
+  noteCell.value = hasRoster
+    ? "Nomor absen diambil dari menu Roster. Nama yang tidak ada di roster bernomor '-' dan ditaruh di akhir kelasnya. Siswa roster yang tidak ikut ujian ditandai 'Tidak ikut'."
+    : "Belum ada roster untuk sekolah ini, jadi nomor absen kosong dan siswa diurutkan per nama. Isi menu Roster agar urut absen dan siswa yang tidak ikut ujian ikut tercantum.";
+  noteCell.font = { name: "Arial", size: 9, italic: true, color: { argb: THEME.muted } };
+  noteCell.alignment = { vertical: "middle", horizontal: "left", wrapText: true };
+  note.height = 30;
+}
+
 /** SHEET UTAMA: peringkat keseluruhan (skor tertinggi dulu). */
 function buildRecapSheet(workbook: ExcelJS.Workbook, results: ExportResult[], kkm: number) {
   const sheet = workbook.addWorksheet("Rekap Nilai", {
@@ -742,7 +891,9 @@ function buildQuestionAnalysisSheet(
     ).length;
     const missingDetails = Math.max(0, results.length - details.length);
     const kosong = details.filter((detail) => detail.is_answered === false).length + missingDetails;
-    const salah = Math.max(0, results.length - benar - parsial - kosong);
+    // Esai yang belum dinilai bukan "salah" — dicatat di kolom Rekomendasi.
+    const belumDinilai = details.filter((detail) => detail.pending_grade).length;
+    const salah = Math.max(0, results.length - benar - parsial - kosong - belumDinilai);
     const pct = results.length > 0 ? benar / results.length : null;
     const rataBobot =
       results.length > 0
@@ -750,7 +901,9 @@ function buildQuestionAnalysisSheet(
         : null;
     const kategori = pct === null ? "-" : pct >= 0.75 ? "Mudah" : pct >= 0.4 ? "Sedang" : "Sulit";
     const rekomendasi =
-      pct === null
+      belumDinilai > 0
+        ? `${belumDinilai} jawaban esai belum dinilai`
+        : pct === null
         ? "-"
         : pct < 0.4
           ? "Tinjau materi, distraktor, atau redaksi soal"
@@ -876,6 +1029,32 @@ function buildKunciSheet(
   sheet.autoFilter = `A4:E${Math.max(lastRow, 4)}`;
 }
 
+function isEssay(question: QuestionRow) {
+  return question.jenis_soal === "essay";
+}
+
+/** Angka poin rapi: 8 → "8", 2.5 → "2.5", 3.3333 → "3.33". */
+function formatPoints(value: number) {
+  if (!Number.isFinite(value)) return "0";
+  return String(parseFloat(value.toFixed(2)));
+}
+
+type MatrixTone = "full" | "partial" | "wrong" | "pending" | "empty";
+
+/** Isi sel matriks: PG dkk. → B/P/S; esai → nilai "8/10" atau "Belum dinilai". */
+function matrixCell(question: QuestionRow, detail: ExportDetail | undefined): { value: string; tone: MatrixTone } {
+  if (!detail || detail.is_answered === false) return { value: "-", tone: "empty" };
+  const earned = detail.earned_bobot ?? 0;
+  const max = detail.max_bobot ?? question.bobot;
+  const tone: MatrixTone = detail.is_correct ? "full" : earned > 0 && earned < max ? "partial" : "wrong";
+
+  if (isEssay(question)) {
+    if (detail.pending_grade) return { value: "Belum dinilai", tone: "pending" };
+    return { value: `${formatPoints(earned)}/${formatPoints(max)}`, tone };
+  }
+  return { value: tone === "full" ? "B" : tone === "partial" ? "P" : "S", tone };
+}
+
 function buildAnswerMatrixSheet(
   workbook: ExcelJS.Workbook,
   questions: QuestionRow[],
@@ -894,7 +1073,7 @@ function buildAnswerMatrixSheet(
     { key: "skor", width: 10 },
   ];
   questions.forEach((question) => {
-    baseColumns.push({ key: `q_${question.id}`, width: 9 });
+    baseColumns.push({ key: `q_${question.id}`, width: isEssay(question) ? 13 : 9 });
   });
   sheet.columns = baseColumns;
 
@@ -903,8 +1082,23 @@ function buildAnswerMatrixSheet(
   styleTitle(sheet.getCell(1, 1), "Matriks Detail Jawaban");
 
   const headerRow = sheet.getRow(4);
-  headerRow.values = ["No", "Nama", "Kelas", "Skor", ...questions.map((_question, i) => `Q${i + 1}`)];
+  headerRow.values = [
+    "No",
+    "Nama",
+    "Kelas",
+    "Skor",
+    ...questions.map((question, i) => (isEssay(question) ? `Q${i + 1} (Esai)` : `Q${i + 1}`)),
+  ];
   styleSectionHeader(headerRow);
+
+  const toneStyle: Record<MatrixTone, { fill: string; font: Partial<ExcelJS.Font> }> = {
+    full: { fill: THEME.greenBg, font: { bold: true, color: { argb: THEME.green } } },
+    partial: { fill: THEME.amberBg, font: { bold: true, color: { argb: THEME.amber } } },
+    wrong: { fill: THEME.redBg, font: { bold: true, color: { argb: THEME.red } } },
+    pending: { fill: THEME.lightBlue, font: { italic: true, color: { argb: THEME.blue } } },
+    // kosong / tidak terjawab — netral (abu-abu), dibedakan dari parsial.
+    empty: { fill: THEME.lightSlate, font: { color: { argb: THEME.muted } } },
+  };
 
   results.forEach((result, index) => {
     const detailByQuestion = new Map((result.details || []).map((detail) => [detail.question_id, detail]));
@@ -914,18 +1108,12 @@ function buildAnswerMatrixSheet(
       kelas: result.kelas,
       skor: result.score,
     };
+    const tones: MatrixTone[] = [];
 
     for (const question of questions) {
-      const detail = detailByQuestion.get(question.id);
-      const earned = detail?.earned_bobot ?? 0;
-      const max = detail?.max_bobot ?? question.bobot;
-      values[`q_${question.id}`] = !detail || detail.is_answered === false
-        ? "-"
-        : detail.is_correct
-          ? "B"
-          : earned > 0 && earned < max
-            ? "P"
-            : "S";
+      const cell = matrixCell(question, detailByQuestion.get(question.id));
+      values[`q_${question.id}`] = cell.value;
+      tones.push(cell.tone);
     }
 
     const row = sheet.addRow(values);
@@ -933,32 +1121,139 @@ function buildAnswerMatrixSheet(
     row.getCell("nama").alignment = { vertical: "middle", horizontal: "left", wrapText: true };
     styleScoreCell(row.getCell("skor"), result.score, kkm);
 
-    for (let col = 5; col <= 4 + questions.length; col += 1) {
-      const cell = row.getCell(col);
-      if (cell.value === "B") {
-        cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: THEME.greenBg } };
-        cell.font = { bold: true, color: { argb: THEME.green } };
-      } else if (cell.value === "S") {
-        cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: THEME.redBg } };
-        cell.font = { bold: true, color: { argb: THEME.red } };
-      } else if (cell.value === "P") {
-        cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: THEME.amberBg } };
-        cell.font = { bold: true, color: { argb: THEME.amber } };
-      } else {
-        // kosong / tidak terjawab — netral (abu-abu), dibedakan dari parsial.
-        cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: THEME.lightSlate } };
-        cell.font = { color: { argb: THEME.muted } };
-      }
-    }
+    tones.forEach((tone, i) => {
+      const cell = row.getCell(5 + i);
+      cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: toneStyle[tone].fill } };
+      cell.font = toneStyle[tone].font;
+    });
   });
 
+  const hasEssay = questions.some(isEssay);
   const legendRow = results.length + 7;
-  sheet.mergeCells(legendRow, 1, legendRow, Math.min(lastCol, 8));
+  sheet.mergeCells(legendRow, 1, legendRow, Math.max(Math.min(lastCol, 12), 8));
   const legend = sheet.getCell(legendRow, 1);
-  legend.value = "Legenda: B = benar penuh, P = parsial, S = salah, - = kosong/tidak terjawab.";
+  legend.value = hasEssay
+    ? "Legenda: B = benar penuh, P = parsial, S = salah, - = kosong/tidak terjawab. Kolom Esai berisi nilai yang diperoleh / bobot maksimal; teks jawabannya ada di sheet Jawaban Esai."
+    : "Legenda: B = benar penuh, P = parsial, S = salah, - = kosong/tidak terjawab.";
   legend.font = { italic: true, color: { argb: THEME.muted } };
   legend.fill = { type: "pattern", pattern: "solid", fgColor: { argb: THEME.lightBlue } };
+  legend.alignment = { vertical: "middle", horizontal: "left", wrapText: true };
   legend.border = thinBorder;
+  if (hasEssay) sheet.getRow(legendRow).height = 30;
+}
+
+/** Batas aman isi sel Excel (maks 32.767 karakter). */
+const MAX_CELL_TEXT = 32000;
+
+function essayAnswerText(raw: string | null | undefined) {
+  const text = (raw ?? "").replace(/\r\n?/g, "\n").trim();
+  return text.length > MAX_CELL_TEXT ? `${text.slice(0, MAX_CELL_TEXT)}…` : text;
+}
+
+/** Perkiraan tinggi baris untuk teks panjang yang dibungkus (Excel tak menghitungnya sendiri). */
+function wrappedRowHeight(text: string, columnWidth: number) {
+  const charsPerLine = Math.max(10, Math.floor(columnWidth * 1.15));
+  const lines = text
+    .split("\n")
+    .reduce((sum, line) => sum + Math.max(1, Math.ceil(line.length / charsPerLine)), 0);
+  return Math.min(409, Math.max(22, lines * 13 + 8));
+}
+
+/**
+ * SHEET "Jawaban Esai": satu baris per siswa per soal esai — teks jawaban
+ * lengkap + nilai. Hanya dibuat bila ujian punya soal esai yang dinilai.
+ */
+function buildEssayAnswerSheet(workbook: ExcelJS.Workbook, questions: QuestionRow[], results: ExportResult[]) {
+  // Soal esai yang tidak punya detail sama sekali = dikeluarkan dari penilaian.
+  const essays = questions
+    .map((question, index) => ({ question, nomor: index + 1 }))
+    .filter(
+      ({ question }) =>
+        isEssay(question) &&
+        (results.length === 0 || results.some((r) => (r.details || []).some((d) => d.question_id === question.id)))
+    );
+  if (essays.length === 0) return;
+
+  const sheet = workbook.addWorksheet("Jawaban Esai", {
+    views: [{ state: "frozen", xSplit: 3, ySplit: 4, showGridLines: false }],
+    pageSetup: { orientation: "landscape", fitToPage: true, fitToWidth: 1, fitToHeight: 0 },
+  });
+
+  const JAWABAN_WIDTH = 70;
+  sheet.columns = [
+    { key: "no", width: 6 },
+    { key: "nama", width: 28 },
+    { key: "kelas", width: 12 },
+    { key: "soal", width: 8 },
+    { key: "pertanyaan", width: 36 },
+    { key: "jawaban", width: JAWABAN_WIDTH },
+    { key: "nilai", width: 9 },
+    { key: "maks", width: 9 },
+    { key: "status", width: 15 },
+  ];
+
+  sheet.mergeCells("A1:I2");
+  styleTitle(sheet.getCell("A1"), "Jawaban Esai Siswa");
+
+  const headerRow = sheet.getRow(4);
+  headerRow.values = ["No", "Nama", "Kelas", "Soal", "Pertanyaan", "Jawaban Siswa", "Nilai", "Bobot Maks", "Status"];
+  styleSectionHeader(headerRow);
+
+  let no = 0;
+  for (const result of results) {
+    const detailByQuestion = new Map((result.details || []).map((detail) => [detail.question_id, detail]));
+    for (const { question, nomor } of essays) {
+      const detail = detailByQuestion.get(question.id);
+      const answered = Boolean(detail && detail.is_answered !== false);
+      const pending = Boolean(detail?.pending_grade);
+      const jawaban = essayAnswerText(detail?.jawaban_teks);
+      const status = !answered ? "Tidak dijawab" : pending ? "Belum dinilai" : "Dinilai";
+
+      no += 1;
+      const row = sheet.addRow({
+        no,
+        nama: result.nama,
+        kelas: result.kelas,
+        soal: nomor,
+        pertanyaan: truncate(stripHtml(question.teks_soal ?? ""), 140),
+        jawaban: answered ? jawaban || "(kosong)" : "-",
+        nilai: answered && !pending ? Number(formatPoints(detail?.earned_bobot ?? 0)) : null,
+        maks: Number(formatPoints(detail?.max_bobot ?? question.bobot)),
+        status,
+      });
+
+      row.eachCell({ includeEmpty: true }, (cell) => {
+        cell.font = { name: "Arial", size: 10, color: { argb: THEME.slateText } };
+        cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: no % 2 === 1 ? THEME.lightSlate : THEME.white } };
+        cell.alignment = { vertical: "top", horizontal: "center", wrapText: true };
+        cell.border = thinBorder;
+      });
+      for (const key of ["nama", "pertanyaan", "jawaban"]) {
+        row.getCell(key).alignment = { vertical: "top", horizontal: "left", wrapText: true };
+      }
+      row.getCell("pertanyaan").font = { name: "Arial", size: 9, color: { argb: THEME.muted } };
+      row.getCell("nilai").numFmt = "0.##";
+      row.getCell("maks").numFmt = "0.##";
+
+      const statusCell = row.getCell("status");
+      if (status === "Dinilai") statusCell.font = { name: "Arial", size: 10, bold: true, color: { argb: THEME.green } };
+      else if (status === "Belum dinilai") statusCell.font = { name: "Arial", size: 10, bold: true, color: { argb: THEME.blue } };
+      else statusCell.font = { name: "Arial", size: 10, color: { argb: THEME.muted } };
+
+      row.height = Math.max(
+        wrappedRowHeight(answered ? jawaban : "-", JAWABAN_WIDTH),
+        wrappedRowHeight(String(row.getCell("pertanyaan").value ?? ""), 36)
+      );
+    }
+  }
+
+  if (no === 0) {
+    const row = sheet.addRow(["", "Belum ada peserta."]);
+    sheet.mergeCells(row.number, 2, row.number, 9);
+    styleBodyRow(row, true);
+    return;
+  }
+  sheet.autoFilter = `A4:I${no + 4}`;
 }
 
 function buildReviewSheet(workbook: ExcelJS.Workbook, results: ExportResult[], kkm: number) {
@@ -1067,17 +1362,19 @@ export async function generateExamExcelBuffer(
   exam: ExportExam,
   results: ExportResult[],
   format: "csv" | "xlsx",
-  exportedBy?: string
+  exportedBy?: string,
+  order: StudentOrderOptions = {}
 ) {
   const kkm = exam.kkm ?? DEFAULT_KKM;
-  const normalizedResults = [...results].sort((a, b) => {
-    const classDiff = getClassGroup(a.kelas).localeCompare(getClassGroup(b.kelas), "id-ID", { numeric: true });
-    if (classDiff !== 0) return classDiff;
-    return a.nama.localeCompare(b.nama, "id-ID");
-  });
+  const mode = order.mode ?? "absen";
 
   if (format === "csv") {
-    return Buffer.from(`\uFEFF${toCsv(normalizedResults, kkm)}`, "utf8");
+    // "Nilai tertinggi" = peringkat keseluruhan; lainnya dikelompokkan per kelas.
+    const rows = orderStudents(results, order.roster ?? [], mode, {
+      includeAbsent: true,
+      groupByClass: mode !== "nilai",
+    });
+    return Buffer.from(`\uFEFF${toCsv(rows, kkm)}`, "utf8");
   }
 
   const supabase = createServiceClient();
@@ -1091,9 +1388,6 @@ export async function generateExamExcelBuffer(
     console.error("Gagal mengambil soal untuk export:", questionsError);
     throw new Error("Gagal mengambil soal untuk export Excel");
   }
-
-  const workbook = new ExcelJS.Workbook();
-  setWorkbookDefaults(workbook);
 
   const questionRows = ((questions || []) as QuestionRow[]).sort((a, b) => a.order_num - b.order_num);
 
@@ -1112,12 +1406,38 @@ export async function generateExamExcelBuffer(
     }
   }
 
+  const workbook = buildExamWorkbook(exam, results, questionRows, optionsByQuestion, exportedBy, order);
+  return (await workbook.xlsx.writeBuffer()) as unknown as Buffer;
+}
+
+/**
+ * Susun workbook Excel dari data yang sudah diambil (tanpa akses DB → bisa dites).
+ * Sheet per siswa mengikuti urutan pilihan guru (nomor absen / nama / nilai);
+ * "Rekap Nilai" & "Rekap per Kelas" tetap berupa peringkat.
+ */
+export function buildExamWorkbook(
+  exam: ExportExam,
+  results: ExportResult[],
+  questionRows: QuestionRow[],
+  optionsByQuestion: Map<string, OptionRow[]>,
+  exportedBy?: string,
+  order: StudentOrderOptions = {}
+) {
+  const kkm = exam.kkm ?? DEFAULT_KKM;
+  const mode = order.mode ?? "absen";
+  const listed = orderStudents(results, order.roster ?? [], mode, { includeAbsent: true, groupByClass: true });
+  const normalizedResults = listed.flatMap((row) => (row.result ? [row.result] : []));
+  const workbook = new ExcelJS.Workbook();
+  setWorkbookDefaults(workbook);
+
   buildSummarySheet(workbook, exam, normalizedResults, exportedBy);
+  buildDaftarNilaiSheet(workbook, listed, mode, kkm, (order.roster ?? []).length > 0);
   buildRecapSheet(workbook, normalizedResults, kkm);
   buildRecapByClassSheet(workbook, normalizedResults, kkm);
   buildQuestionAnalysisSheet(workbook, questionRows, normalizedResults);
   buildKunciSheet(workbook, questionRows, optionsByQuestion);
   buildAnswerMatrixSheet(workbook, questionRows, normalizedResults, kkm);
+  buildEssayAnswerSheet(workbook, questionRows, normalizedResults);
   buildRemedialSheet(workbook, normalizedResults, kkm);
   buildReviewSheet(workbook, normalizedResults, kkm);
 
@@ -1137,5 +1457,5 @@ export async function generateExamExcelBuffer(
     });
   }
 
-  return (await workbook.xlsx.writeBuffer()) as unknown as Buffer;
+  return workbook;
 }

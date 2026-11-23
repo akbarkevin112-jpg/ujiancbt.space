@@ -3,7 +3,7 @@
 import { createServiceClient } from "@/lib/supabase/server";
 import { calculateScore } from "@/lib/scoring";
 import { hasAnswerPayload } from "@/lib/answers";
-import { blockSeededShuffle, seededShuffle } from "@/lib/prng";
+import { lockedBlockSeededShuffle, seededShuffle } from "@/lib/prng";
 import { recordAuditEvent } from "@/lib/security/audit-log";
 import { sanitizeRichText } from "@/lib/security/sanitize";
 import { getRetakeEligibility, isRetakeActive, normalizeRetakeSettings, retakeReasonMessage } from "@/lib/retake";
@@ -217,6 +217,16 @@ export async function getExamPayload(
     }
   } catch { /* abaikan → default semua false */ }
 
+  // "Kunci nomor" (kolom baru, defensif): soal tetap di nomor aslinya saat diacak.
+  const kunciNomorIds = new Set<string>();
+  if (exam.acak_soal) {
+    const { data: kn, error: knErr } = await supabase
+      .from("questions")
+      .select("id, kunci_nomor")
+      .eq("exam_id", exam.id);
+    if (!knErr) for (const row of kn ?? []) if (row.kunci_nomor) kunciNomorIds.add(row.id);
+  }
+
   let questions: ExamQuestion[] = (rawQuestions || []).map((q) => ({
     ...q,
     jenis_soal: q.jenis_soal || "pilihan_ganda",
@@ -230,9 +240,11 @@ export async function getExamPayload(
     // Acak urutan soal, tapi pertahankan blok soal yang "terikat_sebelumnya"
     // ATAU digabung custom ("gabung_halaman_sebelumnya") — keduanya harus
     // tetap berurutan (adjacent) agar penggabungan halaman tidak terpecah.
-    questions = blockSeededShuffle(
+    // Soal "kunci nomor" (beserta bloknya) tetap di posisi aslinya.
+    questions = lockedBlockSeededShuffle(
       questions,
       (q) => Boolean(q.terikat_sebelumnya) || Boolean(q.gabung_halaman_sebelumnya),
+      (q) => kunciNomorIds.has(q.id),
       sessionId
     );
   }

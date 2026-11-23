@@ -37,13 +37,16 @@ export function formatPoin(value: number): string {
 
 /**
  * Bagi 100 poin ke `count` soal seserata mungkin dengan presisi 1 desimal,
- * sehingga totalnya TEPAT 100. Sisa "sepersepuluh" disebar ke soal-soal pertama.
+ * sehingga totalnya TEPAT 100 (atau `total` bila diisi, mis. sisa poin setelah
+ * bobot manual). Sisa "sepersepuluh" disebar ke soal-soal pertama.
  * Contoh: 40 → semua 2.5; 30 → 10 soal 3.4 + 20 soal 3.3 (total 100).
  */
-export function distributePoints(count: number): number[] {
+export function distributePoints(count: number, total = 100): number[] {
   if (!Number.isFinite(count) || count <= 0) return [];
-  const baseDeci = Math.floor(1000 / count); // 100.0 poin = 1000 sepersepuluh
-  let remainder = 1000 - baseDeci * count;
+  const totalDeci = Math.round(total * 10); // 100.0 poin = 1000 sepersepuluh
+  if (!Number.isFinite(totalDeci) || totalDeci <= 0) return [];
+  const baseDeci = Math.floor(totalDeci / count);
+  let remainder = totalDeci - baseDeci * count;
   const result: number[] = [];
   for (let i = 0; i < count; i++) {
     const deci = baseDeci + (remainder > 0 ? 1 : 0);

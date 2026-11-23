@@ -5,6 +5,7 @@
 import { createServiceClient } from "@/lib/supabase/server";
 import { EXAM_CATEGORY_LABELS, type ExamCategory } from "@/types";
 import type { StudentResult } from "@/app/actions/results";
+import { orderStudents, type RosterEntry, type StudentOrderMode } from "@/lib/student-order";
 
 export interface ReportExam {
   id: string;
@@ -36,16 +37,19 @@ export interface ReportStats {
 
 export interface ReportStudentRow {
   rank: number;
+  /** Isi kolom "No": nomor absen / urutan / peringkat sesuai urutan pilihan. */
+  noLabel?: string;
   session_id: string;
   nama: string;
   kelas: string;
   statusLabel: string;
   score: number | null;
-  benar: number;
-  salah: number;
-  kosong: number;
+  /** null = siswa roster yang tidak ikut ujian. */
+  benar: number | null;
+  salah: number | null;
+  kosong: number | null;
   infraction_count: number;
-  ketLabel: "Tuntas" | "Remedial" | "Belum dinilai";
+  ketLabel: "Tuntas" | "Remedial" | "Belum dinilai" | "Tidak ikut";
 }
 
 export interface ReportClassRow {
@@ -92,6 +96,8 @@ export interface ReportModel {
     kkm: number;
   };
   stats: ReportStats;
+  /** Judul urutan tabel siswa, mis. "urut nomor absen". */
+  studentOrderTitle?: string;
   students: ReportStudentRow[];
   perClass: ReportClassRow[];
   questions: ReportQuestionRow[];
@@ -158,7 +164,8 @@ function round1(value: number): number {
 export async function buildReportModel(
   exam: ReportExam,
   results: StudentResult[],
-  exportedBy?: string | null
+  exportedBy?: string | null,
+  order: { mode?: StudentOrderMode; roster?: RosterEntry[] } = {}
 ): Promise<ReportModel> {
   const kkm = exam.kkm ?? 75;
   const supabase = createServiceClient();
@@ -250,19 +257,58 @@ export async function buildReportModel(
     if (sb !== sa) return sb - sa;
     return a.nama.localeCompare(b.nama, "id-ID");
   });
-  const students: ReportStudentRow[] = ranked.map((r, i) => ({
-    rank: i + 1,
-    session_id: r.session_id,
-    nama: r.nama,
-    kelas: r.kelas?.trim() || "—",
-    statusLabel: STATUS_LABELS[r.status] ?? r.status,
-    score: typeof r.score === "number" ? r.score : null,
-    benar: r.benar,
-    salah: r.salah,
-    kosong: r.kosong,
-    infraction_count: r.infraction_count || 0,
-    ketLabel: r.score === null ? "Belum dinilai" : r.score >= kkm ? "Tuntas" : "Remedial",
-  }));
+  const rankBySession = new Map(ranked.map((r, i) => [r.session_id, i + 1]));
+
+  // Urutan tabel siswa sesuai pilihan guru. "Nilai tertinggi" = peringkat
+  // keseluruhan (perilaku lama); absen/nama dikelompokkan per kelas.
+  const mode = order.mode ?? "nilai";
+  const orderedRows = orderStudents(results, order.roster ?? [], mode, {
+    includeAbsent: true,
+    groupByClass: mode !== "nilai",
+  });
+  let noInClass = 0;
+  let lastClass: string | null = null;
+  const students: ReportStudentRow[] = orderedRows.map((row) => {
+    const clsKey = (row.kelas ?? "").trim().toLowerCase();
+    noInClass = clsKey === lastClass ? noInClass + 1 : 1;
+    lastClass = clsKey;
+    const r = row.result;
+    const rank = r ? rankBySession.get(r.session_id) ?? 0 : 0;
+    const noLabel =
+      mode === "absen" ? (row.noAbsen !== null ? String(row.noAbsen) : "-") : mode === "nama" ? String(noInClass) : r ? String(rank) : "-";
+    if (!r) {
+      return {
+        rank,
+        noLabel,
+        session_id: `tidak-ikut:${row.kelas}:${row.nama}`,
+        nama: row.nama,
+        kelas: row.kelas?.trim() || "—",
+        statusLabel: "Tidak ikut",
+        score: null,
+        benar: null,
+        salah: null,
+        kosong: null,
+        infraction_count: 0,
+        ketLabel: "Tidak ikut",
+      };
+    }
+    return {
+      rank,
+      noLabel,
+      session_id: r.session_id,
+      nama: r.nama,
+      kelas: r.kelas?.trim() || "—",
+      statusLabel: STATUS_LABELS[r.status] ?? r.status,
+      score: typeof r.score === "number" ? r.score : null,
+      benar: r.benar,
+      salah: r.salah,
+      kosong: r.kosong,
+      infraction_count: r.infraction_count || 0,
+      ketLabel: r.score === null ? "Belum dinilai" : r.score >= kkm ? "Tuntas" : "Remedial",
+    };
+  });
+  const studentOrderTitle =
+    mode === "absen" ? "urut nomor absen" : mode === "nama" ? "urut nama" : "urut peringkat";
 
   // === Rekap per kelas ===
   const byClass = new Map<string, StudentResult[]>();
@@ -358,6 +404,7 @@ export async function buildReportModel(
       kkm,
     },
     stats,
+    studentOrderTitle,
     students,
     perClass,
     questions: questionsModel,

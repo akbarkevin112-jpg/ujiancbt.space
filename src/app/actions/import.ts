@@ -251,7 +251,24 @@ export async function importQuestionsFinal(
     }
   }
 
-  // 10. Berhasil.
+  // 10. Bobot yang ditulis di file ("Bobot: 10") = pilihan guru → ditandai
+  // manual supaya tidak diubah "Set Total 100". Defensif: kolom mungkin belum
+  // dimigrasi (error diabaikan, import tetap sukses).
+  const manualIds = insertedQuestions
+    .filter((inserted) => (toInsert.find((x) => x.order_num === inserted.order_num)?.bobot ?? 0) > 0)
+    .map((inserted) => inserted.id);
+  if (manualIds.length > 0) {
+    const { error: manualErr } = await supabase
+      .from("questions")
+      .update({ bobot_manual: true })
+      .eq("exam_id", examId)
+      .in("id", manualIds);
+    if (manualErr && manualErr.code !== "42703" && manualErr.code !== "PGRST204") {
+      console.error("Gagal menandai bobot manual hasil import:", manualErr);
+    }
+  }
+
+  // 11. Berhasil.
   revalidatePath(`/${session.profile.role}/exams/${examId}/questions`);
   return { success: true, added, replaced, skipped };
 }

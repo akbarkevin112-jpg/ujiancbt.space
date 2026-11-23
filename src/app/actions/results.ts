@@ -17,6 +17,10 @@ export interface StudentResultDetail {
   max_bobot: number;
   student_option_id: string | null;
   correct_option_id: string | null;
+  /** Esai sudah dijawab tetapi belum dinilai guru. */
+  pending_grade?: boolean;
+  /** Teks jawaban esai (hanya bila diminta lewat `includeEssayText`, mis. ekspor Excel). */
+  jawaban_teks?: string | null;
 }
 
 export interface StudentResult {
@@ -59,7 +63,10 @@ export interface ExamResultsPayload {
   results: StudentResult[];
 }
 
-export async function getExamResults(examId: string): Promise<{ data?: ExamResultsPayload; error?: string }> {
+export async function getExamResults(
+  examId: string,
+  opts: { includeEssayText?: boolean } = {}
+): Promise<{ data?: ExamResultsPayload; error?: string }> {
   const session = await getActiveUser();
   if (!session) {
     return { error: "Akses ditolak" };
@@ -282,6 +289,10 @@ export async function getExamResults(examId: string): Promise<{ data?: ExamResul
         max_bobot: scoringDetail?.maxBobot ?? q.bobot,
         student_option_id: ans?.option_id || null,
         correct_option_id: correctOptionMap.get(q.id) || null,
+        pending_grade: Boolean(scoringDetail?.hasPendingManualGrade),
+        ...(opts.includeEssayText && q.jenis_soal === "essay"
+          ? { jawaban_teks: (ans?.jawaban_teks as string | null | undefined) ?? null }
+          : {}),
       };
     });
 
