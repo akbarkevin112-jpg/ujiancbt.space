@@ -6,7 +6,7 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { getActiveUser } from "@/lib/auth";
 import { questionSchema } from "@/schemas";
-import { distributePoints } from "@/lib/utils";
+import { planScoreDistribution, type DistributionMode } from "@/lib/bobot-distribution";
 import { sanitizeRichText } from "@/lib/security/sanitize";
 import type { FullExamQuestion } from "@/types";
 
@@ -14,6 +14,46 @@ export interface ActionResponse {
   error?: string;
   success?: boolean;
 }
+
+type ServerSupabase = Awaited<ReturnType<typeof createClient>>;
+
+function isMissingColumn(error: { code?: string; message?: string } | null): boolean {
+  if (!error) return false;
+  return (
+    error.code === "42703" ||
+    error.code === "PGRST204" ||
+    /schema cache|could not find the .* column/i.test(error.message ?? "")
+  );
+}
+
+/**
+ * Set kolom boolean per-soal (bobot_manual / kunci_nomor) secara defensif:
+ * kolom mungkin belum dimigrasi -> `missing: true`, bukan error mentah.
+ * `.eq("exam_id")` = lapis isolasi tambahan di atas RLS.
+ */
+async function setQuestionFlag(
+  supabase: ServerSupabase,
+  examId: string,
+  ids: string[],
+  column: "bobot_manual" | "kunci_nomor",
+  value: boolean
+): Promise<{ missing?: boolean; error?: boolean }> {
+  // Dipecah per 100 id supaya URL filter `in` tidak kepanjangan.
+  for (let i = 0; i < ids.length; i += 100) {
+    const { error } = await supabase
+      .from("questions")
+      .update({ [column]: value })
+      .eq("exam_id", examId)
+      .in("id", ids.slice(i, i + 100));
+    if (!error) continue;
+    if (isMissingColumn(error)) return { missing: true };
+    console.error(`Gagal memperbarui ${column}:`, error);
+    return { error: true };
+  }
+  return {};
+}
+
+const MIGRATION_HINT = "Fitur belum aktif. Jalankan migration_bobot_manual_kunci_nomor.sql di Supabase dulu.";
 
 /**
  * Mengambil daftar soal beserta opsinya untuk satu ujian.
@@ -143,6 +183,11 @@ export async function createQuestion(
     return { error: "Gagal menyimpan soal ke database" };
   }
 
+  // Bobot diisi sendiri oleh guru -> dikunci dari "Set Total 100".
+  if (rawData?.bobot_diubah === true) {
+    await setQuestionFlag(supabase, examId, [question.id], "bobot_manual", true);
+  }
+
   // 3. Insert Options (kalau bukan essay)
   if (parsed.data.jenis_soal !== "essay" && parsed.data.options) {
     const optionsToInsert = parsed.data.options.map((opt) => ({
@@ -202,6 +247,10 @@ export async function updateQuestion(
 
   if (qError) {
     return { error: "Gagal memperbarui soal" };
+  }
+
+  if (rawData?.bobot_diubah === true) {
+    await setQuestionFlag(supabase, examId, [questionId], "bobot_manual", true);
   }
 
   // 2. Hapus opsi lama
@@ -346,6 +395,10 @@ export async function duplicateQuestion(
     }
   }
 
+  if (source.bobot_manual) {
+    await setQuestionFlag(supabase, examId, [newQ.id], "bobot_manual", true);
+  }
+
   // Duplikat opsi kalau ada
   if (source.options && source.options.length > 0) {
     const newOptions = source.options.map(
@@ -415,18 +468,22 @@ export async function bulkSetGabungHalaman(
 }
 
 /**
- * Mengkalkulasi dan membagikan poin 100 secara merata ke seluruh soal.
+ * "Set Total 100". Mode "keep_manual" (default): soal berbobot manual tidak
+ * diubah, sisa poin dibagi rata ke soal lain. Mode "all": semua soal diratakan
+ * (perilaku lama) dan tanda bobot manual dilepas.
  */
-export async function autoDistributeScores(examId: string): Promise<ActionResponse> {
+export async function autoDistributeScores(
+  examId: string,
+  mode: DistributionMode = "keep_manual"
+): Promise<ActionResponse> {
   const session = await getActiveUser();
   if (!session) return { error: "Akses ditolak" };
 
   const supabase = await createClient();
 
-  // Ambil semua ID soal untuk exam ini
   const { data: questions, error: fetchError } = await supabase
     .from("questions")
-    .select("id")
+    .select("id, bobot")
     .eq("exam_id", examId)
     .order("order_num", { ascending: true });
 
@@ -434,21 +491,45 @@ export async function autoDistributeScores(examId: string): Promise<ActionRespon
     return { error: "Gagal mengambil daftar soal" };
   }
 
-  const count = questions.length;
-  if (count === 0) {
-    return { error: "Ujian belum memiliki soal" };
+  // bobot_manual mungkin belum dimigrasi -> dibaca terpisah; gagal = semua otomatis.
+  const manualIds = new Set<string>();
+  if (mode === "keep_manual") {
+    const { data: flags, error: flagErr } = await supabase
+      .from("questions")
+      .select("id, bobot_manual")
+      .eq("exam_id", examId);
+    if (!flagErr) for (const row of flags ?? []) if (row.bobot_manual) manualIds.add(row.id);
   }
 
-  // Bagi 100 poin desimal seserata mungkin (total tepat 100).
-  // mis. 40 soal → semua 2.5; 30 soal → 10×3.34 + 20×3.33.
-  const points = distributePoints(count);
+  const { plan, error } = planScoreDistribution(
+    questions.map((q) => ({ id: q.id, bobot: Number(q.bobot) || 0, bobot_manual: manualIds.has(q.id) })),
+    mode
+  );
+  if (error || !plan) return { error: error ?? "Gagal menghitung bobot" };
 
-  // Lakukan update secara berurutan (atau bisa diganti RPC bulk update)
-  for (let i = 0; i < count; i++) {
-    await supabase
-      .from("questions")
-      .update({ bobot: points[i] })
-      .eq("id", questions[i].id);
+  // Kelompokkan per nilai -> cukup 1-2 query update, bukan satu per soal.
+  const idsByValue = new Map<number, string[]>();
+  for (const u of plan.updates) {
+    const list = idsByValue.get(u.bobot) ?? [];
+    list.push(u.id);
+    idsByValue.set(u.bobot, list);
+  }
+  for (const [bobot, ids] of idsByValue) {
+    for (let i = 0; i < ids.length; i += 100) {
+      const { error: upErr } = await supabase
+        .from("questions")
+        .update({ bobot })
+        .eq("exam_id", examId)
+        .in("id", ids.slice(i, i + 100));
+      if (upErr) {
+        console.error("Gagal membagi bobot:", upErr);
+        return { error: "Gagal memperbarui bobot soal" };
+      }
+    }
+  }
+
+  if (mode === "all") {
+    await setQuestionFlag(supabase, examId, questions.map((q) => q.id), "bobot_manual", false);
   }
 
   revalidatePath(`/${session.profile.role}/exams/${examId}/questions`);
@@ -483,6 +564,9 @@ export async function updateQuestionBobot(
     return { error: "Gagal memperbarui bobot" };
   }
 
+  // Diubah langsung oleh guru -> dikunci dari "Set Total 100".
+  await setQuestionFlag(supabase, examId, [questionId], "bobot_manual", true);
+
   revalidatePath(`/${session.profile.role}/exams/${examId}/questions`);
   return { success: true };
 }
@@ -510,6 +594,52 @@ export async function updateQuestionTerikat(
     console.error("Gagal memperbarui status terikat:", error);
     return { error: "Gagal memperbarui status terikat" };
   }
+
+  revalidatePath(`/${session.profile.role}/exams/${examId}/questions`);
+  return { success: true };
+}
+
+/**
+ * Tandai/lepas "bobot manual" untuk banyak soal (aksi massal & tombol di kartu).
+ * Soal berbobot manual tidak diubah oleh "Set Total 100".
+ */
+export async function bulkSetBobotManual(
+  examId: string,
+  ids: string[],
+  value: boolean
+): Promise<ActionResponse> {
+  const session = await getActiveUser();
+  if (!session) return { error: "Akses ditolak" };
+  const clean = (ids || []).filter(Boolean);
+  if (clean.length === 0) return { error: "Tidak ada soal dipilih" };
+
+  const supabase = await createClient();
+  const res = await setQuestionFlag(supabase, examId, clean, "bobot_manual", value);
+  if (res.missing) return { error: MIGRATION_HINT };
+  if (res.error) return { error: "Gagal memperbarui tanda bobot manual" };
+
+  revalidatePath(`/${session.profile.role}/exams/${examId}/questions`);
+  return { success: true };
+}
+
+/**
+ * Kunci/lepas nomor soal untuk banyak soal. Soal terkunci tetap di nomor
+ * aslinya saat "Acak Soal" aktif; soal lain diacak di sekitarnya.
+ */
+export async function bulkSetKunciNomor(
+  examId: string,
+  ids: string[],
+  value: boolean
+): Promise<ActionResponse> {
+  const session = await getActiveUser();
+  if (!session) return { error: "Akses ditolak" };
+  const clean = (ids || []).filter(Boolean);
+  if (clean.length === 0) return { error: "Tidak ada soal dipilih" };
+
+  const supabase = await createClient();
+  const res = await setQuestionFlag(supabase, examId, clean, "kunci_nomor", value);
+  if (res.missing) return { error: MIGRATION_HINT };
+  if (res.error) return { error: "Gagal memperbarui kunci nomor" };
 
   revalidatePath(`/${session.profile.role}/exams/${examId}/questions`);
   return { success: true };

@@ -79,6 +79,7 @@ function fmtDateOnly(iso: string): string {
 function ketStyle(ket: string) {
   if (ket === "Tuntas") return { backgroundColor: C.greenBg, color: C.green };
   if (ket === "Remedial") return { backgroundColor: C.redBg, color: C.red };
+  if (ket === "Tidak ikut") return { backgroundColor: C.zebra, color: C.muted };
   return { backgroundColor: C.amberBg, color: C.amber };
 }
 
@@ -202,16 +203,16 @@ function RekapHeader() {
 function RekapTable({ model }: { model: ReportModel }) {
   return (
     <View break>
-      <Text style={s.sectionTitle}>Rekap Nilai (urut peringkat)</Text>
+      <Text style={s.sectionTitle}>Rekap Nilai ({model.studentOrderTitle ?? "urut peringkat"})</Text>
       <RekapHeader />
       {model.students.map((r, i) => (
         <View key={r.session_id} style={[s.tRow, i % 2 === 1 ? { backgroundColor: C.zebra } : {}]} wrap={false}>
-          <Text style={[s.tCell, { width: "7%", textAlign: "center", color: C.muted }]}>{r.rank}</Text>
+          <Text style={[s.tCell, { width: "7%", textAlign: "center", color: C.muted }]}>{r.noLabel ?? r.rank}</Text>
           <Text style={[s.tCell, { width: "29%", fontFamily: "Helvetica-Bold", color: C.navy }]}>{r.nama}</Text>
           <Text style={[s.tCell, { width: "12%" }]}>{r.kelas}</Text>
-          <Text style={[s.tCell, { width: "7%", textAlign: "center", color: C.green }]}>{r.benar}</Text>
-          <Text style={[s.tCell, { width: "7%", textAlign: "center", color: C.red }]}>{r.salah}</Text>
-          <Text style={[s.tCell, { width: "7%", textAlign: "center", color: C.muted }]}>{r.kosong}</Text>
+          <Text style={[s.tCell, { width: "7%", textAlign: "center", color: C.green }]}>{r.benar ?? "—"}</Text>
+          <Text style={[s.tCell, { width: "7%", textAlign: "center", color: C.red }]}>{r.salah ?? "—"}</Text>
+          <Text style={[s.tCell, { width: "7%", textAlign: "center", color: C.muted }]}>{r.kosong ?? "—"}</Text>
           <Text style={[s.tCell, { width: "12%", textAlign: "center", fontFamily: "Helvetica-Bold", color: C.navy }]}>{r.score ?? "—"}</Text>
           <View style={[s.tCell, { width: "19%" }]}>
             <Text style={[s.badge, ketStyle(r.ketLabel)]}>{r.ketLabel}</Text>

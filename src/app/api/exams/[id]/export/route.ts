@@ -4,6 +4,8 @@ import { getActiveUser } from "@/lib/auth";
 import { getLimitsFor } from "@/lib/entitlements";
 import { generateExamExcelBuffer } from "@/lib/services/excel-service";
 import { buildReportModel } from "@/lib/services/report-model";
+import { loadRosterForExport } from "@/lib/services/roster-export";
+import { parseStudentOrderMode } from "@/lib/student-order";
 
 function sanitizeFilename(name: string) {
   return name.replace(/[^a-z0-9_-]/gi, "_").toLowerCase();
@@ -34,7 +36,8 @@ export async function GET(
     }
 
     // 1. Ambil data hasil ujian (di balik gerbang akses getExamResults).
-    const result = await getExamResults(id);
+    // Teks jawaban esai hanya dimuat untuk Excel (sheet "Jawaban Esai").
+    const result = await getExamResults(id, { includeEssayText: format === "xlsx" });
     if (result.error || !result.data) {
       return NextResponse.json({ error: result.error ?? "Data tidak ditemukan" }, { status: 403 });
     }
@@ -62,12 +65,18 @@ export async function GET(
     const session = await getActiveUser();
     const exportedBy = session?.profile.full_name ?? undefined;
 
+    // Urutan siswa: nomor absen (default, dari Roster) / nama A–Z / nilai tertinggi.
+    const order = {
+      mode: parseStudentOrderMode(searchParams.get("urut")),
+      roster: await loadRosterForExport(exam.institution_id),
+    };
+
     // 2. Hasilkan file sesuai format.
     let fileBuffer: Buffer;
     if (format === "csv" || format === "xlsx") {
-      fileBuffer = await generateExamExcelBuffer(exam, results, format, exportedBy);
+      fileBuffer = await generateExamExcelBuffer(exam, results, format, exportedBy, order);
     } else {
-      const model = await buildReportModel(exam, results, exportedBy);
+      const model = await buildReportModel(exam, results, exportedBy, order);
       if (format === "pdf") {
         const { generateExamPdfBuffer } = await import("@/lib/services/pdf-service");
         fileBuffer = await generateExamPdfBuffer(model, { includeSignature: true });

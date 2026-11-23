@@ -34,7 +34,9 @@ function dummyModel(): ReportModel {
       { rank: 1, session_id: "s1", nama: "Aina", kelas: "X-A", statusLabel: "Dikumpulkan", score: 88, benar: 22, salah: 3, kosong: 0, infraction_count: 0, ketLabel: "Tuntas" },
       { rank: 2, session_id: "s2", nama: "Budi", kelas: "X-A", statusLabel: "Dikumpulkan", score: 72, benar: 18, salah: 7, kosong: 0, infraction_count: 1, ketLabel: "Belum dinilai" },
       { rank: 3, session_id: "s3", nama: "Citra", kelas: "X-B", statusLabel: "Waktu Habis", score: 50, benar: 12, salah: 10, kosong: 3, infraction_count: 0, ketLabel: "Remedial" },
+      { rank: 0, noLabel: "4", session_id: "tidak-ikut:X-B:Dodi", nama: "Dodi", kelas: "X-B", statusLabel: "Tidak ikut", score: null, benar: null, salah: null, kosong: null, infraction_count: 0, ketLabel: "Tidak ikut" },
     ],
+    studentOrderTitle: "urut nomor absen",
     perClass: [
       { kelas: "X-A", jumlah: 2, rataRata: 80, tuntas: 2, remedial: 0 },
       { kelas: "X-B", jumlah: 1, rataRata: 50, tuntas: 0, remedial: 1 },
@@ -58,7 +60,8 @@ function dummyModel(): ReportModel {
 }
 
 describe("export renderers", () => {
-  it("menghasilkan PDF yang valid", async () => {
+  // Render PDF bisa >5 detik saat seluruh suite berjalan paralel.
+  it("menghasilkan PDF yang valid", { timeout: 20000 }, async () => {
     const buf = await generateExamPdfBuffer(dummyModel(), { includeSignature: true });
     expect(buf.length).toBeGreaterThan(800);
     // Header PDF: "%PDF"

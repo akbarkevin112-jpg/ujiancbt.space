@@ -95,3 +95,89 @@ export function blockSeededShuffle<T>(
   // 3. Flatten (ratakan) blok-blok yang sudah diacak kembali menjadi array 1 dimensi
   return shuffledBlocks.flat();
 }
+
+/**
+ * Seperti `blockSeededShuffle`, tetapi soal bertanda "kunci nomor" tetap di
+ * posisi aslinya. Blok (soal berantai/gabung halaman) yang memuat satu saja soal
+ * terkunci ikut terkunci utuh, supaya blok tidak terpecah.
+ *
+ * Soal lain diacak lintas seluruh nomor yang kosong (bukan hanya di antara dua
+ * soal terkunci). Blok diisikan ke celah kosong secara first-fit; bila ada blok
+ * yang tak muat di celah mana pun, tiap celah diacak dengan blok aslinya sendiri
+ * (selalu muat), jadi blok tidak pernah terpotong oleh soal terkunci.
+ *
+ * Tanpa soal terkunci, hasilnya IDENTIK dengan `blockSeededShuffle` (urutan sesi
+ * yang sedang berjalan tidak berubah).
+ */
+export function lockedBlockSeededShuffle<T>(
+  items: T[],
+  isLinkedFn: (item: T) => boolean,
+  isLockedFn: (item: T) => boolean,
+  seed: string
+): T[] {
+  if (items.length <= 1 || !items.some(isLockedFn)) {
+    return blockSeededShuffle(items, isLinkedFn, seed);
+  }
+
+  // 1. Pecah jadi blok (aturan sama dengan blockSeededShuffle).
+  const blocks: T[][] = [];
+  for (const item of items) {
+    if (blocks.length > 0 && isLinkedFn(item)) blocks[blocks.length - 1].push(item);
+    else blocks.push([item]);
+  }
+
+  // 2. Blok terkunci menempati posisi aslinya; sisanya jadi celah kosong.
+  const slots: (T | undefined)[] = new Array(items.length);
+  const pool: { block: T[]; segment: number }[] = [];
+  const segments: { start: number; length: number }[] = [];
+  let pos = 0;
+  for (const block of blocks) {
+    if (block.some(isLockedFn)) {
+      block.forEach((item, k) => (slots[pos + k] = item));
+    } else {
+      const last = segments[segments.length - 1];
+      if (last && last.start + last.length === pos) last.length += block.length;
+      else segments.push({ start: pos, length: block.length });
+      pool.push({ block, segment: segments.length - 1 });
+    }
+    pos += block.length;
+  }
+
+  const place = (start: number, ordered: T[][]) => {
+    let p = start;
+    for (const block of ordered) for (const item of block) slots[p++] = item;
+  };
+
+  // 3. Acak semua blok bebas, lalu isi celah berurutan secara first-fit.
+  const remaining = seededShuffle(pool, seed);
+  const plan: T[][][] = [];
+  let fits = true;
+  for (const segment of segments) {
+    let capacity = segment.length;
+    const chosen: T[][] = [];
+    while (capacity > 0) {
+      const idx = remaining.findIndex((entry) => entry.block.length <= capacity);
+      if (idx === -1) {
+        fits = false;
+        break;
+      }
+      const [entry] = remaining.splice(idx, 1);
+      chosen.push(entry.block);
+      capacity -= entry.block.length;
+    }
+    if (!fits) break;
+    plan.push(chosen);
+  }
+
+  if (fits && remaining.length === 0) {
+    segments.forEach((segment, i) => place(segment.start, plan[i]));
+  } else {
+    // Cadangan: acak tiap celah dengan blok miliknya sendiri.
+    segments.forEach((segment, i) => {
+      const own = pool.filter((entry) => entry.segment === i).map((entry) => entry.block);
+      place(segment.start, seededShuffle(own, `${seed}:${i}`));
+    });
+  }
+
+  return slots as T[];
+}
