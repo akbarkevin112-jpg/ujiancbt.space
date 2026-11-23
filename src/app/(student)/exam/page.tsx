@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { headers } from "next/headers";
 import StudentLoginForm from "./student-login-form";
 import RefreshButton from "./refresh-button";
+import SebExitButton from "./seb-exit-button";
 import FloatingThemeToggle from "@/components/ui/floating-theme-toggle";
 import SebDownloadBanner from "@/components/student/SebDownloadBanner";
 import { isSebUserAgent } from "@/lib/seb";
@@ -31,6 +32,7 @@ export default async function ExamLoginPage() {
         <div className="p-8">
           <StudentLoginForm />
           <RefreshButton />
+          {inSeb && <SebExitButton />}
         </div>
       </div>
       {!inSeb && <SebDownloadBanner />}

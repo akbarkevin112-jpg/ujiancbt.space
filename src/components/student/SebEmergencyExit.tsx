@@ -4,7 +4,31 @@ import { useCallback, useEffect, useState } from "react";
 
 interface SebEmergencyExitProps {
   /** ID sesi siswa untuk verifikasi kode keluar SEB di server. */
-  sessionId: string;
+  sessionId?: string;
+  /**
+   * Mode laman token (/exam): siswa belum punya sesi. Kode diverifikasi lewat
+   * /api/seb/verify-quit-lobby (Kode Keluar SEB aktif dari ujian mana pun).
+   */
+  lobby?: boolean;
+}
+
+/** Penanda perangkat per tab untuk batas percobaan kode di laman token. */
+function lobbyDeviceId(): string {
+  try {
+    const key = "seb-exit-device";
+    const saved = window.sessionStorage.getItem(key);
+    if (saved) return saved;
+    const id = crypto.randomUUID();
+    window.sessionStorage.setItem(key, id);
+    return id;
+  } catch {
+    return "tanpa-id";
+  }
+}
+
+/** Buka dialog keluar SEB dari tombol mana pun di halaman. */
+export function openSebExitDialog() {
+  window.dispatchEvent(new Event("proctor:open-seb-exit"));
 }
 
 /**
@@ -24,7 +48,7 @@ interface SebEmergencyExitProps {
  * `event.key`, karena Shift + titik pada banyak layout menghasilkan ">" sehingga
  * `key` tidak konsisten.
  */
-export default function SebEmergencyExit({ sessionId }: SebEmergencyExitProps) {
+export default function SebEmergencyExit({ sessionId = "", lobby = false }: SebEmergencyExitProps) {
   const [open, setOpen] = useState(false);
   const [code, setCode] = useState("");
   const [error, setError] = useState("");
@@ -61,7 +85,7 @@ export default function SebEmergencyExit({ sessionId }: SebEmergencyExitProps) {
   }, []);
 
   const handleVerify = useCallback(async () => {
-    if (!sessionId) {
+    if (!lobby && !sessionId) {
       setError("Sesi ujian tidak ditemukan pada halaman ini.");
       return;
     }
@@ -74,10 +98,14 @@ export default function SebEmergencyExit({ sessionId }: SebEmergencyExitProps) {
     setError("");
 
     try {
-      const res = await fetch("/api/seb/verify-quit", {
+      const res = await fetch(lobby ? "/api/seb/verify-quit-lobby" : "/api/seb/verify-quit", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ code: code.trim().toUpperCase(), sessionId }),
+        body: JSON.stringify(
+          lobby
+            ? { code: code.trim().toUpperCase(), deviceId: lobbyDeviceId() }
+            : { code: code.trim().toUpperCase(), sessionId }
+        ),
       });
       const data = await res.json();
 
@@ -91,7 +119,7 @@ export default function SebEmergencyExit({ sessionId }: SebEmergencyExitProps) {
       setError(err instanceof Error ? err.message : "Terjadi kesalahan. Coba lagi.");
       setIsLoading(false);
     }
-  }, [code, sessionId]);
+  }, [code, sessionId, lobby]);
 
   if (!open) return null;
 
@@ -104,9 +132,11 @@ export default function SebEmergencyExit({ sessionId }: SebEmergencyExitProps) {
               <path strokeLinecap="round" strokeLinejoin="round" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
             </svg>
           </div>
-          <h2 className="text-xl font-bold">Keluar Darurat SEB</h2>
+          <h2 className="text-xl font-bold">{lobby ? "Keluar dari SEB" : "Keluar Darurat SEB"}</h2>
           <p className="mt-2 text-sm text-white/60">
-            Jalan pintas darurat. Masukkan Kode Keluar SEB dari pengawas untuk menutup aplikasi.
+            {lobby
+              ? "Minta pengawas memasukkan Kode Keluar SEB untuk menutup aplikasi. Kode dibuat di menu Kode SEB."
+              : "Jalan pintas darurat. Masukkan Kode Keluar SEB dari pengawas untuk menutup aplikasi."}
           </p>
         </div>
 
