@@ -1,5 +1,5 @@
 import type { ParsedQuestion, ParsedOption, ImportSource } from "./types";
-import { detectJenis, letterAt, parseKeyList, parseAnswerList } from "./detect-type";
+import { detectJenis, letterAt, looksLikeEssayAnswer, parseKeyList, parseAnswerList } from "./detect-type";
 
 export interface RawOption {
   key: string;
@@ -107,7 +107,8 @@ export function buildQuestion(b: RawQuestion): ParsedQuestion {
     optionTexts,
     keyList,
     pairCount: b.pairs.length,
-    hasAnswerLabel: b.hasAnswerLabel,
+    // "Kunci:" berisi pembahasan panjang pada soal tanpa opsi = essay, bukan isian.
+    hasAnswerLabel: b.hasAnswerLabel && !looksLikeEssayAnswer(b.kunciRaw),
   });
 
   let options: ParsedOption[] = [];

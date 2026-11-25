@@ -1,5 +1,5 @@
 import type { ParsedQuestion, ParsedJenis } from "./types";
-import { letterAt, looksLikeBenarSalah } from "./detect-type";
+import { letterAt, looksLikeBenarSalah, looksLikeEssayAnswer, normalizeJenis, parseAnswerList } from "./detect-type";
 
 /**
  * Parser khusus dokumen Word ber-"auto-numbering" (nomor/huruf dari format
@@ -154,6 +154,14 @@ const KUNCI_HEADER = /^kunci\s*jawaban\s*:?\s*$/i; // heading penuh "KUNCI JAWAB
 const ANSWER_ONLY = /^(jawaban|kunci)\s*:?\s*$/i; // standalone "Jawaban"/"Kunci" -> kunci bila sudah banyak soal
 const INLINE_KEY = /^(?:kunci|jawaban|answer)\s*[:.\-]?\s*([A-Ja-jSs])(?![a-z])/i;
 const TIPE_LINE = /^tipe\s*[:.]?\s*(.+)$/i;
+// "Bobot : 3" / "Poin: 2,5" di bawah soal → bobot soal (bukan teks soal berikutnya).
+const BOBOT_LINE = /^(?:bobot|poin|skor)\s*[:.=]?\s*(\d+(?:[.,]\d+)?)\s*(?:poin)?\s*$/i;
+// "Kunci : <teks>" / "Jawaban: <teks>" yang bukan sekadar satu huruf.
+const KUNCI_TEXT_LINE = /^(?:kunci(?:\s+jawaban)?|jawaban|answer)\s*[:.]\s*(.+)$/i;
+// Akhiran elipsis, termasuk titik berspasi ". . . ." yang lazim di soal Word.
+const ELLIPSIS_END = /(?:\.[ \t]*){2,}$|…[.…\s]*$/;
+// Elipsis di tengah kalimat lalu masih ada teks (soal rumpang).
+const ELLIPSIS_MID = /(?:\.\s?){3,}\s*\S|\.{2}\s*\S|…\s*\S/;
 const ANSWER_PAIR = /(\d{1,3})\s*[.):]\s*([A-Ea-eSs])(?![a-z])/g;
 
 const LEADIN_WORDS = /\b(perhatikan|cermati|bacalah|amatilah|amati|simak|jodohkan|pasangkan|lengkapi|isilah|berikut ini)\b/i;
@@ -161,7 +169,6 @@ function wordCount(t: string): number {
   return t.trim().split(/\s+/).filter(Boolean).length;
 }
 
-const ENDS_ELLIPSIS = /(\.{2,}|…+\.*)\s*$/;
 /**
  * Item daftar PENDEK yang berakhir elipsis (mis. "I prefer …. than …") — pada
  * <ol> flat-list ini opsi tanpa label, BUKAN stem soal baru. Dibatasi pendek &
@@ -169,7 +176,7 @@ const ENDS_ELLIPSIS = /(\.{2,}|…+\.*)\s*$/;
  */
 function looksLikeShortOption(text: string): boolean {
   const t = text.trim();
-  return ENDS_ELLIPSIS.test(t) && !/[?:]\s*$/.test(t) && wordCount(t) <= 8;
+  return ELLIPSIS_END.test(t) && !/[?:]\s*$/.test(t) && wordCount(t) <= 8;
 }
 
 /** Baris pengantar/label stimulus (mis. "Perhatikan gambar berikut!" / "Ciri-ciri awan:") -> milik soal berikutnya. */
@@ -185,7 +192,7 @@ function isLeadIn(text: string): boolean {
   if (
     wordCount(t) <= 12 &&
     /^(perhatikan|cermati|bacalah|amatilah|amati|simak|pelajari)\b/i.test(t) &&
-    !/(\.{2,}|…)\s*$/.test(t)
+    !ELLIPSIS_END.test(t)
   ) {
     return true;
   }
@@ -193,19 +200,19 @@ function isLeadIn(text: string): boolean {
 }
 
 /** Kata penutup khas kalimat soal (stem) walau tanpa tanda elipsis. */
-const STEM_TAIL = /\b(adalah|ialah|yaitu|yakni|disebut|dimaksud|kecuali)\s*[.…:)]*\s*$/i;
+const STEM_TAIL = /\b(adalah|ialah|yaitu|yakni|disebut|dimaksud|kecuali)[\s.…:)]*$/i;
 
 function isStem(text: string): boolean {
   const t = text.trim();
   if (t.length < 8) return false;
   if (isLeadIn(t)) return false; // pengantar bukan stem
   if (/[?]$/.test(t)) return true;
-  if (/(\.{2,}|…+\.*)$/.test(t)) return true; // ".." "..." "…" "…." "……"
+  if (ELLIPSIS_END.test(t)) return true; // ".." "..." "…" "…." ". . . ."
   if (/:$/.test(t)) return true; // ":" bukan lead-in -> stem (mis. opsi langsung di bawah)
   if (t.length >= 24 && STEM_TAIL.test(t)) return true; // "... tersebut adalah" tanpa elipsis
   // Soal rumpang (cloze): elipsis di TENGAH kalimat lalu masih ada teks lanjutan,
   // mis. "...data memenuhi aspek… dalam proses verifikasi." -> tetap stem.
-  if (t.length >= 24 && /(\.{2,}|…)\s*\S/.test(t)) return true;
+  if (t.length >= 24 && ELLIPSIS_MID.test(t)) return true;
   return false;
 }
 
@@ -257,9 +264,21 @@ interface RawQ {
   nomor: number;
   stem: string;
   gambarRef: number | null;
+  /** true bila gambarRef berasal dari gambar lepas (bukan gambar di baris teks soal). */
+  gambarFromLoose: boolean;
+  /** Gambar tanpa teks sesudah stem, sebelum ada opsi teks (bisa = opsi bergambar). */
+  looseImgs: number[];
   tipeRaw: string | null;
   inlineKey: string | null;
+  /** "Kunci: <teks>" pada soal tanpa opsi (isian singkat / pembahasan esai). */
+  answerText: string | null;
+  bobot: number | null;
   options: RawOpt[];
+}
+
+/** Soal ber-kunci huruf yang opsinya berupa ≥2 gambar (tanpa teks opsi). */
+function hasImageOptions(q: RawQ): boolean {
+  return q.options.length === 0 && q.inlineKey !== null && q.looseImgs.length >= 2;
 }
 
 export function parseDocxStructured(html: string): ParsedQuestion[] {
@@ -306,11 +325,23 @@ export function parseDocxStructured(html: string): ParsedQuestion[] {
           if (cur.options.length > 0) {
             const last = cur.options[cur.options.length - 1];
             if (last.imgRef === null) last.imgRef = b.imgRef;
-          } else if (cur.gambarRef === null) {
-            cur.gambarRef = b.imgRef;
+          } else {
+            // Bisa gambar stimulus soal ATAU opsi bergambar (diputuskan di assemble).
+            cur.looseImgs.push(b.imgRef);
+            if (cur.gambarRef === null) {
+              cur.gambarRef = b.imgRef;
+              cur.gambarFromLoose = true;
+            }
           }
         }
       }
+      continue;
+    }
+
+    // Baris bobot ("Bobot : 3") → bobot soal aktif; jangan bocor ke teks soal berikutnya.
+    const bm = b.text.match(BOBOT_LINE);
+    if (bm && b.text.length < 30) {
+      if (cur) cur.bobot = parseFloat(bm[1].replace(",", "."));
       continue;
     }
 
@@ -320,6 +351,23 @@ export function parseDocxStructured(html: string): ParsedQuestion[] {
       cur.inlineKey = ik[1].toUpperCase();
       continue;
     }
+    // "Kunci : <teks>" yang lebih panjang: huruf di depan ("C. Usus halus") → kunci
+    // huruf; teks yang sama dengan salah satu opsi → kunci opsi itu; soal tanpa
+    // opsi → jawaban isian / pembahasan esai. Tidak pernah masuk ke teks soal.
+    const kt = b.text.match(KUNCI_TEXT_LINE);
+    if (kt && cur && !inAnswerKey) {
+      const val = kt[1].trim();
+      const letter = val.match(/^([A-Ja-j])(?:[.)]\s|\s*$)/);
+      if (letter && (cur.options.length > 0 || cur.looseImgs.length >= 2)) {
+        cur.inlineKey = letter[1].toUpperCase();
+      } else if (cur.options.length > 0) {
+        const idx = cur.options.findIndex((o) => normText(o.teks) === normText(val));
+        if (idx >= 0) cur.inlineKey = letterAt(idx);
+      } else {
+        cur.answerText = val;
+      }
+      continue;
+    }
     // Penanda Tipe inline.
     const tp = b.text.match(TIPE_LINE);
     if (tp && cur && b.text.length < 40) {
@@ -327,15 +375,28 @@ export function parseDocxStructured(html: string): ParsedQuestion[] {
       continue;
     }
 
-    const startQuestion = (firstText: string, imgRef: number | null, olId: number): RawQ => {
+    const startQuestion = (rawFirstText: string, imgRef: number | null, olId: number): RawQ => {
       push();
+      // Nomor soal yang diketik manual ("2. Berikut ini…") bukan bagian teks soal.
+      const firstText = rawFirstText.replace(/^\d{1,3}\s*[.)]\s+/, "");
       const stem = preamble.length ? `${preamble.join(" ")} ${firstText}`.trim() : firstText;
       const gRef = pendingImg !== null ? pendingImg : imgRef;
       preamble = [];
       pendingImg = null;
       awaitingStem = false;
       curOlId = olId;
-      return { nomor: ++counter, stem, gambarRef: gRef, tipeRaw: null, inlineKey: null, options: [] };
+      return {
+        nomor: ++counter,
+        stem,
+        gambarRef: gRef,
+        gambarFromLoose: false,
+        looseImgs: [],
+        tipeRaw: null,
+        inlineKey: null,
+        answerText: null,
+        bobot: null,
+        options: [],
+      };
     };
 
     // Auto-numbering: <li> TUNGGAL di <ol>-nya = batas soal baru (stem/intro soal).
@@ -400,7 +461,7 @@ export function parseDocxStructured(html: string): ParsedQuestion[] {
       if (!cur) continue; // bullet sebelum soal pertama -> abaikan
       // Soal sebelumnya sudah ber-kunci (lengkap) → <li> ini = stem soal flat-list
       // baru (mis. "I ___ breakfast every morning." yang tak berakhir tanda tanya).
-      if (cur.inlineKey !== null && cur.options.length > 0) {
+      if (cur.inlineKey !== null && (cur.options.length > 0 || hasImageOptions(cur))) {
         cur = startQuestion(b.text, b.imgRef, b.olId);
         continue;
       }
@@ -426,12 +487,26 @@ export function parseDocxStructured(html: string): ParsedQuestion[] {
 }
 
 function assemble(q: RawQ, answerMap: Map<number, string>): ParsedQuestion {
+  // Opsi bergambar: gambar lepas sesudah stem menjadi opsi A, B, C… sesuai urutan
+  // dokumen (huruf daftar Word yang kosong hanyalah label).
+  let rawOptions = q.options;
+  let gambarRef = q.gambarRef;
+  if (hasImageOptions(q)) {
+    rawOptions = q.looseImgs.slice(0, 10).map((imgRef) => ({ teks: "", bold: false, imgRef }));
+    if (q.gambarFromLoose) gambarRef = null;
+  }
+  q = { ...q, options: rawOptions, gambarRef };
+
   const optTexts = q.options.map((o) => o.teks);
   const boldKeys = q.options.map((o, i) => (o.bold ? letterAt(i) : null)).filter((k): k is string => !!k);
+  const explicit = normalizeJenis(q.tipeRaw);
 
   let jenis: ParsedJenis = "pilihan_ganda";
   if (q.options.length === 0) {
-    jenis = "essay";
+    // Tanpa opsi: "Kunci: <jawaban singkat>" → isian singkat; pembahasan panjang
+    // atau tanpa kunci → essay (kunci esai tidak ikut ditampilkan ke siswa).
+    jenis =
+      explicit === "essay" || !q.answerText || looksLikeEssayAnswer(q.answerText) ? "essay" : "isian_singkat";
   } else if (looksLikeBenarSalah(optTexts)) {
     jenis = "benar_salah";
   } else if (boldKeys.length >= 2) {
@@ -457,6 +532,21 @@ function assemble(q: RawQ, answerMap: Map<number, string>): ParsedQuestion {
     keyLetters = keyLetters.map((k) => (k.toUpperCase() === "S" ? letterAt(1) : letterAt(0)));
   }
 
+  if (jenis === "isian_singkat") {
+    const jawaban = parseAnswerList(q.answerText);
+    return {
+      nomor: q.nomor,
+      jenis,
+      teks_soal: q.stem,
+      gambarRef: q.gambarRef ?? undefined,
+      options: jawaban.map((a, i) => ({ key: letterAt(i), teks: a, is_correct: true })),
+      kunci: null,
+      jawaban,
+      bobot: q.bobot,
+      source: "docx",
+    };
+  }
+
   const options = q.options.map((o, i) => ({
     key: letterAt(i),
     teks: o.teks,
@@ -472,7 +562,7 @@ function assemble(q: RawQ, answerMap: Map<number, string>): ParsedQuestion {
     options,
     kunci: jenis === "ganda_kompleks" ? null : keyLetters[0] ?? null,
     kunci_list: jenis === "ganda_kompleks" ? keyLetters : undefined,
-    bobot: null,
+    bobot: q.bobot,
     source: "docx",
   };
 }
