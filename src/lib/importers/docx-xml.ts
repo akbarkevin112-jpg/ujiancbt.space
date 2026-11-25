@@ -209,6 +209,12 @@ export async function docxXmlToHtml(buffer: Buffer): Promise<DocxXmlResult | nul
           break; // w:rPr, w:sym, dll -> abaikan
       }
     }
+    // Pangkat/indeks berformat Word (bukan Equation) → <sup>/<sub>; diubah ke
+    // karakter Unicode oleh convertSupSubHtml di pemanggil.
+    const vAlign = rPr ? firstChildTag(rPr, "w:vertAlign")?.getAttribute("w:val") : null;
+    if (content.trim() && (vAlign === "superscript" || vAlign === "subscript")) {
+      content = vAlign === "superscript" ? `<sup>${content}</sup>` : `<sub>${content}</sub>`;
+    }
     return bold && content.trim() ? `<strong>${content}</strong>` : content;
   }
 
