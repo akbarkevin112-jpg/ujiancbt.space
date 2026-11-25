@@ -567,7 +567,7 @@ export default function QuestionList({ questions, exam, basePath }: QuestionList
         <MetricCard label="Perlu Manual" value={manualCount} />
       </section>
 
-      <section className="sticky top-0 z-20 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface-light)] p-4 shadow-lg shadow-black/5">
+      <section className="z-20 rounded-lg xl:sticky xl:top-20 border border-[var(--color-border)] bg-[var(--color-surface-light)] p-4 shadow-lg shadow-black/5">
         <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
           <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_220px] xl:w-[560px]">
             <input

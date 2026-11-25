@@ -1105,7 +1105,8 @@ function ExamSummaryPanel({
 }) {
   return (
     <aside className="order-first xl:order-none">
-      <div className="sticky top-24 space-y-4 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface-light)] p-5">
+      {/* Ikut scroll di layar lebar; kalau lebih tinggi dari layar, isinya bisa di-scroll sendiri. */}
+      <div className="space-y-4 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface-light)] p-5 xl:sticky xl:top-24 xl:max-h-[calc(100dvh_-_7rem)] xl:overflow-y-auto">
         <SectionTitle eyebrow="Ringkasan Setup" title={mapel.trim() || "Ujian baru"} />
 
         <div className="grid gap-2 text-sm">

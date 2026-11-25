@@ -328,7 +328,12 @@ export default function DashboardLayout({ children, role, userName, isSolo = fal
       </aside>
 
       {/* ── Main ── */}
-      <div className="flex flex-1 flex-col overflow-hidden">
+      {/* Yang di-scroll adalah jendela (bukan <main>), jadi elemen `sticky` di dalam halaman
+          (top bar, kartu ringkasan, bar aksi massal) ikut menempel saat di-scroll.
+          Jangan pakai overflow-hidden/auto di sini: itu membuat kontainer scroll baru yang
+          tidak pernah scroll sehingga sticky mati. overflow-x-clip memotong konten lebar
+          tanpa membuat kontainer scroll. */}
+      <div className="flex min-w-0 flex-1 flex-col overflow-x-clip">
         {/* Top bar */}
         <header className="sticky top-0 z-30 flex h-16 items-center gap-4 border-b border-[var(--color-border)] bg-[var(--color-surface)]/80 px-4 backdrop-blur-sm lg:px-8">
           <button
@@ -403,7 +408,7 @@ export default function DashboardLayout({ children, role, userName, isSolo = fal
         <AnnouncementBanner />
 
         {/* Content */}
-        <main className="surface-mesh flex-1 overflow-y-auto px-4 py-6 lg:px-8 lg:py-8">
+        <main className="surface-mesh flex-1 px-4 py-6 lg:px-8 lg:py-8">
           {children}
         </main>
       </div>
