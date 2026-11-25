@@ -1001,7 +1001,8 @@ function QuestionSidePanel({
 }) {
   return (
     <aside className="order-first xl:order-none">
-      <div className="sticky top-6 space-y-4">
+      {/* Ikut scroll di layar lebar; kalau lebih tinggi dari layar, isinya bisa di-scroll sendiri. */}
+      <div className="space-y-4 xl:sticky xl:top-24 xl:max-h-[calc(100dvh_-_7rem)] xl:overflow-y-auto">
         <section className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface-light)] p-4">
           <p className="text-xs font-semibold uppercase tracking-wider text-[var(--color-primary-light)]">
             Ringkasan
