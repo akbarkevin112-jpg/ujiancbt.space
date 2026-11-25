@@ -25,6 +25,8 @@ const EVENT_LABELS: Record<string, string> = {
   seb_quit_code_revoked: "Kode keluar SEB dicabut",
   exam_access_granted: "Akses rekap diberikan",
   exam_access_revoked: "Akses rekap dicabut",
+  profile_updated: "Profil akun diperbarui",
+  password_changed: "Password diganti sendiri",
 };
 
 /** Jenis event audit yang dikenal (untuk filter UI). Modul biasa (client-safe). */
@@ -46,6 +48,8 @@ export const AUDIT_EVENT_TYPES = [
   "billing_record_deleted",
   "platform_settings_updated",
   "pricing_updated",
+  "profile_updated",
+  "password_changed",
 ] as const;
 
 export function eventLabel(type: string): string {

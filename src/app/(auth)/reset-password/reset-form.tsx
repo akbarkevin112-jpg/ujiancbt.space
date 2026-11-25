@@ -3,7 +3,8 @@
 import { useActionState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { updatePassword, type AuthActionResult } from "@/app/(auth)/actions";
-import { FormField, Input } from "@/components/ui/form-field";
+import { FormField } from "@/components/ui/form-field";
+import { PasswordInput } from "@/components/ui/password-input";
 import Button from "@/components/ui/button";
 import { Alert } from "@/components/ui/error-state";
 
@@ -19,10 +20,10 @@ export default function ResetForm() {
     <form action={formAction} className="space-y-4">
       {state.error && <Alert variant="error">{state.error}</Alert>}
       <FormField label="Password Baru" id="password" required>
-        <Input id="password" name="password" type="password" required minLength={8} autoComplete="new-password" placeholder="Minimal 8 karakter" />
+        <PasswordInput id="password" name="password" required minLength={8} autoComplete="new-password" placeholder="Minimal 8 karakter" />
       </FormField>
       <FormField label="Ulangi Password Baru" id="confirm_password" required>
-        <Input id="confirm_password" name="confirm_password" type="password" required minLength={8} autoComplete="new-password" placeholder="Ketik ulang password" />
+        <PasswordInput id="confirm_password" name="confirm_password" required minLength={8} autoComplete="new-password" placeholder="Ketik ulang password" />
       </FormField>
       <Button type="submit" className="w-full" loading={isPending}>
         {isPending ? "Menyimpan…" : "Simpan Password Baru"}

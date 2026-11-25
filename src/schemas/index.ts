@@ -367,3 +367,43 @@ export const testimonialSchema = z.object({
 });
 
 export type TestimonialInput = z.infer<typeof testimonialSchema>;
+
+// === SKEMA VALIDASI: PENGATURAN AKUN (profil & ganti password) ===
+
+export const updateProfileSchema = z.object({
+  full_name: z
+    .string()
+    .min(2, "Nama lengkap minimal 2 karakter")
+    .max(100, "Nama lengkap maksimal 100 karakter")
+    .trim(),
+  phone: z
+    .string()
+    .max(30, "Nomor kontak maksimal 30 karakter")
+    .trim()
+    .regex(/^[0-9+\-\s().]*$/, "Nomor kontak hanya boleh berisi angka dan simbol kontak umum")
+    .optional()
+    .or(z.literal("")),
+  subject: z.string().max(80, "Mapel / bidang maksimal 80 karakter").trim().optional().or(z.literal("")),
+});
+
+export type UpdateProfileInput = z.infer<typeof updateProfileSchema>;
+
+export const changePasswordSchema = z
+  .object({
+    current_password: z.string().min(1, "Password saat ini wajib diisi"),
+    new_password: z
+      .string()
+      .min(8, "Password baru minimal 8 karakter")
+      .max(72, "Password baru maksimal 72 karakter"),
+    confirm_password: z.string(),
+  })
+  .refine((data) => data.new_password === data.confirm_password, {
+    message: "Konfirmasi password baru tidak sama",
+    path: ["confirm_password"],
+  })
+  .refine((data) => data.new_password !== data.current_password, {
+    message: "Password baru tidak boleh sama dengan password saat ini",
+    path: ["new_password"],
+  });
+
+export type ChangePasswordInput = z.infer<typeof changePasswordSchema>;

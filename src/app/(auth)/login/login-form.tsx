@@ -4,6 +4,7 @@ import { useActionState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { loginAction, type AuthActionResult } from "@/app/(auth)/actions";
 import { FormField, Input } from "@/components/ui/form-field";
+import { PasswordInput } from "@/components/ui/password-input";
 import Button from "@/components/ui/button";
 import { Alert } from "@/components/ui/error-state";
 
@@ -39,10 +40,9 @@ export default function LoginForm() {
       </FormField>
 
       <FormField label="Password" id="password" required>
-        <Input
+        <PasswordInput
           id="password"
           name="password"
-          type="password"
           required
           autoComplete="current-password"
           placeholder="••••••••"
