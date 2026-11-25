@@ -9,7 +9,7 @@ import { MAX_IMPORT_QUESTIONS } from "@/lib/importers/validate-import";
 export async function parseWordFile(
   examId: string,
   formData: FormData
-): Promise<{ data?: ParsedQuestion[]; error?: string }> {
+): Promise<{ data?: ParsedQuestion[]; error?: string; notes?: string[] }> {
   try {
     const session = await getActiveUser();
     if (!session) {

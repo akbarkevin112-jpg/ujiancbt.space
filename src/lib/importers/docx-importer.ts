@@ -7,6 +7,7 @@ import { docxXmlToHtml } from "./docx-xml";
 import { extractTablesToMarkers, reinsertTablesIntoQuestions, applyAnswerKeyFromTables } from "./extract-tables";
 import { cleanImportedQuestions } from "./clean-text";
 import { annotateListRoles, stripListRoleMarkers } from "./docx-list-roles";
+import { auditDocument, fingerprintFromHtml } from "./import-audit";
 import type { ParsedQuestion } from "./types";
 
 /**
@@ -79,7 +80,9 @@ function htmlToQuestions(html: string): ParsedQuestion[] {
   );
 }
 
-export async function parseDocxBuffer(rawBuffer: Buffer): Promise<{ data?: ParsedQuestion[]; error?: string }> {
+export async function parseDocxBuffer(
+  rawBuffer: Buffer
+): Promise<{ data?: ParsedQuestion[]; error?: string; notes?: string[] }> {
   try {
     // Tandai peran daftar Word (huruf = opsi, angka berselang = nomor soal) karena
     // mammoth tidak menyimpan format penomoran. Gagal → buffer asli.
@@ -100,8 +103,10 @@ export async function parseDocxBuffer(rawBuffer: Buffer): Promise<{ data?: Parse
       if (questions.length > 0) {
         applyAnswerKeyFromTables(questions, tables); // tabel kunci → kunci soal
         reinsertTablesIntoQuestions(questions, tables);
+        // Pemeriksa otomatis: cocokkan hasil dengan sidik jari dokumen (sebelum unggah gambar).
+        const notes = auditDocument(questions, fingerprintFromHtml(htmlNoTables));
         await resolveImageRefs(questions, mathResult.images);
-        return { data: questions };
+        return { data: questions, notes };
       }
       // 0 soal -> jatuh ke mammoth (jangan gagal lebih dulu).
     }
@@ -135,9 +140,11 @@ export async function parseDocxBuffer(rawBuffer: Buffer): Promise<{ data?: Parse
     applyAnswerKeyFromTables(questions, tables);
     // Swap penanda kembali jadi HTML tabel di teks_soal/opsi.
     reinsertTablesIntoQuestions(questions, tables);
+    // Pemeriksa otomatis: cocokkan hasil dengan sidik jari dokumen (sebelum unggah gambar).
+    const notes = auditDocument(questions, fingerprintFromHtml(htmlNoTables));
     await resolveImageRefs(questions, images);
 
-    return { data: questions };
+    return { data: questions, notes };
   } catch (error) {
     console.error("Docx Import Error:", error);
     return { error: "Terjadi kesalahan saat memproses file Word." };

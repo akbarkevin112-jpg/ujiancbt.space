@@ -1,4 +1,5 @@
 import type { ParsedQuestion, ParsedOption, ParsedJenis, PreviewRow } from "./types";
+import { questionAuditNotes } from "./import-audit";
 
 export const MAX_IMPORT_QUESTIONS = 200;
 const MAX_OPTIONS = 10;
@@ -227,6 +228,13 @@ export function validateParsedQuestions(questions: ParsedQuestion[]): PreviewRow
       bobot: finalBobot,
       source: q.source,
     });
+  });
+
+  // Pemeriksa otomatis per soal (semua sumber): tanda opsi/kunci belum terpisah,
+  // bobot 0 padahal soal lain berbobot. Hanya catatan — tidak memblokir import.
+  questionAuditNotes(questions).forEach((notes, i) => {
+    const row = previewRows[i];
+    if (row) for (const note of notes) if (!row._warnings.includes(note)) row._warnings.push(note);
   });
 
   return previewRows;
