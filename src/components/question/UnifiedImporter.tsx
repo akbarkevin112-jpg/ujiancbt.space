@@ -56,22 +56,26 @@ export default function UnifiedImporter({ examId, basePath }: UnifiedImporterPro
 
   const [activeTab, setActiveTab] = useState<"csv" | "word" | "pdf">("word");
   const [previewData, setPreviewData] = useState<PreviewRow[]>([]);
+  const [docNotes, setDocNotes] = useState<string[]>([]);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
 
-  const handleParsed = (questions: ParsedQuestion[]) => {
+  const handleParsed = (questions: ParsedQuestion[], notes: string[] = []) => {
     setSubmitError(null);
     const validatedRows = validateParsedQuestions(questions);
     setPreviewData(validatedRows);
+    setDocNotes(notes);
   };
 
   const handleError = (errMessage: string) => {
     setSubmitError(errMessage);
     setPreviewData([]);
+    setDocNotes([]);
   };
 
   const handleReset = () => {
     setPreviewData([]);
+    setDocNotes([]);
     setSubmitError(null);
   };
 
@@ -210,6 +214,21 @@ export default function UnifiedImporter({ examId, basePath }: UnifiedImporterPro
                     </div>
                   ))}
               </div>
+            </div>
+          )}
+
+          {docNotes.length > 0 && (
+            <div className="mb-4 rounded-lg border border-[var(--color-warning)]/30 bg-[var(--color-warning-bg)] p-4 text-sm text-[var(--color-warning-fg)]">
+              <p className="font-bold">Pemeriksa otomatis: hasil baca belum cocok dengan isi file</p>
+              <ul className="mt-2 list-disc space-y-1 pl-5">
+                {docNotes.map((note, i) => (
+                  <li key={i}>{note}</li>
+                ))}
+              </ul>
+              <p className="mt-2 text-xs">
+                Cek soal yang bertanda di tabel di bawah. Bila ada soal yang tergabung atau terpecah, rapikan file Word lalu
+                import ulang, atau perbaiki lewat Edit setelah import.
+              </p>
             </div>
           )}
 

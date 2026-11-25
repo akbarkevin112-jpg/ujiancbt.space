@@ -9,7 +9,8 @@ import FormatGuideModal from "./FormatGuideModal";
 
 interface WordParserProps {
   examId: string;
-  onParsed: (questions: ParsedQuestion[]) => void;
+  /** `notes` = catatan pemeriksa otomatis tingkat dokumen (lihat import-audit). */
+  onParsed: (questions: ParsedQuestion[], notes?: string[]) => void;
   onError: (error: string) => void;
 }
 
@@ -59,7 +60,7 @@ export default function WordParser({ examId, onParsed, onError }: WordParserProp
         "Proses impor terlalu lama / koneksi terputus. Coba lagi."
       );
       if (result.error) onError(result.error);
-      else if (result.data) onParsed(result.data);
+      else if (result.data) onParsed(result.data, result.notes ?? []);
     } catch (err) {
       console.error("Word import gagal:", err);
       onError(
