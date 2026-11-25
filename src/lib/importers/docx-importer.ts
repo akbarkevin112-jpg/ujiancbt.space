@@ -6,6 +6,7 @@ import { uploadImportImage } from "./upload-image";
 import { docxXmlToHtml } from "./docx-xml";
 import { extractTablesToMarkers, reinsertTablesIntoQuestions, applyAnswerKeyFromTables } from "./extract-tables";
 import { cleanImportedQuestions } from "./clean-text";
+import { annotateListRoles, stripListRoleMarkers } from "./docx-list-roles";
 import type { ParsedQuestion } from "./types";
 
 /**
@@ -63,15 +64,26 @@ async function resolveImageRefs(questions: ParsedQuestion[], images: RawImage[])
  * Pilih yang menghasilkan lebih banyak soal berbentuk benar.
  */
 function htmlToQuestions(html: string): ParsedQuestion[] {
-  const text = htmlToTextWithMarkers(html);
+  // Penanda peran daftar ([[LR:Q]]/[[LR:O]]) hanya dibaca parser struktural.
+  const text = htmlToTextWithMarkers(stripListRoleMarkers(html));
   if (!text || text.trim() === "") return [];
   const literalQs = parseTextToQuestions(text, "docx");
   const structuralQs = parseDocxStructured(html);
-  return cleanImportedQuestions(wellFormedScore(structuralQs) > wellFormedScore(literalQs) ? structuralQs : literalQs);
+  const chosen = wellFormedScore(structuralQs) > wellFormedScore(literalQs) ? structuralQs : literalQs;
+  return cleanImportedQuestions(
+    chosen.map((q) => ({
+      ...q,
+      teks_soal: stripListRoleMarkers(q.teks_soal),
+      options: q.options.map((o) => ({ ...o, teks: stripListRoleMarkers(o.teks) })),
+    }))
+  );
 }
 
-export async function parseDocxBuffer(buffer: Buffer): Promise<{ data?: ParsedQuestion[]; error?: string }> {
+export async function parseDocxBuffer(rawBuffer: Buffer): Promise<{ data?: ParsedQuestion[]; error?: string }> {
   try {
+    // Tandai peran daftar Word (huruf = opsi, angka berselang = nomor soal) karena
+    // mammoth tidak menyimpan format penomoran. Gagal → buffer asli.
+    const buffer = await annotateListRoles(rawBuffer);
     // (1) Jalur ber-rumus: bila dokumen memuat OMML, baca document.xml langsung
     // agar rumus (dan opsi rumus yang dibuang mammoth) ikut terbaca sebagai LaTeX.
     // Aktif hanya untuk dokumen matematika/sains; selain itu kembalikan null.
@@ -107,7 +119,7 @@ export async function parseDocxBuffer(buffer: Buffer): Promise<{ data?: ParsedQu
     const result = await mammoth.convertToHtml({ buffer }, { convertImage });
     const html = result.value;
 
-    if (!html || htmlToTextWithMarkers(html).trim() === "") {
+    if (!html || htmlToTextWithMarkers(stripListRoleMarkers(html)).trim() === "") {
       return { error: "Dokumen Word kosong atau tidak dapat dibaca teksnya." };
     }
 

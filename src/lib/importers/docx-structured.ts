@@ -1,5 +1,11 @@
 import type { ParsedQuestion, ParsedJenis } from "./types";
 import { letterAt, looksLikeBenarSalah, looksLikeEssayAnswer, normalizeJenis, parseAnswerList } from "./detect-type";
+import { LIST_ROLE_PREFIX, stripListRoleMarkers, type ListRole } from "./docx-list-roles";
+
+/** Pemisah baris dari <br> (Shift+Enter) di dalam satu paragraf. */
+const LINE_SEP = "\uE00B";
+/** Baris sesudah <br> yang jelas bukan lanjutan kalimat: opsi berhuruf / Kunci / Bobot / Tipe. */
+const LINE_TRIGGER = /^(?:[A-J][.)]\s+\S|(?:kunci|jawaban|answer|bobot|poin|skor|tipe)\b\s*[:.=])/i;
 
 /**
  * Parser khusus dokumen Word ber-"auto-numbering" (nomor/huruf dari format
@@ -30,6 +36,8 @@ interface Block {
   olId: number;
   /** true bila <li> ini SATU-SATUNYA item di <ol>-nya (pola soal auto-numbering). */
   solo: boolean;
+  /** Peran dari format penomoran Word (lihat docx-list-roles): Q = nomor soal, O = opsi. */
+  role: ListRole | null;
 }
 
 const ENTITIES: Record<string, string> = {
@@ -56,12 +64,30 @@ function tokenizeBlocks(html: string): Block[] {
   const cur = (): Ctx | null => (liStack.length ? liStack[liStack.length - 1] : para);
 
   const emit = (kind: "li" | "p", c: Ctx, depth: number) => {
-    const text = decode(c.parts.join("")).replace(/\s+/g, " ").trim();
-    if (!text && c.imgRef === null) return;
+    const segs = decode(c.parts.join(""))
+      .split(LINE_SEP)
+      .map((s) => s.replace(/\s+/g, " ").trim());
+    let role: ListRole | null = null;
+    const rm = segs[0].match(LIST_ROLE_PREFIX);
+    if (rm) {
+      role = rm[1] as ListRole;
+      segs[0] = segs[0].slice(rm[0].length).trim();
+    }
+    // Satu paragraf berisi stem + "A. …" + "Kunci: …" yang dipisah Shift+Enter →
+    // pecah jadi blok sendiri-sendiri (selain itu baris tetap digabung seperti dulu).
+    const splitAt = segs.findIndex((s, i) => i > 0 && LINE_TRIGGER.test(s));
+    const text = (splitAt > 0 ? segs.slice(0, splitAt) : segs).filter(Boolean).join("\n");
+    const tail = splitAt > 0 ? segs.slice(splitAt).filter(Boolean) : [];
+    if (!text && c.imgRef === null && tail.length === 0) return;
     const ordered = listStack.length ? listStack[listStack.length - 1] === "ol" : true;
     const olId = listIdStack.length ? listIdStack[listIdStack.length - 1] : 0;
-    if (kind === "li" && ordered && olId > 0) olItemCount.set(olId, (olItemCount.get(olId) ?? 0) + 1);
-    blocks.push({ kind, text, bold: c.allLen > 0 && c.boldLen / c.allLen >= 0.6, depth, imgRef: c.imgRef, ordered, olId, solo: false });
+    if (text || c.imgRef !== null) {
+      if (kind === "li" && ordered && olId > 0) olItemCount.set(olId, (olItemCount.get(olId) ?? 0) + 1);
+      blocks.push({ kind, text, bold: c.allLen > 0 && c.boldLen / c.allLen >= 0.6, depth, imgRef: c.imgRef, ordered, olId, solo: false, role });
+    }
+    for (const line of tail) {
+      blocks.push({ kind: "p", text: line, bold: false, depth, imgRef: null, ordered, olId: 0, solo: false, role: null });
+    }
   };
 
   const addText = (t: string) => {
@@ -69,7 +95,8 @@ function tokenizeBlocks(html: string): Block[] {
     if (!c) return;
     const clean = t.replace(/\s+/g, " ");
     c.parts.push(clean);
-    const len = clean.trim().length;
+    // Penanda peran daftar bukan isi teks → jangan ikut menghitung proporsi bold.
+    const len = stripListRoleMarkers(clean).trim().length;
     c.allLen += len;
     if (boldDepth > 0) c.boldLen += len;
   };
@@ -89,7 +116,8 @@ function tokenizeBlocks(html: string): Block[] {
       continue;
     }
     if (name === "br") {
-      addText(" ");
+      const c = cur();
+      if (c) c.parts.push(LINE_SEP);
       continue;
     }
     if (name === "img") {
@@ -270,6 +298,8 @@ interface RawQ {
   looseImgs: number[];
   tipeRaw: string | null;
   inlineKey: string | null;
+  /** true bila inlineKey adalah POSISI opsi (dari teks opsi / "A. …"), bukan kode B/S. */
+  inlineKeyPositional: boolean;
   /** "Kunci: <teks>" pada soal tanpa opsi (isian singkat / pembahasan esai). */
   answerText: string | null;
   bobot: number | null;
@@ -292,6 +322,17 @@ export function parseDocxStructured(html: string): ParsedQuestion[] {
   let pendingImg: number | null = null; // gambar antar-soal -> milik stem berikutnya
   let awaitingStem = false; // setelah pengantar/intro: blok berikut = stimulus stem, bukan opsi
   let curOlId = 0; // id <ol> tempat stem soal aktif berada (untuk deteksi opsi flat-list)
+  let curFromRole = false; // soal aktif dimulai dari nomor soal Word ([[LR:Q]])
+  // Dokumen yang opsinya berupa daftar huruf Word: <li> tanpa peran sebelum opsi =
+  // isi soal (mis. pernyataan 1, 2, 3), bukan opsi.
+  const docHasOptionRoles = blocks.some((blk) => blk.role === "O");
+  const stemListNo = new Map<number, number>(); // nomor ulang item daftar di dalam stem, per <ol>
+  const stemLine = (blk: Block): string => {
+    if (blk.kind !== "li" || !blk.ordered || blk.olId === 0 || /^\(?\d{1,2}[.)]/.test(blk.text)) return blk.text;
+    const n = (stemListNo.get(blk.olId) ?? 0) + 1;
+    stemListNo.set(blk.olId, n);
+    return `${n}) ${blk.text}`;
+  };
 
   const push = () => {
     if (cur && cur.stem) raws.push(cur);
@@ -360,9 +401,14 @@ export function parseDocxStructured(html: string): ParsedQuestion[] {
       const letter = val.match(/^([A-Ja-j])(?:[.)]\s|\s*$)/);
       if (letter && (cur.options.length > 0 || cur.looseImgs.length >= 2)) {
         cur.inlineKey = letter[1].toUpperCase();
+        cur.inlineKeyPositional = true;
       } else if (cur.options.length > 0) {
+        // "Kunci: False" / "Kunci: Usus halus" → opsi yang teksnya sama.
         const idx = cur.options.findIndex((o) => normText(o.teks) === normText(val));
-        if (idx >= 0) cur.inlineKey = letterAt(idx);
+        if (idx >= 0) {
+          cur.inlineKey = letterAt(idx);
+          cur.inlineKeyPositional = true;
+        }
       } else {
         cur.answerText = val;
       }
@@ -379,12 +425,13 @@ export function parseDocxStructured(html: string): ParsedQuestion[] {
       push();
       // Nomor soal yang diketik manual ("2. Berikut ini…") bukan bagian teks soal.
       const firstText = rawFirstText.replace(/^\d{1,3}\s*[.)]\s+/, "");
-      const stem = preamble.length ? `${preamble.join(" ")} ${firstText}`.trim() : firstText;
+      const stem = preamble.length ? `${preamble.join("\n")}\n${firstText}`.trim() : firstText;
       const gRef = pendingImg !== null ? pendingImg : imgRef;
       preamble = [];
       pendingImg = null;
       awaitingStem = false;
       curOlId = olId;
+      curFromRole = false;
       return {
         nomor: ++counter,
         stem,
@@ -393,11 +440,32 @@ export function parseDocxStructured(html: string): ParsedQuestion[] {
         looseImgs: [],
         tipeRaw: null,
         inlineKey: null,
+        inlineKeyPositional: false,
         answerText: null,
         bobot: null,
         options: [],
       };
     };
+
+    // Peran dari format daftar Word — lebih andal daripada menebak dari tanda baca:
+    // nomor soal (angka) selalu memulai soal baru; item berhuruf selalu opsi, walau
+    // teksnya berakhir "?" (mis. "Do I usually clean the house?").
+    if (b.role === "Q" && !isHeaderNoise(b.text)) {
+      cur = startQuestion(b.text, b.imgRef, b.olId);
+      curFromRole = true;
+      continue;
+    }
+    if (b.role === "O" && cur) {
+      cur.options.push({ teks: b.text, bold: b.bold, imgRef: b.imgRef });
+      continue;
+    }
+    // Sesudah nomor soal Word & sebelum opsi berhuruf: blok tanpa peran (pengantar,
+    // pernyataan bernomor, kalimat tanya) = bagian teks soal.
+    if (docHasOptionRoles && curFromRole && cur && cur.options.length === 0 && b.role === null && !splitLetterOptions(b.text)) {
+      cur.stem = `${cur.stem}\n${stemLine(b)}`.trim();
+      if (cur.gambarRef === null && b.imgRef !== null) cur.gambarRef = b.imgRef;
+      continue;
+    }
 
     // Auto-numbering: <li> TUNGGAL di <ol>-nya = batas soal baru (stem/intro soal).
     // Andalkan STRUKTUR (bukan tebak akhiran) → stem berakhir "!"/titik/tanpa tanda
@@ -411,14 +479,22 @@ export function parseDocxStructured(html: string): ParsedQuestion[] {
     // pengantar/pertanyaan) → gabungkan ke stem; JANGAN pecah jadi soal baru.
     // (Dulu tiap baris dialog ber-"?" memecah soal, dan pengantar "!" menelan opsi.)
     if (cur && cur.options.length === 0 && b.kind === "p" && !splitLetterOptions(b.text)) {
-      cur.stem = `${cur.stem} ${b.text}`.trim();
+      cur.stem = `${cur.stem}\n${b.text}`.trim();
       if (cur.gambarRef === null && b.imgRef !== null) cur.gambarRef = b.imgRef;
       continue;
     }
 
     // Opsi flat-list tanpa label yang kebetulan berakhir elipsis ("I prefer …"):
     // item pendek sesudah stem dalam <ol> yang SAMA = opsi, bukan stem baru.
-    if (b.kind === "li" && b.ordered && cur && curOlId > 0 && b.olId === curOlId && looksLikeShortOption(b.text)) {
+    if (
+      b.kind === "li" &&
+      b.ordered &&
+      cur &&
+      cur.inlineKey === null &&
+      curOlId > 0 &&
+      b.olId === curOlId &&
+      looksLikeShortOption(b.text)
+    ) {
       cur.options.push({ teks: b.text, bold: b.bold, imgRef: b.imgRef });
       continue;
     }
@@ -437,7 +513,7 @@ export function parseDocxStructured(html: string): ParsedQuestion[] {
 
     // Selagi menunggu stem (setelah pengantar): semua blok = stimulus stem, bukan opsi.
     if (awaitingStem) {
-      if (!isTableJunk(b.text) && !isHeaderNoise(b.text)) preamble.push(b.text);
+      if (!isTableJunk(b.text) && !isHeaderNoise(b.text)) preamble.push(stemLine(b));
       continue;
     }
 
@@ -473,7 +549,7 @@ export function parseDocxStructured(html: string): ParsedQuestion[] {
       }
     } else if (cur && cur.options.length === 0) {
       // Paragraf sebelum opsi -> lanjutan teks soal.
-      cur.stem = `${cur.stem} ${b.text}`.trim();
+      cur.stem = `${cur.stem}\n${b.text}`.trim();
       if (cur.gambarRef === null && b.imgRef !== null) cur.gambarRef = b.imgRef;
     } else if (!isTableJunk(b.text) && !isHeaderNoise(b.text) && !(!cur && b.bold && b.text.length < 70)) {
       // Paragraf prosa (cur null sebelum soal pertama, atau setelah opsi) -> preamble.
@@ -528,7 +604,7 @@ function assemble(q: RawQ, answerMap: Map<number, string>): ParsedQuestion {
   // Tanpa normalisasi ini, "B" (maksud: Benar) terbaca sbg posisi opsi ke-2
   // ("Salah", kebalik), dan "S" (Salah) tak dikenali sama sekali → soal gagal
   // validasi "tepat satu kunci benar" dan tidak ikut tersimpan.
-  if (jenis === "benar_salah" && !keyFromBold) {
+  if (jenis === "benar_salah" && !keyFromBold && !q.inlineKeyPositional) {
     keyLetters = keyLetters.map((k) => (k.toUpperCase() === "S" ? letterAt(1) : letterAt(0)));
   }
 
