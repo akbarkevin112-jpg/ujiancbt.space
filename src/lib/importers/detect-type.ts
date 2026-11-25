@@ -65,6 +65,18 @@ export function parseAnswerList(raw: string | null | undefined): string[] {
     .filter((t) => t.length > 0);
 }
 
+/**
+ * "Kunci:" pada soal TANPA opsi yang isinya penjelasan/pembahasan (bukan
+ * jawaban singkat) → soal uraian (essay), bukan isian singkat. Mis.
+ * "W = F × s = 48 Joule" atau "1) Kerongkongan; 2) Lambung; …".
+ */
+export function looksLikeEssayAnswer(raw: string | null | undefined): boolean {
+  const text = (raw ?? "").trim();
+  if (!text) return false;
+  if (/[=;]/.test(text) || /\n/.test(text)) return true;
+  return parseAnswerList(text).some((alt) => alt.length > 40 || alt.split(/\s+/).length > 5);
+}
+
 export function looksLikeBenarSalah(optionTexts: string[]): boolean {
   if (optionTexts.length !== 2) return false;
   return optionTexts.every((t) => TRUE_FALSE_WORDS.has(t.trim().toLowerCase()));
