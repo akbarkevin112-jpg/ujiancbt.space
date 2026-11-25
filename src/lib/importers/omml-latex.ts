@@ -31,14 +31,55 @@ export function tidyLatex(raw: string): string {
   return s;
 }
 
+interface MathNode {
+  textContent: string | null;
+  firstChild: MathNode | null;
+  ownerDocument?: { createTextNode(text: string): MathNode } | null;
+  removeChild(child: MathNode): void;
+  appendChild(child: MathNode): void;
+  getElementsByTagName?(name: string): { length: number; item(i: number): MathNode | null };
+}
+
+const CONNECTIVE = /^(dan|atau|maka|jika|untuk|dengan|adalah|yang|dari|oleh|serta|and|or|if|then|for)$/i;
+const MATH_SYMBOL = /[=+\-−×·÷/^_{}()[\]<>≤≥\d]/;
+
+/**
+ * Kata biasa yang diketik di dalam Equation (mis. " dan ") dipecah konverter
+ * menjadi variabel miring "d a n". Ganti dulu dengan penanda angka (konverter
+ * membiarkan angka utuh), lalu kembalikan sebagai \text{…} setelah konversi.
+ */
+function protectWordRuns(node: unknown): Map<string, string> {
+  const words = new Map<string, string>();
+  const root = node as MathNode;
+  const list = root.getElementsByTagName?.("m:t");
+  if (!list || !root.ownerDocument) return words;
+  for (let i = 0; i < list.length; i++) {
+    const t = list.item(i);
+    const text = t?.textContent ?? "";
+    const trimmed = text.trim();
+    if (!t || !/[A-Za-z]{2,}/.test(trimmed) || MATH_SYMBOL.test(trimmed)) continue;
+    if (!/\s/.test(text) && !CONNECTIVE.test(trimmed)) continue; // "ab" tanpa spasi = perkalian variabel
+    const key = `90${String(words.size).padStart(3, "0")}751`;
+    words.set(key, text.replace(/\s+/g, " "));
+    while (t.firstChild) t.removeChild(t.firstChild);
+    t.appendChild(root.ownerDocument.createTextNode(key));
+  }
+  return words;
+}
+
+const latexText = (s: string) => s.replace(/([\\{}$&#%_^~])/g, "\\$1");
+
 /** Inti: dari node DOM `<m:oMath>` (mis. dari @xmldom/xmldom) -> LaTeX. */
 export function latexFromOmmlNode(node: unknown): string {
   try {
+    const words = protectWordRuns(node);
     const mml = omml2mathml(node);
     if (!mml) return "";
     const mathml = typeof mml === "string" ? mml : mml.outerHTML ?? mml.toString();
     if (!mathml || !/<math/i.test(mathml)) return "";
-    return tidyLatex(MathMLToLaTeX.convert(mathml));
+    let latex = tidyLatex(MathMLToLaTeX.convert(mathml));
+    for (const [key, text] of words) latex = latex.split(key).join(`\\text{${latexText(text)}}`);
+    return latex;
   } catch {
     return "";
   }

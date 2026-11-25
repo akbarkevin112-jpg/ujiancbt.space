@@ -272,9 +272,17 @@ function isHeaderNoise(text: string): boolean {
   return HEADER_NOISE.test(t);
 }
 
-/** Normalisasi teks untuk membandingkan opsi vs jawaban (deteksi duplikat). */
+/**
+ * Normalisasi teks untuk membandingkan opsi vs jawaban (deteksi duplikat).
+ * Tanda +/−/×/^ dan pangkat DIPERTAHANKAN: "3x⁴ + 3x³" ≠ "−3x⁴ − 3x³". Hanya
+ * huruf besar-kecil, spasi, dan tanda baca akhir yang diabaikan.
+ */
 function normText(s: string): string {
-  return s.toLowerCase().replace(/[^a-z0-9]+/g, "").slice(0, 48);
+  return s
+    .toLowerCase()
+    .replace(/[−–—]/g, "-")
+    .replace(/\s+/g, "")
+    .replace(/[.,;:!]+$/, "");
 }
 
 /** Baris yang kemungkinan besar potongan tabel/angka (bukan kalimat preamble). */
@@ -425,7 +433,10 @@ export function parseDocxStructured(html: string): ParsedQuestion[] {
       push();
       // Nomor soal yang diketik manual ("2. Berikut ini…") bukan bagian teks soal.
       const firstText = rawFirstText.replace(/^\d{1,3}\s*[.)]\s+/, "");
-      const stem = preamble.length ? `${preamble.join("\n")}\n${firstText}`.trim() : firstText;
+      const stem = (preamble.length ? `${preamble.join("\n")}\n${firstText}`.trim() : firstText).replace(
+        /^\d{1,3}\s*[.)]\s+/,
+        ""
+      );
       const gRef = pendingImg !== null ? pendingImg : imgRef;
       preamble = [];
       pendingImg = null;

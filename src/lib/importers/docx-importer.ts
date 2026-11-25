@@ -8,6 +8,7 @@ import { extractTablesToMarkers, reinsertTablesIntoQuestions, applyAnswerKeyFrom
 import { cleanImportedQuestions } from "./clean-text";
 import { annotateListRoles, stripListRoleMarkers } from "./docx-list-roles";
 import { auditDocument, fingerprintFromHtml } from "./import-audit";
+import { convertSupSubHtml } from "./sup-sub";
 import type { ParsedQuestion } from "./types";
 
 /**
@@ -98,7 +99,8 @@ export async function parseDocxBuffer(
       mathResult = null;
     }
     if (mathResult) {
-      const { html: htmlNoTables, tables } = extractTablesToMarkers(mathResult.html);
+      // Pangkat/indeks berformat Word (x⁴, H₂O) → karakter Unicode sebelum dibaca parser.
+      const { html: htmlNoTables, tables } = extractTablesToMarkers(convertSupSubHtml(mathResult.html));
       const questions = htmlToQuestions(htmlNoTables);
       if (questions.length > 0) {
         applyAnswerKeyFromTables(questions, tables); // tabel kunci → kunci soal
@@ -122,7 +124,8 @@ export async function parseDocxBuffer(
     });
 
     const result = await mammoth.convertToHtml({ buffer }, { convertImage });
-    const html = result.value;
+    // Pangkat/indeks berformat Word (x⁴, H₂O) → karakter Unicode sebelum dibaca parser.
+    const html = convertSupSubHtml(result.value);
 
     if (!html || htmlToTextWithMarkers(stripListRoleMarkers(html)).trim() === "") {
       return { error: "Dokumen Word kosong atau tidak dapat dibaca teksnya." };
