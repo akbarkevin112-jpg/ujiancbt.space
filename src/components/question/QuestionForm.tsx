@@ -9,6 +9,7 @@ import { createQuestion, updateQuestion } from "@/app/actions/question";
 import { AVAILABLE_EXTENSIONS } from "@/lib/extensions";
 import { formatPoin } from "@/lib/utils";
 import type { FullExamQuestion, Option, QuestionType } from "@/types";
+import { useScriptInput, type ScriptInputProps, type ScriptKind } from "./use-script-input";
 
 interface QuestionFormProps {
   initialData?: FullExamQuestion;
@@ -797,6 +798,11 @@ function AnswerOptionsSection({
   onToggleCorrect: (index: number) => void;
   onRemoveOption: (index: number) => void;
 }) {
+  const { inputProps: scriptInputProps, apply: applyScript } = useScriptInput();
+  const [scriptHint, setScriptHint] = useState(false);
+  const handleScript = (kind: ScriptKind) => setScriptHint(!applyScript(kind));
+  const supportsScript = jenisSoal !== "essay" && jenisSoal !== "benar_salah";
+
   return (
     <section className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface-light)] p-4 sm:p-5">
       <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
@@ -820,6 +826,41 @@ function AnswerOptionsSection({
         )}
       </div>
 
+      {supportsScript && (
+        <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-md border border-dashed border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2">
+          <div className="flex items-center gap-1">
+            {([
+              ["sup", "Pangkat", "x²", "Ctrl+Shift+="],
+              ["sub", "Indeks", "x₂", "Ctrl+="],
+            ] as const).map(([kind, label, glyph, shortcut]) => (
+              <button
+                key={kind}
+                type="button"
+                // Jangan curi fokus: blok teks di kolom opsi harus tetap ada saat diklik.
+                onMouseDown={(event) => event.preventDefault()}
+                onClick={() => handleScript(kind)}
+                title={`${label} (${shortcut})`}
+                aria-label={`${label}: ubah teks yang diblok di kolom opsi`}
+                className="flex h-8 items-center gap-1.5 rounded-md border border-[var(--color-border)] px-2.5 text-xs font-semibold text-[var(--color-text)] hover:bg-[var(--color-surface-light)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary-light)]/50"
+              >
+                <span className="font-serif text-sm">{glyph}</span>
+                {label}
+              </button>
+            ))}
+          </div>
+          <p
+            className={`min-w-0 basis-full text-xs leading-5 sm:flex-1 sm:basis-0 ${
+              scriptHint ? "font-semibold text-[var(--color-warning-fg)]" : "text-[var(--color-text-muted)]"
+            }`}
+            aria-live="polite"
+          >
+            {scriptHint
+              ? "Blok dulu angka/huruf di kolom opsi yang mau diubah, lalu klik lagi."
+              : "Blok angka di kolom opsi lalu klik (10²², H₂O). Tempel dari Word, pangkatnya ikut."}
+          </p>
+        </div>
+      )}
+
       {jenisSoal === "essay" ? (
         <div className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] p-4 text-sm leading-6 text-[var(--color-text-muted)]">
           Essay tidak membutuhkan opsi. Nilai diberikan manual pada rekap hasil.
@@ -839,6 +880,7 @@ function AnswerOptionsSection({
               onUploadImage={onUploadImage}
               onToggleCorrect={onToggleCorrect}
               onRemove={onRemoveOption}
+              scriptInputProps={scriptInputProps}
             />
           ))}
         </div>
@@ -1124,6 +1166,7 @@ function QuestionOptionRow({
   onUploadImage,
   onToggleCorrect,
   onRemove,
+  scriptInputProps,
 }: {
   index: number;
   option: OptionDraft;
@@ -1135,6 +1178,8 @@ function QuestionOptionRow({
   onUploadImage: (file: File) => Promise<string | null>;
   onToggleCorrect: (index: number) => void;
   onRemove: (index: number) => void;
+  /** Pangkat/indeks: Ctrl+Shift+= / Ctrl+= dan tempel dari Word. */
+  scriptInputProps: ScriptInputProps;
 }) {
   const letter = String.fromCharCode(65 + index);
   const canRemove = optionsLength > minimumOptions;
@@ -1195,6 +1240,7 @@ function QuestionOptionRow({
           type="text"
           required
           value={option.teks_pilihan || ""}
+          {...scriptInputProps}
           onChange={(event) => onTextChange(index, event.target.value)}
           placeholder={`Alternatif jawaban benar ${index + 1}`}
           className="h-10 min-w-0 rounded-md border border-[var(--color-success)]/30 bg-[var(--color-success-bg)] px-3 text-sm text-[var(--color-text)] outline-none focus:border-[var(--color-success)]/40 focus:ring-1 focus:ring-[var(--color-success)]"
@@ -1223,6 +1269,7 @@ function QuestionOptionRow({
           type="text"
           required
           value={left}
+          {...scriptInputProps}
           onChange={(event) => onTextChange(index, `${event.target.value}|||${right}`)}
           placeholder={`Item kiri ${index + 1}`}
           className="h-10 min-w-0 rounded-md border border-[var(--color-border)] bg-[var(--color-surface-light)] px-3 text-sm text-[var(--color-text)] outline-none focus:border-[var(--color-primary-light)] focus:ring-1 focus:ring-[var(--color-primary-light)]"
@@ -1231,6 +1278,7 @@ function QuestionOptionRow({
           type="text"
           required
           value={right}
+          {...scriptInputProps}
           onChange={(event) => onTextChange(index, `${left}|||${event.target.value}`)}
           placeholder={`Pasangan kanan ${index + 1}`}
           className="h-10 min-w-0 rounded-md border border-[var(--color-success)]/30 bg-[var(--color-success-bg)] px-3 text-sm text-[var(--color-text)] outline-none focus:border-[var(--color-success)]/40 focus:ring-1 focus:ring-[var(--color-success)]"
@@ -1259,6 +1307,7 @@ function QuestionOptionRow({
           type="text"
           required
           value={option.teks_pilihan || ""}
+          {...scriptInputProps}
           onChange={(event) => onTextChange(index, event.target.value)}
           placeholder={`Pernyataan ${index + 1}`}
           className="h-10 min-w-0 rounded-md border border-[var(--color-border)] bg-[var(--color-surface-light)] px-3 text-sm text-[var(--color-text)] outline-none focus:border-[var(--color-primary-light)] focus:ring-1 focus:ring-[var(--color-primary-light)]"
@@ -1317,6 +1366,7 @@ function QuestionOptionRow({
           type="text"
           required={!hasImage}
           value={option.teks_pilihan || ""}
+          {...scriptInputProps}
           onChange={(event) => onTextChange(index, event.target.value)}
           placeholder={hasImage ? `Caption (opsional) untuk gambar ${letter}` : `Jawaban ${letter}`}
           className={`h-10 min-w-0 rounded-md border px-3 text-sm outline-none transition focus:ring-1 ${

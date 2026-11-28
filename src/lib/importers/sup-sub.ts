@@ -60,6 +60,49 @@ export function toSubscript(text: string): string {
   return mapAll(t, SUB) ?? `_{${t}}`;
 }
 
+/** Kebalikan tabel: "²" → "2", "⁻" → "-" (entri pertama menang). */
+function invert(table: Record<string, string>): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const [plain, script] of Object.entries(table)) {
+    if (plain !== script && !(script in out)) out[script] = plain;
+  }
+  return out;
+}
+
+const SUP_INV = invert(SUP);
+const SUB_INV = invert(SUB);
+
+/**
+ * Untuk editor opsi (tombol x² / x₂): jadikan teks terpilih pangkat/indeks, atau
+ * kembalikan ke teks biasa bila semuanya sudah pangkat/indeks (toggle seperti Word).
+ * Spasi di tepi dipertahankan; karakter tanpa padanan Unicode → `^{…}` / `_{…}`.
+ */
+export function toggleScript(text: string, kind: "sup" | "sub"): string {
+  const table = kind === "sup" ? SUP : SUB;
+  const inv = kind === "sup" ? SUP_INV : SUB_INV;
+  const core = text.trim();
+  if (!core) return text;
+  const lead = text.slice(0, text.indexOf(core));
+  const trail = text.slice(lead.length + core.length);
+
+  const chars = [...core];
+  if (chars.every((ch) => ch === " " || inv[ch] !== undefined)) {
+    return lead + chars.map((ch) => inv[ch] ?? ch).join("") + trail;
+  }
+
+  let mapped = "";
+  for (const ch of chars) {
+    // Spasi & karakter yang sudah pangkat/indeks dibiarkan.
+    const m = ch === " " || inv[ch] !== undefined ? ch : table[ch];
+    if (m === undefined) {
+      mapped = kind === "sup" ? `^{${core}}` : `_{${core}}`;
+      break;
+    }
+    mapped += m;
+  }
+  return lead + mapped + trail;
+}
+
 /**
  * Ganti <sup>…</sup> / <sub>…</sub> di HTML hasil konversi Word dengan teks
  * pangkat/indeks. Catatan kaki (<sup> berisi tautan) dibiarkan apa adanya.
