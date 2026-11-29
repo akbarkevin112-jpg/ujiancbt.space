@@ -10,11 +10,15 @@ export async function proxy(request: NextRequest) {
 export const config = {
   matcher: [
     /*
-     * Cocokkan semua request path KECUALI:
-     * - _next/static (static files)
-     * - _next/image (image optimization)
-     * - favicon.ico, sitemap.xml, robots.txt (metadata files)
+     * Proxy = satu pemanggilan fungsi Vercel (kena kuota CPU) per request, jadi
+     * hanya jalan di route yang memakai login Supabase. DIKECUALIKAN:
+     * - _next/static, _next/image, favicon.ico, sitemap.xml, robots.txt
+     * - file statis berekstensi (gambar, apk, docx, json, manifest, font)
+     * - halaman & aksi siswa (/exam/…), /seb-quit, /api/seb/… — siswa masuk
+     *   lewat token, tidak memakai sesi Supabase Auth. Tiap simpan jawaban
+     *   dulu ikut memicu proxy.
+     * - webhook pembayaran (/api/mayar/…, /api/ipaymu/…)
      */
-    "/((?!_next/static|_next/image|favicon.ico|sitemap.xml|robots.txt).*)",
+    "/((?!_next/static|_next/image|favicon.ico|sitemap.xml|robots.txt|exam(?:/|$)|seb-quit|api/seb/|api/mayar/|api/ipaymu/|.*\\.(?:png|jpe?g|gif|webp|avif|svg|ico|apk|docx?|xlsx?|pdf|json|txt|xml|webmanifest|mp4|webm|woff2?)$).*)",
   ],
 };

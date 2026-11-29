@@ -18,7 +18,24 @@ function getDashboardPath(role: string) {
   return "/unauthorized";
 }
 
+/** Cookie sesi Supabase (`sb-<ref>-auth-token`, bisa terpecah `.0`, `.1`). */
+function hasSupabaseAuthCookie(request: NextRequest) {
+  return request.cookies.getAll().some((c) => c.name.startsWith("sb-") && c.name.includes("-auth-token"));
+}
+
 export async function updateSession(request: NextRequest) {
+  // Pengunjung tanpa cookie sesi (calon pelanggan, halaman publik): pasti belum
+  // login, jadi lewati pembuatan klien Supabase. Perilaku sama, CPU lebih hemat.
+  if (!hasSupabaseAuthCookie(request)) {
+    const { pathname } = request.nextUrl;
+    if (PROTECTED_ROUTES.some((route) => pathname.startsWith(route))) {
+      const loginUrl = new URL("/login", request.url);
+      loginUrl.searchParams.set("redirect", pathname);
+      return NextResponse.redirect(loginUrl);
+    }
+    return NextResponse.next({ request });
+  }
+
   let supabaseResponse = NextResponse.next({ request });
 
   const supabase = createServerClient(

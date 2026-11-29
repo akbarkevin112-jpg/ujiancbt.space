@@ -53,8 +53,9 @@ export default function NotificationBell() {
   // Poll berkala + saat tab kembali fokus.
   useEffect(() => {
     let active = true;
+    // Tab tersembunyi tidak polling (hemat CPU server); disegarkan saat dibuka lagi.
     const tick = () => {
-      if (active) void refresh();
+      if (active && document.visibilityState !== "hidden") void refresh();
     };
     tick();
     const id = window.setInterval(tick, POLL_MS);
