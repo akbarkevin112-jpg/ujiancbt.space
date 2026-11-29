@@ -53,10 +53,13 @@ export default function ChatWidget() {
     };
   }, [boot?.enabled, refreshUnread]);
 
-  // Poll berkala + saat tab kembali fokus.
+  // Jaring pengaman (realtime di atas sudah jalur utama): poll jarang, hanya saat
+  // tab terlihat, + segarkan saat tab kembali fokus.
   useEffect(() => {
     if (!boot?.enabled) return;
-    const id = window.setInterval(() => void refreshUnread(), 40000);
+    const id = window.setInterval(() => {
+      if (document.visibilityState !== "hidden") void refreshUnread();
+    }, 120_000);
     const onVis = () => {
       if (document.visibilityState === "visible") void refreshUnread();
     };

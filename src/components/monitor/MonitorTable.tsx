@@ -16,6 +16,11 @@ import ConfirmDialog from "@/components/ui/confirm-dialog";
 import { useToast } from "@/components/ui/toast";
 import LiveRankingBoard from "./LiveRankingBoard";
 
+/** Jeda minimum refresh akibat event jawaban (throttle) — hemat CPU server. */
+const ANSWER_REFRESH_MS = 10_000;
+/** Refresh berkala jaring pengaman (hanya saat tab terlihat). */
+const SAFETY_REFRESH_MS = 30_000;
+
 const CHECKBOX_CLASS =
   "h-4 w-4 shrink-0 cursor-pointer rounded border-[var(--color-border)] accent-[var(--color-primary)]";
 
@@ -148,6 +153,7 @@ export default function MonitorTable({
   const [copiedSebCode, setCopiedSebCode] = useState(false);
   const [currentTimeMs, setCurrentTimeMs] = useState(() => Date.now());
   const refreshTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const staleRef = useRef(false);
   const pathname = usePathname();
   const sebCodesPath = pathname.startsWith("/teacher") ? "/teacher/seb-codes" : "/admin/seb-codes";
 
@@ -185,13 +191,20 @@ export default function MonitorTable({
     }
   }, [examId]);
 
+  // Throttle (bukan debounce): saat ujian ramai, event jawaban datang terus-menerus
+  // dan debounce 0,8 dtk dulu memicu refresh tiap 1–2 dtk per tab pengawas (boros
+  // CPU server). Sekarang paling banyak sekali per ANSWER_REFRESH_MS. Status login/
+  // selesai/pelanggaran tetap instan lewat event student_sessions.
   const scheduleAccurateRefresh = useCallback(() => {
-    if (refreshTimerRef.current) {
-      clearTimeout(refreshTimerRef.current);
-    }
+    if (refreshTimerRef.current) return;
     refreshTimerRef.current = setTimeout(() => {
+      refreshTimerRef.current = null;
+      if (document.visibilityState === "hidden") {
+        staleRef.current = true; // disegarkan saat tab dibuka lagi
+        return;
+      }
       void handleRefresh({ silent: true });
-    }, 800);
+    }, ANSWER_REFRESH_MS);
   }, [handleRefresh]);
 
   const uniqueClasses = useMemo(() => {
@@ -356,6 +369,7 @@ export default function MonitorTable({
     return () => {
       if (refreshTimerRef.current) {
         clearTimeout(refreshTimerRef.current);
+        refreshTimerRef.current = null; // wajib: throttle menganggap non-null = terjadwal
       }
       supabase.removeChannel(channel);
     };
@@ -365,11 +379,26 @@ export default function MonitorTable({
   // ada event realtime yang terlewat/di-drop saat jaringan ujian padat, atau
   // koneksi realtime sempat putus. Re-fetch memakai agregasi DB (RPC) yang akurat,
   // jadi monitor mengoreksi diri sendiri tanpa pengawas harus menekan Refresh.
+  // Tab yang disembunyikan tidak ikut polling; begitu dibuka lagi langsung segar.
   useEffect(() => {
     const interval = setInterval(() => {
+      if (document.visibilityState === "hidden") {
+        staleRef.current = true;
+        return;
+      }
       void handleRefresh({ silent: true });
-    }, 10000);
-    return () => clearInterval(interval);
+    }, SAFETY_REFRESH_MS);
+    const onVisible = () => {
+      if (document.visibilityState === "visible" && staleRef.current) {
+        staleRef.current = false;
+        void handleRefresh({ silent: true });
+      }
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      clearInterval(interval);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
   }, [handleRefresh]);
 
   // Hitung statistik
