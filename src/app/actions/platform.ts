@@ -351,7 +351,7 @@ export async function getPlatformOverview(): Promise<PlatformOverview> {
   };
 
   const trialsExpiring = result
-    .filter((i) => i.status === "trial" && i.trialDaysLeft <= 3)
+    .filter((i) => i.status === "trial" && i.trialDaysLeft > 0 && i.trialDaysLeft <= 3)
     .sort((a, b) => a.trialDaysLeft - b.trialDaysLeft);
   const nearQuota: NearQuotaItem[] = result
     .filter((i) => i.maxConcurrentStudents > 0 && i.activeNow >= Math.ceil(i.maxConcurrentStudents * 0.8))

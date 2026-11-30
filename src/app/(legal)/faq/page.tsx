@@ -49,13 +49,13 @@ const content: LegalContent = {
       "heading": "Bagaimana cara mendaftar?",
       "body": [
         "Cukup buka ujiancbt.space, lalu daftarkan akun admin atau guru Anda dengan mengisi data yang diminta seperti nama, email, dan nomor telepon.",
-        "Setelah akun aktif, Anda dapat langsung mencoba layanan menggunakan paket Gratis atau trial gratis selama 3 hari, sebelum memutuskan untuk berlangganan paket berbayar."
+        "Setelah akun aktif, Anda dapat langsung mencoba layanan menggunakan paket Gratis, sebelum memutuskan untuk berlangganan paket berbayar."
       ]
     },
     {
       "heading": "Apa saja paket dan bagaimana harganya?",
       "body": [
-        "Ujian CBT menggunakan model langganan prabayar. Tersedia paket Gratis serta trial gratis selama 3 hari agar Anda dapat mencoba layanan terlebih dahulu sebelum membayar.",
+        "Ujian CBT menggunakan model langganan prabayar. Tersedia paket Gratis agar Anda dapat mencoba layanan terlebih dahulu sebelum membayar.",
         "Untuk kebutuhan yang lebih besar, tersedia paket berbayar: Basic, Pro, dan Institusi untuk sekolah, serta paket Guru untuk guru mandiri. Seluruh harga ditampilkan dalam Rupiah (IDR). Silakan lihat halaman harga untuk detail masing-masing paket."
       ]
     },
@@ -63,7 +63,7 @@ const content: LegalContent = {
       "heading": "Apa itu model prabayar?",
       "body": [
         "Prabayar berarti Anda membayar di awal untuk mengaktifkan paket, lalu layanan dapat langsung digunakan selama masa berlangganan yang dipilih.",
-        "Karena itu, kami sangat menganjurkan Anda memanfaatkan paket Gratis dan trial gratis 3 hari terlebih dahulu untuk memastikan layanan sesuai kebutuhan, sebelum melakukan pembayaran paket berbayar."
+        "Karena itu, kami sangat menganjurkan Anda memanfaatkan paket Gratis terlebih dahulu untuk memastikan layanan sesuai kebutuhan, sebelum melakukan pembayaran paket berbayar."
       ]
     },
     {
@@ -83,7 +83,7 @@ const content: LegalContent = {
     {
       "heading": "Apakah saya bisa mengajukan refund?",
       "body": [
-        "Layanan kami bersifat prabayar dan tidak ada pengembalian dana (refund) setelah paket aktif. Oleh karena itu, kami menganjurkan Anda mencoba paket Gratis dan trial gratis 3 hari terlebih dahulu sebelum membayar.",
+        "Layanan kami bersifat prabayar dan tidak ada pengembalian dana (refund) setelah paket aktif. Oleh karena itu, kami menganjurkan Anda mencoba paket Gratis terlebih dahulu sebelum membayar.",
         "Pengecualian hanya berlaku untuk kesalahan teknis pembayaran, misalnya penagihan ganda (double charge), yang akan kami kembalikan. Ketentuan selengkapnya dapat Anda baca pada halaman Kebijakan Pengembalian Dana."
       ]
     },
@@ -97,7 +97,7 @@ const content: LegalContent = {
     {
       "heading": "Bagaimana cara menghubungi bantuan?",
       "body": [
-        "Anda dapat menghubungi kami melalui email di halo@ujiancbt.space atau melalui telepon/WhatsApp di 0838-4058-7322 (wa.me/6283840587322).",
+        "Anda dapat menghubungi kami melalui email di halo@ujiancbt.space atau melalui telepon/WhatsApp di 0881-0363-91654 (wa.me/62881036391654).",
         "Layanan Ujian CBT dioperasikan oleh Kevin Akbar Maulana, beralamat di Jln. Ahmad Yani Timur, Garut, Jawa Barat, 44182. Tim kami siap membantu pertanyaan seputar penggunaan layanan, pembayaran, maupun kendala teknis."
       ]
     }

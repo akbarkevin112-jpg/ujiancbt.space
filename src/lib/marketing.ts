@@ -19,11 +19,11 @@ export const PLANS: PlanTier[] = [
   {
     id: "gratis",
     name: "Gratis",
-    tagline: "Gratis selamanya. Mulai dengan trial Pro 3 hari.",
+    tagline: "Gratis selamanya, langsung aktif saat daftar.",
     monthly: 0,
     cta: "Mulai Gratis",
     features: [
-      "Trial fitur Pro 3 hari saat daftar",
+      "Langsung aktif, tanpa kartu kredit",
       "20 peserta ujian bersamaan",
       "1 ujian aktif, maks 24 jam • 1 ujian baru/minggu",
       "1 akun guru",
@@ -273,13 +273,13 @@ export const FAQS: FaqItem[] = [
   },
   {
     q: "Apakah ada uji coba gratis?",
-    a: "Ada. Saat mendaftar, sekolah otomatis mendapat trial fitur Pro selama 3 hari. Setelah trial habis, akun tetap aktif di paket Gratis selamanya (maksimal 20 peserta) — upgrade kapan saja.",
+    a: "Ada. Begitu mendaftar, sekolah langsung mendapat paket Gratis selamanya (maksimal 20 peserta ujian bersamaan) untuk mencoba seluruh alur ujian. Upgrade ke Basic atau Pro kapan saja dari menu Langganan.",
   },
 ];
 
 export const CONTACT = {
   email: "halo@ujiancbt.space",
-  whatsapp: "6283840587322", // WA bisnis 0838-4058-7322 (fallback bila konfig pembayaran kosong)
+  whatsapp: "62881036391654", // WA bisnis 0881-0363-91654 (fallback bila konfig pembayaran kosong)
 };
 
 export function formatRupiah(n: number): string {

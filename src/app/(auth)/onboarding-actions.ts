@@ -14,7 +14,6 @@ import type { AuthActionResult } from "./actions";
 
 const WELCOME_TITLE = "Selamat datang di Ujian CBT 🎉";
 
-const TRIAL_DAYS = 3;
 const FREE_STUDENT_CAP = PLAN_LIMITS.gratis.maxConcurrentStudents;
 
 function slugify(s: string): string {
@@ -37,7 +36,7 @@ async function getOrigin(): Promise<string> {
   return `${proto}://${host}`;
 }
 
-/** Daftar sekolah mandiri: admin baru membuat institusi (trial 3 hari Pro -> gratis). */
+/** Daftar sekolah mandiri: admin baru membuat institusi (langsung paket Gratis, tanpa trial). */
 export async function registerSchoolAction(
   _prev: AuthActionResult,
   formData: FormData
@@ -80,12 +79,13 @@ export async function registerSchoolAction(
   }
 
   const svc = createServiceClient();
-  const trialEnds = new Date(Date.now() + (settings.defaultTrialDays || TRIAL_DAYS) * 86400000).toISOString();
   const slug = `${slugify(school_name)}-${randomSuffix()}`;
+  // Sejak 30 Nov 2026 tanpa trial: status "trial" + trial_ends_at null = akun Gratis
+  // (sama persis dengan trial yang sudah habis; dipakai metrik konversi super admin).
 
   const { data: inst, error: instErr } = await svc
     .from("institutions")
-    .insert({ nama: school_name, slug, status: "trial", plan: "pro", trial_ends_at: trialEnds, max_concurrent_students: FREE_STUDENT_CAP, founding: false })
+    .insert({ nama: school_name, slug, status: "trial", plan: "gratis", trial_ends_at: null, max_concurrent_students: FREE_STUDENT_CAP, founding: false })
     .select("id")
     .single();
   if (instErr || !inst) {
@@ -130,7 +130,7 @@ export async function registerSchoolAction(
 
 /**
  * Daftar guru mandiri: guru individu membuat tenant-nya sendiri (institusi
- * institution_type='individual') + profil role 'teacher_solo'. Trial paket Guru 3 hari.
+ * institution_type='individual') + profil role 'teacher_solo'. Langsung paket Gratis (tanpa trial).
  */
 export async function registerSoloTeacherAction(
   _prev: AuthActionResult,
@@ -177,7 +177,6 @@ export async function registerSoloTeacherAction(
     userId: signUp.user.id,
     fullName: full_name,
     subject,
-    trialDays: settings.defaultTrialDays || TRIAL_DAYS,
     via: "email",
   });
   if (!res.ok) {
@@ -219,12 +218,11 @@ export async function completeSchoolSetupAction(
   }
 
   const svc = createServiceClient();
-  const trialEnds = new Date(Date.now() + (settings.defaultTrialDays || TRIAL_DAYS) * 86400000).toISOString();
   const slug = `${slugify(school_name)}-${randomSuffix()}`;
 
   const { data: inst, error: instErr } = await svc
     .from("institutions")
-    .insert({ nama: school_name, slug, status: "trial", plan: "pro", trial_ends_at: trialEnds, max_concurrent_students: FREE_STUDENT_CAP, founding: false })
+    .insert({ nama: school_name, slug, status: "trial", plan: "gratis", trial_ends_at: null, max_concurrent_students: FREE_STUDENT_CAP, founding: false })
     .select("id")
     .single();
   if (instErr || !inst) return { error: "Gagal membuat data sekolah. Coba lagi." };

@@ -29,13 +29,14 @@ export async function POST(request: Request): Promise<Response> {
   }
   if (!body || body.event !== "payment.received" || !body.data) return OK();
 
-  // Field id invoice di payload webhook Mayar tidak 100% konsisten antar-sumber docs
-  // (kadang `id`, kadang `transactionId`) -- terima keduanya sebagai kandidat pencarian,
-  // tapi HANYA dipakai untuk menemukan baris kita; nilai yang dipakai re-query tetap
-  // payment_ref tersimpan di baris tsb, bukan input body ini.
-  const bodyId = typeof body.data.id === "string" ? body.data.id : null;
-  const bodyTrxId = typeof body.data.transactionId === "string" ? body.data.transactionId : null;
-  const candidates = [bodyId, bodyTrxId].filter((v): v is string => !!v);
+  // Di payload webhook Mayar, ID INVOICE ada di `data.productId` (terbukti empiris di
+  // integrasi ICALAN, Jul 2026); `data.id`/`data.transactionId` adalah ID TRANSAKSI.
+  // Semua diterima sebagai kandidat pencarian, tapi HANYA dipakai untuk menemukan baris
+  // kita; nilai yang dipakai re-query tetap payment_ref tersimpan, bukan input body ini.
+  const str = (v: unknown) => (typeof v === "string" && v ? v : null);
+  const candidates = [body.data.productId, body.data.paymentLinkId, body.data.id, body.data.transactionId]
+    .map(str)
+    .filter((v): v is string => !!v);
   if (candidates.length === 0) return OK();
 
   try {

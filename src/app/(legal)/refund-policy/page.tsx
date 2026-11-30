@@ -18,19 +18,18 @@ const content: LegalContent = {
       ]
     },
     {
-      "heading": "2. Coba Dulu Sebelum Membayar: Paket Gratis & Trial",
+      "heading": "2. Coba Dulu Sebelum Membayar: Paket Gratis",
       "body": [
-        "Sebelum memutuskan untuk membayar, kami sangat menganjurkan Anda mencoba layanan terlebih dahulu. Kami menyediakan dua cara untuk mencoba tanpa biaya:"
+        "Sebelum memutuskan untuk membayar, kami sangat menganjurkan Anda mencoba layanan terlebih dahulu. Anda dapat mencobanya tanpa biaya:"
       ],
       "bullets": [
-        "Paket Gratis: dapat Anda gunakan untuk mengenal cara kerja portal Ujian CBT.",
-        "Trial Gratis 3 hari: masa uji coba gratis sebelum Anda melakukan pembayaran, agar Anda dapat menilai apakah layanan sesuai dengan kebutuhan sekolah atau kegiatan mengajar Anda."
+        "Paket Gratis: langsung aktif saat mendaftar, dapat Anda gunakan untuk mengenal cara kerja portal Ujian CBT dan menilai apakah layanan sesuai dengan kebutuhan sekolah atau kegiatan mengajar Anda."
       ]
     },
     {
       "heading": "3. Biaya Tidak Dapat Dikembalikan (Non-Refundable)",
       "body": [
-        "Karena tersedia paket Gratis dan trial gratis untuk mencoba layanan sebelum membayar, maka setelah pembayaran terverifikasi dan paket berbayar Anda aktif, biaya langganan TIDAK DAPAT DIKEMBALIKAN (non-refundable).",
+        "Karena tersedia paket Gratis untuk mencoba layanan sebelum membayar, maka setelah pembayaran terverifikasi dan paket berbayar Anda aktif, biaya langganan TIDAK DAPAT DIKEMBALIKAN (non-refundable).",
         "Ketentuan ini berlaku baik jika Anda memutuskan untuk berhenti menggunakan layanan, merasa fitur tidak sesuai harapan, maupun jika akun Anda tidak digunakan secara aktif selama masa langganan. Kami mendorong Anda memanfaatkan paket Gratis dan masa trial secara maksimal untuk memastikan kecocokan sebelum melakukan pembayaran."
       ]
     },
@@ -53,7 +52,7 @@ const content: LegalContent = {
         "Kami akan berusaha merespons dan memproses setiap klaim yang masuk secepat mungkin. Kerja sama Anda dalam melengkapi bukti akan mempercepat proses verifikasi."
       ],
       "bullets": [
-        "Hubungi kami melalui WhatsApp 0838-4058-7322 (wa.me/6283840587322) atau email halo@ujiancbt.space.",
+        "Hubungi kami melalui WhatsApp 0881-0363-91654 (wa.me/62881036391654) atau email halo@ujiancbt.space.",
         "Sertakan bukti pendukung: bukti transaksi/mutasi yang menunjukkan dana terpotong, tanggal & waktu transaksi, nominal, metode pembayaran, serta nama akun/sekolah yang terdaftar.",
         "Ajukan klaim dalam jangka waktu paling lambat 7 (tujuh) hari sejak tanggal transaksi. Klaim yang diajukan melewati batas waktu ini dapat kami tolak.",
         "Kami akan meninjau dan memverifikasi klaim Anda. Jika klaim disetujui, dana akan dikembalikan ke sumber pembayaran asal."
@@ -81,7 +80,7 @@ const content: LegalContent = {
       "bullets": [
         "Nama operator: Kevin Akbar Maulana",
         "Email: halo@ujiancbt.space",
-        "WhatsApp/Telepon: 0838-4058-7322 (wa.me/6283840587322)",
+        "WhatsApp/Telepon: 0881-0363-91654 (wa.me/62881036391654)",
         "Alamat usaha: Jln. Ahmad Yani Timur, Garut, Jawa Barat, 44182",
         "Website: ujiancbt.space"
       ]

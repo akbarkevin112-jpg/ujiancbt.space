@@ -34,7 +34,7 @@ export default async function CompleteSchoolPage() {
           </div>
           <div className="p-7">
             <p className="mb-5 text-sm text-[var(--color-text-muted)]">
-              Akun Google Anda ({user.email}) belum terhubung ke sekolah mana pun. Buat sekolah Anda untuk mulai — gratis, dengan trial Pro 3 hari.
+              Akun Google Anda ({user.email}) belum terhubung ke sekolah mana pun. Buat sekolah Anda untuk mulai — langsung aktif di paket Gratis.
             </p>
             <CompleteSchoolForm defaultName={defaultName} />
           </div>

@@ -9,6 +9,8 @@ import FaqSection from "@/components/marketing/FaqSection";
 import TestimonialsSection from "@/components/marketing/TestimonialsSection";
 import ScreenshotShowcase from "@/components/marketing/ScreenshotShowcase";
 import CtaButton from "@/components/marketing/CtaButton";
+import WhatsAppFab, { WhatsAppIcon, WA_WEBSITE_TEXT } from "@/components/marketing/WhatsAppFab";
+import { waLink } from "@/lib/legal";
 import TutorialCard from "@/components/tutorial/TutorialCard";
 import { listPublishedTestimonials } from "@/app/actions/testimonials";
 import { getPricingConfig } from "@/app/actions/pricing";
@@ -269,12 +271,19 @@ export default async function HomePage() {
                   Coba Gratis
                 </CtaButton>
               </Link>
-              <a href={`mailto:${CONTACT.email}`}>
+              <a href={waLink(WA_WEBSITE_TEXT)} target="_blank" rel="noopener noreferrer">
                 <Button size="lg" className="min-w-[180px] border border-white/40 !bg-white/10 text-white hover:!bg-white/20">
-                  Email: {CONTACT.email}
+                  <WhatsAppIcon className="mr-2 h-5 w-5" />
+                  Chat WhatsApp
                 </Button>
               </a>
             </div>
+            <p className="mt-5 text-sm text-white/75">
+              WhatsApp 0881-0363-91654 · Email{" "}
+              <a href={`mailto:${CONTACT.email}`} className="font-semibold text-white underline-offset-2 hover:underline">
+                {CONTACT.email}
+              </a>
+            </p>
           </div>
         </section>
       </main>
@@ -300,6 +309,7 @@ export default async function HomePage() {
           <p className="text-xs text-[var(--color-text-muted)]">© {new Date().getFullYear()} ujiancbt.space</p>
         </div>
       </footer>
+      <WhatsAppFab />
     </div>
   );
 }
