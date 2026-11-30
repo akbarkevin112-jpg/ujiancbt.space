@@ -55,7 +55,7 @@ export default function PlatformSettings({ initial }: { initial: PS }) {
 
       <div className="rounded-[var(--radius-lg)] border border-[var(--color-border)] p-3">
         <label className="block text-sm font-semibold">Lama trial default (hari)</label>
-        <p className="mb-2 text-xs text-[var(--color-text-muted)]">Dipakai saat sekolah baru mendaftar.</p>
+        <p className="mb-2 text-xs text-[var(--color-text-muted)]">Tidak dipakai lagi untuk pendaftaran baru (sejak 30 Nov 2026 akun baru langsung Gratis). Trial manual tetap bisa lewat tombol &ldquo;Perpanjang trial&rdquo; di tabel sekolah.</p>
         <Input type="number" value={trial} onChange={(e) => setTrial(e.target.value)} className="sm:max-w-[140px]" />
       </div>
 

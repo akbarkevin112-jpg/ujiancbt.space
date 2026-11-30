@@ -9,7 +9,6 @@ import { notify } from "@/lib/notify";
 
 type Svc = ReturnType<typeof createServiceClient>;
 
-const DEFAULT_TRIAL_DAYS = 3;
 
 function slugify(s: string): string {
   return s
@@ -25,14 +24,12 @@ function randomSuffix(): string {
 
 /**
  * Buat institusi individual + profil teacher_solo untuk user yang SUDAH ada di auth.
- * Trial paket Guru. Tidak menghapus auth user pada gagal (pemanggil yang urus rollback).
+ * Langsung paket Gratis (tanpa trial; status "trial" + trial_ends_at null = Gratis). Tidak menghapus auth user pada gagal (pemanggil yang urus rollback).
  */
 export async function createSoloTeacherTenant(
   svc: Svc,
-  opts: { userId: string; fullName: string; subject?: string | null; trialDays?: number; via?: "email" | "google" }
+  opts: { userId: string; fullName: string; subject?: string | null; via?: "email" | "google" }
 ): Promise<{ ok: true; institutionId: string } | { ok: false; error: string }> {
-  const trialDays = opts.trialDays && opts.trialDays > 0 ? opts.trialDays : DEFAULT_TRIAL_DAYS;
-  const trialEnds = new Date(Date.now() + trialDays * 86400000).toISOString();
   const fullName = opts.fullName?.trim() || "Guru";
   const nama = `Guru — ${fullName}`;
   const slug = `guru-${slugify(fullName)}-${randomSuffix()}`;
@@ -43,10 +40,10 @@ export async function createSoloTeacherTenant(
       nama,
       slug,
       status: "trial",
-      plan: "guru",
+      plan: "gratis",
       institution_type: "individual",
-      trial_ends_at: trialEnds,
-      max_concurrent_students: PLAN_LIMITS.guru.maxConcurrentStudents,
+      trial_ends_at: null,
+      max_concurrent_students: PLAN_LIMITS.gratis.maxConcurrentStudents,
       founding: false,
     })
     .select("id")
@@ -76,7 +73,7 @@ export async function createSoloTeacherTenant(
     institutionId: inst.id,
     type: "account",
     title: "Selamat datang di Ujian CBT 🎉",
-    body: "Akun Guru Mandiri kamu siap (trial paket Guru 3 hari). Mulai buat ujian dan roster peserta dari dashboard.",
+    body: "Akun Guru Mandiri kamu siap di paket Gratis (20 peserta bersamaan). Mulai buat ujian dari dashboard, upgrade ke paket Guru kapan saja.",
     href: "/admin",
   });
 

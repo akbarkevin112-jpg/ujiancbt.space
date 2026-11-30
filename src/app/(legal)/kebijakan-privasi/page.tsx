@@ -20,7 +20,7 @@ const content: LegalContent = {
         "Operator/pemilik: Kevin Akbar Maulana (perorangan)",
         "Alamat usaha: Jln. Ahmad Yani Timur, Garut, Jawa Barat, 44182",
         "Email: halo@ujiancbt.space",
-        "Telepon/WhatsApp: 0838-4058-7322 (wa.me/6283840587322)"
+        "Telepon/WhatsApp: 0881-0363-91654 (wa.me/62881036391654)"
       ]
     },
     {
@@ -125,7 +125,7 @@ const content: LegalContent = {
       ],
       "bullets": [
         "Email: halo@ujiancbt.space",
-        "Telepon/WhatsApp: 0838-4058-7322 (wa.me/6283840587322)",
+        "Telepon/WhatsApp: 0881-0363-91654 (wa.me/62881036391654)",
         "Alamat usaha: Jln. Ahmad Yani Timur, Garut, Jawa Barat, 44182",
         "Kebijakan ini tunduk pada hukum Republik Indonesia."
       ]

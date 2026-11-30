@@ -149,7 +149,7 @@ export default function PricingSection({ plans = PLANS, durations = DURATIONS }:
           <p className="text-xs font-semibold uppercase tracking-wider text-[var(--color-accent-fg)]">Untuk Guru</p>
           <h3 className="mt-2 text-2xl font-bold tracking-tight">Guru individu? Pakai mandiri, tanpa perlu sekolah</h3>
           <p className="mx-auto mt-2 max-w-2xl text-sm text-[var(--color-text-muted)]">
-            Cocok untuk bimbel, les privat, atau guru yang ingin ujian sendiri. Daftar gratis + trial paket Guru 3 hari.
+            Cocok untuk bimbel, les privat, atau guru yang ingin ujian sendiri. Daftar gratis, upgrade kapan saja.
           </p>
         </div>
 

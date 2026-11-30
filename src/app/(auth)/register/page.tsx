@@ -13,13 +13,13 @@ export const metadata: Metadata = {
 
 const schoolBenefits = [
   { title: "Ruang sekolah sendiri", desc: "Data sekolah Anda terisolasi total dari sekolah lain." },
-  { title: "Trial Pro 3 hari", desc: "Coba semua fitur premium, lalu lanjut gratis (maks 20 peserta)." },
+  { title: "Langsung paket Gratis", desc: "Gratis selamanya (maks 20 peserta bersamaan). Upgrade kapan saja." },
   { title: "Langsung jadi admin", desc: "Anda mengelola ujian, soal, guru, dan hasil sekolah Anda." },
 ];
 
 const soloBenefits = [
   { title: "Ruang milik Anda sendiri", desc: "Tanpa perlu sekolah/admin. Anda pemilik penuh data ujian Anda." },
-  { title: "Trial paket Guru 3 hari", desc: "Coba fitur lengkap (import, roster, ekspor), lalu lanjut gratis." },
+  { title: "Langsung akun Gratis", desc: "Mulai gratis, upgrade ke paket Guru (Rp49rb/bulan) kapan saja." },
   { title: "Cocok untuk guru individu", desc: "Bimbel, les privat, atau guru yang ingin pakai mandiri." },
 ];
 
