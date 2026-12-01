@@ -37,7 +37,7 @@ export async function GET(
 
     // 1. Ambil data hasil ujian (di balik gerbang akses getExamResults).
     // Teks jawaban esai hanya dimuat untuk Excel (sheet "Jawaban Esai").
-    const result = await getExamResults(id, { includeEssayText: format === "xlsx" });
+    const result = await getExamResults(id, { includeAnswerText: format === "xlsx" });
     if (result.error || !result.data) {
       return NextResponse.json({ error: result.error ?? "Data tidak ditemukan" }, { status: 403 });
     }

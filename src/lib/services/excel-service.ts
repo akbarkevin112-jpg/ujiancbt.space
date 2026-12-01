@@ -33,8 +33,10 @@ type ExportDetail = {
   student_option_id: string | null;
   /** Esai dijawab tetapi belum dinilai guru. */
   pending_grade?: boolean;
-  /** Teks jawaban esai (hanya terisi saat ekspor Excel). */
+  /** Teks jawaban esai/isian (hanya terisi saat ekspor Excel). */
   jawaban_teks?: string | null;
+  /** Jawaban terstruktur (menjodohkan/matriks/ganda kompleks), hanya saat ekspor Excel. */
+  jawaban_json?: unknown;
 };
 
 export type ExportResult = {
@@ -63,10 +65,11 @@ export type QuestionRow = {
 };
 
 export type OptionRow = {
+  id?: string;
   question_id: string;
   teks_pilihan: string | null;
   is_correct: boolean;
-  urutan?: string | null;
+  created_at?: string | null;
 };
 
 const THEME = {
@@ -951,14 +954,20 @@ function letterFromIndex(i: number) {
   return String.fromCharCode(65 + i);
 }
 
+/**
+ * Urutan opsi = urutan dari database (sama dengan editor & halaman ujian).
+ * Array.prototype.sort stabil, jadi opsi yang dibuat sekaligus tetap urut asli.
+ */
+function sortOptions(opts: OptionRow[]): OptionRow[] {
+  return [...opts].sort((a, b) => String(a.created_at ?? "").localeCompare(String(b.created_at ?? "")));
+}
+
 /** Ringkas kunci/jawaban benar sebuah soal untuk sheet Kunci Jawaban. */
 function formatKunci(jenis: string | null, opts: OptionRow[]): string {
   const t = jenis || "pilihan_ganda";
   if (t === "essay") return "Dinilai manual";
 
-  const sorted = [...opts].sort((a, b) =>
-    String(a.urutan ?? "").localeCompare(String(b.urutan ?? ""), "id-ID", { numeric: true })
-  );
+  const sorted = sortOptions(opts);
 
   if (t === "isian_singkat") {
     const answers = sorted.map((o) => o.teks_pilihan?.trim()).filter(Boolean);
@@ -1132,14 +1141,16 @@ function buildAnswerMatrixSheet(
   const legendRow = results.length + 7;
   sheet.mergeCells(legendRow, 1, legendRow, Math.max(Math.min(lastCol, 12), 8));
   const legend = sheet.getCell(legendRow, 1);
-  legend.value = hasEssay
-    ? "Legenda: B = benar penuh, P = parsial, S = salah, - = kosong/tidak terjawab. Kolom Esai berisi nilai yang diperoleh / bobot maksimal; teks jawabannya ada di sheet Jawaban Esai."
-    : "Legenda: B = benar penuh, P = parsial, S = salah, - = kosong/tidak terjawab.";
+  const hasIsian = questions.some((q) => ISIAN_TYPES.has(q.jenis_soal || ""));
+  legend.value =
+    "Legenda: B = benar penuh, P = parsial, S = salah, - = kosong/tidak terjawab." +
+    (hasEssay ? " Kolom Esai berisi nilai yang diperoleh / bobot maksimal; teks jawabannya ada di sheet Jawaban Esai." : "") +
+    (hasIsian ? " Jawaban isian singkat & menjodohkan yang diketik siswa ada di sheet Jawaban Isian." : "");
   legend.font = { italic: true, color: { argb: THEME.muted } };
   legend.fill = { type: "pattern", pattern: "solid", fgColor: { argb: THEME.lightBlue } };
   legend.alignment = { vertical: "middle", horizontal: "left", wrapText: true };
   legend.border = thinBorder;
-  if (hasEssay) sheet.getRow(legendRow).height = 30;
+  if (hasEssay || hasIsian) sheet.getRow(legendRow).height = hasEssay && hasIsian ? 42 : 30;
 }
 
 /** Batas aman isi sel Excel (maks 32.767 karakter). */
@@ -1157,6 +1168,159 @@ function wrappedRowHeight(text: string, columnWidth: number) {
     .split("\n")
     .reduce((sum, line) => sum + Math.max(1, Math.ceil(line.length / charsPerLine)), 0);
   return Math.min(409, Math.max(22, lines * 13 + 8));
+}
+
+/** Tipe soal otomatis yang jawabannya berupa teks/pasangan (bukan sekadar pilih satu opsi). */
+const ISIAN_TYPES = new Set(["isian_singkat", "menjodohkan", "matriks", "ganda_kompleks"]);
+
+const ISIAN_TYPE_LABEL: Record<string, string> = {
+  isian_singkat: "Isian singkat",
+  menjodohkan: "Menjodohkan",
+  matriks: "Matriks B/S",
+  ganda_kompleks: "PG kompleks",
+};
+
+/** Teks jawaban siswa yang bisa dibaca guru, per tipe soal. */
+function formatStudentAnswer(jenis: string, detail: ExportDetail | undefined, opts: OptionRow[]): string {
+  if (!detail) return "";
+  const json = detail.jawaban_json;
+  if (jenis === "isian_singkat") return essayAnswerText(detail.jawaban_teks);
+
+  if (jenis === "menjodohkan" || jenis === "matriks") {
+    if (!json || typeof json !== "object" || Array.isArray(json)) return "";
+    const map = json as Record<string, unknown>;
+    // Urutkan mengikuti urutan pernyataan di soal; sisanya (bila ada) di belakang.
+    const order = sortOptions(opts).map((o) =>
+      jenis === "matriks" ? (o.teks_pilihan || "").trim() : (o.teks_pilihan || "").split("|||")[0]
+    );
+    const keys = [...order.filter((k) => k in map), ...Object.keys(map).filter((k) => !order.includes(k))];
+    return keys
+      .map((k) => {
+        const v = String(map[k] ?? "").trim();
+        const low = v.toLowerCase();
+        const shown = jenis === "matriks" ? (low === "benar" ? "Benar" : low === "salah" ? "Salah" : v) : v;
+        return `${stripHtml(k)} -> ${shown || "(kosong)"}`;
+      })
+      .join("\n");
+  }
+
+  if (jenis === "ganda_kompleks") {
+    const chosen = Array.isArray(json) ? json.map(String) : [];
+    return sortOptions(opts)
+      .map((o, i) =>
+        o.id && chosen.includes(o.id) ? `${letterFromIndex(i)}. ${stripHtml(o.teks_pilihan || "") || "(gambar)"}` : ""
+      )
+      .filter(Boolean)
+      .join("\n");
+  }
+  return "";
+}
+
+/**
+ * SHEET "Jawaban Isian": satu baris per siswa per soal isian singkat / menjodohkan /
+ * matriks / PG kompleks — apa yang diketik/dipilih siswa berdampingan dengan kunci,
+ * supaya guru bisa memeriksa jawaban yang dinilai salah (mis. beda ejaan).
+ */
+function buildIsianAnswerSheet(
+  workbook: ExcelJS.Workbook,
+  questions: QuestionRow[],
+  results: ExportResult[],
+  optionsByQuestion: Map<string, OptionRow[]>
+) {
+  const items = questions
+    .map((question, index) => ({ question, nomor: index + 1, jenis: question.jenis_soal || "pilihan_ganda" }))
+    .filter(
+      ({ question, jenis }) =>
+        ISIAN_TYPES.has(jenis) &&
+        (results.length === 0 || results.some((r) => (r.details || []).some((d) => d.question_id === question.id)))
+    );
+  if (items.length === 0) return;
+
+  const sheet = workbook.addWorksheet("Jawaban Isian", {
+    views: [{ state: "frozen", xSplit: 3, ySplit: 4, showGridLines: false }],
+    pageSetup: { orientation: "landscape", fitToPage: true, fitToWidth: 1, fitToHeight: 0 },
+  });
+
+  const JAWABAN_WIDTH = 40;
+  const KUNCI_WIDTH = 30;
+  sheet.columns = [
+    { key: "no", width: 6 },
+    { key: "nama", width: 26 },
+    { key: "kelas", width: 10 },
+    { key: "soal", width: 7 },
+    { key: "tipe", width: 14 },
+    { key: "pertanyaan", width: 32 },
+    { key: "jawaban", width: JAWABAN_WIDTH },
+    { key: "kunci", width: KUNCI_WIDTH },
+    { key: "status", width: 11 },
+    { key: "nilai", width: 8 },
+    { key: "maks", width: 8 },
+  ];
+
+  sheet.mergeCells("A1:K2");
+  styleTitle(sheet.getCell("A1"), "Jawaban Isian & Menjodohkan Siswa");
+
+  const headerRow = sheet.getRow(4);
+  headerRow.values = ["No", "Nama", "Kelas", "Soal", "Tipe", "Pertanyaan", "Jawaban Siswa", "Kunci", "Status", "Nilai", "Bobot Maks"];
+  styleSectionHeader(headerRow);
+
+  const kunciByQuestion = new Map(
+    items.map(({ question, jenis }) => [question.id, formatKunci(jenis, optionsByQuestion.get(question.id) ?? [])])
+  );
+
+  let no = 0;
+  for (const result of results) {
+    const detailByQuestion = new Map((result.details || []).map((detail) => [detail.question_id, detail]));
+    for (const { question, nomor, jenis } of items) {
+      const detail = detailByQuestion.get(question.id);
+      const answered = Boolean(detail && detail.is_answered !== false);
+      const earned = detail?.earned_bobot ?? 0;
+      const max = detail?.max_bobot ?? question.bobot;
+      const status = !answered ? "Kosong" : max > 0 && earned >= max - 1e-9 ? "Benar" : earned > 0 ? "Parsial" : "Salah";
+      const jawaban = formatStudentAnswer(jenis, detail, optionsByQuestion.get(question.id) ?? []);
+      const kunci = stripHtml(kunciByQuestion.get(question.id) ?? "");
+
+      no += 1;
+      const row = sheet.addRow({
+        no,
+        nama: result.nama,
+        kelas: result.kelas,
+        soal: nomor,
+        tipe: ISIAN_TYPE_LABEL[jenis] ?? jenis,
+        pertanyaan: truncate(stripHtml(question.teks_soal ?? ""), 120),
+        jawaban: answered ? jawaban || "(kosong)" : "-",
+        kunci,
+        status,
+        nilai: answered ? Number(formatPoints(earned)) : null,
+        maks: Number(formatPoints(max)),
+      });
+
+      row.eachCell({ includeEmpty: true }, (cell) => {
+        cell.font = { name: "Arial", size: 10, color: { argb: THEME.slateText } };
+        cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: no % 2 === 1 ? THEME.lightSlate : THEME.white } };
+        cell.alignment = { vertical: "top", horizontal: "center", wrapText: true };
+        cell.border = thinBorder;
+      });
+      for (const key of ["nama", "pertanyaan", "jawaban", "kunci"]) {
+        row.getCell(key).alignment = { vertical: "top", horizontal: "left", wrapText: true };
+      }
+      row.getCell("pertanyaan").font = { name: "Arial", size: 9, color: { argb: THEME.muted } };
+      row.getCell("kunci").font = { name: "Arial", size: 9, color: { argb: THEME.muted } };
+      row.getCell("nilai").numFmt = "General";
+      row.getCell("maks").numFmt = "General";
+
+      const tone =
+        status === "Benar" ? THEME.green : status === "Salah" ? THEME.red : status === "Parsial" ? THEME.amber : THEME.muted;
+      row.getCell("status").font = { name: "Arial", size: 10, bold: true, color: { argb: tone } };
+
+      row.height = Math.max(
+        wrappedRowHeight(String(row.getCell("jawaban").value ?? ""), JAWABAN_WIDTH),
+        wrappedRowHeight(kunci, KUNCI_WIDTH)
+      );
+    }
+  }
+
+  sheet.autoFilter = `A4:K${Math.max(no + 4, 4)}`;
 }
 
 /**
@@ -1395,10 +1559,12 @@ export async function generateExamExcelBuffer(
   const questionIds = questionRows.map((q) => q.id);
   const optionsByQuestion = new Map<string, OptionRow[]>();
   if (questionIds.length > 0) {
-    const { data: options } = await supabase
+    // Tanpa ORDER BY: urutan sama dengan yang dimuat editor & halaman ujian (A, B, C, ...).
+    const { data: options, error: optionsError } = await supabase
       .from("options")
-      .select("question_id, teks_pilihan, is_correct, urutan")
+      .select("id, question_id, teks_pilihan, is_correct, created_at")
       .in("question_id", questionIds);
+    if (optionsError) console.error("Gagal mengambil opsi untuk export:", optionsError);
     for (const opt of (options || []) as OptionRow[]) {
       const list = optionsByQuestion.get(opt.question_id) ?? [];
       list.push(opt);
@@ -1438,6 +1604,7 @@ export function buildExamWorkbook(
   buildKunciSheet(workbook, questionRows, optionsByQuestion);
   buildAnswerMatrixSheet(workbook, questionRows, normalizedResults, kkm);
   buildEssayAnswerSheet(workbook, questionRows, normalizedResults);
+  buildIsianAnswerSheet(workbook, questionRows, normalizedResults, optionsByQuestion);
   buildRemedialSheet(workbook, normalizedResults, kkm);
   buildReviewSheet(workbook, normalizedResults, kkm);
 

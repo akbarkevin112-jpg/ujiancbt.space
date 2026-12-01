@@ -104,6 +104,25 @@ function getSavedEarnedBobot(answer: ScoringAnswer | undefined, maxBobot: number
   return clampScore(answer.nilai_diperoleh, maxBobot);
 }
 
+/** Label tipe soal yang kadang ikut tertulis di kunci, mis. "poster (isian singkat)". */
+const ISIAN_TYPE_LABEL = /\s*\((?:isian(?:\s+singkat)?|jawaban\s+singkat|singkat)\)\s*$/i;
+
+/**
+ * Normalisasi jawaban isian singkat untuk dibandingkan: huruf kecil, label tipe
+ * soal "(isian singkat)" dibuang, spasi dirapikan, tanda baca di ujung diabaikan.
+ * "Poster." / " poster " / "poster (isian singkat)" → "poster".
+ */
+export function normalizeIsian(text: string | null | undefined): string {
+  return String(text ?? "")
+    .replace(/ /g, " ")
+    .replace(ISIAN_TYPE_LABEL, "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .replace(/[.,;:!?]+$/, "")
+    .trim()
+    .toLowerCase();
+}
+
 export function evaluateQuestionScore(
   question: ScoringQuestion,
   options: ScoringOption[],
@@ -150,10 +169,8 @@ export function evaluateQuestionScore(
       earnedBobot = (correctSelected / correctIds.length) * question.bobot;
     }
   } else if (question.jenis_soal === "isian_singkat") {
-    const validAnswers = options
-      .map((option) => option.teks_pilihan?.trim().toLowerCase())
-      .filter(Boolean);
-    const studentText = (answer.jawaban_teks ?? "").trim().toLowerCase();
+    const validAnswers = options.map((option) => normalizeIsian(option.teks_pilihan)).filter(Boolean);
+    const studentText = normalizeIsian(answer.jawaban_teks);
 
     if (studentText && validAnswers.includes(studentText)) {
       earnedBobot = question.bobot;
