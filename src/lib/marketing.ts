@@ -282,6 +282,13 @@ export const CONTACT = {
   whatsapp: "62881036391654", // WA bisnis 0881-0363-91654 (fallback bila konfig pembayaran kosong)
 };
 
+/** Kontak pendampingan langsung untuk sekolah yang baru berlangganan (email sambutan). */
+export const PENDAMPINGAN_CONTACT = {
+  nama: "Rully",
+  whatsapp: "6287718003215", // 0877-1800-3215
+  whatsappDisplay: "0877-1800-3215",
+};
+
 export function formatRupiah(n: number): string {
   return "Rp " + n.toLocaleString("id-ID");
 }

@@ -4,7 +4,8 @@
 // Modul biasa (BUKAN "use server") agar bisa diimpor route handler & server action.
 
 import { createServiceClient } from "@/lib/supabase/server";
-import { PLAN_LIMITS } from "@/lib/plan";
+import { PLAN_LIMITS, planLabel } from "@/lib/plan";
+import { scheduleFirstPurchaseEmail } from "@/lib/email/first-purchase";
 import { notifyMany } from "@/lib/notify";
 import { recordAuditEvent } from "@/lib/security/audit-log";
 import { VALID_PAID_PLANS, VALID_SOLO_PLANS } from "@/lib/subscription-shared";
@@ -157,7 +158,7 @@ export async function activateSubscriptionRequest(
   // Notif pemilik tenant: admin sekolah ATAU guru mandiri.
   const { data: owners } = await svc
     .from("profiles")
-    .select("id")
+    .select("id, full_name")
     .eq("institution_id", req.institution_id)
     .in("role", ["admin", "teacher_solo"]);
   await notifyMany(
@@ -170,6 +171,16 @@ export async function activateSubscriptionRequest(
       href: "/admin/langganan",
     }))
   );
+
+  // Pembelian pertama → email sambutan dari tim pendampingan (fail-open, di belakang layar).
+  await scheduleFirstPurchaseEmail(svc, {
+    requestId: req.id,
+    institutionId: req.institution_id,
+    namaInstitusi: (inst.nama as string) || "sekolah Anda",
+    planLabel: planLabel(plan),
+    berlakuHingga: newExpiry,
+    owners: (owners || []).map((o) => ({ id: o.id as string, full_name: (o.full_name as string | null) ?? null })),
+  });
 
   await recordAuditEvent({
     eventType: opts.auto ? "subscription_paid_auto" : "subscription_approved",
