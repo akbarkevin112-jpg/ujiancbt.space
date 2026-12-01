@@ -284,7 +284,7 @@ export const CONTACT = {
 
 /** Kontak pendampingan langsung untuk sekolah yang baru berlangganan (email sambutan). */
 export const PENDAMPINGAN_CONTACT = {
-  nama: "Rully",
+  nama: "Kevin",
   whatsapp: "6287718003215", // 0877-1800-3215
   whatsappDisplay: "0877-1800-3215",
 };

@@ -1,5 +1,5 @@
 // Isi email sambutan pembelian pertama: ajak pelanggan menghubungi tim
-// pendampingan (WA pribadi Rully), pertanyaan teknis ke WA ujiancbt.
+// pendampingan (WA pribadi Kevin), pertanyaan teknis ke WA ujiancbt.
 // Fungsi murni (tanpa I/O) agar mudah diuji.
 
 import { CONTACT, PENDAMPINGAN_CONTACT } from "@/lib/marketing";

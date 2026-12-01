@@ -17,6 +17,7 @@ import {
   revokeInvite,
   addBillingRecord,
   deleteBillingRecord,
+  sendPendampinganEmail,
   type InstitutionDetail,
   type InstitutionMember,
   type PlatformInstitution,
@@ -114,6 +115,21 @@ export default function InstitutionDetailModal({
       toast.success("Pembayaran dicatat.");
       setBForm(EMPTY_BILLING);
       setShowBilling(false);
+      await onRefresh?.();
+    });
+  };
+
+  const kirimPendampingan = () => {
+    if (!detail) return;
+    setBusyId("pendampingan");
+    startTransition(async () => {
+      const res = await sendPendampinganEmail(detail.id);
+      setBusyId(null);
+      if (res.error) {
+        toast.error(res.error);
+        return;
+      }
+      toast.success(`Email pendampingan terkirim ke ${(res.sentTo ?? []).join(", ")}.`);
       await onRefresh?.();
     });
   };
@@ -261,6 +277,21 @@ export default function InstitutionDetailModal({
                     </li>
                   ))}
                 </ul>
+              </section>
+            )}
+
+            {/* Email pendampingan (kirim manual / tes SMTP) — hanya tenant berbayar aktif */}
+            {base && base.status === "active" && base.plan !== "gratis" && !base.founding && (
+              <section className="flex items-center justify-between gap-3 rounded-[var(--radius-md)] border border-[var(--color-border)] p-3">
+                <div className="min-w-0">
+                  <h3 className="text-xs font-semibold uppercase tracking-wider text-[var(--color-text-muted)]">Email pendampingan</h3>
+                  <p className="mt-0.5 text-xs text-[var(--color-text-muted)]">
+                    Kirim email ajakan pendampingan (WA Kevin) ke admin sekolah ini.
+                  </p>
+                </div>
+                <Button type="button" size="sm" onClick={kirimPendampingan} loading={busyId === "pendampingan"} disabled={pending && busyId !== "pendampingan"}>
+                  Kirim email
+                </Button>
               </section>
             )}
 
