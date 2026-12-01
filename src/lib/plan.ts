@@ -111,6 +111,6 @@ export function getEffectivePlan(inst: InstitutionLike): EffectivePlan {
   return { plan: "gratis", isTrial: false, trialDaysLeft: 0, planExpiresAt: null, planDaysLeft: 0, limits: withOverride(PLAN_LIMITS.gratis), label: "Gratis" };
 }
 
-function planLabel(p: InstitutionPlan): string {
+export function planLabel(p: InstitutionPlan): string {
   return { gratis: "Gratis", basic: "Basic", pro: "Pro", institusi: "Institusi", guru: "Guru" }[p] ?? "Gratis";
 }
