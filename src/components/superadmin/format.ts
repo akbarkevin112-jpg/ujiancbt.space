@@ -19,6 +19,7 @@ const EVENT_LABELS: Record<string, string> = {
   subscription_paid_ipaymu: "Langganan dibayar (iPaymu)", // riwayat lama, iPaymu sudah dihapus
   billing_record_added: "Pembayaran dicatat",
   billing_record_deleted: "Catatan pembayaran dihapus",
+  pendampingan_email_sent: "Email pendampingan dikirim",
   platform_settings_updated: "Pengaturan platform diubah",
   pricing_updated: "Harga & paket diubah",
   seb_quit_code_generated: "Kode keluar SEB dibuat",

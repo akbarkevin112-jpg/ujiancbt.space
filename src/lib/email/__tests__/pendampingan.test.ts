@@ -11,7 +11,7 @@ const base = {
 describe("buildPendampinganEmail", () => {
   it("memuat nomor pendampingan, nomor teknis, paket, sekolah & tanggal", () => {
     const m = buildPendampinganEmail(base);
-    expect(m.fromName).toBe("Rully · ujiancbt.space");
+    expect(m.fromName).toBe("Kevin · ujiancbt.space");
     expect(m.subject).toContain("Pro");
     for (const body of [m.text, m.html]) {
       expect(body).toContain("0877-1800-3215");
@@ -41,7 +41,7 @@ describe("pendampinganWaLink", () => {
     const url = new URL(pendampinganWaLink(base));
     expect(url.hostname).toBe("wa.me");
     expect(url.searchParams.get("text")).toBe(
-      "Halo Kak Rully, saya Siti dari SRMA 99 Contoh. Paket Pro kami sudah aktif, mau jadwalkan pendampingan ujiancbt.space."
+      "Halo Kak Kevin, saya Siti dari SRMA 99 Contoh. Paket Pro kami sudah aktif, mau jadwalkan pendampingan ujiancbt.space."
     );
   });
 });

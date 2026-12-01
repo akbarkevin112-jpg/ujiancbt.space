@@ -5,11 +5,12 @@ import { revalidatePath } from "next/cache";
 import { createServiceClient } from "@/lib/supabase/server";
 import { getActiveUser } from "@/lib/auth";
 import { isSuperAdmin } from "@/lib/super-admin";
-import { getEffectivePlan, PLAN_LIMITS } from "@/lib/plan";
+import { getEffectivePlan, PLAN_LIMITS, planLabel } from "@/lib/plan";
 import { recordAuditEvent } from "@/lib/security/audit-log";
 import { notifyMany } from "@/lib/notify";
 import { computeBusinessMetrics, emptyBusinessMetrics, type BusinessMetrics } from "@/lib/platform-metrics";
 import { activateSubscriptionRequest } from "@/lib/services/subscription-activate";
+import { sendPendampinganEmails } from "@/lib/email/first-purchase";
 import type { Institution, InstitutionStatus, InstitutionPlan } from "@/types";
 import { activeSessionsQuery } from "@/lib/exam-capacity";
 
@@ -899,6 +900,57 @@ export async function deleteBillingRecord(id: string): Promise<{ success?: boole
   await recordAuditEvent({ eventType: "billing_record_deleted", actorUserId: guard.userId, metadata: { id } });
   revalidatePath("/super-admin");
   return { success: true };
+}
+
+/**
+ * Kirim (ulang) email pendampingan ke admin sekolah / guru mandiri sebuah tenant
+ * berbayar. Dipakai untuk pembeli yang aktif sebelum email otomatis ada, sekaligus
+ * menguji konfigurasi SMTP (error SMTP dilaporkan apa adanya).
+ */
+export async function sendPendampinganEmail(
+  institutionId: string
+): Promise<{ success?: boolean; error?: string; sentTo?: string[] }> {
+  const guard = await requireSuperAdmin();
+  if (!guard.ok) return { error: guard.error };
+  if (!institutionId) return { error: "Sekolah tidak valid." };
+
+  const svc = createServiceClient();
+  const { data: inst } = await svc
+    .from("institutions")
+    .select("nama, plan, status, plan_expires_at")
+    .eq("id", institutionId)
+    .maybeSingle();
+  if (!inst) return { error: "Sekolah tidak ditemukan." };
+  const plan = inst.plan as InstitutionPlan;
+  if (inst.status !== "active" || !plan || plan === "gratis" || !inst.plan_expires_at) {
+    return { error: "Email pendampingan hanya untuk sekolah dengan paket berbayar aktif." };
+  }
+
+  const { data: owners } = await svc
+    .from("profiles")
+    .select("id, full_name")
+    .eq("institution_id", institutionId)
+    .in("role", ["admin", "teacher_solo"]);
+  if (!owners || owners.length === 0) return { error: "Sekolah ini belum punya admin." };
+
+  const res = await sendPendampinganEmails(svc, {
+    namaInstitusi: (inst.nama as string) || "sekolah Anda",
+    planLabel: planLabel(plan),
+    berlakuHingga: new Date(inst.plan_expires_at as string),
+    owners: owners.map((o) => ({ id: o.id as string, full_name: (o.full_name as string | null) ?? null })),
+  });
+  if (res.notConfigured) return { error: "SMTP_PASSWORD belum diset di Vercel (atau belum di-redeploy)." };
+  if (res.sentTo.length === 0) {
+    const detail = res.failed[0]?.error;
+    return { error: detail ? `Gagal kirim email: ${detail}` : "Tidak ada alamat email admin yang bisa dikirimi." };
+  }
+
+  await recordAuditEvent({
+    eventType: "pendampingan_email_sent",
+    actorUserId: guard.userId,
+    metadata: { institutionId, institutionName: inst.nama, sentTo: res.sentTo.length, failed: res.failed.length },
+  });
+  return { success: true, sentTo: res.sentTo };
 }
 
 // ============================================================
