@@ -4,13 +4,16 @@ import { revalidatePath } from "next/cache";
 import { createServiceClient } from "@/lib/supabase/server";
 import { getActiveUser } from "@/lib/auth";
 import { getGuardedExam } from "@/lib/exam-access";
-import { calculateScore, type ScoringQuestion, type ScoringOption, type ScoringAnswer } from "@/lib/scoring";
+import { calculateScore, type ScoringQuestion, type ScoringOption } from "@/lib/scoring";
 import { selectAllRows } from "@/lib/supabase/select-all";
 import { recordAuditEvent } from "@/lib/security/audit-log";
-
-const FINAL_STATES = ["submitted", "time_expired", "exit_verified"];
-
-type Svc = ReturnType<typeof createServiceClient>;
+import {
+  FINAL_STATES,
+  fetchAnswersBySession,
+  getExcludedIds,
+  recomputeExamScores,
+  regradeAutoAnswers,
+} from "@/lib/services/exam-rescore";
 
 export interface QuestionRecapOption {
   teks: string | null;
@@ -41,96 +44,8 @@ export interface QuestionRecapPayload {
   supported: boolean;
 }
 
-/** Set id soal yang dikecualikan (defensif: kolom mungkin belum dimigrasi). */
-async function getExcludedIds(svc: Svc, examId: string): Promise<{ ids: Set<string>; supported: boolean }> {
-  const { data, error } = await svc
-    .from("questions")
-    .select("id")
-    .eq("exam_id", examId)
-    .eq("excluded_from_scoring", true);
-  if (error) return { ids: new Set(), supported: false }; // 42703 dll → fitur belum aktif
-  return { ids: new Set((data || []).map((r) => r.id as string)), supported: true };
-}
-
 interface QRow { id: string; order_num: number; bobot: number; jenis_soal: string | null; teks_soal: string | null; gambar: string | null }
-interface ORow { id: string; question_id: string; is_correct: boolean; teks_pilihan: string | null; gambar: string | null; urutan: string | null }
-
-async function fetchAnswersBySession(svc: Svc, sessionIds: string[]) {
-  const map = new Map<string, ScoringAnswer[]>();
-  if (sessionIds.length === 0) return map;
-  const { data } = await selectAllRows<Record<string, unknown>>((f, t) =>
-    svc
-      .from("student_answers")
-      .select("session_id, question_id, option_id, jawaban_teks, jawaban_json, nilai_diperoleh")
-      .in("session_id", sessionIds)
-      .order("id")
-      .range(f, t)
-  );
-  for (const a of data || []) {
-    const sid = a.session_id as string;
-    const list = map.get(sid) ?? [];
-    list.push({
-      question_id: a.question_id as string,
-      option_id: (a.option_id as string) ?? null,
-      jawaban_teks: (a.jawaban_teks as string) ?? null,
-      jawaban_json: a.jawaban_json,
-      nilai_diperoleh: (a.nilai_diperoleh as number) ?? null,
-    });
-    map.set(sid, list);
-  }
-  return map;
-}
-
-/**
- * Hitung ulang & SIMPAN skor semua sesi final sebuah ujian, mengecualikan soal
- * yang ditandai excluded_from_scoring. Skor = (earned / total) * 100 atas soal
- * tersisa (re-normalisasi otomatis lewat calculateScore). Sesi belum final
- * (login/in_progress) tidak disentuh.
- */
-async function recomputeExamScores(svc: Svc, examId: string): Promise<void> {
-  const { ids: excluded } = await getExcludedIds(svc, examId);
-
-  const { data: questions } = await svc
-    .from("questions")
-    .select("id, bobot, jenis_soal")
-    .eq("exam_id", examId);
-  const included = (questions || []).filter((q) => !excluded.has(q.id));
-  const scoringQuestions: ScoringQuestion[] = included.map((q) => ({
-    id: q.id,
-    bobot: q.bobot,
-    jenis_soal: q.jenis_soal || "pilihan_ganda",
-  }));
-  const includedIds = scoringQuestions.map((q) => q.id);
-
-  const { data: options } = await selectAllRows<{ id: string; question_id: string; is_correct: boolean; teks_pilihan: string | null }>(
-    (f, t) =>
-      svc
-        .from("options")
-        .select("id, question_id, is_correct, teks_pilihan")
-        .in("question_id", includedIds.length > 0 ? includedIds : ["__none__"])
-        .order("id")
-        .range(f, t)
-  );
-  const scoringOptions: ScoringOption[] = (options || []).map((o) => ({
-    id: o.id,
-    question_id: o.question_id,
-    is_correct: o.is_correct,
-    teks_pilihan: o.teks_pilihan,
-  }));
-
-  const { data: sessions } = await selectAllRows<{ id: string }>((f, t) =>
-    svc.from("student_sessions").select("id").eq("exam_id", examId).in("status", FINAL_STATES).order("id").range(f, t)
-  );
-  const sessionIds = (sessions || []).map((s) => s.id);
-  const answersBySession = await fetchAnswersBySession(svc, sessionIds);
-
-  await Promise.all(
-    sessionIds.map(async (sid) => {
-      const score = calculateScore(scoringQuestions, scoringOptions, answersBySession.get(sid) ?? []).score;
-      await svc.from("student_sessions").update({ score }).eq("id", sid);
-    })
-  );
-}
+interface ORow { id: string; question_id: string; is_correct: boolean; teks_pilihan: string | null; gambar: string | null; created_at: string | null }
 
 /** Daftar per-soal untuk panel rekap (preview + analisis butir + status excluded). */
 export async function getQuestionRecap(examId: string): Promise<{ data?: QuestionRecapPayload; error?: string }> {
@@ -152,9 +67,10 @@ export async function getQuestionRecap(examId: string): Promise<{ data?: Questio
   const { data: options } = await selectAllRows<ORow>((f, t) =>
     svc
       .from("options")
-      .select("id, question_id, is_correct, teks_pilihan, gambar, urutan")
+      .select("id, question_id, is_correct, teks_pilihan, gambar, created_at")
       .in("question_id", qIds.length > 0 ? qIds : ["__none__"])
-      .order("urutan", { ascending: true })
+      .order("created_at", { ascending: true })
+      .order("id", { ascending: true })
       .range(f, t)
   );
   const optsByQ = new Map<string, ORow[]>();
@@ -213,6 +129,32 @@ export async function getQuestionRecap(examId: string): Promise<{ data?: Questio
       supported,
     },
   };
+}
+
+/**
+ * Nilai ulang semua jawaban soal otomatis (PG, isian, menjodohkan, dll.) dari
+ * kunci yang berlaku sekarang, lalu simpan skor semua sesi final. Dipakai bila
+ * kunci dibetulkan SESUDAH siswa mengumpulkan. Esai tidak disentuh.
+ */
+export async function regradeExamFromKeys(
+  examId: string
+): Promise<{ success?: boolean; error?: string; changed?: number; sessions?: number }> {
+  const exam = await getGuardedExam(examId, "edit");
+  if (!exam) return { error: "Anda tidak berhak mengubah penilaian ujian ini." };
+
+  const svc = createServiceClient();
+  const { changed, sessions } = await regradeAutoAnswers(svc, examId);
+
+  const session = await getActiveUser();
+  await recordAuditEvent({
+    eventType: "exam_regraded_from_keys",
+    actorUserId: session?.user.id,
+    metadata: { examId, changed, sessions },
+  });
+
+  revalidatePath(`/admin/exams/${examId}/results`);
+  revalidatePath(`/teacher/exams/${examId}/results`);
+  return { success: true, changed, sessions };
 }
 
 /**

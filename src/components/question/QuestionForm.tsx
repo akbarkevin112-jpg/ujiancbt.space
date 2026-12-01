@@ -10,6 +10,7 @@ import { AVAILABLE_EXTENSIONS } from "@/lib/extensions";
 import { formatPoin } from "@/lib/utils";
 import type { FullExamQuestion, Option, QuestionType } from "@/types";
 import { useScriptInput, type ScriptInputProps, type ScriptKind } from "./use-script-input";
+import { useToast } from "@/components/ui/toast";
 
 interface QuestionFormProps {
   initialData?: FullExamQuestion;
@@ -238,6 +239,7 @@ export default function QuestionForm({
   examAllowedExtensions = [],
 }: QuestionFormProps) {
   const router = useRouter();
+  const toast = useToast();
   const isEditing = !!initialData;
   const initialType = normalizeQuestionType(initialData?.jenis_soal);
   const [isPending, setIsPending] = useState(false);
@@ -457,6 +459,10 @@ export default function QuestionForm({
       setErrorMsg(result.error);
       setIsPending(false);
       return;
+    }
+
+    if (result && "regraded" in result && result.regraded) {
+      toast.success(`Kunci diperbarui. Nilai ${result.regraded} jawaban siswa dihitung ulang otomatis.`);
     }
 
     router.push(`${basePath}/questions`);

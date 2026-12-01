@@ -6,7 +6,12 @@ import { useRouter } from "next/navigation";
 import MathText from "@/components/ui/MathText";
 import ConfirmDialog from "@/components/ui/confirm-dialog";
 import { useToast } from "@/components/ui/toast";
-import { setQuestionsExcluded, type QuestionRecapItem, type QuestionRecapPayload } from "@/app/actions/question-recap";
+import {
+  regradeExamFromKeys,
+  setQuestionsExcluded,
+  type QuestionRecapItem,
+  type QuestionRecapPayload,
+} from "@/app/actions/question-recap";
 
 const TYPE_LABEL: Record<string, string> = {
   pilihan_ganda: "Pilihan Ganda",
@@ -166,6 +171,7 @@ export default function QuestionRecapPanel({
   const [collapsed, setCollapsed] = useState(true);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [confirmOpen, setConfirmOpen] = useState(false);
+  const [regradeOpen, setRegradeOpen] = useState(false);
 
   const toggle = (id: string) =>
     setSelected((prev) => {
@@ -185,6 +191,22 @@ export default function QuestionRecapPanel({
       toast.success(excluded ? `${ids.length} soal dikeluarkan dari penilaian. Skor dihitung ulang.` : "Soal dipulihkan ke penilaian. Skor dihitung ulang.");
       setSelected(new Set());
       setConfirmOpen(false);
+      router.refresh();
+    });
+
+  const regrade = () =>
+    startTransition(async () => {
+      const res = await regradeExamFromKeys(examId);
+      if (res.error) {
+        toast.error(res.error);
+        return;
+      }
+      toast.success(
+        res.changed
+          ? `Nilai ${res.changed} jawaban diperbarui sesuai kunci terbaru. Skor ${res.sessions} siswa dihitung ulang.`
+          : "Semua nilai sudah sesuai kunci terbaru."
+      );
+      setRegradeOpen(false);
       router.refresh();
     });
 
@@ -213,6 +235,22 @@ export default function QuestionRecapPanel({
           {!recap.supported && (
             <div className="rounded-lg border border-[var(--color-warning)]/30 bg-[var(--color-warning-bg)] px-3 py-2 text-xs text-[var(--color-warning-fg)]">
               Fitur belum aktif. Jalankan <code>migration_exclude_question.sql</code> di Supabase agar bisa mengeluarkan soal dari penilaian.
+            </div>
+          )}
+
+          {canManage && (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2">
+              <span className="text-xs text-[var(--color-text-muted)]">
+                Kunci dibetulkan sesudah siswa mengumpulkan? Nilai ulang soal otomatis (PG, isian, menjodohkan) dari kunci terbaru.
+              </span>
+              <button
+                type="button"
+                onClick={() => setRegradeOpen(true)}
+                disabled={pending}
+                className="shrink-0 rounded-md border border-[var(--color-border)] px-3 py-1.5 text-xs font-bold text-[var(--color-text)] hover:bg-[var(--color-surface-light)] disabled:opacity-50"
+              >
+                Nilai ulang dari kunci
+              </button>
             </div>
           )}
 
@@ -260,6 +298,21 @@ export default function QuestionRecapPanel({
         loading={pending}
         onConfirm={() => run(selectedIds, true)}
         onCancel={() => setConfirmOpen(false)}
+      />
+
+      <ConfirmDialog
+        open={regradeOpen}
+        title="Nilai ulang dari kunci terbaru?"
+        description={
+          <span>
+            Jawaban siswa untuk soal otomatis (pilihan ganda, isian singkat, menjodohkan, dll.) akan <b>dinilai ulang</b> memakai kunci yang
+            tersimpan sekarang, lalu skor semua siswa yang sudah selesai dihitung ulang. Nilai esai yang Anda isi manual tidak berubah.
+          </span>
+        }
+        confirmLabel="Nilai ulang"
+        loading={pending}
+        onConfirm={regrade}
+        onCancel={() => setRegradeOpen(false)}
       />
     </div>
   );

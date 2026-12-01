@@ -19,8 +19,10 @@ export interface StudentResultDetail {
   correct_option_id: string | null;
   /** Esai sudah dijawab tetapi belum dinilai guru. */
   pending_grade?: boolean;
-  /** Teks jawaban esai (hanya bila diminta lewat `includeEssayText`, mis. ekspor Excel). */
+  /** Teks jawaban esai/isian (hanya bila diminta lewat `includeAnswerText`, mis. ekspor Excel). */
   jawaban_teks?: string | null;
+  /** Jawaban terstruktur menjodohkan/matriks/ganda kompleks (hanya bila `includeAnswerText`). */
+  jawaban_json?: unknown;
 }
 
 export interface StudentResult {
@@ -63,9 +65,12 @@ export interface ExamResultsPayload {
   results: StudentResult[];
 }
 
+/** Tipe soal yang jawabannya teks/terstruktur (bukan satu option_id). */
+const TEXT_ANSWER_TYPES = new Set(["essay", "isian_singkat", "menjodohkan", "matriks", "ganda_kompleks"]);
+
 export async function getExamResults(
   examId: string,
-  opts: { includeEssayText?: boolean } = {}
+  opts: { includeAnswerText?: boolean } = {}
 ): Promise<{ data?: ExamResultsPayload; error?: string }> {
   const session = await getActiveUser();
   if (!session) {
@@ -290,8 +295,13 @@ export async function getExamResults(
         student_option_id: ans?.option_id || null,
         correct_option_id: correctOptionMap.get(q.id) || null,
         pending_grade: Boolean(scoringDetail?.hasPendingManualGrade),
-        ...(opts.includeEssayText && q.jenis_soal === "essay"
-          ? { jawaban_teks: (ans?.jawaban_teks as string | null | undefined) ?? null }
+        // Ekspor Excel: teks esai/isian & jawaban terstruktur (menjodohkan, matriks,
+        // PG kompleks) supaya guru bisa membaca apa yang dijawab siswa.
+        ...(opts.includeAnswerText && q.jenis_soal && TEXT_ANSWER_TYPES.has(q.jenis_soal)
+          ? {
+              jawaban_teks: (ans?.jawaban_teks as string | null | undefined) ?? null,
+              jawaban_json: ans?.jawaban_json ?? null,
+            }
           : {}),
       };
     });

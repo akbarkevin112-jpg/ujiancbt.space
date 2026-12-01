@@ -3,8 +3,10 @@
 import { revalidatePath } from "next/cache";
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
 import { redirect } from "next/navigation";
-import { createClient } from "@/lib/supabase/server";
+import { createClient, createServiceClient } from "@/lib/supabase/server";
 import { getActiveUser } from "@/lib/auth";
+import { getGuardedExam } from "@/lib/exam-access";
+import { FINAL_STATES, regradeAutoAnswers } from "@/lib/services/exam-rescore";
 import { questionSchema } from "@/schemas";
 import { planScoreDistribution, type DistributionMode } from "@/lib/bobot-distribution";
 import { sanitizeRichText } from "@/lib/security/sanitize";
@@ -13,6 +15,8 @@ import type { FullExamQuestion } from "@/types";
 export interface ActionResponse {
   error?: string;
   success?: boolean;
+  /** updateQuestion: jumlah jawaban siswa yang nilainya diperbarui karena kunci berubah. */
+  regraded?: number;
 }
 
 type ServerSupabase = Awaited<ReturnType<typeof createClient>>;
@@ -253,34 +257,88 @@ export async function updateQuestion(
     await setQuestionFlag(supabase, examId, [questionId], "bobot_manual", true);
   }
 
-  // 2. Hapus opsi lama
-  const { error: delError } = await supabase
-    .from("options")
-    .delete()
-    .eq("question_id", questionId);
+  // 2. Sinkronkan opsi. JANGAN hapus-lalu-buat-ulang: student_answers.option_id
+  //    ber-FK ON DELETE CASCADE ke options, jadi menghapus opsi ikut MENGHAPUS
+  //    jawaban siswa yang memilihnya (mis. guru membetulkan kunci PG sesudah ujian).
+  //    Opsi lama dipertahankan per POSISI (A tetap A, id sama) dan diperbarui
+  //    berurutan agar urutan tampil tidak berubah; kelebihan ditambah/dihapus.
+  const wanted =
+    parsed.data.jenis_soal !== "essay" && parsed.data.options
+      ? parsed.data.options.map((opt) => ({
+          teks_pilihan: sanitizeRichText(opt.teks_pilihan),
+          gambar: opt.gambar ?? null,
+          is_correct: opt.is_correct,
+        }))
+      : [];
 
-  if (delError) {
-    return { error: "Gagal menghapus opsi lama" };
+  // Tanpa ORDER BY: sama dengan urutan yang dimuat editor & halaman ujian.
+  const { data: oldOptions, error: oldErr } = await supabase
+    .from("options")
+    .select("id")
+    .eq("question_id", questionId);
+  if (oldErr) {
+    return { error: "Gagal membaca opsi lama" };
+  }
+  const oldIds = (oldOptions ?? []).map((o) => o.id as string);
+
+  for (let i = 0; i < Math.min(oldIds.length, wanted.length); i++) {
+    const { error: upErr } = await supabase.from("options").update(wanted[i]).eq("id", oldIds[i]);
+    if (upErr) {
+      return { error: "Gagal memperbarui opsi jawaban" };
+    }
   }
 
-  // 3. Masukkan opsi baru (kalau bukan essay)
-  if (parsed.data.jenis_soal !== "essay" && parsed.data.options) {
-    const optionsToInsert = parsed.data.options.map((opt) => ({
-      question_id: questionId,
-      teks_pilihan: sanitizeRichText(opt.teks_pilihan),
-      gambar: opt.gambar ?? null,
-      is_correct: opt.is_correct,
-    }));
-
-    const { error: oError } = await supabase.from("options").insert(optionsToInsert);
-
+  if (wanted.length > oldIds.length) {
+    const { error: oError } = await supabase
+      .from("options")
+      .insert(wanted.slice(oldIds.length).map((o) => ({ ...o, question_id: questionId })));
     if (oError) {
       return { error: "Gagal menyimpan opsi jawaban baru" };
     }
   }
 
+  if (oldIds.length > wanted.length) {
+    const { error: delError } = await supabase.from("options").delete().in("id", oldIds.slice(wanted.length));
+    if (delError) {
+      return { error: "Gagal menghapus opsi lama" };
+    }
+  }
+
+  // 3. Ujian sudah dikerjakan? Nilai ulang jawaban soal ini dari kunci terbaru,
+  //    supaya membetulkan kunci sesudah ujian langsung memperbaiki nilai siswa.
+  const regraded = await regradeAfterEdit(questionId);
+
   revalidatePath(`/${session.profile.role}/exams/${examId}/questions`);
-  return { success: true };
+  return { success: true, regraded };
+}
+
+/**
+ * Nilai ulang jawaban siswa (sesi final) untuk satu soal setelah soal diedit.
+ * Fail-open: kegagalan nilai ulang tidak menggagalkan penyimpanan soal.
+ */
+async function regradeAfterEdit(questionId: string): Promise<number> {
+  try {
+    const svc = createServiceClient();
+    const { data: q } = await svc.from("questions").select("exam_id, jenis_soal").eq("id", questionId).maybeSingle();
+    if (!q || q.jenis_soal === "essay") return 0;
+    const { count } = await svc
+      .from("student_sessions")
+      .select("id", { count: "exact", head: true })
+      .eq("exam_id", q.exam_id)
+      .in("status", FINAL_STATES);
+    if (!count) return 0;
+    // Nilai siswa ikut berubah → wajib berhak mengedit ujian ini.
+    if (!(await getGuardedExam(q.exam_id as string, "edit"))) return 0;
+    const { changed } = await regradeAutoAnswers(svc, q.exam_id as string, [questionId]);
+    if (changed > 0) {
+      revalidatePath(`/admin/exams/${q.exam_id}/results`);
+      revalidatePath(`/teacher/exams/${q.exam_id}/results`);
+    }
+    return changed;
+  } catch (err) {
+    console.error("Gagal menilai ulang setelah edit soal:", err);
+    return 0;
+  }
 }
 
 /**

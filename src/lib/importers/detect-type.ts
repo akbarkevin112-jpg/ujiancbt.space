@@ -59,10 +59,18 @@ export function parseKeyList(raw: string | null | undefined): string[] {
 /** Pisahkan alternatif jawaban isian: "jakarta | DKI Jakarta". */
 export function parseAnswerList(raw: string | null | undefined): string[] {
   if (!raw) return [];
+  const seen = new Set<string>();
   return raw
     .split("|")
-    .map((t) => t.trim())
-    .filter((t) => t.length > 0);
+    // Guru kadang menulis tipe soal di baris kunci: "Kunci: poster (isian singkat)".
+    // Label itu bukan bagian jawaban — kalau ikut, siswa yang menjawab "poster" dinilai salah.
+    .map((t) => t.trim().replace(/\s*\((?:isian(?:\s+singkat)?|jawaban\s+singkat|singkat)\)\s*$/i, "").trim())
+    .filter((t) => {
+      const key = t.toLowerCase();
+      if (t.length === 0 || seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
 }
 
 /**
