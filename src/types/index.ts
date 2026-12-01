@@ -188,6 +188,7 @@ export interface Exam {
   archived_at?: string | null; // waktu diarsipkan; null/undefined = aktif
   aktif?: boolean; // false = dinonaktifkan pengajar (siswa diblokir); default/undefined = aktif
   allow_minigame?: boolean; // izinkan minigame di layar tunggu (default false)
+  tampilkan_skor?: boolean; // tampilkan skor ke siswa di halaman selesai (default true; undefined = tampil)
   soal_per_halaman?: number; // berapa soal ditampilkan sekaligus per halaman saat ujian (default 1)
   ulang_aktif?: boolean; // izinkan siswa mengulang ujian bila nilai < ulang_batas_nilai (default false)
   ulang_batas_nilai?: number; // batas nilai untuk boleh mengulang (0–100, default 75)
