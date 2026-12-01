@@ -219,6 +219,24 @@ async function applyMinigame(
 }
 
 /**
+ * Simpan opsi "tampilkan skor ke siswa" (default true) secara defensif — terpisah
+ * dari insert/update inti agar aman bila kolom `tampilkan_skor` belum ada.
+ * Field tidak terkirim (form lama) → tidak diubah.
+ */
+async function applyTampilkanSkor(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  examId: string,
+  raw: FormDataEntryValue | null
+) {
+  if (raw === null) return;
+  const tampil = String(raw) !== "false";
+  const { error } = await supabase.from("exams").update({ tampilkan_skor: tampil }).eq("id", examId);
+  if (error && !isUndefinedColumnError(error)) {
+    console.error("Gagal menyimpan setelan tampilkan skor:", error);
+  }
+}
+
+/**
  * Simpan "soal per halaman" (1–20, default 1) secara defensif — terpisah dari
  * insert/update inti agar create/edit ujian tidak rusak bila kolom
  * `soal_per_halaman` belum ada (migrasi belum dijalankan).
@@ -541,6 +559,7 @@ export async function createExam(
     await applyKategori(supabase, created.id, formData.get("kategori"));
     await applyFolder(supabase, created.id, formData, session.profile.institution_id);
     await applyMinigame(supabase, created.id, formData.get("allow_minigame"), limits.canMinigame);
+    await applyTampilkanSkor(supabase, created.id, formData.get("tampilkan_skor"));
     await applySoalPerHalaman(supabase, created.id, formData.get("soal_per_halaman"));
     await applyUlang(supabase, created.id, formData);
   }
@@ -633,6 +652,7 @@ export async function updateExam(
   await applyKategori(supabase, id, formData.get("kategori"));
   await applyFolder(supabase, id, formData, session.profile.institution_id);
   await applyMinigame(supabase, id, formData.get("allow_minigame"), limits.canMinigame);
+  await applyTampilkanSkor(supabase, id, formData.get("tampilkan_skor"));
   await applySoalPerHalaman(supabase, id, formData.get("soal_per_halaman"));
   await applyUlang(supabase, id, formData);
 
@@ -939,6 +959,7 @@ export async function duplicateExam(
     ["kkm", src.kkm],
     ["peserta_mode", src.peserta_mode],
     ["allow_minigame", src.allow_minigame],
+    ["tampilkan_skor", src.tampilkan_skor],
     ["soal_per_halaman", src.soal_per_halaman],
     ["ulang_aktif", src.ulang_aktif],
     ["ulang_batas_nilai", src.ulang_batas_nilai],

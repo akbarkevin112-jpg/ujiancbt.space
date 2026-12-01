@@ -363,6 +363,10 @@ function ExamMainColumn({
         />
       )}
 
+      {tipeUjian === "internal" && (
+        <TampilkanSkorField initialValue={initialData?.tampilkan_skor !== false} />
+      )}
+
       <MinigameField initialValue={initialData?.allow_minigame ?? false} locked={!canMinigame} />
 
       <ExamExtensionsSection
@@ -717,6 +721,40 @@ function PesertaModeSection({ initialValue, locked = false }: { initialValue: "b
           Nama yang tidak terdaftar tidak bisa masuk ujian ini.
         </p>
       )}
+    </section>
+  );
+}
+
+function TampilkanSkorField({ initialValue }: { initialValue: boolean }) {
+  const [on, setOn] = useState(initialValue);
+  return (
+    <section className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface-light)] p-5">
+      <input type="hidden" name="tampilkan_skor" value={on ? "true" : "false"} />
+      <div className="mb-4 border-b border-[var(--color-border)] pb-4">
+        <SectionTitle eyebrow="Setelah Submit" title="Skor untuk Siswa" />
+      </div>
+      <div className="flex items-start justify-between gap-4">
+        <div className="min-w-0">
+          <p className="text-sm font-semibold text-[var(--color-text)]">
+            Tampilkan skor ke siswa setelah selesai
+          </p>
+          <p className="mt-1 text-xs leading-relaxed text-[var(--color-text-muted)]">
+            {on
+              ? "Siswa langsung melihat skornya di halaman “Ujian Selesai”."
+              : "Skor disembunyikan dari siswa. Nilai tetap tersimpan dan bisa dilihat guru di rekap hasil."}
+          </p>
+        </div>
+        <button
+          type="button"
+          role="switch"
+          aria-checked={on}
+          aria-label="Tampilkan skor ke siswa setelah selesai"
+          onClick={() => setOn((v) => !v)}
+          className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors ${on ? "bg-emerald-600" : "bg-[var(--color-border)]"}`}
+        >
+          <span className={`inline-block h-5 w-5 transform rounded-full bg-white shadow transition-transform ${on ? "translate-x-[22px]" : "translate-x-0.5"}`} />
+        </button>
+      </div>
     </section>
   );
 }

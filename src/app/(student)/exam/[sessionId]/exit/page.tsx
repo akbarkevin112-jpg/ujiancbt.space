@@ -132,7 +132,15 @@ export default async function ExamFinishPage({
               : "Jawaban Anda telah berhasil dikumpulkan."}
           </p>
 
-          {session.score !== null && session.score !== undefined && exam?.tipe_ujian !== "external" && (
+          {/* Guru bisa menyembunyikan skor per ujian (tampilkan_skor=false). Kolom belum
+              dimigrasi / undefined → tetap tampil (perilaku lama). */}
+          {exam?.tipe_ujian !== "external" && exam?.tampilkan_skor === false && (
+            <p className="mt-4 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-4 text-sm text-[var(--color-text-muted)]">
+              Nilai akan diumumkan oleh guru.
+            </p>
+          )}
+
+          {session.score !== null && session.score !== undefined && exam?.tipe_ujian !== "external" && exam?.tampilkan_skor !== false && (
             <div className="mt-4 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-4 text-center">
               <p className="text-xs font-semibold uppercase text-[var(--color-text-muted)]">Skor Anda</p>
               <p className={`mt-1 font-display text-4xl font-bold ${
