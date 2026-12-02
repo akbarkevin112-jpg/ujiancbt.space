@@ -107,7 +107,7 @@ export default async function TeacherResultsPage({
       ) : (
         <div className="space-y-4">
           {recap?.data && <QuestionRecapPanel examId={examId} canManage={canManage} recap={recap.data} />}
-          <ResultsTable results={results} />
+          <ResultsTable results={results} kkm={exam.kkm} />
         </div>
       )}
     </main>
