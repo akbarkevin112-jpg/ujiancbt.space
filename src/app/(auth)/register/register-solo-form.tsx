@@ -38,6 +38,10 @@ export default function RegisterSoloTeacherForm() {
         <Input id="full_name" name="full_name" required autoComplete="name" placeholder="Nama lengkap guru" />
       </FormField>
 
+      <FormField label="Nomor HP / WhatsApp" id="phone" required hint="Untuk bantuan & info penting akun. Tidak ditampilkan ke publik.">
+        <Input id="phone" name="phone" type="tel" inputMode="tel" required autoComplete="tel" maxLength={30} placeholder="0812-3456-7890" />
+      </FormField>
+
       <FormField label="Mapel / Bidang" id="subject" hint="Opsional. Mis: Matematika, IPA.">
         <Input id="subject" name="subject" maxLength={80} placeholder="Mapel yang diampu (opsional)" />
       </FormField>

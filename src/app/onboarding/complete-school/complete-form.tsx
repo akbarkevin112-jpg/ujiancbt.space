@@ -25,6 +25,9 @@ export default function CompleteSchoolForm({ defaultName }: { defaultName?: stri
       <FormField label="Nama Anda (Admin)" id="full_name" required>
         <Input id="full_name" name="full_name" required defaultValue={defaultName} placeholder="Nama lengkap" />
       </FormField>
+      <FormField label="Nomor HP / WhatsApp" id="phone" required hint="Untuk bantuan & info penting akun. Tidak ditampilkan ke publik.">
+        <Input id="phone" name="phone" type="tel" inputMode="tel" required autoComplete="tel" maxLength={30} placeholder="0812-3456-7890" />
+      </FormField>
       <Button type="submit" className="w-full" loading={isPending}>
         {isPending ? "Menyiapkan…" : "Buat Sekolah & Mulai"}
       </Button>

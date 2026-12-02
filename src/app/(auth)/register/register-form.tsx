@@ -42,6 +42,10 @@ export default function RegisterSchoolForm() {
         <Input id="full_name" name="full_name" required autoComplete="name" placeholder="Nama lengkap" />
       </FormField>
 
+      <FormField label="Nomor HP / WhatsApp" id="phone" required hint="Untuk bantuan & info penting akun. Tidak ditampilkan ke publik.">
+        <Input id="phone" name="phone" type="tel" inputMode="tel" required autoComplete="tel" maxLength={30} placeholder="0812-3456-7890" />
+      </FormField>
+
       <FormField label="Email" id="email" required hint="Dipakai untuk login & verifikasi.">
         <Input id="email" name="email" type="email" required autoComplete="email" placeholder="admin@sekolah.sch.id" />
       </FormField>

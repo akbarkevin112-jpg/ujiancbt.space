@@ -99,7 +99,8 @@ export async function GET(request: NextRequest) {
           actorUserId: user.id,
           metadata: { institution_id: invite.institution_id, via: "google" },
         });
-        return go("/teacher");
+        // Akun Google tanpa form → minta nomor HP/WA dulu (wajib sejak 2 Des 2026).
+        return go("/onboarding/nomor-hp?next=/teacher");
       }
     }
     // Undangan tak valid / gagal → fallback ke onboarding sekolah baru.
@@ -111,7 +112,7 @@ export async function GET(request: NextRequest) {
     const meta = user.user_metadata as { full_name?: string; name?: string } | null;
     const fullName = meta?.full_name || meta?.name || user.email || "Guru";
     const created = await createSoloTeacherTenant(svc, { userId: user.id, fullName, via: "google" });
-    if (created.ok) return go("/admin");
+    if (created.ok) return go("/onboarding/nomor-hp?next=/admin");
     // gagal (mis. kolom belum dimigrasi) → jatuh ke onboarding sekolah sebagai fallback aman.
   }
 

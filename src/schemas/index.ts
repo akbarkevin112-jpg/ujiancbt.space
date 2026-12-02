@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { phoneSchema } from "@/lib/phone";
 
 // === SKEMA VALIDASI: LOGIN SISWA ===
 
@@ -91,6 +92,7 @@ export const schoolRegistrationSchema = z
       .min(2, "Nama lengkap minimal 2 karakter")
       .max(100, "Nama lengkap maksimal 100 karakter")
       .trim(),
+    phone: phoneSchema,
     email: z.string().email("Format email tidak valid").max(254).trim().toLowerCase(),
     password: z.string().min(8, "Password minimal 8 karakter").max(72, "Password maksimal 72 karakter"),
     confirm_password: z.string(),
@@ -113,6 +115,7 @@ export const soloTeacherRegistrationSchema = z
       .min(2, "Nama lengkap minimal 2 karakter")
       .max(100, "Nama lengkap maksimal 100 karakter")
       .trim(),
+    phone: phoneSchema,
     subject: z.string().max(80, "Mapel / bidang maksimal 80 karakter").trim().optional().or(z.literal("")),
     email: z.string().email("Format email tidak valid").max(254).trim().toLowerCase(),
     password: z.string().min(8, "Password minimal 8 karakter").max(72, "Password maksimal 72 karakter"),
@@ -130,7 +133,11 @@ export type SoloTeacherRegistrationInput = z.infer<typeof soloTeacherRegistratio
 export const completeSchoolSchema = z.object({
   school_name: z.string().min(3, "Nama sekolah minimal 3 karakter").max(120).trim(),
   full_name: z.string().min(2, "Nama lengkap minimal 2 karakter").max(100).trim(),
+  phone: phoneSchema,
 });
+
+/** Lengkapi nomor HP untuk akun yang dibuat lewat Google tanpa form (guru mandiri / guru undangan). */
+export const completePhoneSchema = z.object({ phone: phoneSchema });
 
 export type CompleteSchoolInput = z.infer<typeof completeSchoolSchema>;
 
@@ -139,6 +146,7 @@ export const teacherJoinSchema = z
   .object({
     token: z.string().min(10, "Token undangan tidak valid"),
     full_name: z.string().min(2, "Nama lengkap minimal 2 karakter").max(100).trim(),
+    phone: phoneSchema,
     email: z.string().email("Format email tidak valid").max(254).trim().toLowerCase(),
     subject: z.string().max(80).trim().optional().or(z.literal("")),
     password: z.string().min(8, "Password minimal 8 karakter").max(72),
