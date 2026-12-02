@@ -4,7 +4,7 @@ import { headers } from "next/headers";
 import { createClient, createServiceClient } from "@/lib/supabase/server";
 import { recordAuditEvent } from "@/lib/security/audit-log";
 import { consumeRateLimit, getClientIpFromHeaders } from "@/lib/security/rate-limit";
-import { schoolRegistrationSchema, soloTeacherRegistrationSchema, teacherJoinSchema, completeSchoolSchema } from "@/schemas";
+import { schoolRegistrationSchema, soloTeacherRegistrationSchema, teacherJoinSchema, completeSchoolSchema, completePhoneSchema } from "@/schemas";
 import { createSoloTeacherTenant } from "@/lib/services/solo-tenant";
 import { PLAN_LIMITS } from "@/lib/plan";
 import { getAuthUser, getCurrentProfile, getDashboardPath } from "@/lib/auth";
@@ -44,6 +44,7 @@ export async function registerSchoolAction(
   const parsed = schoolRegistrationSchema.safeParse({
     school_name: formData.get("school_name"),
     full_name: formData.get("full_name"),
+    phone: formData.get("phone"),
     email: formData.get("email"),
     password: formData.get("password"),
     confirm_password: formData.get("confirm_password"),
@@ -52,7 +53,7 @@ export async function registerSchoolAction(
   if (!parsed.success) {
     return { error: parsed.error.issues[0]?.message ?? "Input tidak valid" };
   }
-  const { school_name, full_name, email, password } = parsed.data;
+  const { school_name, full_name, phone, email, password } = parsed.data;
 
   const ip = getClientIpFromHeaders(await headers());
   const lim = await consumeRateLimit({ scope: "school_register_ip", identifier: ip, maxAttempts: 8, windowSeconds: 3600, blockSeconds: 3600 });
@@ -98,6 +99,7 @@ export async function registerSchoolAction(
     role: "admin",
     status: "active",
     full_name,
+    phone,
     institution_id: inst.id,
   });
   if (profErr) {
@@ -138,6 +140,7 @@ export async function registerSoloTeacherAction(
 ): Promise<AuthActionResult> {
   const parsed = soloTeacherRegistrationSchema.safeParse({
     full_name: formData.get("full_name"),
+    phone: formData.get("phone"),
     subject: formData.get("subject") ?? "",
     email: formData.get("email"),
     password: formData.get("password"),
@@ -147,7 +150,7 @@ export async function registerSoloTeacherAction(
   if (!parsed.success) {
     return { error: parsed.error.issues[0]?.message ?? "Input tidak valid" };
   }
-  const { full_name, subject, email, password } = parsed.data;
+  const { full_name, phone, subject, email, password } = parsed.data;
 
   const ip = getClientIpFromHeaders(await headers());
   const lim = await consumeRateLimit({ scope: "solo_teacher_register_ip", identifier: ip, maxAttempts: 8, windowSeconds: 3600, blockSeconds: 3600 });
@@ -177,6 +180,7 @@ export async function registerSoloTeacherAction(
     userId: signUp.user.id,
     fullName: full_name,
     subject,
+    phone,
     via: "email",
   });
   if (!res.ok) {
@@ -208,9 +212,10 @@ export async function completeSchoolSetupAction(
   const parsed = completeSchoolSchema.safeParse({
     school_name: formData.get("school_name"),
     full_name: formData.get("full_name"),
+    phone: formData.get("phone"),
   });
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Input tidak valid" };
-  const { school_name, full_name } = parsed.data;
+  const { school_name, full_name, phone } = parsed.data;
 
   const settings = await getPlatformSettings();
   if (!settings.selfRegistrationEnabled) {
@@ -232,6 +237,7 @@ export async function completeSchoolSetupAction(
     role: "admin",
     status: "active",
     full_name,
+    phone,
     institution_id: inst.id,
   });
   if (profErr) {
@@ -251,6 +257,35 @@ export async function completeSchoolSetupAction(
   return { redirectUrl: "/admin" };
 }
 
+/** Hanya path internal (cegah open redirect lewat ?next=). */
+function safeNextPath(raw: FormDataEntryValue | null, fallback: string): string {
+  const v = typeof raw === "string" ? raw : "";
+  return v.startsWith("/") && !v.startsWith("//") && !v.includes("\\") ? v : fallback;
+}
+
+/**
+ * Lengkapi nomor HP/WA untuk akun yang dibuat lewat Google tanpa form
+ * (guru mandiri / guru gabung undangan). Nomor wajib sejak 2 Des 2026.
+ */
+export async function completePhoneAction(
+  _prev: AuthActionResult,
+  formData: FormData
+): Promise<AuthActionResult> {
+  const user = await getAuthUser();
+  if (!user) return { error: "Sesi tidak ditemukan. Silakan login ulang." };
+  const profile = await getCurrentProfile(user.id);
+  if (!profile) return { redirectUrl: "/onboarding/complete-school" };
+
+  const parsed = completePhoneSchema.safeParse({ phone: formData.get("phone") });
+  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Input tidak valid" };
+
+  const svc = createServiceClient();
+  const { error } = await svc.from("profiles").update({ phone: parsed.data.phone }).eq("id", user.id);
+  if (error) return { error: "Gagal menyimpan nomor. Coba lagi." };
+
+  return { redirectUrl: safeNextPath(formData.get("next"), getDashboardPath(profile.role)) };
+}
+
 /** Guru bergabung ke sekolah lewat token undangan. */
 export async function joinTeacherAction(
   _prev: AuthActionResult,
@@ -259,6 +294,7 @@ export async function joinTeacherAction(
   const parsed = teacherJoinSchema.safeParse({
     token: formData.get("token"),
     full_name: formData.get("full_name"),
+    phone: formData.get("phone"),
     email: formData.get("email"),
     subject: formData.get("subject") ?? "",
     password: formData.get("password"),
@@ -268,7 +304,7 @@ export async function joinTeacherAction(
   if (!parsed.success) {
     return { error: parsed.error.issues[0]?.message ?? "Input tidak valid" };
   }
-  const { token, full_name, email, subject, password } = parsed.data;
+  const { token, full_name, phone, email, subject, password } = parsed.data;
 
   const ip = getClientIpFromHeaders(await headers());
   const lim = await consumeRateLimit({ scope: "teacher_join_ip", identifier: ip, maxAttempts: 10, windowSeconds: 3600, blockSeconds: 3600 });
@@ -307,6 +343,7 @@ export async function joinTeacherAction(
     role: "teacher",
     status: "active",
     full_name,
+    phone,
     subject: subject || null,
     institution_id: invite.institution_id,
   });

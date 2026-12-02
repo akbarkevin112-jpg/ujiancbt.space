@@ -28,7 +28,7 @@ function randomSuffix(): string {
  */
 export async function createSoloTeacherTenant(
   svc: Svc,
-  opts: { userId: string; fullName: string; subject?: string | null; via?: "email" | "google" }
+  opts: { userId: string; fullName: string; subject?: string | null; phone?: string | null; via?: "email" | "google" }
 ): Promise<{ ok: true; institutionId: string } | { ok: false; error: string }> {
   const fullName = opts.fullName?.trim() || "Guru";
   const nama = `Guru — ${fullName}`;
@@ -55,6 +55,7 @@ export async function createSoloTeacherTenant(
     role: "teacher_solo",
     status: "active",
     full_name: fullName,
+    phone: opts.phone || null,
     subject: opts.subject || null,
     institution_id: inst.id,
   });

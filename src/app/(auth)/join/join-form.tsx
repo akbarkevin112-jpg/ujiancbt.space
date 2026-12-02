@@ -36,6 +36,9 @@ export default function JoinForm({ token }: { token: string }) {
       <FormField label="Nama Lengkap" id="full_name" required>
         <Input id="full_name" name="full_name" required autoComplete="name" placeholder="Nama lengkap Anda" />
       </FormField>
+      <FormField label="Nomor HP / WhatsApp" id="phone" required hint="Untuk bantuan & info penting akun. Tidak ditampilkan ke publik.">
+        <Input id="phone" name="phone" type="tel" inputMode="tel" required autoComplete="tel" maxLength={30} placeholder="0812-3456-7890" />
+      </FormField>
       <FormField label="Email" id="email" required>
         <Input id="email" name="email" type="email" required autoComplete="email" placeholder="guru@sekolah.sch.id" />
       </FormField>
