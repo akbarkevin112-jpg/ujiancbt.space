@@ -95,7 +95,7 @@ export default async function AdminResultsPage({
       ) : (
         <div className="space-y-4">
           {recap?.data && <QuestionRecapPanel examId={examId} canManage={true} recap={recap.data} />}
-          <ResultsTable results={results} />
+          <ResultsTable results={results} kkm={exam.kkm} />
         </div>
       )}
     </main>

@@ -4,10 +4,22 @@ import TutorialLink from "@/components/tutorial/TutorialLink";
 import React, { useState, useMemo } from "react";
 import type { StudentResult } from "@/app/actions/results";
 import { STUDENT_STATUS_VALUES } from "@/types";
+import { ketuntasanOf, sortResults, type Ketuntasan, type SortField, type SortOrder } from "@/lib/results-sort";
 
 interface ResultsTableProps {
   results: StudentResult[];
+  /** KKM ujian untuk ketuntasan & warna nilai (default 75). */
+  kkm?: number;
 }
+
+const SORT_OPTIONS: { value: `${SortField}-${SortOrder}`; label: string }[] = [
+  { value: "score-desc", label: "Nilai tertinggi" },
+  { value: "score-asc", label: "Nilai terendah" },
+  { value: "nama-asc", label: "Nama A–Z" },
+  { value: "nama-desc", label: "Nama Z–A" },
+  { value: "kelas-asc", label: "Kelas (naik)" },
+  { value: "kelas-desc", label: "Kelas (turun)" },
+];
 
 // "Keluar SEB" (exit_verified) = sudah selesai lalu keluar SEB → diperlakukan
 // sebagai "Dikumpulkan". Tidak ada status akhir "Keluar" di rekap.
@@ -15,12 +27,13 @@ function displayStatus(status: string): string {
   return status === "exit_verified" ? "submitted" : status;
 }
 
-export default function ResultsTable({ results }: ResultsTableProps) {
+export default function ResultsTable({ results, kkm = 75 }: ResultsTableProps) {
   const [search, setSearch] = useState("");
   const [filterKelas, setFilterKelas] = useState("ALL");
   const [filterStatus, setFilterStatus] = useState("ALL");
-  const [sortField, setSortField] = useState<"nama" | "score" | "kelas">("nama");
-  const [sortOrder, setSortOrder] = useState<"asc" | "desc">("asc");
+  const [filterTuntas, setFilterTuntas] = useState<Ketuntasan>("ALL");
+  const [sortField, setSortField] = useState<SortField>("nama");
+  const [sortOrder, setSortOrder] = useState<SortOrder>("asc");
   const [expandedRow, setExpandedRow] = useState<string | null>(null);
 
   const statusLabels: Record<string, string> = {
@@ -53,20 +66,25 @@ export default function ResultsTable({ results }: ResultsTableProps) {
       filtered = filtered.filter((r) => displayStatus(r.status) === filterStatus);
     }
 
-    filtered.sort((a, b) => {
-      let comparison = 0;
-      if (sortField === "nama") {
-        comparison = a.nama.localeCompare(b.nama);
-      } else if (sortField === "kelas") {
-        comparison = a.kelas.localeCompare(b.kelas);
-      } else if (sortField === "score") {
-        comparison = (a.score || 0) - (b.score || 0);
-      }
-      return sortOrder === "asc" ? comparison : -comparison;
-    });
+    if (filterTuntas !== "ALL") {
+      filtered = filtered.filter((r) => ketuntasanOf(r.score, kkm) === filterTuntas);
+    }
 
-    return filtered;
-  }, [results, search, filterKelas, filterStatus, sortField, sortOrder]);
+    return sortResults(filtered, sortField, sortOrder);
+  }, [results, search, filterKelas, filterStatus, filterTuntas, kkm, sortField, sortOrder]);
+
+  // Jumlah per ketuntasan (mengikuti filter kelas/status/cari, bukan filter ketuntasan itu sendiri).
+  const tuntasCounts = useMemo(() => {
+    const counts = { tuntas: 0, belum: 0, pending: 0 };
+    const q = search.trim().toLowerCase();
+    for (const r of results) {
+      if (q && !r.nama.toLowerCase().includes(q)) continue;
+      if (filterKelas !== "ALL" && r.kelas !== filterKelas) continue;
+      if (filterStatus !== "ALL" && displayStatus(r.status) !== filterStatus) continue;
+      counts[ketuntasanOf(r.score, kkm)] += 1;
+    }
+    return counts;
+  }, [results, search, filterKelas, filterStatus, kkm]);
 
   const summary = useMemo(() => {
     // "Dikumpulkan" mencakup yang keluar SEB (exit_verified) — konsisten dgn label tabel.
@@ -76,12 +94,13 @@ export default function ResultsTable({ results }: ResultsTableProps) {
     return { submitted, timeExpired, needsReview };
   }, [filteredAndSorted]);
 
-  const toggleSort = (field: "nama" | "score" | "kelas") => {
+  const toggleSort = (field: SortField) => {
     if (sortField === field) {
       setSortOrder(sortOrder === "asc" ? "desc" : "asc");
     } else {
       setSortField(field);
-      setSortOrder("asc");
+      // Nilai: klik pertama langsung tertinggi dulu (paling sering dicari guru).
+      setSortOrder(field === "score" ? "desc" : "asc");
     }
   };
 
@@ -92,8 +111,8 @@ export default function ResultsTable({ results }: ResultsTableProps) {
   return (
     <div className="space-y-4">
       {/* Toolbar */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex flex-1 items-center gap-3">
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+        <div className="flex flex-1 flex-wrap items-center gap-3">
           <input
             type="text"
             placeholder="Cari nama siswa..."
@@ -122,6 +141,33 @@ export default function ResultsTable({ results }: ResultsTableProps) {
             {STUDENT_STATUS_VALUES.filter((status) => status !== "exit_verified").map((status) => (
               <option key={status} value={status}>
                 {statusLabels[status]}
+              </option>
+            ))}
+          </select>
+          <select
+            value={filterTuntas}
+            onChange={(e) => setFilterTuntas(e.target.value as Ketuntasan)}
+            aria-label="Filter ketuntasan"
+            className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2 text-sm outline-none transition-colors focus:border-[var(--color-primary-light)]"
+          >
+            <option value="ALL">Semua Nilai</option>
+            <option value="tuntas">Tuntas (≥ {kkm}) · {tuntasCounts.tuntas}</option>
+            <option value="belum">Belum tuntas (&lt; {kkm}) · {tuntasCounts.belum}</option>
+            {tuntasCounts.pending > 0 && <option value="pending">Belum dinilai · {tuntasCounts.pending}</option>}
+          </select>
+          <select
+            value={`${sortField}-${sortOrder}`}
+            onChange={(e) => {
+              const [field, order] = e.target.value.split("-") as [SortField, SortOrder];
+              setSortField(field);
+              setSortOrder(order);
+            }}
+            aria-label="Urutkan"
+            className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2 text-sm outline-none transition-colors focus:border-[var(--color-primary-light)]"
+          >
+            {SORT_OPTIONS.map((o) => (
+              <option key={o.value} value={o.value}>
+                Urutkan: {o.label}
               </option>
             ))}
           </select>
@@ -228,7 +274,7 @@ export default function ResultsTable({ results }: ResultsTableProps) {
                     </td>
                     <td className={`px-4 py-3 text-right font-bold ${
                       row.score === null ? "text-[var(--color-warning-fg)]" :
-                      row.score >= 75 ? "text-[var(--color-success-fg)]" : row.score >= 50 ? "text-[var(--color-warning-fg)]" : "text-[var(--color-danger-fg)]"
+                      row.score >= kkm ? "text-[var(--color-success-fg)]" : row.score >= kkm * (2 / 3) ? "text-[var(--color-warning-fg)]" : "text-[var(--color-danger-fg)]"
                     }`}>
                       {row.score === null ? "Pending" : row.score}
                       {(row.attempts ?? 1) > 1 && (
