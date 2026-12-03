@@ -4,12 +4,18 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { AppNotification, NotificationType } from "@/types";
 import {
+  countMyUnreadNotifications,
   listMyNotifications,
   markAllNotificationsRead,
   markNotificationRead,
 } from "@/app/actions/notifications";
 
-const POLL_MS = 45_000;
+/**
+ * Poll ringan: hanya jumlah belum dibaca (tanpa isi). Daftar lengkap diambil saat
+ * panel dibuka — tab dashboard yang dibiarkan terbuka seharian tidak lagi menarik
+ * 30 notifikasi lengkap tiap 45 detik (hemat egress & log database).
+ */
+const POLL_MS = 60_000;
 
 /** Waktu relatif singkat berbahasa Indonesia. */
 function timeAgo(iso: string): string {
@@ -38,24 +44,45 @@ export default function NotificationBell() {
   const [unread, setUnread] = useState(0);
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [listLoaded, setListLoaded] = useState(false);
   const panelRef = useRef<HTMLDivElement>(null);
+  const openRef = useRef(false);
+  const unreadRef = useRef(0);
+  useEffect(() => {
+    openRef.current = open;
+    unreadRef.current = unread;
+  }, [open, unread]);
 
+  /** Daftar lengkap (dipakai saat panel dibuka). */
   const refresh = useCallback(async () => {
     try {
       const res = await listMyNotifications();
       setItems(res.items);
       setUnread(res.unread);
+      setListLoaded(true);
     } catch {
       /* diam — jaringan sesaat; coba lagi di poll berikutnya */
     }
   }, []);
+
+  /** Poll ringan: jumlah belum dibaca saja; daftar ikut disegarkan hanya bila panel terbuka. */
+  const pollCount = useCallback(async () => {
+    try {
+      const res = await countMyUnreadNotifications();
+      if (res.unread !== unreadRef.current) setListLoaded(false); // daftar lama basi → ambil ulang saat dibuka
+      setUnread(res.unread);
+      if (openRef.current) void refresh();
+    } catch {
+      /* diam — coba lagi di poll berikutnya */
+    }
+  }, [refresh]);
 
   // Poll berkala + saat tab kembali fokus.
   useEffect(() => {
     let active = true;
     // Tab tersembunyi tidak polling (hemat CPU server); disegarkan saat dibuka lagi.
     const tick = () => {
-      if (active && document.visibilityState !== "hidden") void refresh();
+      if (active && document.visibilityState !== "hidden") void pollCount();
     };
     tick();
     const id = window.setInterval(tick, POLL_MS);
@@ -68,7 +95,7 @@ export default function NotificationBell() {
       window.clearInterval(id);
       document.removeEventListener("visibilitychange", onVis);
     };
-  }, [refresh]);
+  }, [pollCount]);
 
   // Tutup panel saat klik di luar.
   useEffect(() => {
@@ -142,7 +169,9 @@ export default function NotificationBell() {
           </div>
 
           <div className="max-h-[min(70vh,28rem)] overflow-y-auto">
-            {items.length === 0 ? (
+            {!listLoaded && items.length === 0 ? (
+              <p className="px-4 py-6 text-center text-sm text-[var(--color-text-muted)]">Memuat…</p>
+            ) : items.length === 0 ? (
               <div className="px-4 py-10 text-center text-sm text-[var(--color-text-muted)]">
                 Belum ada notifikasi.
               </div>

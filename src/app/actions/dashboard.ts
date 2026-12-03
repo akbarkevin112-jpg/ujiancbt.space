@@ -117,79 +117,90 @@ export async function getDashboardSummary(): Promise<DashboardSummary> {
   const bankExams = exams.filter((exam) => exam.tipe_ujian === "bank");
   const examIds = regularExams.map((exam) => exam.id);
 
-  let sessions: SessionSummaryRow[] = [];
-  if (examIds.length > 0) {
-    const { data: sessionsData, error: sessionsError } = await serviceClient
-      .from("student_sessions")
-      .select("id, exam_id, nama, kelas, status, waktu_login, waktu_selesai_pengerjaan, score")
-      .in("exam_id", examIds);
+  // Hemat egress: dulu SEMUA sesi siswa dari semua ujian ditarik (ratusan KB per
+  // buka dashboard, terpotong di 1.000 baris). Sekarang hanya hitungan (head count),
+  // sesi 5 ujian aktif/mendatang, dan 5 hasil terbaru.
+  const FINISHED_STATES = ["submitted", "time_expired", "exit_verified"];
+  const withStatus = regularExams.map((exam) => ({ exam, status: getExamStatus(exam, now) }));
+  const upcoming = withStatus
+    .filter((e) => e.status !== "Selesai")
+    .sort((a, b) => new Date(a.exam.waktu_mulai).getTime() - new Date(b.exam.waktu_mulai).getTime())
+    .slice(0, 5);
 
-    if (sessionsError) {
-      console.error("Gagal mengambil sesi dashboard:", sessionsError);
-    } else {
-      sessions = (sessionsData || []) as SessionSummaryRow[];
+  // Peserta & yang selesai — hanya untuk ujian yang tampil (maks 5).
+  const countsByExam = new Map<string, { participants: number; submitted: number }>();
+  if (upcoming.length > 0) {
+    const { data: upSessions, error: upErr } = await serviceClient
+      .from("student_sessions")
+      .select("exam_id, status")
+      .in("exam_id", upcoming.map((e) => e.exam.id));
+    if (upErr) console.error("Gagal mengambil sesi ujian aktif:", upErr);
+    for (const s of (upSessions || []) as { exam_id: string; status: string }[]) {
+      const c = countsByExam.get(s.exam_id) ?? { participants: 0, submitted: 0 };
+      c.participants += 1;
+      if (FINISHED_STATES.includes(s.status)) c.submitted += 1;
+      countsByExam.set(s.exam_id, c);
     }
   }
 
-  const sessionsByExam = new Map<string, SessionSummaryRow[]>();
-  for (const session of sessions) {
-    const list = sessionsByExam.get(session.exam_id) || [];
-    list.push(session);
-    sessionsByExam.set(session.exam_id, list);
-  }
+  const countSessions = async (
+    ids: string[],
+    apply: (q: ReturnType<typeof sessionCountQuery>) => ReturnType<typeof sessionCountQuery>
+  ): Promise<number> => {
+    if (ids.length === 0) return 0;
+    const { count, error } = await apply(sessionCountQuery(ids));
+    if (error) {
+      console.error("Gagal menghitung sesi dashboard:", error);
+      return 0;
+    }
+    return count ?? 0;
+  };
+  const sessionCountQuery = (ids: string[]) =>
+    serviceClient.from("student_sessions").select("id", { count: "exact", head: true }).in("exam_id", ids);
 
-  const examItems = regularExams.map((exam) => {
-    const examSessions = sessionsByExam.get(exam.id) || [];
-    return {
-      id: exam.id,
-      mapel: exam.mapel,
-      tipe_ujian: exam.tipe_ujian,
-      waktu_mulai: exam.waktu_mulai,
-      waktu_selesai: exam.waktu_selesai,
-      status: getExamStatus(exam, now),
-      participants: examSessions.length,
-      submitted: examSessions.filter((session) =>
-        ["submitted", "time_expired", "exit_verified"].includes(session.status)
-      ).length,
-    };
-  });
+  const internalExamIds = regularExams.filter((exam) => exam.tipe_ujian === "internal").map((exam) => exam.id);
+  const [studentsToday, pendingGrading, activeNow, latestRes] = await Promise.all([
+    countSessions(examIds, (q) => q.gte("waktu_login", todayStart.toISOString())),
+    // Koreksi essay: sesi internal selesai tapi skor masih null.
+    countSessions(internalExamIds, (q) => q.in("status", FINISHED_STATES).is("score", null)),
+    // Peserta aktif sekarang: status login/in_progress (untuk kuota live).
+    countSessions(examIds, (q) => q.in("status", ["login", "in_progress"])),
+    examIds.length > 0
+      ? serviceClient
+          .from("student_sessions")
+          .select("id, exam_id, nama, kelas, status, waktu_login, waktu_selesai_pengerjaan, score")
+          .in("exam_id", examIds)
+          .in("status", FINISHED_STATES)
+          .order("waktu_selesai_pengerjaan", { ascending: false, nullsFirst: false })
+          .limit(5)
+      : Promise.resolve({ data: [] as SessionSummaryRow[], error: null }),
+  ]);
+
+  const examItems = withStatus.map(({ exam, status }) => ({
+    id: exam.id,
+    mapel: exam.mapel,
+    tipe_ujian: exam.tipe_ujian,
+    waktu_mulai: exam.waktu_mulai,
+    waktu_selesai: exam.waktu_selesai,
+    status,
+    participants: countsByExam.get(exam.id)?.participants ?? 0,
+    submitted: countsByExam.get(exam.id)?.submitted ?? 0,
+  }));
 
   const examMap = new Map(regularExams.map((exam) => [exam.id, exam]));
-  const latestResults = sessions
-    .filter((session) => ["submitted", "time_expired", "exit_verified"].includes(session.status))
-    .sort((a, b) =>
-      new Date(b.waktu_selesai_pengerjaan || b.waktu_login).getTime() -
-      new Date(a.waktu_selesai_pengerjaan || a.waktu_login).getTime()
-    )
-    .slice(0, 5)
-    .map((session) => {
-      const exam = examMap.get(session.exam_id);
-      return {
-        sessionId: session.id,
-        examId: session.exam_id,
-        nama: session.nama,
-        kelas: session.kelas,
-        mapel: exam?.mapel || "Ujian",
-        status: session.status,
-        score: session.score,
-        finishedAt: session.waktu_selesai_pengerjaan,
-      };
-    });
-
-  // Sinyal "perlu tindakan":
-  // - Koreksi essay: sesi internal yang sudah selesai tapi skor masih null
-  //   (calculateScore mengembalikan score=null bila ada essay belum dinilai).
-  // - Peserta aktif sekarang: status login/in_progress (untuk kuota live).
-  const FINISHED_STATES = ["submitted", "time_expired", "exit_verified"];
-  const internalExamIds = new Set(
-    regularExams.filter((exam) => exam.tipe_ujian === "internal").map((exam) => exam.id)
-  );
-  const pendingGrading = sessions.filter(
-    (s) => internalExamIds.has(s.exam_id) && FINISHED_STATES.includes(s.status) && s.score === null
-  ).length;
-  const activeNow = sessions.filter(
-    (s) => s.status === "login" || s.status === "in_progress"
-  ).length;
+  const latestResults = ((latestRes.data || []) as SessionSummaryRow[]).map((session) => {
+    const exam = examMap.get(session.exam_id);
+    return {
+      sessionId: session.id,
+      examId: session.exam_id,
+      nama: session.nama,
+      kelas: session.kelas,
+      mapel: exam?.mapel || "Ujian",
+      status: session.status,
+      score: session.score,
+      finishedAt: session.waktu_selesai_pengerjaan,
+    };
+  });
 
   // Guru menunggu approval — khusus admin (RLS membatasi ke institusi admin).
   let pendingTeachers = 0;
@@ -212,7 +223,7 @@ export async function getDashboardSummary(): Promise<DashboardSummary> {
       activeExams: examItems.filter((exam) => exam.status === "Aktif").length,
       upcomingExams: examItems.filter((exam) => exam.status === "Belum mulai").length,
       finishedExams: examItems.filter((exam) => exam.status === "Selesai").length,
-      studentsToday: sessions.filter((session) => new Date(session.waktu_login) >= todayStart).length,
+      studentsToday,
       totalExams: regularExams.length,
       bankExams: bankExams.length,
       pendingGrading,

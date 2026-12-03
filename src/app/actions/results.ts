@@ -1,5 +1,6 @@
 "use server";
 
+import { loadExamAnswerRows } from "@/lib/services/exam-answers";
 import { createClient, createServiceClient } from "@/lib/supabase/server";
 import { getActiveUser } from "@/lib/auth";
 import { teacherHasResultGrant, decideExamAccess } from "@/lib/exam-access";
@@ -224,27 +225,16 @@ export async function getExamResults(
 
   const sessionIds = (sessions || []).map((s) => s.id);
 
-  // Ambil semua jawaban
+  // Ambil semua jawaban — lewat loader bersama (React cache) supaya panel
+  // "Soal di Penilaian" di halaman yang sama tidak menarik ulang data yang sama.
   let allAnswers: any /* eslint-disable-line @typescript-eslint/no-explicit-any */[] = [];
   if (sessionIds.length > 0) {
-    // Paginasi: jawaban = sesi × soal bisa jauh > 1000 baris. Tanpa ini, jawaban
-    // sebagian siswa tak terbaca → rekap salah tampil "Kosong" walau skor terisi.
-    const { data: answers, error: answersError } = await selectAllRows<Record<string, unknown>>(
-      (f, t) =>
-        serviceClient
-          .from("student_answers")
-          .select("session_id, question_id, option_id, jawaban_teks, jawaban_json, nilai_diperoleh")
-          .in("session_id", sessionIds)
-          .order("id")
-          .range(f, t)
-    );
-
+    const { rows, error: answersError } = await loadExamAnswerRows(examId);
     if (answersError) {
-      console.error("Gagal mengambil jawaban hasil ujian:", answersError);
+      console.error("Gagal mengambil jawaban hasil ujian:", examId);
       return { error: "Gagal mengambil jawaban hasil ujian" };
     }
-
-    allAnswers = answers || [];
+    allAnswers = rows;
   }
 
   const answersBySession = new Map<string, any[] /* eslint-disable-line @typescript-eslint/no-explicit-any */>();

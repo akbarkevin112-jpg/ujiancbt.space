@@ -4,12 +4,12 @@ import { revalidatePath } from "next/cache";
 import { createServiceClient } from "@/lib/supabase/server";
 import { getActiveUser } from "@/lib/auth";
 import { getGuardedExam } from "@/lib/exam-access";
-import { calculateScore, type ScoringQuestion, type ScoringOption } from "@/lib/scoring";
+import { calculateScore, type ScoringQuestion, type ScoringOption, type ScoringAnswer } from "@/lib/scoring";
+import { loadExamAnswerRows } from "@/lib/services/exam-answers";
 import { selectAllRows } from "@/lib/supabase/select-all";
 import { recordAuditEvent } from "@/lib/security/audit-log";
 import {
   FINAL_STATES,
-  fetchAnswersBySession,
   getExcludedIds,
   recomputeExamScores,
   regradeAutoAnswers,
@@ -86,7 +86,22 @@ export async function getQuestionRecap(examId: string): Promise<{ data?: Questio
   );
   const sessionIds = (sessions || []).map((s) => s.id);
   const totalSiswa = sessionIds.length;
-  const answersBySession = await fetchAnswersBySession(svc, sessionIds);
+  // Loader bersama (React cache): di halaman Rekap Hasil, data jawaban sudah ditarik
+  // getExamResults — panel ini memakai hasil yang sama, tidak menarik ulang.
+  const finalIds = new Set(sessionIds);
+  const answersBySession = new Map<string, ScoringAnswer[]>();
+  for (const a of (await loadExamAnswerRows(examId)).rows) {
+    if (!finalIds.has(a.session_id)) continue;
+    const list = answersBySession.get(a.session_id) ?? [];
+    list.push({
+      question_id: a.question_id,
+      option_id: a.option_id,
+      jawaban_teks: a.jawaban_teks,
+      jawaban_json: a.jawaban_json,
+      nilai_diperoleh: a.nilai_diperoleh,
+    });
+    answersBySession.set(a.session_id, list);
+  }
 
   const allScoringQuestions: ScoringQuestion[] = qRows.map((q) => ({ id: q.id, bobot: q.bobot, jenis_soal: q.jenis_soal || "pilihan_ganda" }));
   const allScoringOptions: ScoringOption[] = (options || []).map((o) => ({ id: o.id, question_id: o.question_id, is_correct: o.is_correct, teks_pilihan: o.teks_pilihan }));
