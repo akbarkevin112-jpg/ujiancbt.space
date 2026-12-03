@@ -101,6 +101,32 @@ export async function listMyNotifications(): Promise<NotificationList> {
   return { items, unread, supported: true };
 }
 
+/**
+ * Polling ringan untuk lonceng: hanya JUMLAH belum dibaca (tanpa isi notifikasi).
+ * Daftar lengkap diambil lewat listMyNotifications saat panel dibuka atau saat
+ * jumlah ini berubah — jauh lebih hemat egress database untuk tab yang dibiarkan terbuka.
+ */
+export async function countMyUnreadNotifications(): Promise<{ unread: number; supported: boolean }> {
+  const session = await getActiveUser();
+  if (!session) return { unread: 0, supported: true };
+
+  // Peringatan ujian tetap dibuat lewat polling ini (query ringan, biasanya kosong).
+  await syncExamReminders(session);
+
+  const svc = createServiceClient();
+  const { count, error } = await svc
+    .from("notifications")
+    .select("id", { count: "exact", head: true })
+    .eq("user_id", session.user.id)
+    .is("read_at", null);
+  if (error) {
+    if (isMissingTable(error)) return { unread: 0, supported: false };
+    console.error("Gagal menghitung notifikasi:", error);
+    return { unread: 0, supported: true };
+  }
+  return { unread: count ?? 0, supported: true };
+}
+
 /** Tandai satu notifikasi sebagai sudah dibaca (hanya milik sendiri). */
 export async function markNotificationRead(
   id: string

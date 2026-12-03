@@ -59,10 +59,23 @@ export async function updateSession(request: NextRequest) {
     }
   );
 
-  // Refresh session — jangan hapus baris ini
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  // Refresh session — jangan hapus baris ini (getClaims → getSession me-refresh
+  // token yang hampir kedaluwarsa dan menulis cookie baru lewat setAll di atas).
+  // Hemat egress Auth: getClaims memverifikasi JWT secara LOKAL (kunci publik
+  // ES256, JWKS di-cache 10 menit), tidak memanggil server Auth tiap request
+  // seperti getUser(). Peran & status tetap dicek dari tabel profiles di bawah.
+  const { data: claimsData, error: claimsError } = await supabase.auth.getClaims();
+  let user: { id: string; email?: string } | null = null;
+  if (claimsError) {
+    // Jaring pengaman: verifikasi lokal gagal (mis. JWKS tak terjangkau) → cara lama.
+    const {
+      data: { user: authUser },
+    } = await supabase.auth.getUser();
+    user = authUser ? { id: authUser.id, email: authUser.email } : null;
+  } else if (claimsData?.claims?.sub) {
+    const claims = claimsData.claims;
+    user = { id: claims.sub, email: typeof claims.email === "string" ? claims.email : undefined };
+  }
 
   const pathname = request.nextUrl.pathname;
 

@@ -16,10 +16,13 @@ import ConfirmDialog from "@/components/ui/confirm-dialog";
 import { useToast } from "@/components/ui/toast";
 import LiveRankingBoard from "./LiveRankingBoard";
 
-/** Jeda minimum refresh akibat event jawaban (throttle) — hemat CPU server. */
-const ANSWER_REFRESH_MS = 10_000;
-/** Refresh berkala jaring pengaman (hanya saat tab terlihat). */
-const SAFETY_REFRESH_MS = 30_000;
+/** Jeda minimum refresh akibat event jawaban (throttle) — hemat CPU & egress database. */
+const ANSWER_REFRESH_MS = 20_000;
+/** Refresh berkala jaring pengaman (hanya saat tab terlihat & ujian sedang berjalan). */
+const SAFETY_REFRESH_MS = 60_000;
+/** Di luar jendela ini (dan tanpa siswa aktif) monitor berhenti polling otomatis. */
+const POLL_BEFORE_START_MS = 30 * 60_000;
+const POLL_AFTER_END_MS = 15 * 60_000;
 
 const CHECKBOX_CLASS =
   "h-4 w-4 shrink-0 cursor-pointer rounded border-[var(--color-border)] accent-[var(--color-primary)]";
@@ -34,6 +37,8 @@ interface MonitorTableProps {
   waktuSelesai: string;
   initialSebQuitCode: MonitorSebQuitCode | null;
   serverTime: string;
+  /** false = mode darurat: tanpa realtime & tanpa refresh otomatis (hanya tombol Refresh). */
+  autoRefresh?: boolean;
 }
 
 const STATUS_CONFIG: Record<
@@ -139,9 +144,11 @@ export default function MonitorTable({
   initialSessions,
   totalQuestions,
   totalBobot,
+  waktuMulai,
   waktuSelesai,
   initialSebQuitCode,
   serverTime,
+  autoRefresh = true,
 }: MonitorTableProps & { totalBobot: number }) {
   const [sessions, setSessions] = useState<MonitorSession[]>(initialSessions);
   const [sebQuitCode, setSebQuitCode] = useState<MonitorSebQuitCode | null>(initialSebQuitCode);
@@ -190,6 +197,23 @@ export default function MonitorTable({
       if (!options?.silent) setIsRefreshing(false);
     }
   }, [examId]);
+
+  // Polling otomatis hanya perlu saat ujian bisa berubah: ada siswa login/mengerjakan,
+  // atau masih di sekitar jadwal ujian. Monitor yang dibiarkan terbuka setelah ujian
+  // selesai tidak terus menarik data (tombol Refresh manual tetap jalan).
+  const sessionsRef = useRef(sessions);
+  useEffect(() => {
+    sessionsRef.current = sessions;
+  }, [sessions]);
+  const isExamLive = useCallback(() => {
+    if (sessionsRef.current.some((s) => s.status === "login" || s.status === "in_progress")) return true;
+    const now = Date.now();
+    const start = Date.parse(waktuMulai);
+    const end = Date.parse(waktuSelesai);
+    if (Number.isFinite(start) && now < start - POLL_BEFORE_START_MS) return false;
+    if (Number.isFinite(end) && now > end + POLL_AFTER_END_MS) return false;
+    return true;
+  }, [waktuMulai, waktuSelesai]);
 
   // Throttle (bukan debounce): saat ujian ramai, event jawaban datang terus-menerus
   // dan debounce 0,8 dtk dulu memicu refresh tiap 1–2 dtk per tab pengawas (boros
@@ -262,6 +286,7 @@ export default function MonitorTable({
 
   // Supabase Realtime subscriptions
   useEffect(() => {
+    if (!autoRefresh) return;
     const supabase = createClient();
 
     const channel = supabase
@@ -373,7 +398,7 @@ export default function MonitorTable({
       }
       supabase.removeChannel(channel);
     };
-  }, [examId, scheduleAccurateRefresh]);
+  }, [examId, scheduleAccurateRefresh, autoRefresh]);
 
   // Safety net: refresh berkala (silent) agar progres & skor tetap AKURAT meski
   // ada event realtime yang terlewat/di-drop saat jaringan ujian padat, atau
@@ -381,11 +406,13 @@ export default function MonitorTable({
   // jadi monitor mengoreksi diri sendiri tanpa pengawas harus menekan Refresh.
   // Tab yang disembunyikan tidak ikut polling; begitu dibuka lagi langsung segar.
   useEffect(() => {
+    if (!autoRefresh) return;
     const interval = setInterval(() => {
       if (document.visibilityState === "hidden") {
         staleRef.current = true;
         return;
       }
+      if (!isExamLive()) return;
       void handleRefresh({ silent: true });
     }, SAFETY_REFRESH_MS);
     const onVisible = () => {
@@ -399,7 +426,7 @@ export default function MonitorTable({
       clearInterval(interval);
       document.removeEventListener("visibilitychange", onVisible);
     };
-  }, [handleRefresh]);
+  }, [handleRefresh, isExamLive, autoRefresh]);
 
   // Hitung statistik
   const stats = {

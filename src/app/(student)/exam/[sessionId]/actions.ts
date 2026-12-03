@@ -362,11 +362,12 @@ export async function saveAnswer(
 ): Promise<{ error?: string }> {
   const supabase = createServiceClient();
 
-  // Validasi session masih aktif. select * agar kolom percobaan ulang ikut bila
-  // sudah dimigrasi (tanpa error bila belum).
+  // Validasi session masih aktif + batas waktu ujian dalam SATU request (dipanggil
+  // tiap siswa menjawab — hemat egress & log database). select * agar kolom
+  // percobaan ulang ikut bila sudah dimigrasi (tanpa error bila belum).
   const { data: session } = await supabase
     .from("student_sessions")
-    .select("*")
+    .select("*, exams(waktu_selesai)")
     .eq("id", sessionId)
     .single();
 
@@ -379,21 +380,18 @@ export async function saveAnswer(
   // student_answers tetap utuh sampai percobaan ini terbukti lebih baik.
   const answersTable = retakeActive ? "student_retake_answers" : "student_answers";
 
-  // Cek waktu ujian belum habis
-  const { data: exam } = await supabase
-    .from("exams")
-    .select("waktu_selesai")
-    .eq("id", session.exam_id)
-    .single();
-
+  // Cek waktu ujian belum habis (relasi many-to-one → objek; jaga-jaga bila array).
+  const examRel = (session as { exams?: { waktu_selesai: string } | { waktu_selesai: string }[] | null }).exams;
+  const exam = Array.isArray(examRel) ? examRel[0] : examRel;
   if (!exam || isPastAnswerDeadline(exam.waktu_selesai)) {
     return { error: "Waktu ujian telah berakhir" };
   }
 
-  // Pastikan soal memang milik ujian pada session ini.
+  // Pastikan soal memang milik ujian pada session ini — sekalian ambil opsinya
+  // (dipakai untuk validasi pilihan & penilaian) dalam SATU request.
   const { data: qData } = await supabase
     .from("questions")
-    .select("id, bobot, jenis_soal")
+    .select("id, bobot, jenis_soal, options(id, is_correct, teks_pilihan)")
     .eq("id", questionId)
     .eq("exam_id", session.exam_id)
     .single();
@@ -401,6 +399,8 @@ export async function saveAnswer(
   if (!qData) {
     return { error: "Soal tidak valid untuk sesi ini" };
   }
+  const questionOptions = ((qData as { options?: { id: string; is_correct: boolean; teks_pilihan: string | null }[] }).options ?? []);
+  const optionIds = new Set(questionOptions.map((o) => o.id));
 
   const questionType = qData.jenis_soal || "pilihan_ganda";
   if (payload.type !== questionType) {
@@ -436,40 +436,23 @@ export async function saveAnswer(
   if (payload.type === "essay" || payload.type === "isian_singkat") updateData.jawaban_teks = payload.jawaban_teks;
 
   if (payload.type === "pilihan_ganda" || payload.type === "benar_salah") {
-    const { data: selectedOption } = await supabase
-      .from("options")
-      .select("id")
-      .eq("id", payload.option_id)
-      .eq("question_id", questionId)
-      .single();
-
-    if (!selectedOption) {
+    if (!payload.option_id || !optionIds.has(payload.option_id)) {
       return { error: "Pilihan jawaban tidak valid untuk soal ini" };
     }
   }
 
   if (payload.type === "ganda_kompleks") {
     const selectedIds = payload.jawaban_json ?? [];
-    const { data: validOptions } = await supabase
-      .from("options")
-      .select("id")
-      .eq("question_id", questionId)
-      .in("id", selectedIds.length > 0 ? selectedIds : ["__none__"]);
-
-    if ((validOptions || []).length !== selectedIds.length) {
+    // Sama dengan validasi lama: semua id milik soal ini & tanpa duplikat.
+    if (!selectedIds.every((id) => optionIds.has(id)) || new Set(selectedIds).size !== selectedIds.length) {
       return { error: "Pilihan jawaban tidak valid untuk soal ini" };
     }
   }
 
   if (qData && qData.jenis_soal !== "essay") {
-    const { data: optionsData } = await supabase
-      .from("options")
-      .select("id, question_id, is_correct, teks_pilihan")
-      .eq("question_id", questionId);
-
     const singleScoring = calculateScore(
       [{ id: qData.id, bobot: qData.bobot, jenis_soal: qData.jenis_soal || "pilihan_ganda" }],
-      (optionsData || []).map((o) => ({ id: o.id, question_id: o.question_id, is_correct: o.is_correct, teks_pilihan: o.teks_pilihan })),
+      questionOptions.map((o) => ({ id: o.id, question_id: questionId, is_correct: o.is_correct, teks_pilihan: o.teks_pilihan })),
       [{ 
         question_id: questionId, 
         option_id: updateData.option_id, 

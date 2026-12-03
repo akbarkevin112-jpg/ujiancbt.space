@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { createClient } from "@/lib/supabase/server";
 import type { Profile, ProfileStatus, UserRole } from "@/types";
 
@@ -14,24 +15,38 @@ export interface ActiveSession {
 /**
  * Mengambil user Supabase Auth yang sedang aktif.
  * Mengembalikan null jika tidak ada sesi login.
+ *
+ * Dibungkus React `cache`: dalam SATU permintaan halaman, banyak fungsi (halaman,
+ * aksi data, cek akses) memanggil ini — tanpa cache tiap panggilan = 1 request ke
+ * Supabase Auth. Sekarang cukup sekali per permintaan (hemat egress & log).
+ *
+ * Memakai getClaims(): JWT diverifikasi LOKAL dengan kunci publik ES256 (JWKS,
+ * di-cache 10 menit) — tidak ada request ke server Auth tiap panggilan seperti
+ * getUser(). Egress Auth dulu 60–90 MB/hari walau tidak ada ujian. Token lama
+ * (HS256) otomatis jatuh ke getUser() oleh library. Konsekuensi: sesi yang dicabut
+ * dari perangkat lain baru tertolak saat JWT kedaluwarsa (maks. 1 jam); peran &
+ * status akun tetap dibaca dari tabel profiles tiap permintaan.
  */
-export async function getAuthUser(): Promise<AuthUser | null> {
+export const getAuthUser = cache(async (): Promise<AuthUser | null> => {
   const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user) return null;
-  return { id: user.id, email: user.email ?? "" };
-}
+  const { data, error } = await supabase.auth.getClaims();
+  if (error) {
+    // Jaring pengaman: verifikasi lokal gagal (mis. JWKS tak terjangkau) → cara lama.
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+    return user ? { id: user.id, email: user.email ?? "" } : null;
+  }
+  const claims = data?.claims;
+  if (!claims?.sub) return null;
+  return { id: claims.sub, email: typeof claims.email === "string" ? claims.email : "" };
+});
 
 /**
  * Mengambil profil dari tabel `profiles` berdasarkan user ID.
  * Mengembalikan null jika profil belum dibuat (user belum di-onboard).
  */
-export async function getCurrentProfile(
-  userId: string
-): Promise<Profile | null> {
+export const getCurrentProfile = cache(async (userId: string): Promise<Profile | null> => {
   const supabase = await createClient();
   const { data } = await supabase
     .from("profiles")
@@ -40,13 +55,13 @@ export async function getCurrentProfile(
     .single();
 
   return (data as Profile) ?? null;
-}
+});
 
 /**
  * Mengambil user + profil sekaligus.
  * Mengembalikan null jika tidak ada sesi atau profil.
  */
-export async function getActiveUser(): Promise<ActiveSession | null> {
+export const getActiveUser = cache(async (): Promise<ActiveSession | null> => {
   const user = await getAuthUser();
   if (!user) return null;
 
@@ -54,7 +69,7 @@ export async function getActiveUser(): Promise<ActiveSession | null> {
   if (!profile) return null;
 
   return { user, profile };
-}
+});
 
 /**
  * Mengecek apakah role user sesuai dengan yang diizinkan.
