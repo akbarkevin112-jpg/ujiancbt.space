@@ -572,43 +572,45 @@ export default function MonitorTable({
         <StatCard label="Keluar" value={stats.exit_verified} color="text-[var(--color-accent-fg)]" />
       </div>
 
-      {/* Refresh — tepat di atas papan peringkat (Top 5 & 5 Terbawah) */}
-      <div className="-mb-2 flex flex-col gap-2 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface-light)] px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <p className="text-sm font-semibold text-[var(--color-text)]">Papan Peringkat</p>
-          <p className="text-xs text-[var(--color-text-muted)]">
-            Data per {formatTime(lastUpdated.toISOString())}
-            {autoRefresh ? " · diperbarui otomatis" : " · tekan Refresh untuk data terbaru"}
-          </p>
-        </div>
-        <button
-          type="button"
-          onClick={() => void handleRefresh()}
-          disabled={isRefreshing}
-          className="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-[var(--color-primary)] px-4 text-sm font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-60"
-        >
-          <svg
-            xmlns="http://www.w3.org/2000/svg"
-            viewBox="0 0 16 16"
-            fill="currentColor"
-            className={`h-4 w-4 ${isRefreshing ? "animate-spin" : ""}`}
+      {/* Refresh — tepat di atas papan peringkat (Top 5 & 5 Terbawah), satu blok */}
+      <div className="space-y-3">
+        <div className="flex flex-col gap-2 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface-light)] px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <p className="text-sm font-semibold text-[var(--color-text)]">Papan Peringkat</p>
+            <p className="text-xs text-[var(--color-text-muted)]">
+              Data per {formatTime(lastUpdated.toISOString())}
+              {autoRefresh ? " · diperbarui otomatis" : " · tekan Refresh untuk data terbaru"}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => void handleRefresh()}
+            disabled={isRefreshing}
+            className="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-[var(--color-primary)] px-4 text-sm font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-60"
           >
-            <path
-              fillRule="evenodd"
-              d="M13.836 2.477a.75.75 0 0 1 .75.75v3.182a.75.75 0 0 1-.75.75h-3.182a.75.75 0 0 1 0-1.5h1.37l-.84-.841a4.5 4.5 0 0 0-7.08.681.75.75 0 0 1-1.3-.75 6 6 0 0 1 9.44-.908l.84.84V3.227a.75.75 0 0 1 .75-.75Zm-.911 7.5A.75.75 0 0 1 13.199 11a6 6 0 0 1-9.44.908l-.84-.84v1.836a.75.75 0 0 1-1.5 0V9.722a.75.75 0 0 1 .75-.75h3.182a.75.75 0 0 1 0 1.5H3.98l.841.841a4.5 4.5 0 0 0 7.08-.681.75.75 0 0 1 1.025-.274Z"
-              clipRule="evenodd"
-            />
-          </svg>
-          {isRefreshing ? "Memperbarui..." : "Refresh"}
-        </button>
-      </div>
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              viewBox="0 0 16 16"
+              fill="currentColor"
+              className={`h-4 w-4 ${isRefreshing ? "animate-spin" : ""}`}
+            >
+              <path
+                fillRule="evenodd"
+                d="M13.836 2.477a.75.75 0 0 1 .75.75v3.182a.75.75 0 0 1-.75.75h-3.182a.75.75 0 0 1 0-1.5h1.37l-.84-.841a4.5 4.5 0 0 0-7.08.681.75.75 0 0 1-1.3-.75 6 6 0 0 1 9.44-.908l.84.84V3.227a.75.75 0 0 1 .75-.75Zm-.911 7.5A.75.75 0 0 1 13.199 11a6 6 0 0 1-9.44.908l-.84-.84v1.836a.75.75 0 0 1-1.5 0V9.722a.75.75 0 0 1 .75-.75h3.182a.75.75 0 0 1 0 1.5H3.98l.841.841a4.5 4.5 0 0 0 7.08-.681.75.75 0 0 1 1.025-.274Z"
+                clipRule="evenodd"
+              />
+            </svg>
+            {isRefreshing ? "Memperbarui..." : "Refresh"}
+          </button>
+        </div>
 
-      {/* Live Ranking Board */}
-      <LiveRankingBoard
-        sessions={filteredSessions}
-        totalBobot={totalBobot}
-        badge={autoRefresh ? "Realtime Live" : `Per ${formatTime(lastUpdated.toISOString())}`}
-      />
+        {/* Live Ranking Board */}
+        <LiveRankingBoard
+          sessions={filteredSessions}
+          totalBobot={totalBobot}
+          badge={autoRefresh ? "Realtime Live" : `Per ${formatTime(lastUpdated.toISOString())}`}
+        />
+      </div>
 
       {/* Progress Bar */}
       <div>
