@@ -7,6 +7,8 @@ import { roundScore } from "@/lib/scoring";
 interface LiveRankingBoardProps {
   sessions: MonitorSession[];
   totalBobot: number;
+  /** Label kecil di pojok kartu (mis. "Realtime Live" atau "Per 07.31.22"). */
+  badge?: string;
 }
 
 interface RankedStudent {
@@ -19,7 +21,7 @@ interface RankedStudent {
   rank: number;
 }
 
-export default function LiveRankingBoard({ sessions, totalBobot }: LiveRankingBoardProps) {
+export default function LiveRankingBoard({ sessions, totalBobot, badge = "Realtime Live" }: LiveRankingBoardProps) {
   // Hitung absoluteScore dan sort
   const ranked = useMemo(() => {
     // 1. Filter out students who just logged in and haven't started/answered anything, 
@@ -85,7 +87,7 @@ export default function LiveRankingBoard({ sessions, totalBobot }: LiveRankingBo
             </svg>
             Top 5 Teratas
           </h3>
-          <span className="text-xs font-semibold text-[var(--color-success-fg)] uppercase">Realtime Live</span>
+          <span className="text-xs font-semibold text-[var(--color-success-fg)] uppercase">{badge}</span>
         </div>
         <div className="p-2">
           {top5.map((student, idx) => (
@@ -121,7 +123,7 @@ export default function LiveRankingBoard({ sessions, totalBobot }: LiveRankingBo
             </svg>
             5 Terbawah
           </h3>
-          <span className="text-xs font-semibold text-[var(--color-danger-fg)] uppercase">Realtime Live</span>
+          <span className="text-xs font-semibold text-[var(--color-danger-fg)] uppercase">{badge}</span>
         </div>
         <div className="p-2">
           {bottom5.length === 0 ? (

@@ -6,8 +6,6 @@ import MonitorTable from "@/components/monitor/MonitorTable";
 import Link from "next/link";
 import DashboardLayout from "@/components/layout/dashboard-layout";
 import ErrorState from "@/components/ui/error-state";
-import MonitorMaintenanceNotice from "@/components/monitor/MonitorMaintenanceNotice";
-import { isMonitorMaintenance } from "@/lib/monitor-maintenance";
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
 import ExamNav from "@/components/exam/ExamNav";
 
@@ -18,33 +16,14 @@ export const metadata: Metadata = {
 
 export default async function TeacherMonitorPage({
   params,
-  searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ darurat?: string }>;
 }) {
   const { id: examId } = await params;
-  const { darurat } = await searchParams;
 
   const session = await getActiveUser();
   if (!session) redirect("/login");
   if (session.profile.role !== "teacher") redirect("/unauthorized");
-
-  // Pemeliharaan: tampilkan pengumuman tanpa memuat data (hemat kuota database).
-  const maintenance = isMonitorMaintenance();
-  if (maintenance && darurat !== "1") {
-    return (
-      <DashboardLayout role="teacher" userName={session.profile.full_name}>
-        <div className="mb-6">
-          <Link href="/teacher/exams" className="text-xs text-[var(--color-text-muted)] hover:text-[var(--color-primary-light)]">
-            &larr; Daftar Ujian
-          </Link>
-          <h1 className="mt-1 text-2xl font-bold">Live Monitoring</h1>
-        </div>
-        <MonitorMaintenanceNotice basePath="/teacher" examId={examId} />
-      </DashboardLayout>
-    );
-  }
 
   const result = await getMonitorPayload(examId);
 
@@ -110,16 +89,8 @@ export default async function TeacherMonitorPage({
         </div>
       </div>
 
-      {maintenance && (
-        <div className="mb-4 rounded-lg border border-[var(--color-warning)]/30 bg-[var(--color-warning-bg)] px-4 py-3 text-sm text-[var(--color-warning-fg)]">
-          <strong>Mode darurat</strong> — Live Monitor sedang dalam pemeliharaan. Data tidak diperbarui otomatis; tekan
-          tombol Refresh untuk memuat ulang.
-        </div>
-      )}
-
       {/* Monitor Table */}
       <MonitorTable
-        autoRefresh={!maintenance}
         examId={examId}
         initialSessions={sessions}
         totalQuestions={totalQuestions}

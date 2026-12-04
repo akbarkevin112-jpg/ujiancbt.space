@@ -37,7 +37,11 @@ interface MonitorTableProps {
   waktuSelesai: string;
   initialSebQuitCode: MonitorSebQuitCode | null;
   serverTime: string;
-  /** false = mode darurat: tanpa realtime & tanpa refresh otomatis (hanya tombol Refresh). */
+  /**
+   * Default false = refresh MANUAL: tanpa realtime & tanpa polling; data hanya
+   * dimuat ulang saat pengawas menekan Refresh (hemat kuota database). true =
+   * realtime + refresh otomatis seperti dulu.
+   */
   autoRefresh?: boolean;
 }
 
@@ -148,7 +152,7 @@ export default function MonitorTable({
   waktuSelesai,
   initialSebQuitCode,
   serverTime,
-  autoRefresh = true,
+  autoRefresh = false,
 }: MonitorTableProps & { totalBobot: number }) {
   const [sessions, setSessions] = useState<MonitorSession[]>(initialSessions);
   const [sebQuitCode, setSebQuitCode] = useState<MonitorSebQuitCode | null>(initialSebQuitCode);
@@ -452,8 +456,8 @@ export default function MonitorTable({
   return (
     <div className="space-y-6">
       {/* Connection Status Bar */}
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-3">
+      <div className="flex flex-wrap items-center gap-3">
+        {autoRefresh ? (
           <div className="flex items-center gap-1.5">
             <span
               className={`h-2 w-2 rounded-full ${
@@ -466,30 +470,15 @@ export default function MonitorTable({
               {isRealtimeConnected ? "Realtime aktif" : "Realtime terputus"}
             </span>
           </div>
-          <span className="text-xs text-[var(--color-text-muted)]">
-            Update terakhir: {formatTime(lastUpdated.toISOString())}
-          </span>
-          <TutorialLink id="B6" />
-        </div>
-        <button
-          onClick={() => void handleRefresh()}
-          disabled={isRefreshing}
-          className="flex items-center gap-1.5 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-1.5 text-xs font-semibold text-[var(--color-text-muted)] transition-colors hover:bg-[var(--color-surface-light)] hover:text-[var(--color-text)] disabled:opacity-50"
-        >
-          <svg
-            xmlns="http://www.w3.org/2000/svg"
-            viewBox="0 0 16 16"
-            fill="currentColor"
-            className={`h-3.5 w-3.5 ${isRefreshing ? "animate-spin" : ""}`}
-          >
-            <path
-              fillRule="evenodd"
-              d="M13.836 2.477a.75.75 0 0 1 .75.75v3.182a.75.75 0 0 1-.75.75h-3.182a.75.75 0 0 1 0-1.5h1.37l-.84-.841a4.5 4.5 0 0 0-7.08.681.75.75 0 0 1-1.3-.75 6 6 0 0 1 9.44-.908l.84.84V3.227a.75.75 0 0 1 .75-.75Zm-.911 7.5A.75.75 0 0 1 13.199 11a6 6 0 0 1-9.44.908l-.84-.84v1.836a.75.75 0 0 1-1.5 0V9.722a.75.75 0 0 1 .75-.75h3.182a.75.75 0 0 1 0 1.5H3.98l.841.841a4.5 4.5 0 0 0 7.08-.681.75.75 0 0 1 1.025-.274Z"
-              clipRule="evenodd"
-            />
-          </svg>
-          {isRefreshing ? "Memperbarui..." : "Refresh"}
-        </button>
+        ) : (
+          <div className="flex items-center gap-1.5">
+            <span className="h-2 w-2 rounded-full bg-[var(--color-text-muted)]" />
+            <span className="text-xs text-[var(--color-text-muted)]">
+              Refresh manual — tekan tombol Refresh di atas papan peringkat
+            </span>
+          </div>
+        )}
+        <TutorialLink id="B6" />
       </div>
 
       <div className="flex flex-col gap-4 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface-light)] p-4 lg:flex-row lg:items-center lg:justify-between">
@@ -539,7 +528,9 @@ export default function MonitorTable({
             Fokus Monitoring
           </p>
           <p className="mt-1 text-sm text-[var(--color-text-muted)]">
-            Filter ini hanya mengubah tampilan pengawas, data realtime tetap berjalan di belakang.
+            {autoRefresh
+              ? "Filter ini hanya mengubah tampilan pengawas, data realtime tetap berjalan di belakang."
+              : "Filter ini hanya mengubah tampilan pengawas."}
           </p>
         </div>
         <div className="flex flex-col gap-2 sm:flex-row">
@@ -581,8 +572,43 @@ export default function MonitorTable({
         <StatCard label="Keluar" value={stats.exit_verified} color="text-[var(--color-accent-fg)]" />
       </div>
 
+      {/* Refresh — tepat di atas papan peringkat (Top 5 & 5 Terbawah) */}
+      <div className="-mb-2 flex flex-col gap-2 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface-light)] px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <p className="text-sm font-semibold text-[var(--color-text)]">Papan Peringkat</p>
+          <p className="text-xs text-[var(--color-text-muted)]">
+            Data per {formatTime(lastUpdated.toISOString())}
+            {autoRefresh ? " · diperbarui otomatis" : " · tekan Refresh untuk data terbaru"}
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => void handleRefresh()}
+          disabled={isRefreshing}
+          className="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-[var(--color-primary)] px-4 text-sm font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-60"
+        >
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            viewBox="0 0 16 16"
+            fill="currentColor"
+            className={`h-4 w-4 ${isRefreshing ? "animate-spin" : ""}`}
+          >
+            <path
+              fillRule="evenodd"
+              d="M13.836 2.477a.75.75 0 0 1 .75.75v3.182a.75.75 0 0 1-.75.75h-3.182a.75.75 0 0 1 0-1.5h1.37l-.84-.841a4.5 4.5 0 0 0-7.08.681.75.75 0 0 1-1.3-.75 6 6 0 0 1 9.44-.908l.84.84V3.227a.75.75 0 0 1 .75-.75Zm-.911 7.5A.75.75 0 0 1 13.199 11a6 6 0 0 1-9.44.908l-.84-.84v1.836a.75.75 0 0 1-1.5 0V9.722a.75.75 0 0 1 .75-.75h3.182a.75.75 0 0 1 0 1.5H3.98l.841.841a4.5 4.5 0 0 0 7.08-.681.75.75 0 0 1 1.025-.274Z"
+              clipRule="evenodd"
+            />
+          </svg>
+          {isRefreshing ? "Memperbarui..." : "Refresh"}
+        </button>
+      </div>
+
       {/* Live Ranking Board */}
-      <LiveRankingBoard sessions={filteredSessions} totalBobot={totalBobot} />
+      <LiveRankingBoard
+        sessions={filteredSessions}
+        totalBobot={totalBobot}
+        badge={autoRefresh ? "Realtime Live" : `Per ${formatTime(lastUpdated.toISOString())}`}
+      />
 
       {/* Progress Bar */}
       <div>
