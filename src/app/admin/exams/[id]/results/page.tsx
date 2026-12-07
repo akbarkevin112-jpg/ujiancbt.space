@@ -46,6 +46,7 @@ export default async function AdminResultsPage({
 
   const { exam, results } = result.data;
   const limits = await getLimitsFor(exam.institution_id);
+  const pendingEssay = results.filter((r) => r.has_pending_essay).length;
   const recap = exam.tipe_ujian === "internal" ? await getQuestionRecap(examId) : null;
 
   return (
@@ -67,6 +68,14 @@ export default async function AdminResultsPage({
           </p>
         </div>
         <div className="flex gap-2">
+          {exam.tipe_ujian === "internal" && pendingEssay > 0 && (
+            <Link
+              href={`/admin/exams/${exam.id}/grade`}
+              className="flex items-center gap-1.5 rounded-lg border border-[var(--color-warning)]/30 bg-[var(--color-warning-bg)] px-4 py-2 text-sm font-semibold text-[var(--color-warning-fg)] transition-colors hover:opacity-90"
+            >
+              Koreksi Essay ({pendingEssay})
+            </Link>
+          )}
           {exam.tipe_ujian === "internal" && results.length > 0 && (
             <ExportMenu examId={exam.id} canExportDocs={limits.canExportDocs} />
           )}

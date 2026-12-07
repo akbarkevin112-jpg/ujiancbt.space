@@ -6,6 +6,7 @@ import PageHeader from "@/components/ui/page-header";
 import { formatDateTime } from "@/lib/utils";
 import type { DashboardSummary } from "@/app/actions/dashboard";
 import type { EffectivePlan } from "@/lib/plan";
+import { pendingGradingHref } from "@/lib/pending-grading";
 
 interface OperationalDashboardProps {
   role: "admin" | "teacher";
@@ -91,13 +92,16 @@ function ActionNeeded({
   }[] = [];
 
   if (summary.stats.pendingGrading > 0) {
+    const grading = summary.stats.pendingGradingSummary;
     items.push({
       key: "grading",
       count: summary.stats.pendingGrading,
-      title: `${summary.stats.pendingGrading} jawaban perlu dinilai`,
-      description: "Ada essay yang belum dikoreksi. Buka rekap ujian untuk memberi nilai akhir.",
-      href: `${basePath}/exams`,
-      cta: "Koreksi sekarang",
+      title: `${summary.stats.pendingGrading} siswa menunggu koreksi essay`,
+      description: grading.single
+        ? `Ujian ${grading.single.mapel}. Nilai akhir siswa muncul setelah essay-nya dinilai.`
+        : `Tersebar di ${grading.exams} ujian. Nilai akhir siswa muncul setelah essay-nya dinilai.`,
+      href: pendingGradingHref(`${basePath}/exams`, grading),
+      cta: grading.single ? "Koreksi sekarang" : "Lihat ujiannya",
       tone: "border-[var(--color-warning)]/30 bg-[var(--color-warning-bg)] text-[var(--color-warning-fg)]",
     });
   }
