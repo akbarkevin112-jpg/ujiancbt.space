@@ -1,6 +1,7 @@
 import { type NextRequest, NextResponse } from "next/server";
 import type { EmailOtpType } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/server";
+import { registerLoginSession } from "@/lib/services/login-devices";
 
 /**
  * Endpoint konfirmasi email (pola Supabase SSR — TAHAN prefetch, lintas-perangkat).
@@ -27,6 +28,7 @@ export async function GET(request: NextRequest) {
     const supabase = await createClient();
     const { error } = await supabase.auth.verifyOtp({ type, token_hash });
     if (!error) {
+      await registerLoginSession(supabase, request.headers);
       return NextResponse.redirect(new URL(next, origin));
     }
   }

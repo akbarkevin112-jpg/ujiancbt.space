@@ -2,6 +2,7 @@ import { type NextRequest, NextResponse } from "next/server";
 import { createClient, createServiceClient } from "@/lib/supabase/server";
 import { getDashboardPath } from "@/lib/auth";
 import { recordAuditEvent } from "@/lib/security/audit-log";
+import { registerLoginSession } from "@/lib/services/login-devices";
 import { createSoloTeacherTenant } from "@/lib/services/solo-tenant";
 
 /**
@@ -44,6 +45,9 @@ export async function GET(request: NextRequest) {
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) return go("/login?error=oauth");
+
+  // Catat perangkat ini; admin sekolah: perangkat lama di atas batas 5 keluar.
+  await registerLoginSession(supabase, request.headers);
 
   const { data: profile } = await supabase
     .from("profiles")

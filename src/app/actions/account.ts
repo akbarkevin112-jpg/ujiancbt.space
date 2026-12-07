@@ -1,8 +1,10 @@
 "use server";
 
+import { headers } from "next/headers";
 import { createClient as createSupabaseJsClient } from "@supabase/supabase-js";
 import { getActiveUser } from "@/lib/auth";
 import { detectImageType } from "@/lib/image-type";
+import { isUuid, type LoginDevice } from "@/lib/login-devices";
 import {
   AVATAR_ALLOWED_TYPES,
   AVATAR_BUCKET,
@@ -12,6 +14,7 @@ import {
 } from "@/lib/profile-avatar";
 import { recordAuditEvent } from "@/lib/security/audit-log";
 import { checkRateLimit, clearRateLimit, consumeRateLimit } from "@/lib/security/rate-limit";
+import { isMissingFunctionError, listMyDevices, registerLoginSession } from "@/lib/services/login-devices";
 import { createClient, createServiceClient } from "@/lib/supabase/server";
 
 const DASHBOARD_ROLES = ["admin", "teacher", "teacher_solo", "super_admin"];
@@ -138,10 +141,12 @@ function updatePasswordErrorMessage(error: { code?: string; message?: string }):
 /**
  * Ganti kata sandi dari halaman Akun.
  * - Akun email: wajib kata sandi saat ini. Diverifikasi dengan login di klien
- *   sementara (tanpa cookie), lalu kata sandi diganti dari sesi segar itu dan
- *   sesi sementara langsung ditutup — sesi pengguna sekarang tetap jalan.
+ *   sementara (tanpa cookie), lalu kata sandi diganti dari sesi segar itu.
+ *   Supabase otomatis mengeluarkan SEMUA sesi lain saat kata sandi diganti —
+ *   termasuk sesi browser ini — jadi sesi segar itu dipindahkan ke cookie agar
+ *   pengguna tetap masuk di perangkat ini. Perangkat lain keluar.
  * - Akun yang hanya masuk lewat Google: boleh MEMBUAT kata sandi (sesudahnya
- *   bisa masuk dengan email + kata sandi juga).
+ *   bisa masuk dengan email + kata sandi juga). Perangkat lain juga keluar.
  * Kata sandi tidak pernah dicatat atau dikembalikan ke klien.
  */
 export async function changePassword(
@@ -182,8 +187,11 @@ export async function changePassword(
       process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
       { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } }
     );
-    const { error: signErr } = await temp.auth.signInWithPassword({ email: user.email, password: current });
-    if (signErr) {
+    const { data: signData, error: signErr } = await temp.auth.signInWithPassword({
+      email: user.email,
+      password: current,
+    });
+    if (signErr || !signData.session) {
       await consumeRateLimit({
         scope: "change_password",
         identifier: user.id,
@@ -196,8 +204,24 @@ export async function changePassword(
     await clearRateLimit("change_password", user.id);
 
     const { error: updErr } = await temp.auth.updateUser({ password });
-    await temp.auth.signOut({ scope: "local" }).catch(() => undefined);
-    if (updErr) return { error: updatePasswordErrorMessage(updErr) };
+    if (updErr) {
+      await temp.auth.signOut({ scope: "local" }).catch(() => undefined);
+      return { error: updatePasswordErrorMessage(updErr) };
+    }
+
+    // Sesi browser lama ikut dikeluarkan Supabase → pakai sesi segar ini.
+    const fresh = signData.session;
+    const { error: setErr } = await supabase.auth.setSession({
+      access_token: fresh.access_token,
+      refresh_token: fresh.refresh_token,
+    });
+    if (setErr) {
+      console.error("Pindah ke sesi baru setelah ganti kata sandi gagal:", setErr.message);
+      await temp.auth.signOut({ scope: "local" }).catch(() => undefined);
+      await recordAuditEvent({ eventType: "password_changed", actorUserId: user.id });
+      return { success: "Kata sandi berhasil diganti. Silakan masuk lagi dengan kata sandi baru." };
+    }
+    await registerLoginSession(supabase, await headers());
   } else {
     const { error: updErr } = await supabase.auth.updateUser({ password });
     if (updErr) return { error: updatePasswordErrorMessage(updErr) };
@@ -206,7 +230,65 @@ export async function changePassword(
   await recordAuditEvent({ eventType: "password_changed", actorUserId: user.id });
   return {
     success: hasPassword
-      ? "Kata sandi berhasil diganti."
+      ? "Kata sandi berhasil diganti. Perangkat lain yang memakai akun ini otomatis keluar."
       : "Kata sandi berhasil dibuat. Sekarang Anda juga bisa masuk dengan email dan kata sandi ini.",
+  };
+}
+
+// ============================================================
+// PERANGKAT YANG SEDANG MASUK
+// ============================================================
+
+export interface DevicesResult {
+  devices?: LoginDevice[];
+  error?: string;
+  success?: string;
+}
+
+/** Keluarkan satu perangkat lain (perangkat yang sedang dipakai tidak bisa). */
+export async function revokeDevice(sessionId: string): Promise<DevicesResult> {
+  const session = await requireDashboardUser();
+  if (!session) return { error: "Sesi berakhir. Silakan masuk lagi." };
+  if (!isUuid(sessionId)) return { error: "Perangkat tidak ditemukan." };
+
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("revoke_my_session", { p_session_id: sessionId });
+  if (error) {
+    if (isMissingFunctionError(error)) return { error: "Fitur daftar perangkat belum aktif." };
+    console.error("revoke_my_session gagal:", error.message);
+    return { error: "Gagal mengeluarkan perangkat. Coba lagi." };
+  }
+
+  const { devices } = await listMyDevices(supabase);
+  if (data !== true) return { devices, error: "Perangkat itu sudah keluar." };
+  await recordAuditEvent({ eventType: "device_signed_out", actorUserId: session.user.id });
+  return { devices, success: "Perangkat berhasil dikeluarkan." };
+}
+
+/** Keluarkan semua perangkat lain; perangkat ini tetap masuk. */
+export async function revokeOtherDevices(): Promise<DevicesResult> {
+  const session = await requireDashboardUser();
+  if (!session) return { error: "Sesi berakhir. Silakan masuk lagi." };
+
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("revoke_my_other_sessions");
+  if (error) {
+    if (isMissingFunctionError(error)) return { error: "Fitur daftar perangkat belum aktif." };
+    console.error("revoke_my_other_sessions gagal:", error.message);
+    return { error: "Gagal mengeluarkan perangkat. Coba lagi." };
+  }
+
+  const removed = Number(data) || 0;
+  const { devices } = await listMyDevices(supabase);
+  if (removed > 0) {
+    await recordAuditEvent({
+      eventType: "device_signed_out",
+      actorUserId: session.user.id,
+      metadata: { all_others: true, count: removed },
+    });
+  }
+  return {
+    devices,
+    success: removed > 0 ? `${removed} perangkat lain berhasil dikeluarkan.` : "Tidak ada perangkat lain yang masuk.",
   };
 }

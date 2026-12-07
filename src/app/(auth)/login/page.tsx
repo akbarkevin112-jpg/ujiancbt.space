@@ -15,9 +15,9 @@ export const metadata: Metadata = {
 export default async function LoginPage({
   searchParams,
 }: {
-  searchParams: Promise<{ reset?: string }>;
+  searchParams: Promise<{ reset?: string; sesi?: string }>;
 }) {
-  const { reset } = await searchParams;
+  const { reset, sesi } = await searchParams;
   return (
     <main className="surface-mesh flex flex-1 flex-col items-center justify-center px-4 py-12">
       <FloatingThemeToggle />
@@ -38,6 +38,12 @@ export default async function LoginPage({
           <div className="space-y-6 p-8">
             {reset === "success" && (
               <Alert variant="success">Password berhasil diubah. Silakan masuk dengan password baru Anda.</Alert>
+            )}
+            {sesi === "berakhir" && (
+              <Alert variant="info">
+                Anda sudah keluar dari perangkat ini karena akun dipakai masuk di perangkat lain, kata sandi
+                diganti, atau perangkat ini dikeluarkan dari halaman Akun Saya. Silakan masuk lagi.
+              </Alert>
             )}
             <VerifyNotice />
 
