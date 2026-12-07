@@ -7,6 +7,7 @@ import { getActiveUser } from "@/lib/auth";
 import { teacherHasResultGrant, decideExamAccess } from "@/lib/exam-access";
 import { hasAnswerPayload } from "@/lib/answers";
 import { STUDENT_STATUS_VALUES, type StudentStatus } from "@/types";
+import { loadDurasiPerSiswa } from "@/lib/services/exam-timing-service";
 
 export interface MonitorSession {
   id: string;
@@ -14,6 +15,9 @@ export interface MonitorSession {
   kelas: string;
   status: StudentStatus;
   waktu_login: string;
+  /** Hanya terisi pada mode durasi per siswa (patokan sisa waktu siswa ini). */
+  waktu_mulai_pengerjaan?: string | null;
+  ulang_status?: string | null;
   waktu_selesai_pengerjaan: string | null;
   score: number | null;
   live_score: number; // Raw earned bobot sum
@@ -37,6 +41,8 @@ export interface MonitorPayload {
     waktu_selesai: string;
     tipe_ujian: string;
     kategori?: string | null;
+    /** Menit per siswa (mode durasi per siswa); null = semua berhenti di waktu_selesai. */
+    durasi_per_siswa?: number | null;
   };
   totalQuestions: number;
   totalBobot: number;
@@ -94,6 +100,13 @@ export async function getMonitorPayload(
   // Gunakan service client untuk ambil data student_sessions (bypass RLS)
   const serviceClient = createServiceClient();
 
+  // Mode durasi per siswa → sisa waktu dihitung per siswa dari waktu mulainya.
+  // Kolomnya hanya diminta bila mode aktif (berarti migrasi sudah dijalankan).
+  const durasiPerSiswa = await loadDurasiPerSiswa(serviceClient, examId);
+  const sessionColumns =
+    "id, nama, kelas, status, waktu_login, waktu_selesai_pengerjaan, score, infraction_count" +
+    (durasiPerSiswa !== null ? ", waktu_mulai_pengerjaan, ulang_status" : "");
+
   const [questionResult, sessionResult, sebCodeResult] = await Promise.all([
     serviceClient
       .from("questions")
@@ -101,7 +114,7 @@ export async function getMonitorPayload(
       .eq("exam_id", examId),
     serviceClient
       .from("student_sessions")
-      .select("id, nama, kelas, status, waktu_login, waktu_selesai_pengerjaan, score, infraction_count")
+      .select(sessionColumns)
       .eq("exam_id", examId)
       .order("waktu_login", { ascending: true }),
     serviceClient
@@ -135,7 +148,7 @@ export async function getMonitorPayload(
   // tidak kena batas baris API (default 1000) yang membuat "terjawab" &
   // live-score undercount saat total jawaban besar. Skor FINAL tidak
   // terpengaruh (dihitung per-sesi saat submit).
-  const sessionIds = (sessions || []).map((s) => s.id);
+  const sessionIds = ((sessions ?? []) as unknown as { id: string }[]).map((s) => s.id);
   const answeredCountBySession: Record<string, number> = {};
   const liveScores: Record<string, number> = {};
 
@@ -174,12 +187,27 @@ export async function getMonitorPayload(
     }
   }
 
-  const monitorSessions: MonitorSession[] = (sessions || []).map((s) => ({
+  type SessionRow = {
+    id: string;
+    nama: string;
+    kelas: string;
+    status: string;
+    waktu_login: string;
+    waktu_selesai_pengerjaan: string | null;
+    score: number | null;
+    infraction_count: number | null;
+    waktu_mulai_pengerjaan?: string | null;
+    ulang_status?: string | null;
+  };
+  const monitorSessions: MonitorSession[] = ((sessions ?? []) as unknown as SessionRow[]).map((s) => ({
     id: s.id,
     nama: s.nama,
     kelas: s.kelas,
     status: normalizeStudentStatus(s.status),
     waktu_login: s.waktu_login,
+    ...(durasiPerSiswa !== null
+      ? { waktu_mulai_pengerjaan: s.waktu_mulai_pengerjaan ?? null, ulang_status: s.ulang_status ?? null }
+      : {}),
     waktu_selesai_pengerjaan: s.waktu_selesai_pengerjaan,
     score: s.score,
     live_score: liveScores[s.id] || 0,
@@ -196,6 +224,7 @@ export async function getMonitorPayload(
         waktu_selesai: exam.waktu_selesai,
         tipe_ujian: exam.tipe_ujian,
         kategori: exam.kategori ?? null,
+        durasi_per_siswa: durasiPerSiswa,
       },
       totalQuestions: totalQuestions ?? 0,
       totalBobot,

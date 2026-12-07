@@ -11,6 +11,7 @@ import {
   type MonitorSebQuitCode,
   type MonitorSession,
 } from "@/app/actions/monitor";
+import { getExamEffectiveEndMs, getSessionDeadlineMs } from "@/lib/exam-timing";
 import { STUDENT_STATUS_VALUES } from "@/types";
 import ConfirmDialog from "@/components/ui/confirm-dialog";
 import { useToast } from "@/components/ui/toast";
@@ -35,6 +36,8 @@ interface MonitorTableProps {
   totalQuestions: number;
   waktuMulai: string;
   waktuSelesai: string;
+  /** Mode durasi per siswa (menit): sisa waktu dihitung per siswa. null = semua berhenti di waktuSelesai. */
+  durasiPerSiswa?: number | null;
   initialSebQuitCode: MonitorSebQuitCode | null;
   serverTime: string;
   /**
@@ -150,10 +153,12 @@ export default function MonitorTable({
   totalBobot,
   waktuMulai,
   waktuSelesai,
+  durasiPerSiswa = null,
   initialSebQuitCode,
   serverTime,
   autoRefresh = false,
 }: MonitorTableProps & { totalBobot: number }) {
+  const timingExam = { waktu_mulai: waktuMulai, waktu_selesai: waktuSelesai, durasi_per_siswa: durasiPerSiswa };
   const [sessions, setSessions] = useState<MonitorSession[]>(initialSessions);
   const [sebQuitCode, setSebQuitCode] = useState<MonitorSebQuitCode | null>(initialSebQuitCode);
   const [isRealtimeConnected, setIsRealtimeConnected] = useState(true);
@@ -213,11 +218,16 @@ export default function MonitorTable({
     if (sessionsRef.current.some((s) => s.status === "login" || s.status === "in_progress")) return true;
     const now = Date.now();
     const start = Date.parse(waktuMulai);
-    const end = Date.parse(waktuSelesai);
+    // Mode durasi per siswa: ujian baru benar-benar usai di waktu_selesai + durasi.
+    const end = getExamEffectiveEndMs({
+      waktu_mulai: waktuMulai,
+      waktu_selesai: waktuSelesai,
+      durasi_per_siswa: durasiPerSiswa,
+    });
     if (Number.isFinite(start) && now < start - POLL_BEFORE_START_MS) return false;
     if (Number.isFinite(end) && now > end + POLL_AFTER_END_MS) return false;
     return true;
-  }, [waktuMulai, waktuSelesai]);
+  }, [waktuMulai, waktuSelesai, durasiPerSiswa]);
 
   // Throttle (bukan debounce): saat ujian ramai, event jawaban datang terus-menerus
   // dan debounce 0,8 dtk dulu memicu refresh tiap 1–2 dtk per tab pengawas (boros
@@ -320,6 +330,8 @@ export default function MonitorTable({
                     ? newRow.status
                     : "login",
                   waktu_login: newRow.waktu_login,
+                  waktu_mulai_pengerjaan: newRow.waktu_mulai_pengerjaan ?? null,
+                  ulang_status: newRow.ulang_status ?? null,
                   waktu_selesai_pengerjaan: newRow.waktu_selesai_pengerjaan,
                   score: newRow.score,
                   live_score: newRow.live_score || 0,
@@ -340,6 +352,8 @@ export default function MonitorTable({
                       status: STUDENT_STATUS_VALUES.includes(updated.status)
                         ? updated.status
                         : "login",
+                      waktu_mulai_pengerjaan: updated.waktu_mulai_pengerjaan ?? s.waktu_mulai_pengerjaan ?? null,
+                      ulang_status: updated.ulang_status ?? null,
                       waktu_selesai_pengerjaan: updated.waktu_selesai_pengerjaan,
                       score: updated.score,
                       infraction_count: updated.infraction_count,
@@ -783,7 +797,11 @@ export default function MonitorTable({
                         <span className="text-[var(--color-text-muted)]">—</span>
                       ) : (
                         <RemainingTime
-                          waktuSelesai={waktuSelesai}
+                          waktuSelesai={
+                            durasiPerSiswa
+                              ? new Date(getSessionDeadlineMs(timingExam, s, currentTimeMs + offset)).toISOString()
+                              : waktuSelesai
+                          }
                           now={new Date(currentTimeMs)}
                           offset={offset}
                         />

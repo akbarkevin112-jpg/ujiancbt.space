@@ -1,4 +1,5 @@
 import type { Exam, ExamPayload, FullExamQuestion } from "@/types";
+import { normalizeDurasiPerSiswa } from "@/lib/exam-timing";
 
 const DEFAULT_PREVIEW_MINUTES = 120;
 const MIN_PREVIEW_MINUTES = 10;
@@ -8,7 +9,8 @@ const MIN_PREVIEW_MINUTES = 10;
  * memakai komponen ujian siswa yang SAMA (header + timer, navigasi soal,
  * soal per halaman, gabung halaman, tombol Kumpulkan). Murni — tanpa DB.
  *
- * - Timer mulai dari sekarang dengan durasi = panjang jendela ujian asli.
+ * - Timer mulai dari sekarang dengan durasi = panjang jendela ujian asli
+ *   (mode durasi per siswa: durasi per siswa).
  * - Tombol Kumpulkan langsung tampil (durasi minimal diabaikan).
  * - Kunci jawaban (is_correct) dibuang, sama seperti yang diterima siswa.
  * - Urutan soal asli (tanpa acak) agar guru mudah mencocokkan dengan daftar soal.
@@ -18,7 +20,11 @@ export function buildPreviewPayload(
   questions: FullExamQuestion[],
   nowMs: number = Date.now()
 ): ExamPayload {
-  const windowMs = new Date(exam.waktu_selesai).getTime() - new Date(exam.waktu_mulai).getTime();
+  // Mode durasi per siswa: timer pratinjau = durasi tiap siswa, bukan jendela mulai.
+  const perStudent = normalizeDurasiPerSiswa(exam.durasi_per_siswa);
+  const windowMs = perStudent !== null
+    ? perStudent * 60_000
+    : new Date(exam.waktu_selesai).getTime() - new Date(exam.waktu_mulai).getTime();
   const durationMs = Number.isFinite(windowMs) && windowMs > 0
     ? Math.max(windowMs, MIN_PREVIEW_MINUTES * 60_000)
     : DEFAULT_PREVIEW_MINUTES * 60_000;

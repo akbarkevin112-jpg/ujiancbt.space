@@ -761,7 +761,7 @@ export default function ExamShell({ payload, preview }: ExamShellProps) {
               waktuSelesai={exam.waktu_selesai}
               serverTime={serverTime}
               durasiMinimal={exam.durasi_minimal_tombol_selesai}
-              waktuMulai={exam.waktu_mulai}
+              waktuMulai={exam.mulai_pengerjaan ?? exam.waktu_mulai}
               onTimeUp={handleTimeUp}
               onCanSubmit={handleCanSubmitChange}
             />
@@ -851,7 +851,7 @@ export default function ExamShell({ payload, preview }: ExamShellProps) {
             waktuSelesai={exam.waktu_selesai}
             serverTime={serverTime}
             durasiMinimal={exam.durasi_minimal_tombol_selesai}
-            waktuMulai={exam.waktu_mulai}
+            waktuMulai={exam.mulai_pengerjaan ?? exam.waktu_mulai}
             onTimeUp={handleTimeUp}
             onCanSubmit={handleCanSubmitChange}
           />

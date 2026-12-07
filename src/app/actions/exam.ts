@@ -255,6 +255,32 @@ async function applySoalPerHalaman(
   }
 }
 
+/** Nilai field form durasi_per_siswa → menit (number) atau null bila kosong/mati. */
+function parseDurasiPerSiswaField(raw: FormDataEntryValue | null): number | null {
+  const v = String(raw ?? "").trim();
+  if (!v) return null;
+  const n = Number(v);
+  return Number.isFinite(n) ? n : null;
+}
+
+/**
+ * Simpan mode "durasi per siswa" (menit; null = mati) secara defensif —
+ * terpisah dari insert/update inti agar create/edit tidak rusak bila
+ * migration_durasi_per_siswa.sql belum dijalankan.
+ */
+async function applyDurasiPerSiswa(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  examId: string,
+  durasi: number | null
+) {
+  const { error } = await supabase.from("exams").update({ durasi_per_siswa: durasi }).eq("id", examId);
+  if (error && !isUndefinedColumnError(error)) {
+    console.error("Gagal menyimpan durasi per siswa:", error);
+  } else if (error && durasi !== null) {
+    console.error("Kolom durasi_per_siswa belum ada — jalankan migration_durasi_per_siswa.sql");
+  }
+}
+
 /**
  * Simpan pengaturan pengulangan ujian (aktif, batas nilai 0–100 default 75,
  * maksimal 1–5 kali) secara defensif — terpisah dari insert/update inti agar
@@ -483,6 +509,7 @@ export async function createExam(
     allowed_extensions: formData.getAll("allowed_extensions"),
     acak_soal: formData.get("acak_soal") === "true",
     acak_opsi: formData.get("acak_opsi") === "true",
+    durasi_per_siswa: parseDurasiPerSiswaField(formData.get("durasi_per_siswa")),
   };
 
   // Kita perlu menambahkan validasi token manual atau update schema.
@@ -497,6 +524,8 @@ export async function createExam(
     const firstError = parsed.error.issues[0]?.message ?? "Input tidak valid";
     return { error: firstError };
   }
+  // durasi_per_siswa disimpan terpisah (kolom additive, defensif).
+  const { durasi_per_siswa: durasiPerSiswa, ...examCore } = parsed.data;
 
   if (!session.profile.institution_id) {
     return { error: "Akun belum terhubung ke sekolah. Hubungi admin." };
@@ -537,7 +566,7 @@ export async function createExam(
   const { data: created, error } = await supabase
     .from("exams")
     .insert({
-      ...parsed.data,
+      ...examCore,
       token: rawData.token,
       created_by: session.user.id,
       institution_id: session.profile.institution_id,
@@ -562,6 +591,7 @@ export async function createExam(
     await applyTampilkanSkor(supabase, created.id, formData.get("tampilkan_skor"));
     await applySoalPerHalaman(supabase, created.id, formData.get("soal_per_halaman"));
     await applyUlang(supabase, created.id, formData);
+    await applyDurasiPerSiswa(supabase, created.id, durasiPerSiswa);
   }
 
   revalidatePath(`/${session.profile.role}/exams`);
@@ -604,6 +634,7 @@ export async function updateExam(
     allowed_extensions: formData.getAll("allowed_extensions"),
     acak_soal: formData.get("acak_soal") === "true",
     acak_opsi: formData.get("acak_opsi") === "true",
+    durasi_per_siswa: parseDurasiPerSiswaField(formData.get("durasi_per_siswa")),
   };
 
   if (!rawData.token || typeof rawData.token !== "string") {
@@ -615,6 +646,8 @@ export async function updateExam(
     const firstError = parsed.error.issues[0]?.message ?? "Input tidak valid";
     return { error: firstError };
   }
+  // durasi_per_siswa disimpan terpisah (kolom additive, defensif).
+  const { durasi_per_siswa: durasiPerSiswa, ...examCore } = parsed.data;
 
   // Gating paket mengikuti institusi pemilik ujian (bukan editor yang di-grant).
   const limits = await getLimitsFor(guarded.institution_id);
@@ -633,7 +666,7 @@ export async function updateExam(
   const { error } = await supabase
     .from("exams")
     .update({
-      ...parsed.data,
+      ...examCore,
       token: rawData.token,
       updated_at: new Date().toISOString(),
     })
@@ -655,6 +688,7 @@ export async function updateExam(
   await applyTampilkanSkor(supabase, id, formData.get("tampilkan_skor"));
   await applySoalPerHalaman(supabase, id, formData.get("soal_per_halaman"));
   await applyUlang(supabase, id, formData);
+  await applyDurasiPerSiswa(supabase, id, durasiPerSiswa);
 
   revalidatePath(`/${session.profile.role}/exams`);
   // Guru yang di-grant edit (bukan pembuat) → kembalikan ke "Ujian Dibagikan"
@@ -961,6 +995,7 @@ export async function duplicateExam(
     ["allow_minigame", src.allow_minigame],
     ["tampilkan_skor", src.tampilkan_skor],
     ["soal_per_halaman", src.soal_per_halaman],
+    ["durasi_per_siswa", src.durasi_per_siswa],
     ["ulang_aktif", src.ulang_aktif],
     ["ulang_batas_nilai", src.ulang_batas_nilai],
     ["ulang_maks", src.ulang_maks],

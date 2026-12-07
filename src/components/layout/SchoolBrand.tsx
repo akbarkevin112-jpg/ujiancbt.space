@@ -1,35 +1,13 @@
 /* eslint-disable @next/next/no-img-element */
 "use client";
 
-import { useEffect, useState } from "react";
-import { getSchoolBranding, type SchoolBranding } from "@/app/actions/school";
+import { useDashboardIdentity } from "@/components/layout/useDashboardIdentity";
 
-export const SCHOOL_BRAND_CHANGED = "school-brand-changed";
-
-// Bertahan antar-halaman supaya logo tidak berkedip saat pindah menu.
-let cached: SchoolBranding | null = null;
+export { SCHOOL_BRAND_CHANGED } from "@/components/layout/useDashboardIdentity";
 
 /** Logo & nama di sidebar: logo sekolah bila ada, selain itu logo Ujian CBT. */
 export default function SchoolBrand() {
-  const [brand, setBrand] = useState<SchoolBranding | null>(cached);
-
-  useEffect(() => {
-    let active = true;
-    const refresh = () => {
-      getSchoolBranding()
-        .then((next) => {
-          cached = next;
-          if (active) setBrand(next);
-        })
-        .catch(() => undefined);
-    };
-    refresh();
-    window.addEventListener(SCHOOL_BRAND_CHANGED, refresh);
-    return () => {
-      active = false;
-      window.removeEventListener(SCHOOL_BRAND_CHANGED, refresh);
-    };
-  }, []);
+  const brand = useDashboardIdentity();
 
   if (brand?.logoUrl) {
     return (

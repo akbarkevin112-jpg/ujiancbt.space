@@ -19,6 +19,7 @@ import { useToast } from "@/components/ui/toast";
 import ExamAccessModal from "./ExamAccessModal";
 import BulkExamAccessModal from "./BulkExamAccessModal";
 import ExamStatusBadge from "./ExamStatusBadge";
+import { getExamEffectiveEndMs } from "@/lib/exam-timing";
 import ExamFolderManager, { FolderIcon } from "./ExamFolderManager";
 
 interface ExamListProps {
@@ -79,10 +80,11 @@ function compareExams(a: Exam, b: Exam, sort: SortKey): number {
   }
 }
 
-function getExamStatus(exam: Pick<Exam, "waktu_mulai" | "waktu_selesai">): ExamFilter {
+function getExamStatus(exam: Pick<Exam, "waktu_mulai" | "waktu_selesai" | "durasi_per_siswa">): ExamFilter {
   const now = Date.now();
   const start = new Date(exam.waktu_mulai).getTime();
-  const end = new Date(exam.waktu_selesai).getTime();
+  // Mode durasi per siswa: masih berjalan sampai waktu_selesai + durasi.
+  const end = getExamEffectiveEndMs(exam);
 
   if (now < start) return "upcoming";
   if (now > end) return "finished";
@@ -831,7 +833,7 @@ export default function ExamList({
                         <ActiveBadge aktif={!isDeactivated(exam)} />
                       </div>
                       <div className="mt-1 flex flex-wrap items-center gap-1.5">
-                        <ExamStatusBadge waktuMulai={exam.waktu_mulai} waktuSelesai={exam.waktu_selesai} />
+                        <ExamStatusBadge waktuMulai={exam.waktu_mulai} waktuSelesai={exam.waktu_selesai} durasiPerSiswa={exam.durasi_per_siswa} />
                         <Badge variant={exam.tipe_ujian === "internal" ? "info" : "purple"}>
                           {exam.tipe_ujian}
                         </Badge>
@@ -852,6 +854,7 @@ export default function ExamList({
                 </div>
                 <p className="mt-3 text-xs text-[var(--color-text-muted)]">
                   {formatDateTime(exam.waktu_mulai)} — {formatDateTime(exam.waktu_selesai)}
+                  {exam.durasi_per_siswa ? ` · ${exam.durasi_per_siswa} menit/siswa` : ""}
                 </p>
               </div>
             ))}
@@ -901,7 +904,7 @@ export default function ExamList({
                     <TableCell>
                       <div className="flex flex-col items-start gap-1.5">
                         <div className="flex flex-wrap items-center gap-1.5">
-                          <ExamStatusBadge waktuMulai={exam.waktu_mulai} waktuSelesai={exam.waktu_selesai} />
+                          <ExamStatusBadge waktuMulai={exam.waktu_mulai} waktuSelesai={exam.waktu_selesai} durasiPerSiswa={exam.durasi_per_siswa} />
                           <Badge variant={exam.tipe_ujian === "internal" ? "info" : "purple"}>
                             {exam.tipe_ujian}
                           </Badge>
@@ -921,6 +924,9 @@ export default function ExamList({
                     <TableCell className="text-[var(--color-text-muted)]">
                       <div>{formatDateTime(exam.waktu_mulai)}</div>
                       <div>s/d {formatDateTime(exam.waktu_selesai)}</div>
+                      {exam.durasi_per_siswa ? (
+                        <div className="text-xs">{exam.durasi_per_siswa} menit/siswa</div>
+                      ) : null}
                     </TableCell>
                     <TableCell className="sticky right-0 z-10 bg-[var(--color-surface-light)] text-right shadow-[-8px_0_12px_-8px_rgba(0,0,0,0.25)]">
                       <RowActions exam={exam} basePath={basePath} canShareExam={canShareExam} onRequestDelete={setPendingDelete} onToggleArchive={(e) => handleArchive([e.id], !isArchived(e))} onManageAccess={setAccessExam} onManageEditAccess={setEditAccessExam} onDuplicate={openDuplicate} onToggleActive={handleToggleActive} isDeleting={isDeleting === exam.id} isArchiving={isBulkProcessing} />
