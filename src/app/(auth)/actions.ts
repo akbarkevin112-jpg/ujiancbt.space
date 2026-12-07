@@ -6,6 +6,7 @@ import { createClient, createServiceClient } from "@/lib/supabase/server";
 import { recordAuditEvent } from "@/lib/security/audit-log";
 import { consumeRateLimit, getClientIpFromHeaders } from "@/lib/security/rate-limit";
 import { getPostLoginPath } from "@/lib/auth";
+import { registerLoginSession } from "@/lib/services/login-devices";
 import { adminLoginSchema, teacherRegistrationSchema } from "@/schemas";
 
 export interface AuthActionResult {
@@ -60,6 +61,9 @@ export async function loginAction(
   if (!user) {
     return { error: "Gagal mengambil data user" };
   }
+
+  // Catat perangkat ini; admin sekolah: perangkat lama di atas batas 5 keluar.
+  await registerLoginSession(supabase, await headers());
 
   const { data: profile } = await supabase
     .from("profiles")

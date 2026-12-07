@@ -1,4 +1,5 @@
 import { createServerClient } from "@supabase/ssr";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { NextResponse, type NextRequest } from "next/server";
 import { isEmailSuperAdmin } from "@/lib/super-admin";
 
@@ -19,8 +20,75 @@ function getDashboardPath(role: string) {
 }
 
 /** Cookie sesi Supabase (`sb-<ref>-auth-token`, bisa terpecah `.0`, `.1`). */
+function isSupabaseAuthCookie(name: string) {
+  return name.startsWith("sb-") && name.includes("-auth-token");
+}
+
 function hasSupabaseAuthCookie(request: NextRequest) {
-  return request.cookies.getAll().some((c) => c.name.startsWith("sb-") && c.name.includes("-auth-token"));
+  return request.cookies.getAll().some((c) => isSupabaseAuthCookie(c.name));
+}
+
+/** Hapus cookie sesi di browser (sesi sudah dicabut di server). */
+function clearAuthCookies(request: NextRequest, response: NextResponse) {
+  for (const c of request.cookies.getAll()) {
+    if (isSupabaseAuthCookie(c.name)) response.cookies.set(c.name, "", { path: "/", maxAge: 0 });
+  }
+  return response;
+}
+
+/**
+ * Perangkat ini sudah dikeluarkan (batas 5 perangkat admin / tombol
+ * "Keluarkan" di Akun Saya / ganti kata sandi) -> ke halaman login + bersihkan
+ * cookie agar /login tidak memantulkan balik ke dasbor.
+ */
+function redirectRevokedSession(request: NextRequest) {
+  const loginUrl = new URL("/login", request.url);
+  loginUrl.searchParams.set("sesi", "berakhir");
+  return clearAuthCookies(request, NextResponse.redirect(loginUrl));
+}
+
+interface GateProfile {
+  role: string;
+  status: string;
+  /** false = sesi JWT ini sudah dihapus dari auth.sessions. */
+  sessionAlive: boolean;
+}
+
+/** Fungsi gerbang belum dibuat -> jangan dicoba lagi sebentar (hemat round-trip). */
+let gateRpcMissingUntil = 0;
+
+/**
+ * Role + status profil + apakah sesi masih berlaku, dalam SATU panggilan
+ * (dashboard_session_gate menggantikan select role, status from profiles).
+ * Bila fungsi belum ada (migration_batas_sesi_admin.sql belum dijalankan) atau
+ * gagal -> cara lama, sesi dianggap berlaku.
+ */
+async function loadGateProfile(supabase: SupabaseClient, userId: string): Promise<GateProfile | null> {
+  if (Date.now() >= gateRpcMissingUntil) {
+    const { data, error } = await supabase.rpc("dashboard_session_gate").maybeSingle();
+    if (!error) {
+      if (!data) return null;
+      const row = data as { role?: unknown; status?: unknown; session_alive?: unknown };
+      return {
+        role: String(row.role ?? ""),
+        status: String(row.status ?? ""),
+        sessionAlive: row.session_alive !== false,
+      };
+    }
+    const missing =
+      error.code === "PGRST202" ||
+      error.code === "42883" ||
+      /could not find the function|function .* does not exist/i.test(error.message ?? "");
+    if (missing) gateRpcMissingUntil = Date.now() + 5 * 60_000;
+    else console.error("dashboard_session_gate gagal, pakai cara lama:", error.message);
+  }
+
+  const { data: profile } = await supabase
+    .from("profiles")
+    .select("role, status")
+    .eq("id", userId)
+    .single();
+  return profile ? { role: String(profile.role), status: String(profile.status), sessionAlive: true } : null;
 }
 
 export async function updateSession(request: NextRequest) {
@@ -92,11 +160,11 @@ export async function updateSession(request: NextRequest) {
   }
 
   if (isProtected && user) {
-    const { data: profile } = await supabase
-      .from("profiles")
-      .select("role, status")
-      .eq("id", user.id)
-      .single();
+    const profile = await loadGateProfile(supabase, user.id);
+
+    if (profile && !profile.sessionAlive) {
+      return redirectRevokedSession(request);
+    }
 
     if (!profile) {
       return NextResponse.redirect(new URL("/unauthorized", request.url));
@@ -138,11 +206,12 @@ export async function updateSession(request: NextRequest) {
 
   if (isAuthRoute && user) {
     // Ambil role dari profile untuk menentukan redirect
-    const { data: profile } = await supabase
-      .from("profiles")
-      .select("role, status")
-      .eq("id", user.id)
-      .single();
+    const profile = await loadGateProfile(supabase, user.id);
+
+    // Sesi sudah dicabut -> tetap di halaman login (tanpa memantul ke dasbor).
+    if (profile && !profile.sessionAlive) {
+      return clearAuthCookies(request, supabaseResponse);
+    }
 
     if (profile?.status === "active") {
       return NextResponse.redirect(
@@ -161,11 +230,11 @@ export async function updateSession(request: NextRequest) {
   }
 
   if (pathname.startsWith(PENDING_APPROVAL_ROUTE) && user) {
-    const { data: profile } = await supabase
-      .from("profiles")
-      .select("role, status")
-      .eq("id", user.id)
-      .single();
+    const profile = await loadGateProfile(supabase, user.id);
+
+    if (profile && !profile.sessionAlive) {
+      return redirectRevokedSession(request);
+    }
 
     if (profile?.status === "active") {
       return NextResponse.redirect(
