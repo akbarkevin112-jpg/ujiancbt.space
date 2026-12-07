@@ -11,6 +11,13 @@ import { finalizeRetake, loadRetakeExamSettings } from "@/lib/services/retake-se
 import type { ExamPayload, ExamQuestion, SafeOption, ProctorSessionInfo } from "@/types";
 import { loadSchoolLogo } from "@/lib/services/school-logo-service";
 import { isPastAnswerDeadline } from "@/lib/exam-capacity";
+import {
+  getMinimumDurationAnchorMs,
+  getSessionDeadlineMs,
+  getSessionStartMs,
+  hasSessionStarted,
+} from "@/lib/exam-timing";
+import { isMissingColumnError, loadDurasiPerSiswa, markSessionStarted } from "@/lib/services/exam-timing-service";
 
 /** Deteksi kolom belum dimigrasi (42703 / PGRST204) agar tulis defensif. */
 function isUndefinedColumnError(error: { code?: string; message?: string } | null): boolean {
@@ -58,16 +65,18 @@ export async function unlockProctorPanel(
   if (!sessionId || !pin?.trim()) return { error: "PIN tidak boleh kosong" };
   const supabase = createServiceClient();
 
+  // select * agar kolom waktu (waktu_mulai_pengerjaan, ulang_status) ikut bila
+  // sudah dimigrasi, tanpa error bila belum.
   const { data: session } = await supabase
     .from("student_sessions")
-    .select("id, exam_id, nama, kelas, status")
+    .select("*")
     .eq("id", sessionId)
     .single();
   if (!session) return { error: "Sesi tidak ditemukan" };
 
   const { data: exam } = await supabase
     .from("exams")
-    .select("proctor_pin, mapel, waktu_selesai")
+    .select("proctor_pin, mapel, waktu_mulai, waktu_selesai")
     .eq("id", session.exam_id)
     .single();
   if (!exam) return { error: "Ujian tidak ditemukan" };
@@ -85,6 +94,10 @@ export async function unlockProctorPanel(
       .eq("session_id", sessionId),
   ]);
   const answered = (ansRows ?? []).filter(hasAnswerPayload).length;
+  const durasiPerSiswa = await loadDurasiPerSiswa(supabase, session.exam_id);
+  const waktuSelesai = durasiPerSiswa
+    ? new Date(getSessionDeadlineMs({ ...exam, durasi_per_siswa: durasiPerSiswa }, session)).toISOString()
+    : exam.waktu_selesai;
 
   return {
     ok: true,
@@ -95,7 +108,7 @@ export async function unlockProctorPanel(
       mapel: exam.mapel,
       answered,
       total: total ?? 0,
-      waktuSelesai: exam.waktu_selesai,
+      waktuSelesai,
       serverTime: new Date().toISOString(),
     },
   };
@@ -172,9 +185,15 @@ export async function getExamPayload(
     }
   } catch { /* abaikan → default 1 */ }
 
-  // Cek waktu
+  // Cek waktu. Mode "durasi per siswa": batasnya waktu mulai siswa + durasi
+  // (jam mulai–selesai ujian = jendela untuk MULAI); selain itu waktu_selesai.
+  const durasiPerSiswa = await loadDurasiPerSiswa(supabase, exam.id);
+  const timingExam = { waktu_mulai: exam.waktu_mulai, waktu_selesai: exam.waktu_selesai, durasi_per_siswa: durasiPerSiswa };
   const now = new Date();
-  if (now > new Date(exam.waktu_selesai)) {
+  const nowMs = now.getTime();
+  const deadlineMs = getSessionDeadlineMs(timingExam, session, nowMs);
+  if (nowMs > deadlineMs) {
+    const missedStart = durasiPerSiswa !== null && !hasSessionStarted(session);
     if (retakeActive) {
       // Percobaan ulang kehabisan waktu → selesaikan (nilai terbaik yang
       // tersimpan), lalu arahkan ke halaman selesai.
@@ -186,7 +205,7 @@ export async function getExamPayload(
       .from("student_sessions")
       .update({ status: "time_expired", waktu_selesai_pengerjaan: now.toISOString() })
       .eq("id", sessionId);
-    return { error: "Waktu ujian telah berakhir" };
+    return { error: missedStart ? "Batas waktu mulai ujian sudah lewat" : "Waktu ujian telah berakhir" };
   }
 
   // 1c. Ambil soal & opsi (TANPA is_correct)
@@ -290,15 +309,16 @@ export async function getExamPayload(
 
   // 1e. Update status ke in_progress jika masih login (percobaan ulang:
   // tandai sudah dibuka; status sesi tetap final).
+  // Sekaligus catat waktu mulai EFEKTIF siswa (patokan mode durasi per siswa) —
+  // nilai yang sama dengan yang dipakai menghitung batas di atas, supaya timer
+  // siswa dan pengecekan server selalu sepakat.
+  const startedAtIso = new Date(getSessionStartMs(timingExam, session, nowMs) ?? nowMs).toISOString();
   if (retakeActive) {
     if (session.ulang_status === "siap") {
-      await supabase.from("student_sessions").update({ ulang_status: "berjalan" }).eq("id", sessionId);
+      await markSessionStarted(supabase, sessionId, { ulang_status: "berjalan" }, startedAtIso);
     }
   } else if (session.status === "login") {
-    await supabase
-      .from("student_sessions")
-      .update({ status: "in_progress" })
-      .eq("id", sessionId);
+    await markSessionStarted(supabase, sessionId, { status: "in_progress" }, startedAtIso);
   }
 
   let retakeInfo: { attempt: number; maxAttempts: number } | undefined;
@@ -324,7 +344,10 @@ export async function getExamPayload(
         id: exam.id,
         mapel: exam.mapel,
         waktu_mulai: exam.waktu_mulai,
-        waktu_selesai: exam.waktu_selesai,
+        // Batas waktu SISWA INI (timer menghitung mundur ke sini).
+        waktu_selesai: durasiPerSiswa !== null ? new Date(deadlineMs).toISOString() : exam.waktu_selesai,
+        mulai_pengerjaan: new Date(getMinimumDurationAnchorMs(timingExam, session, nowMs)).toISOString(),
+        durasi_per_siswa: durasiPerSiswa,
         durasi_minimal_tombol_selesai: exam.durasi_minimal_tombol_selesai,
         tipe_ujian: exam.tipe_ujian as any /* eslint-disable-line @typescript-eslint/no-explicit-any */,
         link_eksternal: exam.link_eksternal,
@@ -365,11 +388,20 @@ export async function saveAnswer(
   // Validasi session masih aktif + batas waktu ujian dalam SATU request (dipanggil
   // tiap siswa menjawab — hemat egress & log database). select * agar kolom
   // percobaan ulang ikut bila sudah dimigrasi (tanpa error bila belum).
-  const { data: session } = await supabase
+  const first = await supabase
     .from("student_sessions")
-    .select("*, exams(waktu_selesai)")
+    .select("*, exams(waktu_mulai, waktu_selesai, durasi_per_siswa)")
     .eq("id", sessionId)
     .single();
+  let session = first.data;
+  if (first.error && isMissingColumnError(first.error)) {
+    // migration_durasi_per_siswa.sql belum dijalankan → perilaku lama.
+    ({ data: session } = await supabase
+      .from("student_sessions")
+      .select("*, exams(waktu_mulai, waktu_selesai)")
+      .eq("id", sessionId)
+      .single());
+  }
 
   const retakeActive =
     !!session && ["submitted", "exit_verified", "time_expired"].includes(session.status) && isRetakeActive(session);
@@ -381,9 +413,11 @@ export async function saveAnswer(
   const answersTable = retakeActive ? "student_retake_answers" : "student_answers";
 
   // Cek waktu ujian belum habis (relasi many-to-one → objek; jaga-jaga bila array).
-  const examRel = (session as { exams?: { waktu_selesai: string } | { waktu_selesai: string }[] | null }).exams;
+  // Mode durasi per siswa → batas = waktu mulai siswa + durasi.
+  type ExamTimingRel = { waktu_mulai: string; waktu_selesai: string; durasi_per_siswa?: number | null };
+  const examRel = (session as { exams?: ExamTimingRel | ExamTimingRel[] | null }).exams;
   const exam = Array.isArray(examRel) ? examRel[0] : examRel;
-  if (!exam || isPastAnswerDeadline(exam.waktu_selesai)) {
+  if (!exam || isPastAnswerDeadline(new Date(getSessionDeadlineMs(exam, session)).toISOString())) {
     return { error: "Waktu ujian telah berakhir" };
   }
 
@@ -652,7 +686,7 @@ export async function submitExam(
   // 4b. Ambil data exam
   const { data: exam } = await supabase
     .from("exams")
-    .select("waktu_mulai, durasi_minimal_tombol_selesai, tipe_ujian")
+    .select("waktu_mulai, waktu_selesai, durasi_minimal_tombol_selesai, tipe_ujian")
     .eq("id", session.exam_id)
     .single();
 
@@ -662,7 +696,9 @@ export async function submitExam(
 
   // 4c. Validasi durasi minimal (hanya untuk submit manual, bukan time_expired)
   if (reason === "submitted" && exam.durasi_minimal_tombol_selesai > 0) {
-    const started = new Date(exam.waktu_mulai).getTime();
+    // Patokan: jam mulai ujian, atau waktu mulai siswa (mode durasi per siswa).
+    const durasiPerSiswa = await loadDurasiPerSiswa(supabase, session.exam_id);
+    const started = getMinimumDurationAnchorMs({ ...exam, durasi_per_siswa: durasiPerSiswa }, session);
     const minMs = exam.durasi_minimal_tombol_selesai * 60 * 1000;
     if (Date.now() - started < minMs) {
       return { error: "Anda belum bisa mengumpulkan ujian. Durasi minimal belum tercapai." };

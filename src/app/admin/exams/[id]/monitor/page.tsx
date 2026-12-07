@@ -78,7 +78,7 @@ export default async function AdminMonitorPage({
           </span>
           <span className="text-[var(--color-border)]">|</span>
           <span>
-            Selesai:{" "}
+            {exam.durasi_per_siswa ? "Batas mulai:" : "Selesai:"}{" "}
             <strong className="text-[var(--color-text)]">
               {new Date(exam.waktu_selesai).toLocaleTimeString("id-ID", {
                 hour: "2-digit",
@@ -86,6 +86,15 @@ export default async function AdminMonitorPage({
               })}
             </strong>
           </span>
+          {exam.durasi_per_siswa ? (
+            <>
+              <span className="text-[var(--color-border)]">|</span>
+              <span>
+                Durasi:{" "}
+                <strong className="text-[var(--color-text)]">{exam.durasi_per_siswa} menit/siswa</strong>
+              </span>
+            </>
+          ) : null}
         </div>
       </div>
 
@@ -97,6 +106,7 @@ export default async function AdminMonitorPage({
         totalBobot={totalBobot}
         waktuMulai={exam.waktu_mulai}
         waktuSelesai={exam.waktu_selesai}
+        durasiPerSiswa={exam.durasi_per_siswa ?? null}
         initialSebQuitCode={sebQuitCode}
         serverTime={serverTime}
       />

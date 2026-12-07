@@ -10,6 +10,8 @@ import { getEffectivePlan } from "@/lib/plan";
 import { normalizeRosterName } from "@/lib/roster";
 import { isRetakeActive } from "@/lib/retake";
 import { getSessionRetakeStatus } from "@/lib/services/retake-service";
+import { getExamEffectiveEndMs, getSessionDeadlineMs } from "@/lib/exam-timing";
+import { loadDurasiPerSiswa } from "@/lib/services/exam-timing-service";
 
 export interface StudentActionResponse {
   error?: string;
@@ -87,7 +89,12 @@ export async function studentLoginAction(
   if (now.getTime() < startTime.getTime() - earlyLoginBufferMs) {
     return { error: "Ujian belum dimulai (Tunggu hingga 15 menit sebelum ujian)" };
   }
-  if (now > endTime) {
+  // Mode durasi per siswa: jam selesai = batas MULAI. Lewat dari itu, siswa yang
+  // SUDAH mulai masih boleh masuk lagi (mis. HP mati) sampai batas waktunya
+  // sendiri; siswa baru ditolak (dicek setelah sesi ditemukan di bawah).
+  const pastStartWindow = now > endTime;
+  const durasiPerSiswa = pastStartWindow ? await loadDurasiPerSiswa(supabase, exam.id) : null;
+  if (pastStartWindow && durasiPerSiswa === null) {
     return { error: "Waktu ujian telah berakhir" };
   }
 
@@ -161,7 +168,22 @@ export async function studentLoginAction(
       }
       return { error: "Anda telah menyelesaikan ujian ini" };
     }
-    // Jika masih login/in_progress, lanjut gunakan ID lama
+    // Jika masih login/in_progress, lanjut gunakan ID lama — kecuali (mode
+    // durasi per siswa, lewat jendela mulai) batas waktu siswa ini sudah habis.
+    if (pastStartWindow) {
+      const deadlineMs = getSessionDeadlineMs(
+        { waktu_mulai: exam.waktu_mulai, waktu_selesai: exam.waktu_selesai, durasi_per_siswa: durasiPerSiswa },
+        existingSession,
+        now.getTime()
+      );
+      if (now.getTime() > deadlineMs) {
+        return { error: "Waktu ujian Anda telah berakhir" };
+      }
+    }
+  } else if (pastStartWindow) {
+    return {
+      error: `Batas waktu mulai ujian sudah lewat (pukul ${endTime.toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Jakarta" })} WIB).`,
+    };
   } else {
     // 4a-bis. Penegakan kuota peserta bersamaan sesuai paket institusi.
     // FAIL-OPEN: error apa pun -> lewati cek (jangan sampai blokir ujian nyata).
@@ -278,7 +300,17 @@ export async function lookupExamToken(token: string): Promise<ExamLookupResult> 
     return { error: "Ujian belum dimulai (tunggu hingga 15 menit sebelum ujian)." };
   }
   if (now > endTime) {
-    return { error: "Waktu ujian telah berakhir." };
+    // Mode durasi per siswa: siswa yang sudah mulai masih bisa masuk lagi sampai
+    // ujian benar-benar usai; aturan rincinya ditegakkan di studentLoginAction.
+    const durasiPerSiswa = await loadDurasiPerSiswa(supabase, exam.id);
+    const effectiveEnd = getExamEffectiveEndMs({
+      waktu_mulai: exam.waktu_mulai,
+      waktu_selesai: exam.waktu_selesai,
+      durasi_per_siswa: durasiPerSiswa,
+    });
+    if (durasiPerSiswa === null || now.getTime() > effectiveEnd) {
+      return { error: "Waktu ujian telah berakhir." };
+    }
   }
 
   // Mode peserta (defensif: kolom belum ada → 'bebas').

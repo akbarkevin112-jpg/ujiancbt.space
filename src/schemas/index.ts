@@ -177,6 +177,17 @@ export const examConfigSchema = z
     allowed_extensions: z.array(z.string()).default([]),
     acak_soal: z.boolean().default(false),
     acak_opsi: z.boolean().default(false),
+    /**
+     * Mode "durasi per siswa" (menit). null = mode default. Disimpan TERPISAH
+     * dari insert/update inti (kolom additive) — jangan di-spread ke query.
+     */
+    durasi_per_siswa: z
+      .number()
+      .int("Durasi per siswa harus bilangan bulat")
+      .min(1, "Durasi per siswa minimal 1 menit")
+      .max(1440, "Durasi per siswa maksimal 1440 menit (24 jam)")
+      .nullable()
+      .default(null),
   })
   .refine((data) => new Date(data.waktu_selesai) > new Date(data.waktu_mulai), {
     message: "Waktu selesai harus lebih besar dari waktu mulai",
@@ -196,6 +207,8 @@ export const examConfigSchema = z
   )
   .refine(
     (data) => {
+      // Mode durasi per siswa: batasnya durasi tiap siswa, bukan jendela mulai.
+      if (data.durasi_per_siswa) return data.durasi_minimal_tombol_selesai <= data.durasi_per_siswa;
       const start = new Date(data.waktu_mulai).getTime();
       const end = new Date(data.waktu_selesai).getTime();
       const maxDurationMin = Math.floor((end - start) / (1000 * 60));

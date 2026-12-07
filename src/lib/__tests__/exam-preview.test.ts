@@ -46,6 +46,11 @@ describe("buildPreviewPayload", () => {
     expect(p.serverTime).toBe(new Date(NOW).toISOString());
   });
 
+  it("mode durasi per siswa: timer = durasi per siswa, bukan jendela mulai", () => {
+    const p = buildPreviewPayload(exam({ durasi_per_siswa: 45 }), [question("q1")], NOW);
+    expect(new Date(p.exam.waktu_selesai).getTime() - NOW).toBe(45 * 60_000);
+  });
+
   it("tombol Kumpulkan langsung tersedia (durasi minimal diabaikan)", () => {
     expect(buildPreviewPayload(exam(), [], NOW).exam.durasi_minimal_tombol_selesai).toBe(0);
   });

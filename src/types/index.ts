@@ -105,6 +105,8 @@ export interface Profile {
   /** FK ke institutions — tenant pemilik profil ini (multi-tenant). */
   institution_id: string | null;
   subject: string | null;
+  /** URL publik foto profil (kolom additive; undefined bila belum dimigrasi). */
+  avatar_url?: string | null;
   approved_by: string | null;
   approved_at: string | null;
   rejected_at: string | null;
@@ -178,6 +180,12 @@ export interface Exam {
   waktu_mulai: string;
   waktu_selesai: string;
   durasi_minimal_tombol_selesai: number; // menit
+  /**
+   * Mode "durasi per siswa" (menit). Terisi → jam mulai–selesai menjadi jendela
+   * untuk MULAI dan tiap siswa dapat durasi penuh sejak ia mulai. null/undefined
+   * = semua siswa berhenti di waktu_selesai (perilaku lama).
+   */
+  durasi_per_siswa?: number | null;
   proctor_pin?: string;
   allowed_extensions?: string[]; // Array of extension IDs
   acak_soal: boolean;
@@ -239,6 +247,8 @@ export interface StudentSession {
   nama: string;
   kelas: string;
   waktu_login: string;
+  /** Saat siswa pertama membuka soal / memulai percobaan ulang (kolom additive). */
+  waktu_mulai_pengerjaan?: string | null;
   waktu_selesai_pengerjaan: string | null;
   status: StudentStatus;
   score: number | null;
@@ -335,7 +345,12 @@ export interface ExamPayload {
     id: string;
     mapel: string;
     waktu_mulai: string;
+    /** Batas waktu SISWA INI: waktu_selesai ujian, atau (mode durasi per siswa) waktu mulai siswa + durasi. */
     waktu_selesai: string;
+    /** Patokan "tombol selesai muncul setelah N menit" (jam mulai ujian / waktu mulai siswa). */
+    mulai_pengerjaan?: string;
+    /** Menit per siswa bila mode durasi per siswa aktif; null = mode default. */
+    durasi_per_siswa?: number | null;
     durasi_minimal_tombol_selesai: number;
     tipe_ujian: ExamType;
     link_eksternal?: string | null;

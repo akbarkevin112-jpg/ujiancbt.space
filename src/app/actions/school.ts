@@ -20,6 +20,8 @@ export interface SchoolProfile {
 export interface SchoolBranding {
   nama: string | null;
   logoUrl: string | null;
+  /** Foto profil pengguna yang sedang login (null = tampilkan inisial). */
+  avatarUrl: string | null;
 }
 
 async function loadInstitution(institutionId: string): Promise<Institution | null> {
@@ -78,8 +80,11 @@ export async function updateSchoolLogo(logoUrl: string | null): Promise<{ succes
 /** Identitas sekolah untuk sidebar dashboard (admin & guru). */
 export async function getSchoolBranding(): Promise<SchoolBranding> {
   const session = await getActiveUser();
+  // Ikut di sini (profil sudah dibaca) supaya foto profil di header tidak
+  // menambah request baru per halaman.
+  const avatarUrl = session?.profile.avatar_url ?? null;
   const institutionId = session?.profile.institution_id;
-  if (!institutionId) return { nama: null, logoUrl: null };
+  if (!institutionId) return { nama: null, logoUrl: null, avatarUrl };
   const institution = await loadInstitution(institutionId);
-  return { nama: institution?.nama ?? null, logoUrl: resolveSchoolLogo(institution) };
+  return { nama: institution?.nama ?? null, logoUrl: resolveSchoolLogo(institution), avatarUrl };
 }

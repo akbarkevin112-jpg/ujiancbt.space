@@ -10,6 +10,14 @@ import { AVAILABLE_EXTENSIONS, EXTENSION_CATEGORIES } from "@/lib/extensions";
 
 const durationPresets = [60, 90, 120, 180];
 
+/** Mode "durasi per siswa": tiap siswa dapat durasi penuh sejak ia mulai. */
+interface PerStudentTiming {
+  enabled: boolean;
+  minutes: number;
+  onEnabledChange: (enabled: boolean) => void;
+  onMinutesChange: (minutes: number) => void;
+}
+
 const generateRandomCode = () => {
   return Math.random().toString(36).substring(2, 8).toUpperCase();
 };
@@ -94,6 +102,21 @@ export default function ExamForm({ initialData, basePath, canRoster = true, canM
     initialData?.waktu_selesai ? formatLocalToDatetimeLocal(new Date(initialData.waktu_selesai)) : ""
   );
   const [durasiUjian, setDurasiUjian] = useState(getInitialDuration(initialData));
+  // Default MATI → ujian lama & yang sedang berjalan tidak berubah perilakunya.
+  const [perSiswaEnabled, setPerSiswaEnabled] = useState(Boolean(initialData?.durasi_per_siswa));
+  const [perSiswaMinutes, setPerSiswaMinutes] = useState(
+    initialData?.durasi_per_siswa || getInitialDuration(initialData)
+  );
+  const perStudent: PerStudentTiming = {
+    enabled: perSiswaEnabled,
+    minutes: perSiswaMinutes,
+    onEnabledChange: (enabled) => {
+      setPerSiswaEnabled(enabled);
+      // Saat baru dinyalakan, mulai dari durasi jendela yang sudah diisi.
+      if (enabled && !initialData?.durasi_per_siswa) setPerSiswaMinutes(durasiUjian || 60);
+    },
+    onMinutesChange: setPerSiswaMinutes,
+  };
 
   const selectedExtensionCount = selectedExtensions.size;
 
@@ -145,6 +168,7 @@ export default function ExamForm({ initialData, basePath, canRoster = true, canM
         acakOpsi={acakOpsi}
         soalPerHalaman={soalPerHalaman}
         selectedExtensions={selectedExtensions}
+        durasiPerSiswa={perSiswaEnabled ? perSiswaMinutes : null}
       />
 
       <ExamMainColumn
@@ -168,6 +192,7 @@ export default function ExamForm({ initialData, basePath, canRoster = true, canM
         waktuMulai={waktuMulai}
         waktuSelesai={waktuSelesai}
         durasiUjian={durasiUjian}
+        perStudent={perStudent}
         selectedExtensionCount={selectedExtensionCount}
         onMapelChange={setMapel}
         onTipeUjianChange={setTipeUjian}
@@ -195,6 +220,7 @@ export default function ExamForm({ initialData, basePath, canRoster = true, canM
         waktuMulai={waktuMulai}
         waktuSelesai={waktuSelesai}
         durasiUjian={durasiUjian}
+        durasiPerSiswa={perSiswaEnabled ? perSiswaMinutes : null}
         selectedExtensionCount={selectedExtensionCount}
         acakSoal={acakSoal}
         acakOpsi={acakOpsi}
@@ -212,6 +238,7 @@ function ExamHiddenFields({
   acakOpsi,
   soalPerHalaman,
   selectedExtensions,
+  durasiPerSiswa,
 }: {
   tipeUjian: ExamType;
   waktuMulai: string;
@@ -220,6 +247,7 @@ function ExamHiddenFields({
   acakOpsi: boolean;
   soalPerHalaman: number;
   selectedExtensions: Set<string>;
+  durasiPerSiswa: number | null;
 }) {
   return (
     <>
@@ -229,6 +257,7 @@ function ExamHiddenFields({
       <input type="hidden" name="acak_soal" value={acakSoal ? "true" : "false"} />
       <input type="hidden" name="acak_opsi" value={acakOpsi ? "true" : "false"} />
       <input type="hidden" name="soal_per_halaman" value={soalPerHalaman} />
+      <input type="hidden" name="durasi_per_siswa" value={durasiPerSiswa ?? ""} />
       {Array.from(selectedExtensions).map((extensionId) => (
         <input key={extensionId} type="hidden" name="allowed_extensions" value={extensionId} />
       ))}
@@ -257,6 +286,7 @@ function ExamMainColumn({
   waktuMulai,
   waktuSelesai,
   durasiUjian,
+  perStudent,
   selectedExtensionCount,
   onMapelChange,
   onTipeUjianChange,
@@ -291,6 +321,7 @@ function ExamMainColumn({
   waktuMulai: string;
   waktuSelesai: string;
   durasiUjian: number;
+  perStudent: PerStudentTiming;
   selectedExtensionCount: number;
   onMapelChange: (value: string) => void;
   onTipeUjianChange: (value: ExamType) => void;
@@ -328,6 +359,7 @@ function ExamMainColumn({
         waktuMulai={waktuMulai}
         waktuSelesai={waktuSelesai}
         durasiUjian={durasiUjian}
+        perStudent={perStudent}
         onWaktuMulaiChange={onWaktuMulaiChange}
         onWaktuSelesaiChange={onWaktuSelesaiChange}
         onDurationChange={onDurationChange}
@@ -448,6 +480,7 @@ function ExamScheduleSection({
   waktuMulai,
   waktuSelesai,
   durasiUjian,
+  perStudent,
   onWaktuMulaiChange,
   onWaktuSelesaiChange,
   onDurationChange,
@@ -456,6 +489,7 @@ function ExamScheduleSection({
   waktuMulai: string;
   waktuSelesai: string;
   durasiUjian: number;
+  perStudent: PerStudentTiming;
   onWaktuMulaiChange: (value: string) => void;
   onWaktuSelesaiChange: (value: string) => void;
   onDurationChange: (duration: number) => void;
@@ -475,15 +509,21 @@ function ExamScheduleSection({
           onChange={onWaktuMulaiChange}
           required
         />
-        <DurationField value={durasiUjian} onChange={onDurationChange} />
+        <DurationField
+          value={durasiUjian}
+          onChange={onDurationChange}
+          label={perStudent.enabled ? "Lama Jendela Mulai" : "Durasi Ujian"}
+        />
         <DateTimeField
           id="waktu_selesai"
-          label="Waktu Selesai"
+          label={perStudent.enabled ? "Batas Mulai" : "Waktu Selesai"}
           value={waktuSelesai}
           onChange={onWaktuSelesaiChange}
           required
         />
       </div>
+
+      <PerStudentTimingField perStudent={perStudent} waktuSelesai={waktuSelesai} />
 
       <div className="mt-4 max-w-md space-y-2">
         <label htmlFor="durasi_minimal_tombol_selesai" className="block text-sm font-semibold text-[var(--color-text)]">
@@ -505,6 +545,7 @@ function ExamScheduleSection({
         </div>
         <p className="text-xs leading-5 text-[var(--color-text-muted)]">
           Isi 0 jika siswa boleh mengumpulkan langsung setelah mulai.
+          {perStudent.enabled ? " Dihitung sejak masing-masing siswa mulai." : ""}
         </p>
       </div>
     </section>
@@ -1120,6 +1161,7 @@ function ExamSummaryPanel({
   waktuMulai,
   waktuSelesai,
   durasiUjian,
+  durasiPerSiswa,
   selectedExtensionCount,
   acakSoal,
   acakOpsi,
@@ -1136,6 +1178,7 @@ function ExamSummaryPanel({
   waktuMulai: string;
   waktuSelesai: string;
   durasiUjian: number;
+  durasiPerSiswa: number | null;
   selectedExtensionCount: number;
   acakSoal: boolean;
   acakOpsi: boolean;
@@ -1152,8 +1195,11 @@ function ExamSummaryPanel({
           <SummaryRow label="Token" value={token || "-"} mono />
           <SummaryRow label="Kode Pengawas" value={proctorPin || "-"} mono />
           <SummaryRow label="Mulai" value={formatCompactDateTime(waktuMulai)} />
-          <SummaryRow label="Selesai" value={formatCompactDateTime(waktuSelesai)} />
-          <SummaryRow label="Durasi" value={`${durasiUjian || 0} menit`} />
+          <SummaryRow label={durasiPerSiswa ? "Batas mulai" : "Selesai"} value={formatCompactDateTime(waktuSelesai)} />
+          <SummaryRow
+            label="Durasi"
+            value={durasiPerSiswa ? `${durasiPerSiswa} menit/siswa` : `${durasiUjian || 0} menit`}
+          />
           <SummaryRow label="Ekstensi" value={`${selectedExtensionCount} aktif`} />
         </div>
 
@@ -1348,14 +1394,16 @@ function DateTimeField({
 function DurationField({
   value,
   onChange,
+  label = "Durasi Ujian",
 }: {
   value: number;
   onChange: (duration: number) => void;
+  label?: string;
 }) {
   return (
     <div className="space-y-2">
       <label htmlFor="durasi_auto" className="block text-sm font-semibold text-[var(--color-text)]">
-        Durasi Ujian
+        {label}
       </label>
       <div className="flex rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] focus-within:border-[var(--color-primary-light)] focus-within:ring-1 focus-within:ring-[var(--color-primary-light)]">
         <input
@@ -1370,6 +1418,83 @@ function DurationField({
           menit
         </span>
       </div>
+    </div>
+  );
+}
+
+/** "HH.MM" dari nilai datetime-local ("YYYY-MM-DDTHH:MM") + menit tambahan. */
+function clockAfter(datetimeLocal: string, addMinutes: number): string {
+  if (!datetimeLocal) return "";
+  const d = new Date(datetimeLocal);
+  if (Number.isNaN(d.getTime())) return "";
+  d.setMinutes(d.getMinutes() + addMinutes);
+  return `${String(d.getHours()).padStart(2, "0")}.${String(d.getMinutes()).padStart(2, "0")}`;
+}
+
+function PerStudentTimingField({
+  perStudent,
+  waktuSelesai,
+}: {
+  perStudent: PerStudentTiming;
+  waktuSelesai: string;
+}) {
+  const { enabled, minutes, onEnabledChange, onMinutesChange } = perStudent;
+  const batasMulai = clockAfter(waktuSelesai, 0);
+  const palingLambat = clockAfter(waktuSelesai, minutes || 0);
+
+  return (
+    <div className="mt-4 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] p-4">
+      <label className="flex cursor-pointer items-start gap-3">
+        <input
+          type="checkbox"
+          checked={enabled}
+          onChange={(event) => onEnabledChange(event.target.checked)}
+          className="mt-0.5 h-4 w-4 shrink-0 cursor-pointer rounded border-[var(--color-border)] accent-[var(--color-primary)]"
+        />
+        <span>
+          <span className="block text-sm font-semibold text-[var(--color-text)]">
+            Waktu dihitung sejak siswa mulai
+          </span>
+          <span className="block text-xs leading-5 text-[var(--color-text-muted)]">
+            Siswa yang telat masuk tetap mendapat durasi penuh. Bila mati, semua siswa berhenti di jam selesai.
+          </span>
+        </span>
+      </label>
+
+      {enabled && (
+        <div className="mt-4 grid gap-3 sm:grid-cols-[220px_minmax(0,1fr)] sm:items-start">
+          <div className="space-y-2">
+            <label htmlFor="durasi_per_siswa_input" className="block text-sm font-semibold text-[var(--color-text)]">
+              Durasi per siswa <span className="text-[var(--color-danger-fg)]">*</span>
+            </label>
+            <div className="flex rounded-lg border border-[var(--color-border)] bg-[var(--color-surface-light)] focus-within:border-[var(--color-primary-light)] focus-within:ring-1 focus-within:ring-[var(--color-primary-light)]">
+              <input
+                id="durasi_per_siswa_input"
+                type="number"
+                min="1"
+                max="1440"
+                required
+                value={minutes || ""}
+                onChange={(event) => onMinutesChange(parseInt(event.target.value) || 0)}
+                className="min-w-0 flex-1 bg-transparent px-3 py-2.5 text-sm text-[var(--color-text)] outline-none"
+              />
+              <span className="border-l border-[var(--color-border)] px-3 py-2.5 text-sm text-[var(--color-text-muted)]">
+                menit
+              </span>
+            </div>
+          </div>
+          <div className="rounded-lg bg-[var(--color-info-bg)] px-3 py-2.5 text-xs leading-5 text-[var(--color-text-muted)]">
+            Jam mulai–selesai di atas menjadi <strong className="text-[var(--color-text)]">batas waktu untuk mulai</strong>.
+            Contoh: siswa mulai 10.20 dengan durasi {minutes || 0} menit → selesai {clockAfter("2000-01-01T10:20", minutes || 0)}.
+            {batasMulai && (
+              <>
+                {" "}Lewat pukul <strong className="text-[var(--color-text)]">{batasMulai}</strong> siswa baru tidak bisa mulai;
+                ujian paling lambat berakhir pukul <strong className="text-[var(--color-text)]">{palingLambat}</strong>.
+              </>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

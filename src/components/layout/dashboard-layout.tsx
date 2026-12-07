@@ -14,6 +14,7 @@ import ChatWidget from "@/components/chat/ChatWidget";
 import AnnouncementBanner from "@/components/layout/AnnouncementBanner";
 import MaintenanceBanner from "@/components/layout/MaintenanceBanner";
 import SchoolBrand from "@/components/layout/SchoolBrand";
+import { useDashboardIdentity } from "@/components/layout/useDashboardIdentity";
 
 interface DashboardLayoutProps {
   children: React.ReactNode;
@@ -47,6 +48,16 @@ const PANDUAN_NAV: NavItem = {
     </svg>
   ),
 };
+
+const ACCOUNT_ICON = (
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="h-5 w-5">
+    <path
+      fillRule="evenodd"
+      d="M18 10a8 8 0 1 1-16 0 8 8 0 0 1 16 0Zm-5.5-2.5a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0ZM10 12a5.99 5.99 0 0 0-4.793 2.39A6.483 6.483 0 0 0 10 16.5a6.483 6.483 0 0 0 4.793-2.11A5.99 5.99 0 0 0 10 12Z"
+      clipRule="evenodd"
+    />
+  </svg>
+);
 
 const examCategoryChildren = (base: string): NavChild[] => [
   { label: "Ulangan Harian", href: `${base}?kategori=ulangan_harian` },
@@ -131,6 +142,7 @@ const adminNav: NavItem[] = [
       </svg>
     ),
   },
+  { label: "Akun Saya", href: "/admin/akun", icon: ACCOUNT_ICON },
   PANDUAN_NAV,
 ];
 
@@ -191,6 +203,7 @@ const teacherNav: NavItem[] = [
       </svg>
     ),
   },
+  { label: "Akun Saya", href: "/teacher/akun", icon: ACCOUNT_ICON },
   PANDUAN_NAV,
 ];
 
@@ -387,17 +400,12 @@ export default function DashboardLayout({ children, role, userName, isSolo = fal
 
           {/* Profil + Tema + Keluar (kanan atas, selaras) */}
           <div className="ml-auto flex items-center gap-3">
-            <div className="hidden items-center gap-2.5 sm:flex">
-              <div className="flex h-9 w-9 items-center justify-center rounded-full bg-gradient-brand text-xs font-bold uppercase text-white shadow-token-sm">
-                {userName.charAt(0)}
-              </div>
-              <div className="min-w-0">
-                <p className="max-w-[160px] truncate text-sm font-medium leading-tight">{userName}</p>
-                <Badge variant={role === "admin" && !isSolo ? "danger" : "success"} className="mt-0.5">
-                  {roleLabel}
-                </Badge>
-              </div>
-            </div>
+            <HeaderProfile
+              href={role === "admin" ? "/admin/akun" : "/teacher/akun"}
+              userName={userName}
+              roleLabel={roleLabel}
+              badgeVariant={role === "admin" && !isSolo ? "danger" : "success"}
+            />
             {(role === "admin" || role === "teacher") && <NotificationBell />}
             <ThemeToggle />
             <LogoutButton />
@@ -413,5 +421,43 @@ export default function DashboardLayout({ children, role, userName, isSolo = fal
         </main>
       </div>
     </div>
+  );
+}
+
+/** Profil di kanan atas: bisa diklik ke halaman Akun Saya (foto & kata sandi). */
+function HeaderProfile({
+  href,
+  userName,
+  roleLabel,
+  badgeVariant,
+}: {
+  href: string;
+  userName: string;
+  roleLabel: string;
+  badgeVariant: "danger" | "success";
+}) {
+  const identity = useDashboardIdentity();
+  const avatarUrl = identity?.avatarUrl ?? null;
+  return (
+    <Link
+      href={href}
+      title="Akun Saya — foto profil & kata sandi"
+      className="group flex items-center gap-2.5 rounded-[var(--radius-lg)] p-1 transition-colors hover:bg-[var(--color-surface-light)] sm:pr-2"
+    >
+      <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-gradient-brand text-xs font-bold uppercase text-white shadow-token-sm ring-2 ring-transparent transition group-hover:ring-[var(--color-primary-light)]/40">
+        {avatarUrl ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={avatarUrl} alt="" className="h-full w-full object-cover" />
+        ) : (
+          userName.charAt(0)
+        )}
+      </div>
+      <div className="hidden min-w-0 sm:block">
+        <p className="max-w-[160px] truncate text-sm font-medium leading-tight">{userName}</p>
+        <Badge variant={badgeVariant} className="mt-0.5">
+          {roleLabel}
+        </Badge>
+      </div>
+    </Link>
   );
 }
