@@ -21,6 +21,7 @@ import BulkExamAccessModal from "./BulkExamAccessModal";
 import ExamStatusBadge from "./ExamStatusBadge";
 import { getExamEffectiveEndMs } from "@/lib/exam-timing";
 import ExamFolderManager, { FolderIcon } from "./ExamFolderManager";
+import type { PendingGradingCounts } from "@/lib/pending-grading";
 
 interface ExamListProps {
   exams: Exam[];
@@ -33,7 +34,13 @@ interface ExamListProps {
   folders?: ExamFolder[];
   /** Admin sekolah: tampilkan tombol "Kelola Folder". */
   canManageFolders?: boolean;
+  /** id ujian → jumlah siswa yang menunggu koreksi essay. */
+  pendingGrading?: PendingGradingCounts;
+  /** Buka dengan saringan "Perlu koreksi" aktif (?koreksi=1 dari dashboard). */
+  initialNeedsGrading?: boolean;
 }
+
+const NO_PENDING_GRADING: PendingGradingCounts = {};
 
 const CHECKBOX_CLASS =
   "h-4 w-4 shrink-0 cursor-pointer rounded border-[var(--color-border)] accent-[var(--color-primary)]";
@@ -198,6 +205,29 @@ function ActiveBadge({ aktif }: { aktif: boolean }) {
   );
 }
 
+function PencilIcon({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 20 20" fill="currentColor" className={className} aria-hidden="true">
+      <path d="m5.433 13.917 1.262-3.155A4 4 0 0 1 7.58 9.42l6.92-6.918a2.121 2.121 0 0 1 3 3l-6.92 6.918c-.383.383-.84.685-1.343.886l-3.154 1.262a.5.5 0 0 1-.65-.65Z" />
+      <path d="M3.5 5.75c0-.69.56-1.25 1.25-1.25H10A.75.75 0 0 0 10 3H4.75A2.75 2.75 0 0 0 2 5.75v9.5A2.75 2.75 0 0 0 4.75 18h9.5A2.75 2.75 0 0 0 17 15.25V10a.75.75 0 0 0-1.5 0v5.25c0 .69-.56 1.25-1.25 1.25h-9.5c-.69 0-1.25-.56-1.25-1.25v-9.5Z" />
+    </svg>
+  );
+}
+
+/* Badge "Perlu koreksi": ada siswa yang essay-nya belum dinilai → ke halaman Koreksi Essay. */
+function GradingBadge({ href, count }: { href: string; count: number }) {
+  return (
+    <Link
+      href={href}
+      title={`${count} siswa menunggu koreksi essay. Klik untuk mengoreksi.`}
+      className="inline-flex shrink-0 items-center gap-1 rounded-full border border-[var(--color-warning)]/30 bg-[var(--color-warning-bg)] px-2.5 py-1 text-xs font-semibold text-[var(--color-warning-fg)] transition-opacity hover:opacity-80"
+    >
+      <PencilIcon className="h-3.5 w-3.5" />
+      Perlu koreksi · {count}
+    </Link>
+  );
+}
+
 /* Badge penanda ujian yang sedang diarsipkan. */
 function ArchivedBadge() {
   return (
@@ -347,6 +377,8 @@ export default function ExamList({
   canShareExam = true,
   folders = [],
   canManageFolders = false,
+  pendingGrading = NO_PENDING_GRADING,
+  initialNeedsGrading = false,
 }: ExamListProps) {
   const toast = useToast();
   const router = useRouter();
@@ -354,6 +386,8 @@ export default function ExamList({
   const [pendingDelete, setPendingDelete] = useState<Exam | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [filter, setFilter] = useState<ExamFilter>("all");
+  // Saringan "Perlu koreksi": hanya ujian yang masih punya essay belum dinilai.
+  const [needsGradingOnly, setNeedsGradingOnly] = useState(initialNeedsGrading);
   // Kategori ditentukan oleh URL (?kategori=) dari sub-menu sidebar — bukan
   // filter dalam-laman lagi (laman UH/STS/SAS terpisah).
   const categoryFilter: ExamCategory | "all" =
@@ -432,6 +466,20 @@ export default function ExamList({
 
   const archivedCount = useMemo(() => exams.filter(isArchived).length, [exams]);
 
+  // Ujian (sesuai tampilan aktif/arsip & kategori) yang masih punya siswa menunggu koreksi.
+  const gradingCounts = useMemo(() => {
+    let current = 0;
+    let archived = 0;
+    for (const exam of exams) {
+      if (exam.tipe_ujian !== "internal" || !((pendingGrading[exam.id] ?? 0) > 0)) continue;
+      if (categoryFilter !== "all" && examCategory(exam) !== categoryFilter) continue;
+      if (isArchived(exam)) archived += 1;
+      if (showArchived ? isArchived(exam) : !isArchived(exam)) current += 1;
+    }
+    return { current, archived };
+  }, [exams, pendingGrading, categoryFilter, showArchived]);
+  const pendingOf = (exam: Exam) => (exam.tipe_ujian === "internal" ? pendingGrading[exam.id] ?? 0 : 0);
+
   // Jumlah per folder mengikuti tampilan (aktif/arsip) & kategori yang sedang dibuka.
   const folderCounts = useMemo(
     () =>
@@ -462,10 +510,19 @@ export default function ExamList({
         (exam.tipe_ujian && exam.tipe_ujian.toLowerCase().includes(q));
       const matchesFilter = filter === "all" || getExamStatus(exam) === filter;
       const matchesCategory = categoryFilter === "all" || examCategory(exam) === categoryFilter;
-      return matchesArchive && matchesQuery && matchesFilter && matchesCategory && matchesFolder(exam, folderFilter);
+      const matchesGrading =
+        !needsGradingOnly || (exam.tipe_ujian === "internal" && (pendingGrading[exam.id] ?? 0) > 0);
+      return (
+        matchesArchive &&
+        matchesQuery &&
+        matchesFilter &&
+        matchesCategory &&
+        matchesGrading &&
+        matchesFolder(exam, folderFilter)
+      );
     });
     return filtered.sort((a, b) => compareExams(a, b, sort));
-  }, [exams, searchQuery, filter, categoryFilter, sort, showArchived, folderFilter]);
+  }, [exams, searchQuery, filter, categoryFilter, sort, showArchived, folderFilter, needsGradingOnly, pendingGrading]);
 
   const allVisibleSelected = visibleExams.length > 0 && visibleExams.every((e) => selected.has(e.id));
   const toggleSelect = (id: string) =>
@@ -593,6 +650,34 @@ export default function ExamList({
               </button>
             ))}
           </div>
+
+          {/* Saringan "Perlu koreksi" — muncul hanya bila ada essay yang belum dinilai */}
+          {(gradingCounts.current > 0 || needsGradingOnly) && (
+            <button
+              type="button"
+              onClick={() => {
+                setNeedsGradingOnly((v) => !v);
+                clearSelection();
+              }}
+              aria-pressed={needsGradingOnly}
+              title={
+                needsGradingOnly
+                  ? "Tampilkan semua ujian"
+                  : "Tampilkan hanya ujian yang jawaban essay-nya belum dikoreksi"
+              }
+              className={`inline-flex items-center justify-center gap-1.5 rounded-[var(--radius-lg)] border px-3 py-2 text-xs font-semibold transition-colors ${
+                needsGradingOnly
+                  ? "border-[var(--color-warning)]/60 bg-[var(--color-warning-bg)] text-[var(--color-warning-fg)]"
+                  : "border-[var(--color-warning)]/30 bg-[var(--color-surface)] text-[var(--color-warning-fg)] hover:bg-[var(--color-warning-bg)]"
+              }`}
+            >
+              <PencilIcon className="h-4 w-4" />
+              Perlu koreksi
+              <span className="ml-0.5 rounded-full bg-[var(--color-warning)]/20 px-1.5 py-0.5 text-[10px] font-bold">
+                {gradingCounts.current}
+              </span>
+            </button>
+          )}
 
           {/* Toggle Arsip — alihkan antara daftar aktif & arsip */}
           <button
@@ -803,7 +888,11 @@ export default function ExamList({
         />
       ) : visibleExams.length === 0 ? (
         <div className="py-12 text-center text-[var(--color-text-muted)]">
-          {showArchived
+          {needsGradingOnly
+            ? !showArchived && gradingCounts.archived > 0
+              ? "Ujian yang menunggu koreksi ada di Arsip. Klik tombol Arsip untuk melihatnya."
+              : "Tidak ada ujian yang menunggu koreksi essay di tampilan ini."
+            : showArchived
             ? "Belum ada ujian yang diarsipkan."
             : folderFilter !== "all"
               ? "Belum ada ujian di folder ini. Pilih folder saat membuat/mengedit ujian, atau centang ujian lalu pakai menu Folder."
@@ -843,6 +932,9 @@ export default function ExamList({
                         )}
                         {exam.peserta_mode === "roster" && <RosterBadge />}
                         {isArchived(exam) && <ArchivedBadge />}
+                        {pendingOf(exam) > 0 && (
+                          <GradingBadge href={`${basePath}/${exam.id}/grade`} count={pendingOf(exam)} />
+                        )}
                       </div>
                     </div>
                   </div>
@@ -896,9 +988,12 @@ export default function ExamList({
                       />
                     </TableCell>
                     <TableCell className="font-medium">
-                      <div className="flex items-center gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
                         <span>{exam.mapel}</span>
                         <ActiveBadge aktif={!isDeactivated(exam)} />
+                        {pendingOf(exam) > 0 && (
+                          <GradingBadge href={`${basePath}/${exam.id}/grade`} count={pendingOf(exam)} />
+                        )}
                       </div>
                     </TableCell>
                     <TableCell>

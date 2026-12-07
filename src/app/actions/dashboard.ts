@@ -4,6 +4,8 @@ import { createClient, createServiceClient } from "@/lib/supabase/server";
 import { getActiveUser } from "@/lib/auth";
 import { getEntitlementsFor } from "@/lib/entitlements";
 import { type EffectivePlan } from "@/lib/plan";
+import { summarizePendingGrading, type PendingGradingSummary } from "@/lib/pending-grading";
+import { loadPendingGradingCounts } from "@/lib/services/pending-grading";
 
 /** Entitlement efektif institusi user yang sedang login (untuk badge paket). */
 export async function getMyEffectivePlan(): Promise<EffectivePlan | null> {
@@ -62,8 +64,10 @@ export interface DashboardSummary {
     studentsToday: number;
     totalExams: number;
     bankExams: number;
-    /** Jawaban (internal) selesai tapi belum bernilai → butuh koreksi manual essay. */
+    /** Siswa (ujian internal) selesai tapi belum bernilai → butuh koreksi manual essay. */
     pendingGrading: number;
+    /** Rincian koreksi essay: jumlah ujian & ujian tunggalnya (untuk tautan langsung). */
+    pendingGradingSummary: PendingGradingSummary;
     /** Guru menunggu approval (khusus admin). */
     pendingTeachers: number;
     /** Peserta yang sedang online/mengerjakan saat ini. */
@@ -158,11 +162,11 @@ export async function getDashboardSummary(): Promise<DashboardSummary> {
   const sessionCountQuery = (ids: string[]) =>
     serviceClient.from("student_sessions").select("id", { count: "exact", head: true }).in("exam_id", ids);
 
-  const internalExamIds = regularExams.filter((exam) => exam.tipe_ujian === "internal").map((exam) => exam.id);
-  const [studentsToday, pendingGrading, activeNow, latestRes] = await Promise.all([
+  const internalExams = regularExams.filter((exam) => exam.tipe_ujian === "internal");
+  const [studentsToday, pendingCounts, activeNow, latestRes] = await Promise.all([
     countSessions(examIds, (q) => q.gte("waktu_login", todayStart.toISOString())),
-    // Koreksi essay: sesi internal selesai tapi skor masih null.
-    countSessions(internalExamIds, (q) => q.in("status", FINISHED_STATES).is("score", null)),
+    // Koreksi essay: per ujian, siswa yang selesai tapi skornya masih null.
+    loadPendingGradingCounts(serviceClient, internalExams.map((exam) => exam.id)),
     // Peserta aktif sekarang: status login/in_progress (untuk kuota live).
     countSessions(examIds, (q) => q.in("status", ["login", "in_progress"])),
     examIds.length > 0
@@ -186,6 +190,8 @@ export async function getDashboardSummary(): Promise<DashboardSummary> {
     participants: countsByExam.get(exam.id)?.participants ?? 0,
     submitted: countsByExam.get(exam.id)?.submitted ?? 0,
   }));
+
+  const pendingGradingSummary = summarizePendingGrading(pendingCounts, internalExams);
 
   const examMap = new Map(regularExams.map((exam) => [exam.id, exam]));
   const latestResults = ((latestRes.data || []) as SessionSummaryRow[]).map((session) => {
@@ -226,7 +232,8 @@ export async function getDashboardSummary(): Promise<DashboardSummary> {
       studentsToday,
       totalExams: regularExams.length,
       bankExams: bankExams.length,
-      pendingGrading,
+      pendingGrading: pendingGradingSummary.students,
+      pendingGradingSummary,
       pendingTeachers,
       activeNow,
     },
