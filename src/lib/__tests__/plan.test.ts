@@ -12,11 +12,16 @@ const base = {
 const inDays = (d: number) => new Date(Date.now() + d * 86400000).toISOString();
 
 describe("getEffectivePlan", () => {
-  it("founding → unlimited (Institusi), cap dari kolom", () => {
-    const p = getEffectivePlan({ ...base, founding: true, max_concurrent_students: 100000 });
+  it("founding → Institusi, cap dari kolom", () => {
+    const p = getEffectivePlan({ ...base, founding: true, max_concurrent_students: 2000 });
     expect(p.plan).toBe("institusi");
-    expect(p.limits.maxConcurrentStudents).toBe(100000);
+    expect(p.limits.maxConcurrentStudents).toBe(2000);
     expect(p.isTrial).toBe(false);
+  });
+
+  it("founding → kolom di atas batas realistis dipotong ke 10.000", () => {
+    const p = getEffectivePlan({ ...base, founding: true, max_concurrent_students: 100000 });
+    expect(p.limits.maxConcurrentStudents).toBe(10000);
   });
 
   it("trial aktif → Pro dengan sisa hari (semua fitur terbuka)", () => {
