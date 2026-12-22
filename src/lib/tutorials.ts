@@ -34,7 +34,7 @@ export const TUTORIALS: Tutorial[] = [
   { id: "B1", title: "Mulai Cepat: Dari Daftar sampai Ujian Pertama", summary: "Buat akun, buat ujian, isi soal, periksa, lalu bagikan token.", group: "mulai", duration: "1:40", youtubeId: "YLafMNTRqBw", status: "public" },
   { id: "B2", title: "Membuat Ujian dan Semua Pengaturannya", summary: "Jadwal, token, pengacakan, roster, pengulangan, KKM, dan kategori.", group: "guru", duration: "2:08", youtubeId: "XkwkFfD9htQ", status: "public" },
   { id: "B3", title: "Membuat 7 Jenis Soal", summary: "Pilihan Ganda sampai Essay, satu per satu.", group: "guru", duration: "2:00", youtubeId: "smAwYXvMByY", status: "public" },
-  { id: "B4", title: "Import Soal dari Word, PDF, atau CSV", summary: "Format file yang benar dan cara memeriksa Preview Data.", group: "guru", duration: "1:39", youtubeId: "lyIrUtesUEg", status: "public" },
+  { id: "B4", title: "Import Soal dari Word, PDF, atau CSV", summary: "Format file yang benar dan cara memeriksa hasil baca sebelum disimpan.", group: "guru", duration: "1:39", youtubeId: "lyIrUtesUEg", status: "public" },
   { id: "B6", title: "Memantau Ujian secara Langsung", summary: "Membaca Live Monitor dan membuka layar siswa yang terkunci.", group: "guru", duration: "1:26", youtubeId: "nDkkfcEIiOM", status: "public" },
   { id: "B7", title: "Hasil, Rekap Nilai, dan Ekspor", summary: "Mengoreksi essay, mengeluarkan soal keliru, dan mengunduh nilai.", group: "guru", duration: "1:20", youtubeId: "vNsMmzxT0Og", status: "public" },
   { id: "E2", title: "Mengisi Roster Peserta", summary: "Daftar siswa per kelas supaya rekap nilai bebas salah ketik.", group: "guru", duration: "1:09", youtubeId: "7Mszt4YFb6Y", status: "public" },

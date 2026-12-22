@@ -350,7 +350,7 @@ export default function QuestionRecapPanel({
         description={
           <span>
             {confirmIds?.length ?? 0} soal akan dikeluarkan dari penilaian. Skor & rekap semua siswa <b>dihitung ulang otomatis</b> atas soal yang tersisa.
-            Soal tetap aman di Kelola Soal dan bisa dipulihkan kapan saja.
+            Soal tetap aman di tab Soal dan bisa dipulihkan kapan saja.
           </span>
         }
         confirmLabel="Keluarkan"

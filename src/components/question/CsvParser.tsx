@@ -6,6 +6,7 @@ import type { ParsedQuestion } from "@/lib/importers/types";
 
 import { parseCsvToQuestions } from "@/lib/importers/csv-importer";
 import { MAX_IMPORT_QUESTIONS } from "@/lib/importers/validate-import";
+import FileDrop from "./FileDrop";
 
 interface CsvParserProps {
   onParsed: (questions: ParsedQuestion[]) => void;
@@ -80,50 +81,24 @@ export default function CsvParser({ onParsed, onError }: CsvParserProps) {
   };
 
   return (
-    <div className="flex flex-col gap-4">
-      <div className="flex items-center justify-between">
-        <p className="text-sm text-[var(--color-text-muted)]">
-          Unggah CSV sesuai template. Kolom <code>tipe</code> opsional (pg, gk, bs, essay, isian, menjodohkan).
-          Kunci jamak pakai <code>;</code> (mis. A;C), alternatif jawaban isian pakai <code>|</code>. Gambar lewat URL.
-        </p>
-        <button
-          onClick={handleDownloadTemplate}
-          className="flex items-center justify-center gap-2 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-4 py-2 text-sm font-semibold transition-colors hover:bg-[var(--color-surface-light)]"
-        >
-          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="h-4 w-4">
-            <path fillRule="evenodd" d="M10 3a.75.75 0 0 1 .75.75v6.82l2.22-2.22a.75.75 0 1 1 1.06 1.06l-3.5 3.5a.75.75 0 0 1-1.06 0l-3.5-3.5a.75.75 0 1 1 1.06-1.06l2.22 2.22V3.75A.75.75 0 0 1 10 3Z" clipRule="evenodd" />
-            <path fillRule="evenodd" d="M3 14.25a.75.75 0 0 1 .75-.75h12.5a.75.75 0 0 1 0 1.5H3.75a.75.75 0 0 1-.75-.75Z" clipRule="evenodd" />
-          </svg>
-          Download Template
+    <div className="flex flex-col gap-3">
+      <FileDrop
+        accept=".csv"
+        emptyLabel="Pilih file CSV"
+        hint="Klik atau seret file ke sini. Ikuti kolom di template."
+        fileName={fileName}
+        processing={isProcessing}
+        processingText="Sedang membaca CSV…"
+        inputRef={fileInputRef}
+        onChange={handleFileChange}
+      />
+      <p className="text-sm text-[var(--color-text-muted)]">
+        Kolom <code>tipe</code> boleh kosong (pg, gk, bs, essay, isian, menjodohkan). Kunci jamak pakai <code>;</code>{" "}
+        (mis. A;C), jawaban isian lebih dari satu pakai <code>|</code>, gambar lewat URL.{" "}
+        <button type="button" onClick={handleDownloadTemplate} className="font-medium text-[var(--color-primary-light)] underline-offset-2 hover:underline">
+          Unduh template CSV
         </button>
-      </div>
-
-      <div className="mt-2 flex flex-col items-center justify-center rounded-xl border-2 border-dashed border-[var(--color-border)] bg-[var(--color-surface)] p-8">
-        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="mb-4 h-10 w-10 text-[var(--color-text-muted)]">
-          <path strokeLinecap="round" strokeLinejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 0 0-3.375-3.375h-1.5A1.125 1.125 0 0 1 13.5 7.125v-1.5a3.375 3.375 0 0 0-3.375-3.375H8.25m3.75 9v6m3-3H9m1.5-12H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 0 0-9-9Z" />
-        </svg>
-        <p className="text-sm text-[var(--color-text-muted)]">
-          {fileName ? fileName : "Pilih atau letakkan file CSV di sini"}
-        </p>
-        <input
-          type="file"
-          accept=".csv"
-          ref={fileInputRef}
-          onChange={handleFileChange}
-          disabled={isProcessing}
-          className="mt-4 block w-full max-w-xs text-sm text-[var(--color-text-muted)]
-            file:mr-4 file:rounded-full file:border-0
-            file:bg-[var(--color-primary)]/10 file:px-4
-            file:py-2 file:text-sm file:font-semibold
-            file:text-[var(--color-primary-light)]
-            hover:file:bg-[var(--color-primary)]/20 disabled:opacity-50"
-        />
-        {isProcessing && (
-          <p className="mt-3 text-xs font-semibold text-[var(--color-primary-light)] animate-pulse">
-            Sedang membaca CSV...
-          </p>
-        )}
-      </div>
+      </p>
     </div>
   );
 }
