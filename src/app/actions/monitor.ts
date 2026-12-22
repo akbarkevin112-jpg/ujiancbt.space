@@ -50,6 +50,11 @@ export interface MonitorPayload {
   totalBobot: number;
   sessions: MonitorSession[];
   sebQuitCode: MonitorSebQuitCode | null;
+  /**
+   * Token masuk & Kode Pengawas — hanya untuk pembuat ujian dan admin sekolah.
+   * Guru yang sekadar diberi akses rekap mendapat null.
+   */
+  codes?: { token: string | null; proctor_pin: string | null } | null;
   serverTime: string;
 }
 
@@ -76,7 +81,7 @@ export async function getMonitorPayload(
   const supabase = await createClient();
   const { data: exam, error: examErr } = await supabase
     .from("exams")
-    .select("id, mapel, waktu_mulai, waktu_selesai, tipe_ujian, kategori, created_by, institution_id")
+    .select("id, mapel, waktu_mulai, waktu_selesai, tipe_ujian, kategori, created_by, institution_id, token, proctor_pin")
     .eq("id", examId)
     .single();
 
@@ -233,6 +238,10 @@ export async function getMonitorPayload(
       totalBobot,
       sessions: monitorSessions,
       sebQuitCode,
+      codes:
+        session.profile.role === "admin" || exam.created_by === session.user.id
+          ? { token: exam.token ?? null, proctor_pin: exam.proctor_pin ?? null }
+          : null,
       serverTime: new Date().toISOString(),
     },
   };

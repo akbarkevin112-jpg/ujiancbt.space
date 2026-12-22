@@ -16,6 +16,12 @@ import { STUDENT_STATUS_VALUES } from "@/types";
 import ConfirmDialog from "@/components/ui/confirm-dialog";
 import { useToast } from "@/components/ui/toast";
 import LiveRankingBoard from "./LiveRankingBoard";
+import clsx from "clsx";
+import Badge from "@/components/ui/badge";
+import Button from "@/components/ui/button";
+import Icon from "@/components/ui/icon";
+import FilterTiles, { type FilterTile } from "@/components/ui/filter-tiles";
+import { DropdownItem, DropdownMenu } from "@/components/ui/dropdown-menu";
 
 /** Jeda minimum refresh akibat event jawaban (throttle) — hemat CPU & egress database. */
 const ANSWER_REFRESH_MS = 20_000;
@@ -39,6 +45,8 @@ interface MonitorTableProps {
   /** Mode durasi per siswa (menit): sisa waktu dihitung per siswa. null = semua berhenti di waktuSelesai. */
   durasiPerSiswa?: number | null;
   initialSebQuitCode: MonitorSebQuitCode | null;
+  /** Token & Kode Pengawas; null = tidak ditampilkan (mis. guru dengan akses rekap saja). */
+  codes?: { token: string | null; proctor_pin: string | null } | null;
   serverTime: string;
   /**
    * Default false = refresh MANUAL: tanpa realtime & tanpa polling; data hanya
@@ -48,78 +56,27 @@ interface MonitorTableProps {
   autoRefresh?: boolean;
 }
 
-const STATUS_CONFIG: Record<
-  MonitorSession["status"],
-  { label: string; bg: string; text: string; dot: string }
-> = {
-  login: {
-    label: "Login",
-    bg: "bg-slate-500/15",
-    text: "text-slate-400",
-    dot: "bg-slate-400",
-  },
-  in_progress: {
-    label: "Mengerjakan",
-    bg: "bg-[var(--color-info-bg)]",
-    text: "text-[var(--color-info-fg)]",
-    dot: "bg-blue-400",
-  },
-  submitted: {
-    label: "Dikumpulkan",
-    bg: "bg-[var(--color-success-bg)]",
-    text: "text-[var(--color-success-fg)]",
-    dot: "bg-emerald-400",
-  },
-  time_expired: {
-    label: "Waktu Habis",
-    bg: "bg-[var(--color-warning-bg)]",
-    text: "text-[var(--color-warning-fg)]",
-    dot: "bg-amber-400",
-  },
-  exit_verified: {
-    label: "Keluar",
-    bg: "bg-[var(--color-accent-bg)]",
-    text: "text-[var(--color-accent-fg)]",
-    dot: "bg-purple-400",
-  },
-};
+const FIELD_CLASS =
+  "focus-ring h-9 rounded-[var(--radius-md)] border border-[var(--color-border-light)] bg-[var(--color-surface)] px-3 text-[15px] text-[var(--color-text)]";
 
-const STATUS_FILTERS = [
-  { value: "ALL", label: "Semua Status" },
-  ...STUDENT_STATUS_VALUES.map((status) => ({
-    value: status,
-    label: STATUS_CONFIG[status].label,
-  })),
-];
+type MonitorFilter = "ALL" | "melanggar" | MonitorSession["status"];
+type MonitorSort = "perhatian" | "progres" | "nama" | "skor";
 
 function isFinalStatus(status: MonitorSession["status"]) {
   return status === "submitted" || status === "time_expired" || status === "exit_verified";
 }
 
-function StatusBadge({ status }: { status: MonitorSession["status"] }) {
-  const config = STATUS_CONFIG[status];
-
-  return (
-    <span
-      className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold ${config.bg} ${config.text}`}
-    >
-      <span
-        className={`h-1.5 w-1.5 rounded-full ${config.dot} ${
-          status === "in_progress" ? "animate-pulse" : ""
-        }`}
-      />
-      {config.label}
-    </span>
-  );
+/** Urutan "perlu perhatian": melanggar & masih mengerjakan → belum mulai → mengerjakan → selesai. */
+function attentionRank(s: MonitorSession) {
+  if (s.infraction_count > 0 && !isFinalStatus(s.status)) return 0;
+  if (s.status === "login") return 1;
+  if (s.status === "in_progress") return 2;
+  return 3;
 }
 
-function formatTime(iso: string | null): string {
-  if (!iso) return "—";
-  return new Date(iso).toLocaleTimeString("id-ID", {
-    hour: "2-digit",
-    minute: "2-digit",
-    second: "2-digit",
-  });
+function formatClock(value: string | Date | null): string {
+  if (!value) return "—";
+  return new Date(value).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" });
 }
 
 function formatRemainingTime(
@@ -155,6 +112,7 @@ export default function MonitorTable({
   waktuSelesai,
   durasiPerSiswa = null,
   initialSebQuitCode,
+  codes = null,
   serverTime,
   autoRefresh = false,
 }: MonitorTableProps & { totalBobot: number }) {
@@ -165,8 +123,9 @@ export default function MonitorTable({
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [lastUpdated, setLastUpdated] = useState<Date>(new Date());
   const [filterKelas, setFilterKelas] = useState("ALL");
-  const [filterStatus, setFilterStatus] = useState<"ALL" | MonitorSession["status"]>("ALL");
-  const [copiedSebCode, setCopiedSebCode] = useState(false);
+  const [filter, setFilter] = useState<MonitorFilter>("ALL");
+  const [search, setSearch] = useState("");
+  const [sortBy, setSortBy] = useState<MonitorSort>("perhatian");
   const [currentTimeMs, setCurrentTimeMs] = useState(() => Date.now());
   const refreshTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const staleRef = useRef(false);
@@ -251,13 +210,28 @@ export default function MonitorTable({
     );
   }, [sessions]);
 
+  // Saringan kelas & cari: dasar angka ringkasan.
+  const baseSessions = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return sessions.filter(
+      (s) => (filterKelas === "ALL" || s.kelas === filterKelas) && (!q || s.nama.toLowerCase().includes(q))
+    );
+  }, [sessions, filterKelas, search]);
+
   const filteredSessions = useMemo(() => {
-    return sessions.filter((s) => {
-      const classMatch = filterKelas === "ALL" || s.kelas === filterKelas;
-      const statusMatch = filterStatus === "ALL" || s.status === filterStatus;
-      return classMatch && statusMatch;
+    const list = baseSessions.filter((s) =>
+      filter === "ALL" ? true : filter === "melanggar" ? s.infraction_count > 0 : s.status === filter
+    );
+    const byName = (a: MonitorSession, b: MonitorSession) => a.nama.localeCompare(b.nama, "id");
+    // Skor akhir bila sudah selesai; selain itu skor sementara dari jawaban sejauh ini.
+    const scoreOf = (x: MonitorSession) => x.score ?? (totalBobot > 0 ? (x.live_score / totalBobot) * 100 : 0);
+    return list.sort((a, b) => {
+      if (sortBy === "perhatian") return attentionRank(a) - attentionRank(b) || byName(a, b);
+      if (sortBy === "progres") return a.answered_count - b.answered_count || byName(a, b);
+      if (sortBy === "skor") return scoreOf(b) - scoreOf(a) || byName(a, b);
+      return byName(a, b);
     });
-  }, [sessions, filterKelas, filterStatus]);
+  }, [baseSessions, filter, sortBy, totalBobot]);
 
   // === Seleksi & hapus log siswa ===
   const visibleIds = useMemo(() => filteredSessions.map((s) => s.id), [filteredSessions]);
@@ -446,443 +420,337 @@ export default function MonitorTable({
     };
   }, [handleRefresh, isExamLive, autoRefresh]);
 
-  // Hitung statistik
+  // Angka ringkasan dihitung dari siswa yang lolos saringan kelas & cari.
   const stats = {
-    total: filteredSessions.length,
-    login: filteredSessions.filter((s) => s.status === "login").length,
-    in_progress: filteredSessions.filter((s) => s.status === "in_progress").length,
-    submitted: filteredSessions.filter((s) => s.status === "submitted").length,
-    time_expired: filteredSessions.filter((s) => s.status === "time_expired").length,
-    exit_verified: filteredSessions.filter((s) => s.status === "exit_verified").length,
+    total: baseSessions.length,
+    melanggar: baseSessions.filter((s) => s.infraction_count > 0).length,
+    login: baseSessions.filter((s) => s.status === "login").length,
+    in_progress: baseSessions.filter((s) => s.status === "in_progress").length,
+    submitted: baseSessions.filter((s) => s.status === "submitted").length,
+    time_expired: baseSessions.filter((s) => s.status === "time_expired").length,
+    exit_verified: baseSessions.filter((s) => s.status === "exit_verified").length,
   };
   const doneCount = stats.submitted + stats.time_expired + stats.exit_verified;
+  const violators = sessions.filter((s) => s.infraction_count > 0 && !isFinalStatus(s.status));
   const sebCodeExpired = Boolean(
     sebQuitCode?.expires_at && new Date(sebQuitCode.expires_at).getTime() < currentTimeMs
   );
 
-  const copySebQuitCode = useCallback(async () => {
-    if (!sebQuitCode?.code) return;
-    await navigator.clipboard.writeText(sebQuitCode.code);
-    setCopiedSebCode(true);
-    window.setTimeout(() => setCopiedSebCode(false), 1400);
-  }, [sebQuitCode]);
+  const tiles: FilterTile<MonitorFilter>[] = [
+    { key: "ALL", label: "Semua", value: stats.total },
+    { key: "melanggar", label: "Melanggar", value: stats.melanggar, sub: stats.melanggar > 0 ? "perlu didatangi" : undefined, alert: stats.melanggar > 0 },
+    { key: "login", label: "Belum mulai", value: stats.login, sub: stats.login > 0 ? "sudah login" : undefined },
+    { key: "in_progress", label: "Mengerjakan", value: stats.in_progress },
+    { key: "submitted", label: "Dikumpulkan", value: stats.submitted },
+    { key: "time_expired", label: "Waktu habis", value: stats.time_expired },
+    { key: "exit_verified", label: "Keluar SEB", value: stats.exit_verified },
+  ];
 
   return (
-    <div className="space-y-6">
-      {/* Connection Status Bar */}
-      <div className="flex flex-wrap items-center gap-3">
-        {autoRefresh ? (
-          <div className="flex items-center gap-1.5">
-            <span
-              className={`h-2 w-2 rounded-full ${
-                isRealtimeConnected
-                  ? "bg-emerald-400 animate-pulse"
-                  : "bg-red-400"
-              }`}
-            />
-            <span className="text-xs text-[var(--color-text-muted)]">
-              {isRealtimeConnected ? "Realtime aktif" : "Realtime terputus"}
-            </span>
-          </div>
-        ) : (
-          <div className="flex items-center gap-1.5">
-            <span className="h-2 w-2 rounded-full bg-[var(--color-text-muted)]" />
-            <span className="text-xs text-[var(--color-text-muted)]">
-              Refresh manual — tekan tombol Refresh di atas papan peringkat
-            </span>
-          </div>
-        )}
-        <TutorialLink id="B6" />
-      </div>
-
-      <div className="flex flex-col gap-4 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface-light)] p-4 lg:flex-row lg:items-center lg:justify-between">
-        <div>
-          <p className="text-xs font-semibold uppercase text-[var(--color-text-muted)]">
-            Kode Keluar SEB Ujian
+    <div className="space-y-5">
+      {violators.length > 0 && (
+        <div
+          role="alert"
+          className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-[var(--radius-lg)] border border-[var(--color-danger)]/35 bg-[var(--color-danger-bg)] px-4 py-3 text-[15px]"
+        >
+          <span aria-hidden="true" className="h-2.5 w-2.5 shrink-0 rounded-full bg-[var(--color-danger)]" />
+          <p className="min-w-0 flex-1">
+            <strong className="font-semibold text-[var(--color-danger-fg)]">
+              {violators.length} siswa melanggar:
+            </strong>{" "}
+            {violators
+              .slice(0, 3)
+              .map((s) => s.nama)
+              .join(", ")}
+            {violators.length > 3 && ` dan ${violators.length - 3} lainnya`}. Datangi komputernya; bila layarnya terkunci, ketik
+            Kode Pengawas.
           </p>
-          <p className="mt-1 text-sm text-[var(--color-text-muted)]">
-            Kode ini hanya valid untuk peserta pada ujian ini dan dapat dipakai setelah status siswa selesai.
-          </p>
-        </div>
-        {sebQuitCode && !sebCodeExpired ? (
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-            <div className="rounded-lg border border-[var(--color-success)]/25 bg-[var(--color-success-bg)] px-4 py-2">
-              <p className="text-[10px] font-bold uppercase text-[var(--color-success-fg)]">Aktif</p>
-              <p className="font-mono text-xl font-black tracking-widest text-[var(--color-success-fg)]">
-                {sebQuitCode.code}
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={copySebQuitCode}
-              className="h-10 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3 text-sm font-semibold text-[var(--color-text)] transition-colors hover:bg-[var(--color-surface-hover)]"
-              title="Salin Kode Keluar SEB"
-            >
-              {copiedSebCode ? "Tersalin" : "Copy"}
-            </button>
-          </div>
-        ) : (
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-            <span className="rounded-lg border border-[var(--color-warning)]/25 bg-[var(--color-warning-bg)] px-3 py-2 text-sm font-semibold text-[var(--color-warning-fg)]">
-              {sebCodeExpired ? "Kode kedaluwarsa" : "Belum ada kode aktif"}
-            </span>
-            <Link
-              href={sebCodesPath}
-              className="inline-flex h-10 items-center justify-center rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3 text-sm font-semibold text-[var(--color-text)] transition-colors hover:bg-[var(--color-surface-hover)]"
-            >
-              Kelola Kode
-            </Link>
-          </div>
-        )}
-      </div>
-
-      <div className="flex flex-col gap-3 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface-light)] p-4 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <p className="text-xs font-semibold uppercase text-[var(--color-text-muted)]">
-            Fokus Monitoring
-          </p>
-          <p className="mt-1 text-sm text-[var(--color-text-muted)]">
-            {autoRefresh
-              ? "Filter ini hanya mengubah tampilan pengawas, data realtime tetap berjalan di belakang."
-              : "Filter ini hanya mengubah tampilan pengawas."}
-          </p>
-        </div>
-        <div className="flex flex-col gap-2 sm:flex-row">
-          <select
-            value={filterKelas}
-            onChange={(event) => setFilterKelas(event.target.value)}
-            className="h-10 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3 text-sm outline-none transition-colors focus:border-[var(--color-primary-light)]"
-          >
-            <option value="ALL">Semua Kelas</option>
-            {uniqueClasses.map((kelas) => (
-              <option key={kelas} value={kelas}>
-                {kelas}
-              </option>
-            ))}
-          </select>
-          <select
-            value={filterStatus}
-            onChange={(event) =>
-              setFilterStatus(event.target.value as "ALL" | MonitorSession["status"])
-            }
-            className="h-10 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3 text-sm outline-none transition-colors focus:border-[var(--color-primary-light)]"
-          >
-            {STATUS_FILTERS.map((option) => (
-              <option key={option.value} value={option.value}>
-                {option.label}
-              </option>
-            ))}
-          </select>
-        </div>
-      </div>
-
-      {/* Stats Cards */}
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-        <StatCard label="Total Siswa" value={stats.total} color="text-[var(--color-text)]" />
-        <StatCard label="Login" value={stats.login} color="text-slate-400" />
-        <StatCard label="Mengerjakan" value={stats.in_progress} color="text-[var(--color-info-fg)]" />
-        <StatCard label="Dikumpulkan" value={stats.submitted} color="text-[var(--color-success-fg)]" />
-        <StatCard label="Waktu Habis" value={stats.time_expired} color="text-[var(--color-warning-fg)]" />
-        <StatCard label="Keluar" value={stats.exit_verified} color="text-[var(--color-accent-fg)]" />
-      </div>
-
-      {/* Refresh — tepat di atas papan peringkat (Top 5 & 5 Terbawah), satu blok */}
-      <div className="space-y-3">
-        <div className="flex flex-col gap-2 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface-light)] px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <p className="text-sm font-semibold text-[var(--color-text)]">Papan Peringkat</p>
-            <p className="text-xs text-[var(--color-text-muted)]">
-              Data per {formatTime(lastUpdated.toISOString())}
-              {autoRefresh ? " · diperbarui otomatis" : " · tekan Refresh untuk data terbaru"}
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={() => void handleRefresh()}
-            disabled={isRefreshing}
-            className="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-[var(--color-primary)] px-4 text-sm font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-60"
-          >
-            <svg
-              xmlns="http://www.w3.org/2000/svg"
-              viewBox="0 0 16 16"
-              fill="currentColor"
-              className={`h-4 w-4 ${isRefreshing ? "animate-spin" : ""}`}
-            >
-              <path
-                fillRule="evenodd"
-                d="M13.836 2.477a.75.75 0 0 1 .75.75v3.182a.75.75 0 0 1-.75.75h-3.182a.75.75 0 0 1 0-1.5h1.37l-.84-.841a4.5 4.5 0 0 0-7.08.681.75.75 0 0 1-1.3-.75 6 6 0 0 1 9.44-.908l.84.84V3.227a.75.75 0 0 1 .75-.75Zm-.911 7.5A.75.75 0 0 1 13.199 11a6 6 0 0 1-9.44.908l-.84-.84v1.836a.75.75 0 0 1-1.5 0V9.722a.75.75 0 0 1 .75-.75h3.182a.75.75 0 0 1 0 1.5H3.98l.841.841a4.5 4.5 0 0 0 7.08-.681.75.75 0 0 1 1.025-.274Z"
-                clipRule="evenodd"
-              />
-            </svg>
-            {isRefreshing ? "Memperbarui..." : "Refresh"}
-          </button>
-        </div>
-
-        {/* Live Ranking Board */}
-        <LiveRankingBoard
-          sessions={filteredSessions}
-          totalBobot={totalBobot}
-          badge={autoRefresh ? "Realtime Live" : `Per ${formatTime(lastUpdated.toISOString())}`}
-        />
-      </div>
-
-      {/* Progress Bar */}
-      <div>
-        <div className="mb-1 flex items-center justify-between text-xs text-[var(--color-text-muted)]">
-          <span>Progres Penyelesaian</span>
-          <span>
-            {doneCount} / {stats.total} siswa
-          </span>
-        </div>
-        <div className="h-2 overflow-hidden rounded-full bg-[var(--color-surface)]">
-          <div
-            className="h-full rounded-full bg-gradient-to-r from-emerald-500 to-emerald-400 transition-all duration-500"
-            style={{
-              width: stats.total > 0 ? `${(doneCount / stats.total) * 100}%` : "0%",
-            }}
-          />
-        </div>
-      </div>
-
-      {/* Bulk action bar — hapus beberapa log siswa sekaligus */}
-      {selected.size > 0 && (
-        <div className="sticky top-16 z-20 flex flex-wrap items-center gap-2 rounded-xl border border-[var(--color-danger)]/40 bg-[var(--color-danger-bg)] px-4 py-2.5 shadow-token-sm backdrop-blur-sm">
-          <span className="text-sm font-bold text-[var(--color-text)]">
-            {selected.size} siswa dipilih
-          </span>
-          <span className="mx-1 hidden h-5 w-px bg-[var(--color-border)] sm:block" />
-          <button
-            type="button"
-            onClick={() =>
-              setPendingDelete({ ids: [...selected], label: `${selected.size} data siswa terpilih` })
-            }
-            disabled={isDeleting}
-            className="rounded-lg border border-[var(--color-danger)]/30 bg-[var(--color-surface)] px-3 py-1 text-xs font-bold text-[var(--color-danger-fg)] transition-colors hover:opacity-80 disabled:opacity-50"
-          >
-            Hapus data terpilih
-          </button>
-          <button
-            type="button"
-            onClick={clearSelection}
-            disabled={isDeleting}
-            className="ml-auto rounded-lg px-3 py-1 text-xs font-semibold text-[var(--color-text-muted)] transition-colors hover:text-[var(--color-text)] disabled:opacity-50"
-          >
-            Batal
-          </button>
+          <Button size="sm" variant="secondary" onClick={() => setFilter("melanggar")}>
+            Tampilkan {violators.length} siswa
+          </Button>
         </div>
       )}
 
-      {/* Table */}
-      <div className="overflow-x-auto rounded-xl border border-[var(--color-border)]">
-        <table className="w-full text-sm">
-          <thead>
-            <tr className="border-b border-[var(--color-border)] bg-[var(--color-surface)]">
-              <th className="w-10 px-4 py-3 text-left">
-                <input
-                  type="checkbox"
-                  checked={allVisibleSelected}
-                  onChange={toggleSelectAll}
-                  aria-label="Pilih semua siswa"
-                  className={CHECKBOX_CLASS}
-                />
-              </th>
-              <th className="px-4 py-3 text-left text-xs font-semibold uppercase text-[var(--color-text-muted)]">
-                #
-              </th>
-              <th className="px-4 py-3 text-left text-xs font-semibold uppercase text-[var(--color-text-muted)]">
-                Nama Siswa
-              </th>
-              <th className="px-4 py-3 text-left text-xs font-semibold uppercase text-[var(--color-text-muted)]">
-                Kelas
-              </th>
-              <th className="px-4 py-3 text-left text-xs font-semibold uppercase text-[var(--color-text-muted)]">
-                Status
-              </th>
-              <th className="px-4 py-3 text-left text-xs font-semibold uppercase text-[var(--color-text-muted)]">
-                Login
-              </th>
-              <th className="px-4 py-3 text-left text-xs font-semibold uppercase text-[var(--color-text-muted)]">
-                Selesai
-              </th>
-              <th className="px-4 py-3 text-left text-xs font-semibold uppercase text-[var(--color-text-muted)]">
-                Sisa Waktu
-              </th>
-              <th className="px-4 py-3 text-left text-xs font-semibold uppercase text-[var(--color-text-muted)]">
-                Jawaban
-              </th>
-              <th className="px-4 py-3 text-left text-xs font-semibold uppercase text-[var(--color-text-muted)]">
-                Peringatan
-              </th>
-              <th className="px-4 py-3 text-left text-xs font-semibold uppercase text-[var(--color-text-muted)]">
-                Skor
-              </th>
-              <th className="px-4 py-3 text-right text-xs font-semibold uppercase text-[var(--color-text-muted)]">
-                Aksi
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {filteredSessions.length === 0 ? (
-              <tr>
-                <td
-                  colSpan={12}
-                  className="px-4 py-12 text-center text-[var(--color-text-muted)]"
-                >
-                  <div className="flex flex-col items-center gap-2">
-                    <svg
-                      xmlns="http://www.w3.org/2000/svg"
-                      viewBox="0 0 24 24"
-                      fill="currentColor"
-                      className="h-8 w-8 opacity-30"
-                    >
-                      <path d="M4.5 6.375a4.125 4.125 0 1 1 8.25 0 4.125 4.125 0 0 1-8.25 0ZM14.25 8.625a3.375 3.375 0 1 1 6.75 0 3.375 3.375 0 0 1-6.75 0ZM1.5 19.125a7.125 7.125 0 0 1 14.25 0v.003l-.001.119a.75.75 0 0 1-.363.63 13.067 13.067 0 0 1-6.761 1.873c-2.472 0-4.786-.684-6.76-1.873a.75.75 0 0 1-.364-.63l-.001-.122ZM17.25 19.128l-.001.144a2.25 2.25 0 0 1-.233.96 10.088 10.088 0 0 0 5.06-1.01.75.75 0 0 0 .42-.643 4.875 4.875 0 0 0-6.957-4.611 8.586 8.586 0 0 1 1.71 5.157v.003Z" />
-                    </svg>
-                    <p className="text-sm">
-                      {sessions.length === 0
-                        ? "Belum ada siswa yang bergabung ke ujian ini."
-                        : "Tidak ada siswa yang cocok dengan filter monitoring."}
-                    </p>
-                  </div>
-                </td>
-              </tr>
-            ) : (
-              filteredSessions.map((s, idx) => {
-                const isDone = isFinalStatus(s.status);
-                const isActive = s.status === "in_progress";
-                const hasIssue =
-                  s.infraction_count > 0 ||
-                  s.status === "time_expired" ||
-                  (isDone && s.answered_count < totalQuestions);
-
-                return (
-                  <tr
-                    key={s.id}
-                    className={`border-b border-[var(--color-border)] transition-colors ${
-                      hasIssue
-                        ? "bg-[var(--color-danger-bg)]"
-                        : isActive
-                          ? "bg-[var(--color-info-bg)]"
-                          : isDone
-                            ? "bg-[var(--color-surface)]/50"
-                            : ""
-                    } hover:bg-[var(--color-surface-light)]`}
-                  >
-                    <td className="w-10 px-4 py-3">
-                      <input
-                        type="checkbox"
-                        checked={selected.has(s.id)}
-                        onChange={() => toggleSelect(s.id)}
-                        aria-label={`Pilih ${s.nama}`}
-                        className={CHECKBOX_CLASS}
-                      />
-                    </td>
-                    <td className="px-4 py-3 font-mono text-xs text-[var(--color-text-muted)]">
-                      {idx + 1}
-                    </td>
-                    <td className="px-4 py-3 font-medium">{s.nama}</td>
-                    <td className="px-4 py-3 text-[var(--color-text-muted)]">
-                      {s.kelas}
-                    </td>
-                    <td className="px-4 py-3">
-                      <StatusBadge status={s.status} />
-                    </td>
-                    <td className="px-4 py-3 font-mono text-xs text-[var(--color-text-muted)]">
-                      {formatTime(s.waktu_login)}
-                    </td>
-                    <td className="px-4 py-3 font-mono text-xs text-[var(--color-text-muted)]">
-                      {formatTime(s.waktu_selesai_pengerjaan)}
-                    </td>
-                    <td className="px-4 py-3 font-mono text-xs">
-                      {isDone ? (
-                        <span className="text-[var(--color-text-muted)]">—</span>
-                      ) : (
-                        <RemainingTime
-                          waktuSelesai={
-                            durasiPerSiswa
-                              ? new Date(getSessionDeadlineMs(timingExam, s, currentTimeMs + offset)).toISOString()
-                              : waktuSelesai
-                          }
-                          now={new Date(currentTimeMs)}
-                          offset={offset}
-                        />
-                      )}
-                    </td>
-                    <td className="px-4 py-3">
-                      <ProgressBar
-                        answered={s.answered_count}
-                        total={totalQuestions}
-                        tone={hasIssue ? "danger" : isDone ? "success" : "default"}
-                      />
-                    </td>
-                    <td className="px-4 py-3">
-                      {s.infraction_count > 0 ? (
-                        <span className="inline-flex items-center gap-1.5 rounded-md bg-[var(--color-danger-bg)] px-2 py-1 text-xs font-bold text-[var(--color-danger-fg)]">
-                          <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-red-500" />
-                          Melanggar ({s.infraction_count}x)
-                        </span>
-                      ) : (
-                        <span className="text-xs text-[var(--color-text-muted)] flex items-center gap-1">
-                          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="w-3.5 h-3.5 text-[var(--color-success-fg)]">
-                            <path fillRule="evenodd" d="M16.704 4.153a.75.75 0 01.143 1.052l-8 10.5a.75.75 0 01-1.127.075l-4.5-4.5a.75.75 0 011.06-1.06l3.894 3.893 7.48-9.817a.75.75 0 011.05-.143z" clipRule="evenodd" />
-                          </svg>
-                          Aman
-                        </span>
-                      )}
-                    </td>
-                    <td className="px-4 py-3">
-                      {s.score !== null && s.score !== undefined ? (
-                        <span
-                          className={`text-sm font-bold ${
-                            s.score >= 75
-                              ? "text-[var(--color-success-fg)]"
-                              : s.score >= 50
-                                ? "text-[var(--color-warning-fg)]"
-                                : "text-[var(--color-danger-fg)]"
-                          }`}
-                        >
-                          {s.score}
-                        </span>
-                      ) : (
-                        <span className="text-[var(--color-text-muted)]">—</span>
-                      )}
-                    </td>
-                    <td className="px-4 py-3 text-right">
-                      <button
-                        type="button"
-                        onClick={() => setPendingDelete({ ids: [s.id], label: s.nama })}
-                        disabled={isDeleting}
-                        title={`Hapus log & data ${s.nama}`}
-                        aria-label={`Hapus log & data ${s.nama}`}
-                        className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--color-border)] text-[var(--color-text-muted)] transition-colors hover:border-[var(--color-danger)]/40 hover:bg-[var(--color-danger-bg)] hover:text-[var(--color-danger-fg)] disabled:opacity-50"
-                      >
-                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="h-4 w-4">
-                          <path fillRule="evenodd" d="M8.75 1a1 1 0 0 0-.96.725L7.42 3H4a.75.75 0 0 0 0 1.5h.293l.71 11.357A2 2 0 0 0 7 18h6a2 2 0 0 0 1.997-1.857L15.707 4.5H16A.75.75 0 0 0 16 3h-3.42l-.37-1.275A1 1 0 0 0 11.25 1h-2.5ZM8.5 7.5a.75.75 0 0 1 1.5 0v6a.75.75 0 0 1-1.5 0v-6Zm3.25-.75a.75.75 0 0 0-.75.75v6a.75.75 0 0 0 1.5 0v-6a.75.75 0 0 0-.75-.75Z" clipRule="evenodd" />
-                        </svg>
-                      </button>
-                    </td>
-                  </tr>
-                );
-              })
-            )}
-          </tbody>
-        </table>
+      {/* Kode yang dibutuhkan pengawas, berdampingan. */}
+      <div className="grid gap-3 md:grid-cols-3">
+        {codes && <CodeBox label="Token untuk siswa" value={codes.token} hint="tulis di papan tulis" />}
+        {codes && <CodeBox label="Kode Pengawas" value={codes.proctor_pin} hint="buka layar siswa yang terkunci" masked />}
+        <div className="rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-[var(--color-surface)] px-4 py-3">
+          <p className="text-sm text-[var(--color-text-muted)]">Kode keluar SEB</p>
+          {sebQuitCode && !sebCodeExpired ? (
+            <div className="mt-0.5 flex items-center justify-between gap-2">
+              <span className="font-mono text-xl font-semibold tracking-[0.12em]">{sebQuitCode.code}</span>
+              <CopyButton value={sebQuitCode.code} label="Salin kode keluar SEB" />
+            </div>
+          ) : (
+            <div className="mt-1 flex items-center justify-between gap-2">
+              <span className="text-sm font-medium text-[var(--color-danger-fg)]">
+                {sebCodeExpired ? "Kode kedaluwarsa" : "Belum ada kode aktif"}
+              </span>
+              <Link href={sebCodesPath} className="text-sm font-medium text-[var(--color-primary-light)] hover:underline">
+                Kelola kode
+              </Link>
+            </div>
+          )}
+          <p className="mt-0.5 text-[13px] text-[var(--color-text-muted)]">tutup SEB setelah mengumpulkan</p>
+        </div>
       </div>
+
+      <section className="overflow-hidden rounded-[var(--radius-xl)] border border-[var(--color-border)] bg-[var(--color-surface)]">
+        <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5">
+          <h2 className="text-lg font-semibold">Siswa</h2>
+          <div className="flex flex-wrap items-center gap-3">
+            {/* Jam dirender ulang tiap detik di browser; zona waktu server bisa beda. */}
+            <span suppressHydrationWarning className="inline-flex items-center gap-2 text-sm text-[var(--color-text-muted)]">
+              <span
+                aria-hidden="true"
+                className={clsx(
+                  "h-2 w-2 rounded-full",
+                  !autoRefresh
+                    ? "bg-[var(--color-text-muted)]"
+                    : isRealtimeConnected
+                      ? "bg-[var(--color-nav)]"
+                      : "bg-[var(--color-danger)]"
+                )}
+              />
+              {autoRefresh
+                ? `${isRealtimeConnected ? "Realtime" : "Realtime terputus"} · diperbarui ${formatClock(lastUpdated)}`
+                : `Data per ${formatClock(lastUpdated)}`}
+            </span>
+            <Button
+              size="sm"
+              variant="secondary"
+              onClick={() => void handleRefresh()}
+              disabled={isRefreshing}
+              title={autoRefresh ? undefined : "Monitor tidak memperbarui sendiri: tekan untuk data terbaru (hemat kuota database)."}
+            >
+              {isRefreshing ? "Memperbarui…" : "Refresh"}
+            </Button>
+            <TutorialLink id="B6" />
+          </div>
+        </div>
+
+        <FilterTiles<MonitorFilter> label="Saring siswa" tiles={tiles} active={filter} onChange={setFilter} className="border-t" />
+
+        <div className="flex items-center gap-3.5 border-b border-[var(--color-border)] px-5 py-3 text-sm text-[var(--color-text-muted)]">
+          <span className="whitespace-nowrap">
+            <strong className="font-semibold text-[var(--color-text)]">
+              {doneCount} dari {stats.total}
+            </strong>{" "}
+            sudah selesai
+          </span>
+          <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-[var(--color-surface-hover)]">
+            <span
+              className="block h-full bg-[var(--color-nav)] transition-all duration-500"
+              style={{ width: stats.total > 0 ? `${(doneCount / stats.total) * 100}%` : "0%" }}
+            />
+          </span>
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--color-border)] px-5 py-3">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <label className="relative">
+              <span className="sr-only">Cari nama siswa</span>
+              <Icon
+                name="search"
+                size={16}
+                className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[var(--color-text-muted)]"
+              />
+              <input
+                type="search"
+                placeholder="Cari nama siswa"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                className={clsx(FIELD_CLASS, "w-60 pl-9")}
+              />
+            </label>
+            <select aria-label="Kelas" value={filterKelas} onChange={(e) => setFilterKelas(e.target.value)} className={FIELD_CLASS}>
+              <option value="ALL">Semua kelas</option>
+              {uniqueClasses.map((kelas) => (
+                <option key={kelas} value={kelas}>
+                  {kelas}
+                </option>
+              ))}
+            </select>
+          </div>
+          <select aria-label="Urutkan" value={sortBy} onChange={(e) => setSortBy(e.target.value as MonitorSort)} className={FIELD_CLASS}>
+            <option value="perhatian">Perlu perhatian dulu</option>
+            <option value="progres">Progres paling sedikit</option>
+            <option value="nama">Nama A–Z</option>
+            <option value="skor">Skor tertinggi</option>
+          </select>
+        </div>
+
+        {selected.size > 0 && (
+          <div className="flex flex-wrap items-center gap-3 bg-[var(--color-nav)] px-5 py-2.5 text-white">
+            <span className="text-sm font-medium">{selected.size} siswa dipilih</span>
+            <button
+              type="button"
+              onClick={clearSelection}
+              disabled={isDeleting}
+              className="ml-auto text-sm text-white/80 hover:text-white disabled:opacity-50"
+            >
+              Batal pilih
+            </button>
+            <button
+              type="button"
+              onClick={() => setPendingDelete({ ids: [...selected], label: `${selected.size} data siswa terpilih` })}
+              disabled={isDeleting}
+              className="rounded-[var(--radius-md)] bg-[var(--color-danger)] px-3 py-1.5 text-sm font-medium text-white hover:opacity-90 disabled:opacity-50"
+            >
+              Hapus data terpilih
+            </button>
+          </div>
+        )}
+
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[880px] text-left text-[15px]">
+            <thead>
+              <tr className="text-[13px] text-[var(--color-text-muted)]">
+                <th scope="col" className="w-10 border-b border-[var(--color-border)] py-2.5 pl-5">
+                  <input
+                    type="checkbox"
+                    checked={allVisibleSelected}
+                    onChange={toggleSelectAll}
+                    aria-label="Pilih semua siswa"
+                    className={CHECKBOX_CLASS}
+                  />
+                </th>
+                <th scope="col" className="border-b border-[var(--color-border)] px-3 py-2.5 font-medium">Siswa</th>
+                <th scope="col" className="border-b border-[var(--color-border)] px-3 py-2.5 font-medium">Status</th>
+                <th scope="col" className="w-[24%] border-b border-[var(--color-border)] px-3 py-2.5 font-medium">Progres jawaban</th>
+                <th scope="col" className="border-b border-[var(--color-border)] px-3 py-2.5 font-medium">Peringatan</th>
+                <th scope="col" className="border-b border-[var(--color-border)] px-3 py-2.5 text-right font-medium">Skor</th>
+                <th scope="col" className="border-b border-[var(--color-border)] py-2.5 pl-3 pr-5">
+                  <span className="sr-only">Aksi</span>
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {filteredSessions.length === 0 ? (
+                <tr>
+                  <td colSpan={7} className="px-5 py-12 text-center text-[var(--color-text-muted)]">
+                    {sessions.length === 0
+                      ? "Belum ada siswa yang bergabung ke ujian ini."
+                      : "Tidak ada siswa yang cocok dengan saringan ini."}
+                  </td>
+                </tr>
+              ) : (
+                filteredSessions.map((s) => {
+                  const isDone = isFinalStatus(s.status);
+                  const flagged = s.infraction_count > 0 && !isDone;
+                  const unfinished = isDone && s.answered_count < totalQuestions;
+                  return (
+                    <tr
+                      key={s.id}
+                      className={clsx(
+                        "border-b border-[var(--color-border)] last:border-0",
+                        flagged && "bg-[var(--color-danger-bg)]"
+                      )}
+                    >
+                      <td className="w-10 py-3 pl-5">
+                        <input
+                          type="checkbox"
+                          checked={selected.has(s.id)}
+                          onChange={() => toggleSelect(s.id)}
+                          aria-label={`Pilih ${s.nama}`}
+                          className={CHECKBOX_CLASS}
+                        />
+                      </td>
+                      <th scope="row" className="px-3 py-3 font-normal">
+                        <span className="block font-medium">{s.nama}</span>
+                        <span className="block text-[13px] text-[var(--color-text-muted)]">{s.kelas}</span>
+                      </th>
+                      <td className="px-3 py-3">
+                        <StatusLabel status={s.status} />
+                        <span suppressHydrationWarning className="block text-[13px] text-[var(--color-text-muted)]">
+                          {s.status === "login" ? (
+                            `belum mulai · login ${formatClock(s.waktu_login)}`
+                          ) : isDone ? (
+                            `${s.status === "exit_verified" ? "SEB ditutup" : "selesai"} ${formatClock(s.waktu_selesai_pengerjaan)}`
+                          ) : (
+                            <>
+                              sisa{" "}
+                              <RemainingTime
+                                waktuSelesai={
+                                  durasiPerSiswa
+                                    ? new Date(getSessionDeadlineMs(timingExam, s, currentTimeMs + offset)).toISOString()
+                                    : waktuSelesai
+                                }
+                                now={new Date(currentTimeMs)}
+                                offset={offset}
+                              />
+                            </>
+                          )}
+                        </span>
+                      </td>
+                      <td className="px-3 py-3">
+                        <ProgressBar
+                          answered={s.answered_count}
+                          total={totalQuestions}
+                          tone={flagged || unfinished ? "danger" : "default"}
+                        />
+                      </td>
+                      <td className="px-3 py-3">
+                        {s.infraction_count > 0 ? (
+                          <span className="inline-flex items-center gap-1.5 whitespace-nowrap text-sm font-medium text-[var(--color-danger-fg)]">
+                            <span aria-hidden="true" className="h-[7px] w-[7px] rounded-full bg-[var(--color-danger)]" />
+                            Melanggar {s.infraction_count}×
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1 text-sm text-[var(--color-text-muted)]">
+                            <Icon name="check" size={14} strokeWidth={2.4} />
+                            Aman
+                          </span>
+                        )}
+                      </td>
+                      <td className="px-3 py-3 text-right">
+                        {s.score !== null && s.score !== undefined ? (
+                          <span className="text-[17px] font-semibold tabular-nums">{s.score}</span>
+                        ) : (
+                          <span className="text-[var(--color-text-muted)]">—</span>
+                        )}
+                      </td>
+                      <td className="py-3 pl-3 pr-5 text-right">
+                        <DropdownMenu label={`Aksi untuk ${s.nama}`}>
+                          <DropdownItem tone="danger" onClick={() => setPendingDelete({ ids: [s.id], label: s.nama })} disabled={isDeleting}>
+                            Hapus data siswa
+                          </DropdownItem>
+                        </DropdownMenu>
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
+            </tbody>
+          </table>
+        </div>
+
+        <div className="border-t border-[var(--color-border)] px-5 py-3 text-sm text-[var(--color-text-muted)]">
+          Menampilkan {filteredSessions.length} dari {sessions.length} siswa
+          {sortBy === "perhatian" && " · yang melanggar dan yang belum mulai selalu di atas"}
+        </div>
+      </section>
+
+      <LiveRankingBoard
+        sessions={baseSessions}
+        totalBobot={totalBobot}
+        badge={autoRefresh ? "diperbarui otomatis" : `data per ${formatClock(lastUpdated)}`}
+      />
 
       <ConfirmDialog
         open={pendingDelete !== null}
         title={
           pendingDelete && pendingDelete.ids.length > 1
-            ? `Hapus ${pendingDelete.ids.length} log siswa?`
-            : "Hapus log siswa ini?"
+            ? `Hapus ${pendingDelete.ids.length} data siswa?`
+            : "Hapus data siswa ini?"
         }
         description={
           pendingDelete
             ? `Log ujian "${pendingDelete.label}" beserta SELURUH datanya (jawaban, skor, pelanggaran) akan dihapus permanen dari ujian ini. Tindakan ini tidak bisa dibatalkan.`
             : ""
         }
-        confirmLabel={
-          pendingDelete && pendingDelete.ids.length > 1 ? "Ya, Hapus Semua" : "Ya, Hapus"
-        }
+        confirmLabel={pendingDelete && pendingDelete.ids.length > 1 ? "Ya, hapus semua" : "Ya, hapus"}
         tone="danger"
         loading={isDeleting}
         onConfirm={confirmDelete}
@@ -894,19 +762,60 @@ export default function MonitorTable({
 
 // === Sub-komponen ===
 
-function StatCard({
-  label,
-  value,
-  color,
-}: {
-  label: string;
-  value: number;
-  color: string;
-}) {
+function StatusLabel({ status }: { status: MonitorSession["status"] }) {
+  if (status === "in_progress") return <Badge variant="info">Mengerjakan</Badge>;
+  if (status === "submitted") return <Badge variant="success">Dikumpulkan</Badge>;
+  if (status === "time_expired") return <Badge variant="danger">Waktu habis</Badge>;
+  if (status === "exit_verified") return <Badge variant="success">Keluar SEB</Badge>;
+  return <Badge variant="neutral">Login</Badge>;
+}
+
+function CopyButton({ value, label }: { value: string; label: string }) {
+  const [copied, setCopied] = useState(false);
   return (
-    <div className="rounded-xl border border-[var(--color-border)] bg-[var(--color-surface-light)] p-4">
-      <p className="text-xs text-[var(--color-text-muted)]">{label}</p>
-      <p className={`mt-1 text-2xl font-bold ${color}`}>{value}</p>
+    <button
+      type="button"
+      onClick={async () => {
+        await navigator.clipboard.writeText(value);
+        setCopied(true);
+        window.setTimeout(() => setCopied(false), 1400);
+      }}
+      aria-label={label}
+      className="focus-ring inline-flex h-8 items-center gap-1.5 rounded-[var(--radius-md)] px-2 text-sm text-[var(--color-text-muted)] hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-text)]"
+    >
+      <Icon name={copied ? "check" : "copy"} size={15} />
+      {copied ? "Tersalin" : "Salin"}
+    </button>
+  );
+}
+
+function CodeBox({ label, value, hint, masked = false }: { label: string; value: string | null; hint: string; masked?: boolean }) {
+  const [shown, setShown] = useState(!masked);
+  return (
+    <div className="rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-[var(--color-surface)] px-4 py-3">
+      <p className="text-sm text-[var(--color-text-muted)]">{label}</p>
+      {value ? (
+        <div className="mt-0.5 flex items-center justify-between gap-2">
+          <span className="font-mono text-xl font-semibold tracking-[0.12em]">{shown ? value : "•".repeat(Math.max(4, value.length))}</span>
+          <span className="flex items-center">
+            {masked && (
+              <button
+                type="button"
+                onClick={() => setShown((v) => !v)}
+                aria-label={shown ? `Sembunyikan ${label}` : `Tampilkan ${label}`}
+                title="Disembunyikan supaya tidak terbaca siswa dari layar"
+                className="focus-ring inline-flex h-8 w-8 items-center justify-center rounded-[var(--radius-md)] text-[var(--color-text-muted)] hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-text)]"
+              >
+                <Icon name="eye" size={16} />
+              </button>
+            )}
+            <CopyButton value={value} label={`Salin ${label}`} />
+          </span>
+        </div>
+      ) : (
+        <p className="mt-1 text-sm font-medium text-[var(--color-danger-fg)]">Belum diisi di Pengaturan</p>
+      )}
+      <p className="mt-0.5 text-[13px] text-[var(--color-text-muted)]">{hint}</p>
     </div>
   );
 }
@@ -918,29 +827,26 @@ function ProgressBar({
 }: {
   answered: number;
   total: number;
-  tone?: "default" | "success" | "danger";
+  tone?: "default" | "danger";
 }) {
-  if (total === 0) return <span className="text-xs text-[var(--color-text-muted)]">—</span>;
+  if (total === 0) return <span className="text-sm text-[var(--color-text-muted)]">—</span>;
 
   // Cap answered at total to handle realtime over-counting
   const safeAnswered = Math.min(answered, total);
   const pct = Math.round((safeAnswered / total) * 100);
-  const fillClass =
-    tone === "danger"
-      ? "bg-red-400"
-      : tone === "success"
-        ? "bg-emerald-400"
-        : "bg-blue-400";
 
   return (
-    <div className="flex items-center gap-2">
-      <div className="h-1.5 w-16 overflow-hidden rounded-full bg-[var(--color-surface)]">
+    <div className="flex items-center gap-2.5">
+      <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-[var(--color-surface-hover)]">
         <div
-          className={`h-full rounded-full transition-all duration-300 ${fillClass}`}
+          className={clsx(
+            "h-full rounded-full transition-all duration-300",
+            tone === "danger" ? "bg-[var(--color-danger)]" : "bg-[var(--color-nav)]"
+          )}
           style={{ width: `${pct}%` }}
         />
       </div>
-      <span className="text-xs text-[var(--color-text-muted)]">
+      <span className="w-14 text-right text-[13px] tabular-nums text-[var(--color-text-muted)]">
         {safeAnswered}/{total}
       </span>
     </div>
@@ -956,29 +862,17 @@ function RemainingTime({
   now: Date;
   offset: number;
 }) {
-  const getRemainingTime = (waktuSelesai: string) => {
-    const endMs = new Date(waktuSelesai).getTime();
-    const nowMs = now.getTime() + offset;
-    return endMs - nowMs;
-  };
-
-  const remainingMs = getRemainingTime(waktuSelesai);
+  const remainingMs = new Date(waktuSelesai).getTime() - (now.getTime() + offset);
   const remaining = formatRemainingTime(waktuSelesai, now.toISOString(), offset);
-
   const isUrgent = remainingMs > 0 && remainingMs <= 5 * 60 * 1000;
-  const isCritical = remainingMs > 0 && remainingMs <= 1 * 60 * 1000;
 
   return (
     <span
-      className={
-        remainingMs <= 0
-          ? "text-[var(--color-danger-fg)]"
-          : isCritical
-            ? "text-[var(--color-danger-fg)] animate-pulse font-bold"
-            : isUrgent
-              ? "text-[var(--color-warning-fg)] font-semibold"
-              : "text-[var(--color-text-muted)]"
-      }
+      suppressHydrationWarning
+      className={clsx(
+        "font-mono tabular-nums",
+        remainingMs <= 0 || isUrgent ? "font-semibold text-[var(--color-danger-fg)]" : "text-[var(--color-text-muted)]"
+      )}
     >
       {remaining}
     </span>

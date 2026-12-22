@@ -39,7 +39,7 @@ export default async function AdminMonitorPage({
     );
   }
 
-  const { exam, totalQuestions, totalBobot, sessions, sebQuitCode, serverTime } = result.data;
+  const { exam, totalQuestions, totalBobot, sessions, sebQuitCode, codes, serverTime } = result.data;
 
   return (
     <DashboardLayout role="admin" isSolo={session.profile.role === "teacher_solo"} userName={session.profile.full_name}>
@@ -60,6 +60,7 @@ export default async function AdminMonitorPage({
         waktuSelesai={exam.waktu_selesai}
         durasiPerSiswa={exam.durasi_per_siswa ?? null}
         initialSebQuitCode={sebQuitCode}
+        codes={codes ?? null}
         serverTime={serverTime}
       />
     </DashboardLayout>

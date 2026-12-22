@@ -40,7 +40,7 @@ export default async function TeacherMonitorPage({
     );
   }
 
-  const { exam, totalQuestions, totalBobot, sessions, sebQuitCode, serverTime } = result.data;
+  const { exam, totalQuestions, totalBobot, sessions, sebQuitCode, codes, serverTime } = result.data;
   // Guru yang hanya diberi akses rekap tidak melihat tab Soal/Pengaturan.
   const canManage =
     exam.created_by === session.user.id || (await teacherHasEditGrant(examId, session.user.id));
@@ -64,6 +64,7 @@ export default async function TeacherMonitorPage({
         waktuSelesai={exam.waktu_selesai}
         durasiPerSiswa={exam.durasi_per_siswa ?? null}
         initialSebQuitCode={sebQuitCode}
+        codes={codes ?? null}
         serverTime={serverTime}
       />
     </DashboardLayout>
