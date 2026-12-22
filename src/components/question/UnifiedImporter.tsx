@@ -240,7 +240,7 @@ export default function UnifiedImporter({ examId, basePath }: UnifiedImporterPro
 
           {validationSummary.errors === 0 && totalBobot === 0 && (
             <div className="mb-4 rounded-lg border border-[var(--color-info)]/30 bg-[var(--color-info-bg)] p-4 text-sm text-[var(--color-info-fg)]">
-              Bobot semua soal 0 (tidak tercantum di file). Setelah import, atur lewat tombol <strong>Set Total 100</strong> atau edit bobot manual di Kelola Soal sebelum ujian dibuka.
+              Bobot semua soal 0 (tidak tercantum di file). Setelah import, atur lewat tombol <strong>Jadikan 100</strong> atau ubah bobot per soal di tab Soal sebelum ujian dibuka.
             </div>
           )}
 
