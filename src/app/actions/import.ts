@@ -2,6 +2,7 @@
 
 import { createClient } from "@/lib/supabase/server";
 import { getActiveUser } from "@/lib/auth";
+import { questionQuotaError } from "@/lib/entitlements";
 import { revalidatePath } from "next/cache";
 import type { ParsedQuestion, ParsedJenis, PreviewRow } from "@/lib/importers/types";
 import {
@@ -81,7 +82,7 @@ export async function importQuestionsFinal(
   // 1. Verifikasi Exam & Kepemilikan
   const { data: exam, error: examErr } = await supabase
     .from("exams")
-    .select("id, tipe_ujian, created_by")
+    .select("id, tipe_ujian, created_by, institution_id")
     .eq("id", examId)
     .single();
 
@@ -185,6 +186,12 @@ export async function importQuestionsFinal(
   }
   const replaced = toReplaceIds.size;
   const added = toInsert.length - replaced;
+
+  // Kuota soal paket sekolah: hanya soal yang menambah jumlah (pengganti tidak).
+  if (added > 0 && session.profile.role !== "super_admin") {
+    const quotaError = await questionQuotaError(exam.institution_id, added);
+    if (quotaError) return { error: quotaError };
+  }
 
   // 5. Hapus soal lama yang akan diganti (opsi dihapus eksplisit agar aman).
   if (toReplaceIds.size > 0) {

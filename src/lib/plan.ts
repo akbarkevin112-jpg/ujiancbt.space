@@ -9,7 +9,8 @@ export interface PlanLimits {
   canRandomize: boolean;
   canAnalytics: boolean;
   canAllExtensions: boolean;
-  bankSoalLimit: number | null; // null = tak terbatas
+  /** Total soal tersimpan sekolah (semua ujian & bank soal, termasuk arsip). null = tak terbatas. */
+  questionLimit: number | null;
   teacherLimit: number | null;
   /** Maks ujian "aktif" (belum selesai & tidak diarsipkan). null = tak terbatas. */
   maxActiveExams: number | null;
@@ -30,12 +31,12 @@ export interface PlanLimits {
 }
 
 export const PLAN_LIMITS: Record<InstitutionPlan, PlanLimits> = {
-  gratis: { maxConcurrentStudents: 20, canImport: false, canRandomize: false, canAnalytics: false, canAllExtensions: false, bankSoalLimit: 50, teacherLimit: 1, maxActiveExams: 1, maxExamDurationHours: 24, maxNewExamsPerWeek: 1, canExportDocs: false, canRoster: false, canShareExam: false, canMinigame: false, canSchoolLogo: false },
-  basic: { maxConcurrentStudents: 150, canImport: true, canRandomize: true, canAnalytics: false, canAllExtensions: false, bankSoalLimit: 1000, teacherLimit: 5, maxActiveExams: null, maxExamDurationHours: null, maxNewExamsPerWeek: null, canExportDocs: true, canRoster: true, canShareExam: false, canMinigame: false, canSchoolLogo: false },
-  pro: { maxConcurrentStudents: 500, canImport: true, canRandomize: true, canAnalytics: true, canAllExtensions: true, bankSoalLimit: null, teacherLimit: null, maxActiveExams: null, maxExamDurationHours: null, maxNewExamsPerWeek: null, canExportDocs: true, canRoster: true, canShareExam: true, canMinigame: true, canSchoolLogo: true },
-  institusi: { maxConcurrentStudents: 1000, canImport: true, canRandomize: true, canAnalytics: true, canAllExtensions: true, bankSoalLimit: null, teacherLimit: null, maxActiveExams: null, maxExamDurationHours: null, maxNewExamsPerWeek: null, canExportDocs: true, canRoster: true, canShareExam: true, canMinigame: true, canSchoolLogo: true },
+  gratis: { maxConcurrentStudents: 20, canImport: false, canRandomize: false, canAnalytics: false, canAllExtensions: false, questionLimit: 50, teacherLimit: 1, maxActiveExams: 1, maxExamDurationHours: 24, maxNewExamsPerWeek: 1, canExportDocs: false, canRoster: false, canShareExam: false, canMinigame: false, canSchoolLogo: false },
+  basic: { maxConcurrentStudents: 150, canImport: true, canRandomize: true, canAnalytics: false, canAllExtensions: false, questionLimit: 1000, teacherLimit: 5, maxActiveExams: null, maxExamDurationHours: null, maxNewExamsPerWeek: null, canExportDocs: true, canRoster: true, canShareExam: false, canMinigame: false, canSchoolLogo: false },
+  pro: { maxConcurrentStudents: 500, canImport: true, canRandomize: true, canAnalytics: true, canAllExtensions: true, questionLimit: null, teacherLimit: null, maxActiveExams: null, maxExamDurationHours: null, maxNewExamsPerWeek: null, canExportDocs: true, canRoster: true, canShareExam: true, canMinigame: true, canSchoolLogo: true },
+  institusi: { maxConcurrentStudents: 1000, canImport: true, canRandomize: true, canAnalytics: true, canAllExtensions: true, questionLimit: null, teacherLimit: null, maxActiveExams: null, maxExamDurationHours: null, maxNewExamsPerWeek: null, canExportDocs: true, canRoster: true, canShareExam: true, canMinigame: true, canSchoolLogo: true },
   // Paket khusus guru mandiri (1 guru): fitur lengkap, kuota se-kelas, tanpa berbagi antar-guru.
-  guru: { maxConcurrentStudents: 50, canImport: true, canRandomize: true, canAnalytics: true, canAllExtensions: true, bankSoalLimit: null, teacherLimit: 1, maxActiveExams: null, maxExamDurationHours: null, maxNewExamsPerWeek: null, canExportDocs: true, canRoster: true, canShareExam: false, canMinigame: true, canSchoolLogo: false },
+  guru: { maxConcurrentStudents: 50, canImport: true, canRandomize: true, canAnalytics: true, canAllExtensions: true, questionLimit: null, teacherLimit: 1, maxActiveExams: null, maxExamDurationHours: null, maxNewExamsPerWeek: null, canExportDocs: true, canRoster: true, canShareExam: false, canMinigame: true, canSchoolLogo: false },
 };
 
 export interface EffectivePlan {
@@ -123,4 +124,15 @@ export function exceedsLimit(used: number, adding: number, limit: number | null)
 /** Pesan penolakan saat kuota akun guru paket sudah penuh. */
 export function teacherQuotaMessage(planLabel: string, used: number, limit: number): string {
   return `Kuota akun guru paket ${planLabel} sudah penuh (${used} dari ${limit}). Upgrade paket di menu Langganan, atau suspend guru yang sudah tidak aktif.`;
+}
+
+/** Pesan penolakan saat kuota soal paket tidak cukup untuk `adding` soal baru. */
+export function questionQuotaMessage(planLabel: string, used: number, limit: number, adding: number): string {
+  const sisa = Math.max(0, limit - used);
+  const fmt = (n: number) => n.toLocaleString("id-ID");
+  const head =
+    adding > 1
+      ? `Butuh ${fmt(adding)} soal, tapi sisa kuota soal paket ${planLabel} tinggal ${fmt(sisa)} (terpakai ${fmt(used)} dari ${fmt(limit)}).`
+      : `Kuota soal paket ${planLabel} sudah penuh (${fmt(used)} dari ${fmt(limit)}).`;
+  return `${head} Hapus ujian/soal lama yang tidak dipakai, atau upgrade paket di menu Langganan.`;
 }

@@ -8,6 +8,7 @@ import {
   exceedsLimit,
   getEffectivePlan,
   PLAN_LIMITS,
+  questionQuotaMessage,
   teacherQuotaMessage,
   type EffectivePlan,
   type PlanLimits,
@@ -87,4 +88,38 @@ export async function teacherQuotaError(institutionId: string | null | undefined
   const used = await countActiveTeachers(institutionId);
   if (used == null || !exceedsLimit(used, 1, limits.teacherLimit)) return null;
   return teacherQuotaMessage(plan?.label ?? "Gratis", used, limits.teacherLimit);
+}
+
+/**
+ * Total soal tersimpan milik sebuah institusi (semua ujian, termasuk bank soal
+ * & arsip), dihitung di database lewat join ke exams. null bila gagal dihitung.
+ */
+export async function countSchoolQuestions(institutionId: string, svc: Svc = createServiceClient()): Promise<number | null> {
+  const { count, error } = await svc
+    .from("questions")
+    .select("id, exams!inner(institution_id)", { count: "exact", head: true })
+    .eq("exams.institution_id", institutionId);
+  if (error) {
+    console.error("Gagal menghitung soal sekolah:", error);
+    return null;
+  }
+  return count ?? 0;
+}
+
+/**
+ * Cek kuota soal paket sebelum menambah `adding` soal ke institusi. Mengembalikan
+ * pesan penolakan bila melewati batas, null bila boleh. Fail-open bila hitungan
+ * gagal (gangguan sesaat tidak boleh menghalangi guru menyusun soal).
+ */
+export async function questionQuotaError(
+  institutionId: string | null | undefined,
+  adding: number
+): Promise<string | null> {
+  if (!institutionId || adding <= 0) return null;
+  const plan = await getEntitlementsFor(institutionId);
+  const limits = plan?.limits ?? PLAN_LIMITS.gratis;
+  if (limits.questionLimit == null) return null;
+  const used = await countSchoolQuestions(institutionId);
+  if (used == null || !exceedsLimit(used, adding, limits.questionLimit)) return null;
+  return questionQuotaMessage(plan?.label ?? "Gratis", used, limits.questionLimit, adding);
 }

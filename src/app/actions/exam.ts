@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { createClient, createServiceClient } from "@/lib/supabase/server";
 import { getActiveUser } from "@/lib/auth";
 import { getGuardedExam, teacherHasEditGrant } from "@/lib/exam-access";
-import { getLimitsFor } from "@/lib/entitlements";
+import { getLimitsFor, questionQuotaError } from "@/lib/entitlements";
 import { recordAuditEvent } from "@/lib/security/audit-log";
 import { examConfigSchema } from "@/schemas";
 import { normalizeRetakeSettings } from "@/lib/retake";
@@ -393,6 +393,12 @@ export async function cloneBankSoal(bankExamId: string): Promise<ActionResponse>
     .eq("exam_id", bankExamId);
 
   if (qErr) return { error: "Gagal mengambil soal dari bank" };
+
+  // Kuota soal paket: kloning menambah soal sebanyak isi bank.
+  if (session.profile.role !== "super_admin") {
+    const quotaError = await questionQuotaError(session.profile.institution_id, questions?.length ?? 0);
+    if (quotaError) return { error: quotaError };
+  }
 
   // 3. Create new exam for teacher
   const newToken = Math.random().toString(36).substring(2, 8).toUpperCase();
@@ -936,6 +942,15 @@ export async function duplicateExam(
           error: `Paket Anda dibatasi ${limits.maxNewExamsPerWeek} ujian baru per minggu. Coba lagi nanti, atau upgrade paket sebelum menduplikat.`,
         };
       }
+    }
+    // Kuota soal: salinan menambah soal sebanyak isi ujian sumber.
+    if (limits.questionLimit != null && session.profile.role !== "super_admin") {
+      const { count: srcCount } = await supabase
+        .from("questions")
+        .select("id", { count: "exact", head: true })
+        .eq("exam_id", examId);
+      const quotaError = await questionQuotaError(institutionId, srcCount ?? 0);
+      if (quotaError) return { error: quotaError };
     }
   }
 

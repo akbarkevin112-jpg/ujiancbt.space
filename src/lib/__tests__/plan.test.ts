@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { exceedsLimit, getEffectivePlan, PLAN_LIMITS, teacherQuotaMessage } from "@/lib/plan";
+import { exceedsLimit, getEffectivePlan, PLAN_LIMITS, questionQuotaMessage, teacherQuotaMessage } from "@/lib/plan";
 
 const base = {
   plan: "gratis" as const,
@@ -157,5 +157,29 @@ describe("teacherQuotaMessage", () => {
     expect(msg).toContain("Basic");
     expect(msg).toContain("5 dari 5");
     expect(msg).toContain("Langganan");
+  });
+});
+
+describe("questionQuotaMessage", () => {
+  it("penuh: sebut paket & angka terpakai", () => {
+    const msg = questionQuotaMessage("Gratis", 50, 50, 1);
+    expect(msg).toContain("Kuota soal paket Gratis sudah penuh (50 dari 50)");
+    expect(msg).toContain("Langganan");
+  });
+  it("tambah banyak: sebut kebutuhan & sisa (format ribuan)", () => {
+    const msg = questionQuotaMessage("Basic", 990, 1000, 40);
+    expect(msg).toContain("Butuh 40 soal");
+    expect(msg).toContain("tinggal 10");
+    expect(msg).toContain("990 dari 1.000");
+  });
+});
+
+describe("questionLimit per paket", () => {
+  it("Gratis 50, Basic 1.000, Pro/Institusi/Guru tak terbatas", () => {
+    expect(PLAN_LIMITS.gratis.questionLimit).toBe(50);
+    expect(PLAN_LIMITS.basic.questionLimit).toBe(1000);
+    expect(PLAN_LIMITS.pro.questionLimit).toBeNull();
+    expect(PLAN_LIMITS.institusi.questionLimit).toBeNull();
+    expect(PLAN_LIMITS.guru.questionLimit).toBeNull();
   });
 });

@@ -27,7 +27,7 @@ export const PLANS: PlanTier[] = [
       "20 peserta ujian bersamaan",
       "1 ujian aktif, maks 24 jam • 1 ujian baru/minggu",
       "1 akun guru",
-      "50 soal di bank soal",
+      "Simpan hingga 50 soal",
       "6 jenis soal, internal & eksternal",
       "Anti-cheat & Safe Exam Browser",
       "Monitoring real-time + ruang tunggu",
@@ -42,7 +42,7 @@ export const PLANS: PlanTier[] = [
     features: [
       "150 peserta bersamaan",
       "Ujian tak terbatas",
-      "1.000 soal di bank soal",
+      "Simpan hingga 1.000 soal",
       "5 akun guru",
       "Import soal Word/PDF/CSV",
       "Randomisasi soal & opsi",
@@ -60,7 +60,7 @@ export const PLANS: PlanTier[] = [
     cta: "Pilih Pro",
     features: [
       "500 peserta bersamaan",
-      "Bank soal & akun guru tak terbatas",
+      "Soal & akun guru tak terbatas",
       "Analisis butir soal",
       "27 alat bantu siswa (semua ekstensi)",
       "Berbagi & beri akses edit ujian antar guru",
@@ -94,7 +94,7 @@ export const PLANS: PlanTier[] = [
     cta: "Daftar sebagai Guru Mandiri",
     features: [
       "50 peserta ujian bersamaan",
-      "Ujian & bank soal tak terbatas",
+      "Ujian & soal tak terbatas",
       "Import soal Word/PDF/CSV",
       "Randomisasi soal & opsi",
       "Roster peserta, KKM & remedial",

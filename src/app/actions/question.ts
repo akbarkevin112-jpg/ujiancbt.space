@@ -6,6 +6,7 @@ import { redirect } from "next/navigation";
 import { createClient, createServiceClient } from "@/lib/supabase/server";
 import { getActiveUser } from "@/lib/auth";
 import { getGuardedExam } from "@/lib/exam-access";
+import { questionQuotaError } from "@/lib/entitlements";
 import { FINAL_STATES, regradeAutoAnswers } from "@/lib/services/exam-rescore";
 import { questionSchema } from "@/schemas";
 import { planScoreDistribution, type DistributionMode } from "@/lib/bobot-distribution";
@@ -143,7 +144,7 @@ export async function createQuestion(
   // 1. Proteksi Exam Internal & Hak Akses (Memanfaatkan RLS + Cek Manual)
   const { data: exam, error: examError } = await supabase
     .from("exams")
-    .select("tipe_ujian")
+    .select("tipe_ujian, institution_id")
     .eq("id", examId)
     .single();
 
@@ -153,6 +154,12 @@ export async function createQuestion(
 
   if (exam.tipe_ujian !== "internal") {
     return { error: "Soal hanya bisa dibuat untuk ujian bertipe internal" };
+  }
+
+  // Kuota soal paket sekolah (super admin dikecualikan).
+  if (session.profile.role !== "super_admin") {
+    const quotaError = await questionQuotaError(exam.institution_id, 1);
+    if (quotaError) return { error: quotaError };
   }
 
   // Cari order_num terbesar untuk append
@@ -415,6 +422,17 @@ export async function duplicateQuestion(
     .single();
 
   if (fetchErr || !source) return { error: "Soal tidak ditemukan" };
+
+  // Kuota soal paket sekolah (super admin dikecualikan).
+  if (session.profile.role !== "super_admin") {
+    const { data: srcExam } = await supabase
+      .from("exams")
+      .select("institution_id")
+      .eq("id", source.exam_id)
+      .single();
+    const quotaError = await questionQuotaError(srcExam?.institution_id, 1);
+    if (quotaError) return { error: quotaError };
+  }
 
   // Hitung order_num: ambil jumlah soal saat ini lalu taruh di akhir
   const { count } = await supabase

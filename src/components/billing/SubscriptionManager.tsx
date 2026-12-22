@@ -406,7 +406,7 @@ function CurrentPlanCard({
   const meters: Meter[] = [
     { label: "Peserta ujian bersamaan", used: usage.activeStudents, limit: plan.limits.maxConcurrentStudents, note: "saat ini" },
     ...(individual ? [] : [{ label: "Akun guru", used: usage.teachers, limit: plan.limits.teacherLimit }]),
-    { label: "Bank soal", used: usage.bankQuestions, limit: plan.limits.bankSoalLimit, unit: "soal" },
+    { label: "Soal tersimpan", used: usage.questions, limit: plan.limits.questionLimit, unit: "soal" },
   ];
   return (
     <section className={clsx(CARD, "flex flex-wrap items-center gap-x-10 gap-y-5 p-5 sm:p-6")}>

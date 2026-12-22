@@ -11,7 +11,7 @@ import { notifyMany } from "@/lib/notify";
 import { recordAuditEvent } from "@/lib/security/audit-log";
 import { isMayarEnabled } from "@/lib/mayar";
 import { activeSessionsQuery } from "@/lib/exam-capacity";
-import { countActiveTeachers } from "@/lib/entitlements";
+import { countActiveTeachers, countSchoolQuestions } from "@/lib/entitlements";
 import { requireTenantManager, validPlansFor } from "@/lib/subscription-shared";
 import type { Institution, InstitutionPlan, SubscriptionRequest } from "@/types";
 
@@ -89,8 +89,8 @@ export interface PlanUsage {
   activeStudents: number | null;
   /** Akun guru aktif (null untuk guru mandiri). */
   teachers: number | null;
-  /** Jumlah soal di semua bank soal sekolah. */
-  bankQuestions: number | null;
+  /** Total soal tersimpan sekolah (semua ujian, termasuk arsip). */
+  questions: number | null;
 }
 
 /**
@@ -102,27 +102,16 @@ async function loadUsage(
   institutionId: string,
   individual: boolean
 ): Promise<PlanUsage> {
-  const [active, teachers, banks] = await Promise.all([
+  const [active, teachers, questions] = await Promise.all([
     activeSessionsQuery(svc, institutionId),
     individual ? Promise.resolve(null) : countActiveTeachers(institutionId, svc),
-    svc.from("exams").select("id").eq("institution_id", institutionId).eq("tipe_ujian", "bank"),
+    countSchoolQuestions(institutionId, svc),
   ]);
-
-  let bankQuestions: number | null = null;
-  if (!banks.error) {
-    const bankIds = ((banks.data as { id: string }[] | null) ?? []).map((b) => b.id);
-    if (bankIds.length === 0) {
-      bankQuestions = 0;
-    } else {
-      const q = await svc.from("questions").select("id", { count: "exact", head: true }).in("exam_id", bankIds);
-      bankQuestions = q.error ? null : (q.count ?? 0);
-    }
-  }
 
   return {
     activeStudents: active.error ? null : (active.count ?? 0),
     teachers,
-    bankQuestions,
+    questions,
   };
 }
 
