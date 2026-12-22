@@ -4,7 +4,7 @@
 import { useActionState, useEffect, useRef, useState, useTransition, type ChangeEvent } from "react";
 import { Card } from "@/components/ui/card";
 import Button from "@/components/ui/button";
-import Badge from "@/components/ui/badge";
+import Icon from "@/components/ui/icon";
 import { FormField } from "@/components/ui/form-field";
 import { PasswordInput } from "@/components/ui/password-input";
 import { useToast } from "@/components/ui/toast";
@@ -44,26 +44,15 @@ async function resizeAvatar(file: File): Promise<Blob> {
   return jpeg;
 }
 
-export interface AccountSettingsProps {
+export interface ProfilePhotoCardProps {
   fullName: string;
   email: string;
   roleLabel: string;
   schoolName: string | null;
   avatarUrl: string | null;
-  /** false = akun hanya masuk lewat Google (belum punya kata sandi). */
-  hasPassword: boolean;
 }
 
-export default function AccountSettings(props: AccountSettingsProps) {
-  return (
-    <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-      <ProfilePhotoCard {...props} />
-      <PasswordCard hasPassword={props.hasPassword} />
-    </div>
-  );
-}
-
-function ProfilePhotoCard({ fullName, email, roleLabel, schoolName, avatarUrl: initialAvatar }: AccountSettingsProps) {
+export function ProfilePhotoCard({ fullName, email, roleLabel, schoolName, avatarUrl: initialAvatar }: ProfilePhotoCardProps) {
   const toast = useToast();
   const fileInput = useRef<HTMLInputElement>(null);
   const [avatarUrl, setAvatarUrl] = useState(initialAvatar);
@@ -121,44 +110,45 @@ function ProfilePhotoCard({ fullName, email, roleLabel, schoolName, avatarUrl: i
       toast.success("Foto profil dihapus.");
     });
 
+  const rows: Array<[string, string]> = [
+    ["Nama", fullName],
+    ["Email", email],
+    ["Peran", roleLabel],
+    ...(schoolName ? ([["Sekolah", schoolName]] as Array<[string, string]>) : []),
+  ];
+
   return (
     <Card>
-      <h2 className="text-lg font-bold">Foto Profil</h2>
-      <p className="mt-1 text-sm text-[var(--color-text-muted)]">Tampil di pojok kanan atas aplikasi.</p>
+      <h2 className="text-lg font-semibold">Foto profil</h2>
+      <p className="mt-0.5 text-[15px] text-[var(--color-text-muted)]">Tampil di pojok kanan atas aplikasi.</p>
 
-      <div className="mt-5 flex flex-col gap-5 sm:flex-row sm:items-center">
-        <div className="flex h-28 w-28 shrink-0 items-center justify-center overflow-hidden rounded-full border border-[var(--color-border)] bg-gradient-brand text-4xl font-bold uppercase text-white shadow-token-sm">
+      <div className="mt-4 flex flex-wrap items-center gap-4">
+        <div className="flex h-[72px] w-[72px] shrink-0 items-center justify-center overflow-hidden rounded-full bg-[var(--color-nav)] text-2xl font-semibold uppercase text-white">
           {avatarUrl ? (
             <img src={avatarUrl} alt={`Foto profil ${fullName}`} className="h-full w-full object-cover" />
           ) : (
             fullName.charAt(0)
           )}
         </div>
-        <div className="min-w-0 space-y-3">
-          <div className="min-w-0">
-            <p className="truncate text-base font-semibold">{fullName}</p>
-            <p className="truncate text-sm text-[var(--color-text-muted)]">{email}</p>
-            <div className="mt-1.5 flex flex-wrap items-center gap-2">
-              <Badge variant="success">{roleLabel}</Badge>
-              {schoolName && <span className="text-xs text-[var(--color-text-muted)]">{schoolName}</span>}
-            </div>
-          </div>
+        <div className="min-w-0 flex-[1_1_220px]">
+          <input
+            ref={fileInput}
+            type="file"
+            accept="image/png,image/jpeg,image/webp"
+            className="hidden"
+            onChange={handleFile}
+          />
           <div className="flex flex-wrap gap-2">
-            <input
-              ref={fileInput}
-              type="file"
-              accept="image/png,image/jpeg,image/webp"
-              className="hidden"
-              onChange={handleFile}
-            />
             <Button
               type="button"
               size="sm"
+              variant="secondary"
+              icon={<Icon name="upload" size={15} />}
               loading={uploading}
               disabled={uploading || removing}
               onClick={() => fileInput.current?.click()}
             >
-              {avatarUrl ? "Ganti Foto" : "Unggah Foto"}
+              {avatarUrl ? "Ganti foto" : "Unggah foto"}
             </Button>
             {avatarUrl && (
               <Button
@@ -169,20 +159,32 @@ function ProfilePhotoCard({ fullName, email, roleLabel, schoolName, avatarUrl: i
                 disabled={uploading || removing}
                 onClick={handleRemove}
               >
-                Hapus Foto
+                Hapus
               </Button>
             )}
           </div>
-          <p className="text-xs text-[var(--color-text-muted)]">
-            JPG, PNG, atau WEBP. Foto otomatis dipotong persegi dan diperkecil.
+          <p className="mt-2 text-sm text-[var(--color-text-muted)]">
+            JPG, PNG, atau WEBP, paling besar 15 MB. Otomatis dipotong persegi.
           </p>
         </div>
       </div>
+
+      <dl className="mt-5">
+        {rows.map(([label, value]) => (
+          <div
+            key={label}
+            className="flex justify-between gap-3 border-t border-[var(--color-border)] py-2.5 text-[15px]"
+          >
+            <dt className="shrink-0 text-[var(--color-text-muted)]">{label}</dt>
+            <dd className="min-w-0 break-words text-right font-medium">{value}</dd>
+          </div>
+        ))}
+      </dl>
     </Card>
   );
 }
 
-function PasswordCard({ hasPassword }: { hasPassword: boolean }) {
+export function PasswordCard({ hasPassword }: { hasPassword: boolean }) {
   const toast = useToast();
   const formRef = useRef<HTMLFormElement>(null);
   const [state, formAction, isPending] = useActionState<ChangePasswordState, FormData>(changePassword, {});
@@ -198,14 +200,14 @@ function PasswordCard({ hasPassword }: { hasPassword: boolean }) {
 
   return (
     <Card>
-      <h2 className="text-lg font-bold">{hasPassword ? "Ganti Kata Sandi" : "Buat Kata Sandi"}</h2>
-      <p className="mt-1 text-sm text-[var(--color-text-muted)]">
+      <h2 className="text-lg font-semibold">{hasPassword ? "Kata sandi" : "Buat kata sandi"}</h2>
+      <p className="mt-0.5 text-[15px] text-[var(--color-text-muted)]">
         {hasPassword
           ? "Masukkan kata sandi saat ini, lalu kata sandi baru."
           : "Akun ini masuk lewat Google. Buat kata sandi agar bisa masuk juga dengan email."}
       </p>
 
-      <form ref={formRef} action={formAction} className="mt-5 space-y-4">
+      <form ref={formRef} action={formAction} className="mt-4 space-y-4">
         {state.error && (
           <div className="rounded-[var(--radius-lg)] border border-[var(--color-danger)]/30 bg-[var(--color-danger-bg)] px-4 py-3 text-sm text-[var(--color-danger-fg)]">
             {state.error}
@@ -222,29 +224,31 @@ function PasswordCard({ hasPassword }: { hasPassword: boolean }) {
             <PasswordInput id="current_password" name="current_password" autoComplete="current-password" required />
           </FormField>
         )}
-        <FormField label="Kata sandi baru" id="new_password" hint="8–72 karakter." required>
-          <PasswordInput
-            id="new_password"
-            name="new_password"
-            autoComplete="new-password"
-            minLength={8}
-            maxLength={72}
-            required
-          />
-        </FormField>
-        <FormField label="Ulangi kata sandi baru" id="confirm_password" required>
-          <PasswordInput
-            id="confirm_password"
-            name="confirm_password"
-            autoComplete="new-password"
-            minLength={8}
-            maxLength={72}
-            required
-          />
-        </FormField>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <FormField label="Kata sandi baru" id="new_password" hint="8–72 karakter." required>
+            <PasswordInput
+              id="new_password"
+              name="new_password"
+              autoComplete="new-password"
+              minLength={8}
+              maxLength={72}
+              required
+            />
+          </FormField>
+          <FormField label="Ulangi kata sandi baru" id="confirm_password" required>
+            <PasswordInput
+              id="confirm_password"
+              name="confirm_password"
+              autoComplete="new-password"
+              minLength={8}
+              maxLength={72}
+              required
+            />
+          </FormField>
+        </div>
 
-        <Button type="submit" loading={isPending} disabled={isPending}>
-          {hasPassword ? "Simpan Kata Sandi Baru" : "Buat Kata Sandi"}
+        <Button type="submit" variant="secondary" loading={isPending} disabled={isPending}>
+          {hasPassword ? "Simpan kata sandi baru" : "Buat kata sandi"}
         </Button>
       </form>
     </Card>

@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { getEffectivePlan, PLAN_LIMITS } from "@/lib/plan";
+import { exceedsLimit, getEffectivePlan, PLAN_LIMITS, questionQuotaMessage, teacherQuotaMessage } from "@/lib/plan";
 
 const base = {
   plan: "gratis" as const,
@@ -131,5 +131,55 @@ describe("PLAN_LIMITS — matriks gating fitur berbayar", () => {
     expect(PLAN_LIMITS.basic.canMinigame).toBe(false);
     expect(PLAN_LIMITS.pro.canMinigame).toBe(true);
     expect(PLAN_LIMITS.institusi.canMinigame).toBe(true);
+  });
+});
+
+describe("exceedsLimit", () => {
+  it("tak terbatas (null) tidak pernah melewati batas", () => {
+    expect(exceedsLimit(10_000, 1, null)).toBe(false);
+  });
+  it("masih ada sisa → boleh; tepat penuh → tolak tambahan", () => {
+    expect(exceedsLimit(4, 1, 5)).toBe(false);
+    expect(exceedsLimit(5, 1, 5)).toBe(true);
+  });
+  it("sudah melebihi (data lama) → tetap tolak tambahan", () => {
+    expect(exceedsLimit(3, 1, 1)).toBe(true);
+  });
+  it("menambah banyak sekaligus dihitung total", () => {
+    expect(exceedsLimit(40, 10, 50)).toBe(false);
+    expect(exceedsLimit(40, 11, 50)).toBe(true);
+  });
+});
+
+describe("teacherQuotaMessage", () => {
+  it("menyebut paket, terpakai, batas, dan jalan keluar", () => {
+    const msg = teacherQuotaMessage("Basic", 5, 5);
+    expect(msg).toContain("Basic");
+    expect(msg).toContain("5 dari 5");
+    expect(msg).toContain("Langganan");
+  });
+});
+
+describe("questionQuotaMessage", () => {
+  it("penuh: sebut paket & angka terpakai", () => {
+    const msg = questionQuotaMessage("Gratis", 50, 50, 1);
+    expect(msg).toContain("Kuota soal paket Gratis sudah penuh (50 dari 50)");
+    expect(msg).toContain("Langganan");
+  });
+  it("tambah banyak: sebut kebutuhan & sisa (format ribuan)", () => {
+    const msg = questionQuotaMessage("Basic", 990, 1000, 40);
+    expect(msg).toContain("Butuh 40 soal");
+    expect(msg).toContain("tinggal 10");
+    expect(msg).toContain("990 dari 1.000");
+  });
+});
+
+describe("questionLimit per paket", () => {
+  it("Gratis 50, Basic 1.000, Pro/Institusi/Guru tak terbatas", () => {
+    expect(PLAN_LIMITS.gratis.questionLimit).toBe(50);
+    expect(PLAN_LIMITS.basic.questionLimit).toBe(1000);
+    expect(PLAN_LIMITS.pro.questionLimit).toBeNull();
+    expect(PLAN_LIMITS.institusi.questionLimit).toBeNull();
+    expect(PLAN_LIMITS.guru.questionLimit).toBeNull();
   });
 });

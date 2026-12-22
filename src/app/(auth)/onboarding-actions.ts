@@ -9,6 +9,8 @@ import { createSoloTeacherTenant } from "@/lib/services/solo-tenant";
 import { PLAN_LIMITS } from "@/lib/plan";
 import { getAuthUser, getCurrentProfile, getDashboardPath } from "@/lib/auth";
 import { notify } from "@/lib/notify";
+import { teacherQuotaError } from "@/lib/entitlements";
+import { notifyAdminsTeacherWaiting } from "@/lib/services/teacher-quota";
 import { getPlatformSettings } from "@/app/actions/platform-settings";
 import type { AuthActionResult } from "./actions";
 
@@ -324,6 +326,9 @@ export async function joinTeacherAction(
     return { error: "Undangan sudah kedaluwarsa. Minta link baru ke admin." };
   }
 
+  // Kuota akun guru paket penuh → akun tetap dibuat tapi menunggu admin.
+  const quotaFull = (await teacherQuotaError(invite.institution_id)) !== null;
+
   const origin = await getOrigin();
   const supabase = await createClient();
   const { data: signUp, error: signErr } = await supabase.auth.signUp({
@@ -341,7 +346,7 @@ export async function joinTeacherAction(
   const { error: profErr } = await svc.from("profiles").insert({
     id: signUp.user.id,
     role: "teacher",
-    status: "active",
+    status: quotaFull ? "pending" : "active",
     full_name,
     phone,
     subject: subject || null,
@@ -370,6 +375,15 @@ export async function joinTeacherAction(
     actorUserId: signUp.user.id,
     metadata: { institution_id: invite.institution_id },
   });
+
+  if (quotaFull) {
+    await notifyAdminsTeacherWaiting(invite.institution_id, full_name);
+    if (signUp.session) return { redirectUrl: "/pending-approval" };
+    return {
+      success:
+        "Akun dibuat, tetapi kuota akun guru sekolah sedang penuh. Cek email untuk verifikasi; akun aktif setelah admin sekolah menyetujui.",
+    };
+  }
 
   await notify({
     userId: signUp.user.id,

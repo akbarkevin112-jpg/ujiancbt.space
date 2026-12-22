@@ -2,15 +2,21 @@
 
 import TutorialLink from "@/components/tutorial/TutorialLink";
 import React, { useState, useMemo } from "react";
+import clsx from "clsx";
 import type { StudentResult } from "@/app/actions/results";
 import { STUDENT_STATUS_VALUES } from "@/types";
-import { ketuntasanOf, sortResults, type Ketuntasan, type SortField, type SortOrder } from "@/lib/results-sort";
+import { ketuntasanOf, sortResults, type SortField, type SortOrder } from "@/lib/results-sort";
+import Badge from "@/components/ui/badge";
+import FilterTiles from "@/components/ui/filter-tiles";
+import Icon from "@/components/ui/icon";
 
 interface ResultsTableProps {
   results: StudentResult[];
   /** KKM ujian untuk ketuntasan & warna nilai (default 75). */
   kkm?: number;
 }
+
+type NilaiFilter = "ALL" | "tuntas" | "belum" | "sementara";
 
 const SORT_OPTIONS: { value: `${SortField}-${SortOrder}`; label: string }[] = [
   { value: "score-desc", label: "Nilai tertinggi" },
@@ -21,342 +27,340 @@ const SORT_OPTIONS: { value: `${SortField}-${SortOrder}`; label: string }[] = [
   { value: "kelas-desc", label: "Kelas (turun)" },
 ];
 
+const STATUS_LABELS: Record<string, string> = {
+  login: "Login",
+  in_progress: "Mengerjakan",
+  submitted: "Dikumpulkan",
+  time_expired: "Waktu habis",
+};
+
+const fieldCls =
+  "focus-ring h-9 rounded-[var(--radius-md)] border border-[var(--color-border-light)] bg-[var(--color-surface)] px-3 text-[15px] text-[var(--color-text)]";
+
 // "Keluar SEB" (exit_verified) = sudah selesai lalu keluar SEB → diperlakukan
 // sebagai "Dikumpulkan". Tidak ada status akhir "Keluar" di rekap.
 function displayStatus(status: string): string {
   return status === "exit_verified" ? "submitted" : status;
 }
 
+function formatDuration(minutes: number | null) {
+  if (minutes === null) return "—";
+  if (minutes < 60) return `${minutes} m`;
+  return `${Math.floor(minutes / 60)} j ${String(minutes % 60).padStart(2, "0")} m`;
+}
+
+const numberFmt = new Intl.NumberFormat("id-ID", { maximumFractionDigits: 1 });
+
 export default function ResultsTable({ results, kkm = 75 }: ResultsTableProps) {
   const [search, setSearch] = useState("");
   const [filterKelas, setFilterKelas] = useState("ALL");
   const [filterStatus, setFilterStatus] = useState("ALL");
-  const [filterTuntas, setFilterTuntas] = useState<Ketuntasan>("ALL");
+  const [filterNilai, setFilterNilai] = useState<NilaiFilter>("ALL");
   const [sortField, setSortField] = useState<SortField>("nama");
   const [sortOrder, setSortOrder] = useState<SortOrder>("asc");
   const [expandedRow, setExpandedRow] = useState<string | null>(null);
 
-  const statusLabels: Record<string, string> = {
-    login: "Login",
-    in_progress: "Mengerjakan",
-    submitted: "Dikumpulkan",
-    time_expired: "Waktu Habis",
-  };
+  const uniqueClasses = useMemo(() => Array.from(new Set(results.map((r) => r.kelas))).sort(), [results]);
 
-  // Daftar kelas unik untuk dropdown filter
-  const uniqueClasses = useMemo(() => {
-    const classes = new Set(results.map((r) => r.kelas));
-    return Array.from(classes).sort();
-  }, [results]);
-
-  // Filter & Sort
-  const filteredAndSorted = useMemo(() => {
-    let filtered = [...results];
-
-    if (search.trim()) {
-      const q = search.toLowerCase();
-      filtered = filtered.filter((r) => r.nama.toLowerCase().includes(q));
-    }
-
-    if (filterKelas !== "ALL") {
-      filtered = filtered.filter((r) => r.kelas === filterKelas);
-    }
-
-    if (filterStatus !== "ALL") {
-      filtered = filtered.filter((r) => displayStatus(r.status) === filterStatus);
-    }
-
-    if (filterTuntas !== "ALL") {
-      filtered = filtered.filter((r) => ketuntasanOf(r.score, kkm) === filterTuntas);
-    }
-
-    return sortResults(filtered, sortField, sortOrder);
-  }, [results, search, filterKelas, filterStatus, filterTuntas, kkm, sortField, sortOrder]);
-
-  // Jumlah per ketuntasan (mengikuti filter kelas/status/cari, bukan filter ketuntasan itu sendiri).
-  const tuntasCounts = useMemo(() => {
-    const counts = { tuntas: 0, belum: 0, pending: 0 };
+  // Baris yang lolos saringan kelas/status/cari (dasar hitungan angka ringkasan).
+  const base = useMemo(() => {
     const q = search.trim().toLowerCase();
-    for (const r of results) {
-      if (q && !r.nama.toLowerCase().includes(q)) continue;
-      if (filterKelas !== "ALL" && r.kelas !== filterKelas) continue;
-      if (filterStatus !== "ALL" && displayStatus(r.status) !== filterStatus) continue;
-      counts[ketuntasanOf(r.score, kkm)] += 1;
+    return results.filter(
+      (r) =>
+        (!q || r.nama.toLowerCase().includes(q)) &&
+        (filterKelas === "ALL" || r.kelas === filterKelas) &&
+        (filterStatus === "ALL" || displayStatus(r.status) === filterStatus)
+    );
+  }, [results, search, filterKelas, filterStatus]);
+
+  const counts = useMemo(() => {
+    const c = { tuntas: 0, belum: 0, sementara: 0 };
+    for (const r of base) {
+      const k = ketuntasanOf(r.score, kkm);
+      if (k === "tuntas") c.tuntas += 1;
+      if (k === "belum") c.belum += 1;
+      if (r.has_pending_essay) c.sementara += 1;
     }
-    return counts;
-  }, [results, search, filterKelas, filterStatus, kkm]);
+    return c;
+  }, [base, kkm]);
 
-  const summary = useMemo(() => {
-    // "Dikumpulkan" mencakup yang keluar SEB (exit_verified) — konsisten dgn label tabel.
-    const submitted = filteredAndSorted.filter((r) => displayStatus(r.status) === "submitted").length;
-    const timeExpired = filteredAndSorted.filter((r) => r.status === "time_expired").length;
-    const needsReview = filteredAndSorted.filter((r) => r.has_pending_essay || r.infraction_count > 0).length;
-    return { submitted, timeExpired, needsReview };
-  }, [filteredAndSorted]);
+  const rows = useMemo(() => {
+    const filtered = base.filter((r) => {
+      if (filterNilai === "ALL") return true;
+      if (filterNilai === "sementara") return r.has_pending_essay;
+      return ketuntasanOf(r.score, kkm) === filterNilai;
+    });
+    return sortResults(filtered, sortField, sortOrder);
+  }, [base, filterNilai, kkm, sortField, sortOrder]);
 
-  const toggleSort = (field: SortField) => {
-    if (sortField === field) {
-      setSortOrder(sortOrder === "asc" ? "desc" : "asc");
-    } else {
-      setSortField(field);
-      // Nilai: klik pertama langsung tertinggi dulu (paling sering dicari guru).
-      setSortOrder(field === "score" ? "desc" : "asc");
-    }
-  };
+  const stats = useMemo(() => {
+    const scored = base.filter((r) => r.score !== null) as (StudentResult & { score: number })[];
+    if (scored.length === 0) return null;
+    const avg = scored.reduce((sum, r) => sum + r.score, 0) / scored.length;
+    const top = scored.reduce((a, b) => (b.score > a.score ? b : a));
+    const low = scored.reduce((a, b) => (b.score < a.score ? b : a));
+    return { avg, top, low };
+  }, [base]);
 
-  const toggleExpand = (sessionId: string) => {
-    setExpandedRow((prev) => (prev === sessionId ? null : sessionId));
-  };
+  const scoredTotal = counts.tuntas + counts.belum;
 
   return (
-    <div className="space-y-4">
-      {/* Toolbar */}
-      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-        <div className="flex flex-1 flex-wrap items-center gap-3">
-          <input
-            type="text"
-            placeholder="Cari nama siswa..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className="w-full max-w-xs rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2 text-sm outline-none transition-colors focus:border-[var(--color-primary-light)] focus:ring-1 focus:ring-[var(--color-primary-light)]"
-          />
-          <select
-            value={filterKelas}
-            onChange={(e) => setFilterKelas(e.target.value)}
-            className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2 text-sm outline-none transition-colors focus:border-[var(--color-primary-light)]"
-          >
-            <option value="ALL">Semua Kelas</option>
+    <div className="overflow-hidden rounded-[var(--radius-xl)] border border-[var(--color-border)] bg-[var(--color-surface)]">
+      <div className="flex flex-wrap items-center justify-between gap-x-7 gap-y-1.5 border-b border-[var(--color-border)] px-5 py-3.5 text-[15px]">
+        <div className="flex flex-wrap gap-x-7 gap-y-1.5">
+          {stats ? (
+            <>
+              <span>
+                <span className="text-[var(--color-text-muted)]">Rata-rata</span>{" "}
+                <strong className="font-semibold tabular-nums">{numberFmt.format(stats.avg)}</strong>
+              </span>
+              <span>
+                <span className="text-[var(--color-text-muted)]">Tertinggi</span>{" "}
+                <strong className="font-semibold tabular-nums">{numberFmt.format(stats.top.score)}</strong>{" "}
+                <span className="text-[var(--color-text-muted)]">{stats.top.nama}</span>
+              </span>
+              <span>
+                <span className="text-[var(--color-text-muted)]">Terendah</span>{" "}
+                <strong className="font-semibold tabular-nums">{numberFmt.format(stats.low.score)}</strong>
+              </span>
+            </>
+          ) : (
+            <span className="text-[var(--color-text-muted)]">Belum ada nilai.</span>
+          )}
+          <span>
+            <span className="text-[var(--color-text-muted)]">KKM</span> <strong className="font-semibold">{kkm}</strong>
+          </span>
+        </div>
+        <TutorialLink id="B7" />
+      </div>
+
+      <FilterTiles<NilaiFilter>
+        label="Saring nilai"
+        active={filterNilai}
+        onChange={setFilterNilai}
+        tiles={[
+          { key: "ALL", label: "Semua peserta", value: base.length },
+          {
+            key: "tuntas",
+            label: "Tuntas",
+            value: counts.tuntas,
+            sub: scoredTotal > 0 ? `${Math.round((counts.tuntas * 100) / scoredTotal)}%` : undefined,
+          },
+          { key: "belum", label: "Remedial", value: counts.belum, sub: "di bawah KKM", alert: counts.belum > 0 },
+          ...(counts.sementara > 0 || filterNilai === "sementara"
+            ? [
+                {
+                  key: "sementara" as const,
+                  label: "Nilai sementara",
+                  value: counts.sementara,
+                  sub: "essay belum dinilai",
+                  alert: counts.sementara > 0,
+                },
+              ]
+            : []),
+        ]}
+      />
+
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--color-border)] px-5 py-3">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <label className="relative">
+            <span className="sr-only">Cari nama siswa</span>
+            <Icon
+              name="search"
+              size={16}
+              className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[var(--color-text-muted)]"
+            />
+            <input
+              type="search"
+              placeholder="Cari nama siswa"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              className={clsx(fieldCls, "w-60 pl-9")}
+            />
+          </label>
+          <select aria-label="Kelas" value={filterKelas} onChange={(e) => setFilterKelas(e.target.value)} className={fieldCls}>
+            <option value="ALL">Semua kelas</option>
             {uniqueClasses.map((c) => (
               <option key={c} value={c}>
-                Kelas {c}
+                {c}
               </option>
             ))}
           </select>
-          <select
-            value={filterStatus}
-            onChange={(e) => setFilterStatus(e.target.value)}
-            className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2 text-sm outline-none transition-colors focus:border-[var(--color-primary-light)]"
-          >
-            <option value="ALL">Semua Status</option>
+          <select aria-label="Status" value={filterStatus} onChange={(e) => setFilterStatus(e.target.value)} className={fieldCls}>
+            <option value="ALL">Semua status</option>
             {STUDENT_STATUS_VALUES.filter((status) => status !== "exit_verified").map((status) => (
               <option key={status} value={status}>
-                {statusLabels[status]}
-              </option>
-            ))}
-          </select>
-          <select
-            value={filterTuntas}
-            onChange={(e) => setFilterTuntas(e.target.value as Ketuntasan)}
-            aria-label="Filter ketuntasan"
-            className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2 text-sm outline-none transition-colors focus:border-[var(--color-primary-light)]"
-          >
-            <option value="ALL">Semua Nilai</option>
-            <option value="tuntas">Tuntas (≥ {kkm}) · {tuntasCounts.tuntas}</option>
-            <option value="belum">Belum tuntas (&lt; {kkm}) · {tuntasCounts.belum}</option>
-            {tuntasCounts.pending > 0 && <option value="pending">Belum dinilai · {tuntasCounts.pending}</option>}
-          </select>
-          <select
-            value={`${sortField}-${sortOrder}`}
-            onChange={(e) => {
-              const [field, order] = e.target.value.split("-") as [SortField, SortOrder];
-              setSortField(field);
-              setSortOrder(order);
-            }}
-            aria-label="Urutkan"
-            className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2 text-sm outline-none transition-colors focus:border-[var(--color-primary-light)]"
-          >
-            {SORT_OPTIONS.map((o) => (
-              <option key={o.value} value={o.value}>
-                Urutkan: {o.label}
+                {STATUS_LABELS[status]}
               </option>
             ))}
           </select>
         </div>
-        <div className="flex items-center gap-3 text-sm text-[var(--color-text-muted)]">
-          <TutorialLink id="B7" />
-          <span>Menampilkan {filteredAndSorted.length} dari {results.length} data</span>
-        </div>
+        <select
+          aria-label="Urutkan"
+          value={`${sortField}-${sortOrder}`}
+          onChange={(e) => {
+            const [field, order] = e.target.value.split("-") as [SortField, SortOrder];
+            setSortField(field);
+            setSortOrder(order);
+          }}
+          className={fieldCls}
+        >
+          {SORT_OPTIONS.map((o) => (
+            <option key={o.value} value={o.value}>
+              {o.label}
+            </option>
+          ))}
+        </select>
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-3">
-        <SummaryPill label="Dikumpulkan" value={summary.submitted} tone="success" />
-        <SummaryPill label="Waktu Habis" value={summary.timeExpired} tone="warning" />
-        <SummaryPill label="Perlu Ditinjau" value={summary.needsReview} tone="danger" />
-      </div>
-
-      {/* Table */}
-      <div className="overflow-x-auto rounded-xl border border-[var(--color-border)] bg-[var(--color-surface-light)]">
-        <table className="w-full text-left text-sm text-[var(--color-text)]">
-          <thead className="border-b border-[var(--color-border)] bg-[var(--color-surface)] text-xs uppercase text-[var(--color-text-muted)]">
-            <tr>
-              <th className="w-8 px-4 py-3"></th>
-              <th
-                className="cursor-pointer px-4 py-3 font-semibold transition-colors hover:text-[var(--color-text)]"
-                onClick={() => toggleSort("nama")}
-              >
-                Nama {sortField === "nama" && (sortOrder === "asc" ? "↑" : "↓")}
-              </th>
-              <th
-                className="cursor-pointer px-4 py-3 font-semibold transition-colors hover:text-[var(--color-text)]"
-                onClick={() => toggleSort("kelas")}
-              >
-                Kelas {sortField === "kelas" && (sortOrder === "asc" ? "↑" : "↓")}
-              </th>
-              <th className="px-4 py-3 font-semibold">Status</th>
-              <th className="px-4 py-3 font-semibold">Durasi</th>
-              <th className="px-4 py-3 text-center font-semibold text-[var(--color-success-fg)]">Benar</th>
-              <th className="px-4 py-3 text-center font-semibold text-[var(--color-danger-fg)]">Salah</th>
-              <th className="px-4 py-3 text-center font-semibold text-[var(--color-warning-fg)]">Kosong</th>
-              <th className="px-4 py-3 font-semibold">Peringatan</th>
-              <th
-                className="cursor-pointer px-4 py-3 text-right font-semibold transition-colors hover:text-[var(--color-text)]"
-                onClick={() => toggleSort("score")}
-              >
-                Skor {sortField === "score" && (sortOrder === "asc" ? "↑" : "↓")}
+      <div className="overflow-x-auto">
+        <table className="w-full min-w-[880px] text-left text-[15px]">
+          <thead>
+            <tr className="text-[13px] text-[var(--color-text-muted)]">
+              <th scope="col" className="border-b border-[var(--color-border)] py-2.5 pl-5 pr-3 font-medium">Siswa</th>
+              <th scope="col" className="border-b border-[var(--color-border)] px-3 py-2.5 text-center font-medium">Benar</th>
+              <th scope="col" className="border-b border-[var(--color-border)] px-3 py-2.5 text-center font-medium">Salah</th>
+              <th scope="col" className="border-b border-[var(--color-border)] px-3 py-2.5 text-center font-medium">Kosong</th>
+              <th scope="col" className="border-b border-[var(--color-border)] px-3 py-2.5 font-medium">Durasi</th>
+              <th scope="col" className="border-b border-[var(--color-border)] px-3 py-2.5 font-medium">Peringatan</th>
+              <th scope="col" className="border-b border-[var(--color-border)] px-3 py-2.5 text-right font-medium">Nilai</th>
+              <th scope="col" className="border-b border-[var(--color-border)] px-3 py-2.5 font-medium">Ketuntasan</th>
+              <th scope="col" className="border-b border-[var(--color-border)] py-2.5 pl-3 pr-5">
+                <span className="sr-only">Rincian jawaban</span>
               </th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-[var(--color-border)]">
-            {filteredAndSorted.length === 0 ? (
+          <tbody>
+            {rows.length === 0 ? (
               <tr>
-                <td colSpan={10} className="px-4 py-8 text-center text-[var(--color-text-muted)]">
-                  Tidak ada data yang cocok.
+                <td colSpan={9} className="px-5 py-10 text-center text-[var(--color-text-muted)]">
+                  Tidak ada siswa yang cocok dengan saringan ini.
                 </td>
               </tr>
             ) : (
-              filteredAndSorted.map((row) => (
-                <React.Fragment key={row.session_id}>
-                  <tr className={`transition-colors hover:bg-[var(--color-surface)]/50 ${
-                    row.infraction_count > 0 || row.status === "time_expired"
-                      ? "bg-[var(--color-danger-bg)]"
-                      : ""
-                  }`}>
-                    <td className="px-4 py-3 text-center">
-                      <button
-                        onClick={() => toggleExpand(row.session_id)}
-                        className="rounded-md p-1 text-[var(--color-text-muted)] hover:bg-[var(--color-surface)] hover:text-[var(--color-text)]"
-                      >
-                        {expandedRow === row.session_id ? "▼" : "▶"}
-                      </button>
-                    </td>
-                    <td className="px-4 py-3 font-medium">
-                      {row.nama}
-                      {row.has_pending_essay && (
-                        <span className="ml-2 inline-flex rounded-full bg-[var(--color-warning-bg)] px-2 py-0.5 text-[10px] font-bold text-[var(--color-warning-fg)]">
-                          Menunggu Koreksi
+              rows.map((row) => {
+                const k = ketuntasanOf(row.score, kkm);
+                const open = expandedRow === row.session_id;
+                const statusNote =
+                  row.status === "exit_verified"
+                    ? "keluar SEB"
+                    : row.status === "time_expired"
+                      ? "waktu habis"
+                      : row.status === "login" || row.status === "in_progress"
+                        ? STATUS_LABELS[row.status].toLowerCase()
+                        : null;
+                return (
+                  <React.Fragment key={row.session_id}>
+                    <tr className="border-b border-[var(--color-border)] last:border-0">
+                      <th scope="row" className="py-3 pl-5 pr-3 font-normal">
+                        <span className="block font-medium">{row.nama}</span>
+                        <span className="block text-[13px] text-[var(--color-text-muted)]">
+                          {[row.kelas, statusNote].filter(Boolean).join(" · ")}
                         </span>
-                      )}
-                    </td>
-                    <td className="px-4 py-3 text-[var(--color-text-muted)]">{row.kelas}</td>
-                    <td className="px-4 py-3">
-                      <span className={`inline-flex rounded-full px-2 py-0.5 text-xs font-semibold ${
-                        ["submitted", "time_expired", "exit_verified"].includes(row.status)
-                          ? "bg-[var(--color-success-bg)] text-[var(--color-success-fg)]"
-                          : "bg-[var(--color-info-bg)] text-[var(--color-info-fg)]"
-                      }`}>
-                        {statusLabels[displayStatus(row.status)] ?? row.status}
-                      </span>
-                    </td>
-                    <td className="px-4 py-3 font-mono text-xs text-[var(--color-text-muted)]">
-                      {row.durasi_menit !== null ? `${row.durasi_menit} m` : "—"}
-                    </td>
-                    <td className="px-4 py-3 text-center font-bold text-[var(--color-success-fg)]">{row.benar}</td>
-                    <td className="px-4 py-3 text-center font-bold text-[var(--color-danger-fg)]">{row.salah}</td>
-                    <td className="px-4 py-3 text-center font-bold text-[var(--color-warning-fg)]">{row.kosong}</td>
-                    <td className="px-4 py-3">
-                      {row.infraction_count > 0 ? (
-                        <span className="inline-flex rounded-full bg-[var(--color-danger-bg)] px-2 py-0.5 text-xs font-bold text-[var(--color-danger-fg)]">
-                          {row.infraction_count}x
+                      </th>
+                      <td className="px-3 py-3 text-center tabular-nums">{row.benar}</td>
+                      <td className="px-3 py-3 text-center tabular-nums">{row.salah}</td>
+                      <td className="px-3 py-3 text-center tabular-nums">{row.kosong}</td>
+                      <td className="whitespace-nowrap px-3 py-3 tabular-nums text-[var(--color-text-muted)]">
+                        {formatDuration(row.durasi_menit)}
+                      </td>
+                      <td className="px-3 py-3">
+                        {row.infraction_count > 0 ? (
+                          <span className="inline-flex items-center gap-1.5 whitespace-nowrap text-sm font-medium text-[var(--color-danger-fg)]">
+                            <span aria-hidden="true" className="h-[7px] w-[7px] rounded-full bg-[var(--color-danger)]" />
+                            Melanggar {row.infraction_count}×
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1 text-sm text-[var(--color-text-muted)]">
+                            <Icon name="check" size={14} strokeWidth={2.4} />
+                            Aman
+                          </span>
+                        )}
+                      </td>
+                      <td className="px-3 py-3 text-right">
+                        <span className="block text-[17px] font-semibold tabular-nums">
+                          {row.score === null ? "—" : numberFmt.format(row.score)}
                         </span>
-                      ) : (
-                        <span className="text-xs text-[var(--color-text-muted)]">-</span>
-                      )}
-                    </td>
-                    <td className={`px-4 py-3 text-right font-bold ${
-                      row.score === null ? "text-[var(--color-warning-fg)]" :
-                      row.score >= kkm ? "text-[var(--color-success-fg)]" : row.score >= kkm * (2 / 3) ? "text-[var(--color-warning-fg)]" : "text-[var(--color-danger-fg)]"
-                    }`}>
-                      {row.score === null ? "Pending" : row.score}
-                      {(row.attempts ?? 1) > 1 && (
-                        <span
-                          title="Siswa mengulang ujian; yang tersimpan adalah nilai tertinggi."
-                          className="block text-[10px] font-semibold text-[var(--color-text-muted)]"
+                        {row.has_pending_essay ? (
+                          <span className="block text-xs text-[var(--color-danger-fg)]">sementara</span>
+                        ) : (row.attempts ?? 1) > 1 ? (
+                          <span
+                            title="Siswa mengulang ujian; yang tersimpan adalah nilai tertinggi."
+                            className="block text-xs text-[var(--color-text-muted)]"
+                          >
+                            {row.attempts} percobaan · tertinggi
+                          </span>
+                        ) : null}
+                      </td>
+                      <td className="px-3 py-3">
+                        {k === "tuntas" ? (
+                          <Badge variant="success">Tuntas</Badge>
+                        ) : k === "belum" ? (
+                          <Badge variant="danger">Remedial</Badge>
+                        ) : (
+                          <Badge variant="neutral">Belum dinilai</Badge>
+                        )}
+                      </td>
+                      <td className="py-3 pl-3 pr-5 text-right">
+                        <button
+                          type="button"
+                          onClick={() => setExpandedRow(open ? null : row.session_id)}
+                          aria-expanded={open}
+                          aria-label={`${open ? "Tutup" : "Lihat"} jawaban ${row.nama} per soal`}
+                          className="focus-ring inline-flex h-8 w-8 items-center justify-center rounded-[var(--radius-md)] text-[var(--color-text-muted)] hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-text)]"
                         >
-                          ↻ {row.attempts} percobaan
-                        </span>
-                      )}
-                    </td>
-                  </tr>
-                  
-                  {/* Expanded Detail Row */}
-                  {expandedRow === row.session_id && (
-                    <tr className="bg-[var(--color-surface)]/30">
-                      <td colSpan={10} className="p-0">
-                        <div className="border-t border-[var(--color-border)] p-4 shadow-inner">
-                          <h4 className="mb-3 text-xs font-semibold uppercase text-[var(--color-text-muted)]">
-                            Detail Jawaban (Nomor Soal)
-                          </h4>
-                          <div className="flex flex-wrap gap-2">
-                            {row.details.map((det) => {
-                              let statusColor = "bg-[var(--color-surface)] text-[var(--color-text-muted)] border-[var(--color-border)]"; // Kosong
-                              if (det.student_option_id) {
-                                statusColor = det.is_correct
-                                  ? "bg-[var(--color-success-bg)] text-[var(--color-success-fg)] border-[var(--color-success)]/30"
-                                  : "bg-[var(--color-danger-bg)] text-[var(--color-danger-fg)] border-[var(--color-danger)]/30";
-                              }
+                          <Icon name="chevd" size={16} className={clsx("transition-transform", open && "rotate-180")} />
+                        </button>
+                      </td>
+                    </tr>
 
+                    {open && (
+                      <tr className="border-b border-[var(--color-border)] bg-[var(--color-surface-hover)]">
+                        <td colSpan={9} className="px-5 py-4">
+                          <p className="mb-2.5 text-sm text-[var(--color-text-muted)]">
+                            Jawaban per nomor soal. Biru benar, merah salah, abu-abu kosong, lingkaran oranye = ragu-ragu.
+                          </p>
+                          <div className="flex flex-wrap gap-1.5">
+                            {row.details.map((det) => {
+                              const state = !det.student_option_id && !det.is_answered
+                                ? "kosong"
+                                : det.pending_grade
+                                  ? "belum dinilai"
+                                  : det.is_correct
+                                    ? "benar"
+                                    : "salah";
                               return (
-                                <div
+                                <span
                                   key={det.question_id}
-                                  className={`flex h-8 w-8 items-center justify-center rounded border text-xs font-medium ${statusColor} ${
-                                    det.is_doubt ? "ring-2 ring-[var(--color-warning)] ring-offset-1 ring-offset-[var(--color-background)]" : ""
-                                  }`}
-                                  title={
-                                    !det.student_option_id
-                                      ? "Kosong"
-                                      : det.is_correct
-                                        ? "Benar"
-                                        : "Salah"
-                                  }
+                                  title={`Soal ${det.question_order}: ${state}${det.is_doubt ? ", ragu-ragu" : ""}`}
+                                  className={clsx(
+                                    "flex h-8 w-8 items-center justify-center rounded-[6px] border text-xs font-medium tabular-nums",
+                                    state === "benar" && "border-[var(--color-primary)] bg-[var(--color-primary)] text-white",
+                                    state === "salah" && "border-[var(--color-danger)]/40 bg-[var(--color-danger-bg)] text-[var(--color-danger-fg)]",
+                                    state === "kosong" && "border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-text-muted)]",
+                                    state === "belum dinilai" && "border-dashed border-[var(--color-border-light)] bg-[var(--color-surface)] text-[var(--color-text)]",
+                                    det.is_doubt && "ring-2 ring-[var(--color-warning)] ring-offset-1 ring-offset-[var(--color-surface)]"
+                                  )}
                                 >
                                   {det.question_order}
-                                </div>
+                                </span>
                               );
                             })}
                           </div>
-                        </div>
-                      </td>
-                    </tr>
-                  )}
-                </React.Fragment>
-              ))
+                        </td>
+                      </tr>
+                    )}
+                  </React.Fragment>
+                );
+              })
             )}
           </tbody>
         </table>
       </div>
-    </div>
-  );
-}
 
-function SummaryPill({
-  label,
-  value,
-  tone,
-}: {
-  label: string;
-  value: number;
-  tone: "success" | "warning" | "danger";
-}) {
-  const toneClass = {
-    success: "border-[var(--color-success)]/20 bg-[var(--color-success-bg)] text-[var(--color-success-fg)]",
-    warning: "border-[var(--color-warning)]/20 bg-[var(--color-warning-bg)] text-[var(--color-warning-fg)]",
-    danger: "border-[var(--color-danger)]/20 bg-[var(--color-danger-bg)] text-[var(--color-danger-fg)]",
-  }[tone];
-
-  return (
-    <div className={`rounded-lg border px-4 py-3 ${toneClass}`}>
-      <p className="text-xs font-semibold uppercase opacity-80">{label}</p>
-      <p className="mt-1 text-2xl font-bold">{value}</p>
+      <div className="border-t border-[var(--color-border)] px-5 py-3 text-sm text-[var(--color-text-muted)]">
+        Menampilkan {rows.length} dari {results.length} siswa
+      </div>
     </div>
   );
 }

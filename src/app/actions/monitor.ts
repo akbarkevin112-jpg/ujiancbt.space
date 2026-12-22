@@ -41,6 +41,8 @@ export interface MonitorPayload {
     waktu_selesai: string;
     tipe_ujian: string;
     kategori?: string | null;
+    /** Pembuat ujian — dipakai kepala halaman untuk menentukan tab Soal/Pengaturan. */
+    created_by?: string | null;
     /** Menit per siswa (mode durasi per siswa); null = semua berhenti di waktu_selesai. */
     durasi_per_siswa?: number | null;
   };
@@ -48,6 +50,11 @@ export interface MonitorPayload {
   totalBobot: number;
   sessions: MonitorSession[];
   sebQuitCode: MonitorSebQuitCode | null;
+  /**
+   * Token masuk & Kode Pengawas — hanya untuk pembuat ujian dan admin sekolah.
+   * Guru yang sekadar diberi akses rekap mendapat null.
+   */
+  codes?: { token: string | null; proctor_pin: string | null } | null;
   serverTime: string;
 }
 
@@ -74,7 +81,7 @@ export async function getMonitorPayload(
   const supabase = await createClient();
   const { data: exam, error: examErr } = await supabase
     .from("exams")
-    .select("id, mapel, waktu_mulai, waktu_selesai, tipe_ujian, kategori, created_by, institution_id")
+    .select("id, mapel, waktu_mulai, waktu_selesai, tipe_ujian, kategori, created_by, institution_id, token, proctor_pin")
     .eq("id", examId)
     .single();
 
@@ -224,12 +231,17 @@ export async function getMonitorPayload(
         waktu_selesai: exam.waktu_selesai,
         tipe_ujian: exam.tipe_ujian,
         kategori: exam.kategori ?? null,
+        created_by: exam.created_by ?? null,
         durasi_per_siswa: durasiPerSiswa,
       },
       totalQuestions: totalQuestions ?? 0,
       totalBobot,
       sessions: monitorSessions,
       sebQuitCode,
+      codes:
+        session.profile.role === "admin" || exam.created_by === session.user.id
+          ? { token: exam.token ?? null, proctor_pin: exam.proctor_pin ?? null }
+          : null,
       serverTime: new Date().toISOString(),
     },
   };

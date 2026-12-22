@@ -5,6 +5,7 @@ import { createClient, createServiceClient } from "@/lib/supabase/server";
 import { getActiveUser, isProfileActive } from "@/lib/auth";
 import { recordAuditEvent } from "@/lib/security/audit-log";
 import { notify } from "@/lib/notify";
+import { teacherQuotaError } from "@/lib/entitlements";
 import type { Profile, ProfileStatus } from "@/types";
 
 /** Pesan notifikasi untuk guru saat admin mengubah status akunnya. */
@@ -66,6 +67,8 @@ export type TeacherListItem = Pick<
 
 export interface TeacherDirectory {
   teachers: TeacherListItem[];
+  /** Semua guru menunggu persetujuan (tanpa saringan status/kata kunci), paling lama dulu. */
+  pending: TeacherListItem[];
   stats: Record<ProfileStatus, number> & { total: number };
 }
 
@@ -157,6 +160,7 @@ export async function getTeacherDirectory(options?: {
   if (!session) {
     return {
       teachers: [],
+      pending: [],
       stats: {
         total: 0,
         pending: 0,
@@ -180,6 +184,7 @@ export async function getTeacherDirectory(options?: {
     console.error("Gagal mengambil daftar guru:", error);
     return {
       teachers: [],
+      pending: [],
       stats: {
         total: 0,
         pending: 0,
@@ -236,6 +241,7 @@ export async function getTeacherDirectory(options?: {
 
   return {
     stats,
+    pending: teachersWithEmail.filter((teacher) => teacher.status === "pending").reverse(),
     teachers: teachersWithEmail.filter((teacher) => {
       const statusMatches = status === "all" || teacher.status === status;
       return statusMatches && teacherMatchesSearch(teacher, q);
@@ -243,24 +249,21 @@ export async function getTeacherDirectory(options?: {
   };
 }
 
-export async function updateTeacherStatus(formData: FormData) {
+/**
+ * Ubah status akun guru (setujui/tolak/suspend/aktifkan). Menyetujui atau
+ * mengaktifkan kembali dicek terhadap kuota akun guru paket sekolah.
+ */
+export async function changeTeacherStatus(
+  teacherId: string,
+  action: TeacherStatusAction
+): Promise<{ error?: string }> {
   const session = await requireActiveAdmin();
-  if (!session) {
-    return;
+  if (!session) return { error: "Akses ditolak" };
+
+  if (!teacherId || !["approve", "reject", "suspend", "reactivate"].includes(action)) {
+    return { error: "Permintaan tidak valid" };
   }
 
-  const teacherId = formData.get("teacher_id");
-  const action = formData.get("action");
-
-  if (typeof teacherId !== "string" || typeof action !== "string") {
-    return;
-  }
-
-  if (!["approve", "reject", "suspend", "reactivate"].includes(action)) {
-    return;
-  }
-
-  const typedAction = action as TeacherStatusAction;
   const supabase = await createClient();
   const { data: target, error: targetError } = await supabase
     .from("profiles")
@@ -269,10 +272,16 @@ export async function updateTeacherStatus(formData: FormData) {
     .single();
 
   if (targetError || !target || target.role !== "teacher") {
-    return;
+    return { error: "Guru tidak ditemukan" };
   }
 
-  const patch = createStatusPatch(typedAction, session.user.id);
+  // Kuota paket: hanya saat guru BERUBAH menjadi aktif.
+  if ((action === "approve" || action === "reactivate") && target.status !== "active") {
+    const quotaError = await teacherQuotaError(session.profile.institution_id);
+    if (quotaError) return { error: quotaError };
+  }
+
+  const patch = createStatusPatch(action, session.user.id);
   const { error } = await supabase
     .from("profiles")
     .update(patch)
@@ -281,7 +290,7 @@ export async function updateTeacherStatus(formData: FormData) {
 
   if (error) {
     console.error("Gagal memperbarui status guru:", error);
-    return;
+    return { error: "Gagal memperbarui status guru" };
   }
 
   await recordAuditEvent({
@@ -291,12 +300,12 @@ export async function updateTeacherStatus(formData: FormData) {
       teacher_id: teacherId,
       previous_status: target.status,
       next_status: patch.status,
-      action: typedAction,
+      action,
     },
   });
 
   // Beri tahu guru ybs (in-app). Same-tenant: institusi guru = institusi admin.
-  const notice = TEACHER_STATUS_NOTICE[typedAction];
+  const notice = TEACHER_STATUS_NOTICE[action];
   await notify({
     userId: teacherId,
     institutionId: session.profile.institution_id ?? null,
@@ -308,6 +317,7 @@ export async function updateTeacherStatus(formData: FormData) {
 
   revalidatePath("/admin/teachers");
   revalidatePath("/admin");
+  return {};
 }
 
 /** Hapus akun guru secara permanen (profil + akun auth). Hanya admin di institusi yang sama. */

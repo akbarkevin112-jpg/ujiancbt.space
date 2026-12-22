@@ -1,7 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import clsx from "clsx";
 import Button from "@/components/ui/button";
+import Icon from "@/components/ui/icon";
+import Modal from "@/components/ui/modal";
 import ConfirmDialog from "@/components/ui/confirm-dialog";
 import { useToast } from "@/components/ui/toast";
 import { createClient } from "@/lib/supabase/client";
@@ -23,6 +26,32 @@ function timeShort(iso: string): string {
   if (d.toDateString() === today.toDateString())
     return d.toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" });
   return d.toLocaleDateString("id-ID", { day: "numeric", month: "short" });
+}
+
+function initials(name: string) {
+  return name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((w) => w[0])
+    .join("")
+    .toUpperCase();
+}
+
+function Avatar({ title, broadcast }: { title: string; broadcast?: boolean }) {
+  return (
+    <span
+      aria-hidden="true"
+      className={clsx(
+        "flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[13px] font-semibold",
+        broadcast
+          ? "bg-[var(--color-nav)] text-white"
+          : "bg-[var(--color-surface-hover)] text-[var(--color-nav)] dark:text-[var(--color-text)]"
+      )}
+    >
+      {broadcast ? <Icon name="bell" size={16} /> : initials(title)}
+    </span>
+  );
 }
 
 export default function ChatPanel({
@@ -228,23 +257,23 @@ export default function ChatPanel({
   };
 
   return (
-    <div className={`flex ${heightClass} overflow-hidden rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-[var(--color-surface)] shadow-token-lg`}>
+    <div className={`flex ${heightClass} overflow-hidden rounded-[var(--radius-lg)] border border-[var(--color-border-light)] bg-[var(--color-surface)] shadow-token-lg`}>
       {/* Daftar percakapan */}
       <div
         className={`flex w-full flex-col ${
           compact ? "" : "border-r border-[var(--color-border)] sm:w-72"
         } ${activeId ? (compact ? "hidden" : "hidden sm:flex") : "flex"}`}
       >
-        <div className="flex items-center justify-between gap-2 border-b border-[var(--color-border)] px-3 py-2.5">
-          <span className="text-sm font-bold">Pesan</span>
+        <div className="flex items-center justify-between gap-2 border-b border-[var(--color-border)] px-4 py-3">
+          <span className="text-base font-semibold">Pesan</span>
           <div className="flex gap-1.5">
             {showBroadcast && (
               <Button type="button" size="sm" variant="secondary" onClick={() => setBcOpen(true)}>
-                Broadcast
+                Pengumuman
               </Button>
             )}
-            <Button type="button" size="sm" onClick={() => setPicker(true)}>
-              + Baru
+            <Button type="button" size="sm" icon={<Icon name="plus" size={15} />} onClick={() => setPicker(true)}>
+              Baru
             </Button>
           </div>
         </div>
@@ -252,27 +281,39 @@ export default function ChatPanel({
           {convs.length === 0 ? (
             <p className="px-4 py-8 text-center text-sm text-[var(--color-text-muted)]">Belum ada percakapan.</p>
           ) : (
-            convs.map((c) => (
-              <button
-                key={c.id}
-                type="button"
-                onClick={() => openConv(c.id)}
-                className={`flex w-full flex-col gap-0.5 border-b border-[var(--color-border)]/60 px-3 py-2.5 text-left transition-colors hover:bg-[var(--color-surface-light)] ${
-                  c.id === activeId ? "bg-[var(--color-surface-light)]" : ""
-                }`}
-              >
-                <span className="flex items-center justify-between gap-2">
-                  <span className="truncate text-sm font-semibold">{c.title}</span>
-                  {c.unread > 0 && (
-                    <span className="shrink-0 rounded-full bg-[var(--color-danger)] px-1.5 text-[10px] font-bold text-white">{c.unread}</span>
+            convs.map((c) => {
+              const active = c.id === activeId;
+              return (
+                <button
+                  key={c.id}
+                  type="button"
+                  onClick={() => openConv(c.id)}
+                  aria-current={active ? "true" : undefined}
+                  className={clsx(
+                    "flex w-full items-start gap-3 border-b border-l-[3px] border-b-[var(--color-border)] px-4 py-3 text-left transition-colors",
+                    active
+                      ? "border-l-[var(--color-primary)] bg-[var(--color-info-bg)]"
+                      : "border-l-transparent hover:bg-[var(--color-surface-hover)]"
                   )}
-                </span>
-                <span className="flex items-center justify-between gap-2">
-                  <span className="truncate text-xs text-[var(--color-text-muted)]">{c.lastMessage ?? c.subtitle ?? ""}</span>
-                  {c.lastAt && <span className="shrink-0 text-[10px] text-[var(--color-text-muted)]">{timeShort(c.lastAt)}</span>}
-                </span>
-              </button>
-            ))
+                >
+                  <Avatar title={c.title} broadcast={c.jenis === "broadcast"} />
+                  <span className="min-w-0 flex-1">
+                    <span className="flex items-baseline justify-between gap-2">
+                      <span className="truncate text-[15px] font-medium">{c.title}</span>
+                      {c.lastAt && <span className="shrink-0 text-xs text-[var(--color-text-muted)]">{timeShort(c.lastAt)}</span>}
+                    </span>
+                    <span className="mt-0.5 flex items-center justify-between gap-2">
+                      <span className="truncate text-sm text-[var(--color-text-muted)]">{c.lastMessage ?? c.subtitle ?? ""}</span>
+                      {c.unread > 0 && (
+                        <span className="flex h-5 min-w-[20px] shrink-0 items-center justify-center rounded-full bg-[var(--color-danger)] px-1.5 text-[11px] font-semibold text-white">
+                          {c.unread}
+                        </span>
+                      )}
+                    </span>
+                  </span>
+                </button>
+              );
+            })
           )}
         </div>
       </div>
@@ -281,14 +322,25 @@ export default function ChatPanel({
       <div className={`flex-1 flex-col ${activeId ? "flex" : compact ? "hidden" : "hidden sm:flex"}`}>
         {activeConv ? (
           <>
-            <div className="flex items-center gap-2 border-b border-[var(--color-border)] px-3 py-2.5">
-              <button type="button" onClick={() => { setActiveId(null); activeRef.current = null; }} className={`rounded-md p-1 text-[var(--color-text-muted)] hover:bg-[var(--color-surface-light)] ${compact ? "" : "sm:hidden"}`} aria-label="Kembali">←</button>
+            <div className="flex items-center gap-2.5 border-b border-[var(--color-border)] px-4 py-3">
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveId(null);
+                  activeRef.current = null;
+                }}
+                className={`-ml-1.5 rounded-md p-1 text-[var(--color-text-muted)] hover:bg-[var(--color-surface-hover)] ${compact ? "" : "sm:hidden"}`}
+                aria-label="Kembali ke daftar percakapan"
+              >
+                <Icon name="chevl" size={18} />
+              </button>
+              <Avatar title={activeConv.title} broadcast={isBroadcastConv} />
               <div className="min-w-0">
-                <p className="truncate text-sm font-bold">{activeConv.title}</p>
-                {activeConv.subtitle && <p className="text-[11px] text-[var(--color-text-muted)]">{activeConv.subtitle}</p>}
+                <p className="truncate text-[15px] font-semibold">{activeConv.title}</p>
+                {activeConv.subtitle && <p className="truncate text-[13px] text-[var(--color-text-muted)]">{activeConv.subtitle}</p>}
               </div>
             </div>
-            <div ref={scrollRef} className="flex-1 space-y-2 overflow-y-auto bg-[var(--color-surface-light)]/40 px-3 py-3">
+            <div ref={scrollRef} className="flex-1 space-y-2.5 overflow-y-auto px-4 py-4">
               {loadingMsgs && messages.length === 0 ? (
                 <p className="py-8 text-center text-sm text-[var(--color-text-muted)]">Memuat…</p>
               ) : messages.length === 0 ? (
@@ -313,16 +365,16 @@ export default function ChatPanel({
                         </button>
                       )}
                       <div
-                        className={`max-w-[78%] rounded-2xl px-3 py-2 text-sm ${
+                        className={`max-w-[78%] rounded-[10px] px-3.5 py-2 text-[15px] ${
                           m.deleted
-                            ? "border border-dashed border-[var(--color-border)] bg-[var(--color-surface)] italic text-[var(--color-text-muted)]"
+                            ? "border border-dashed border-[var(--color-border-light)] italic text-[var(--color-text-muted)]"
                             : mine
-                              ? "bg-gradient-brand text-white"
-                              : "border border-[var(--color-border)] bg-[var(--color-surface)]"
+                              ? "bg-[var(--color-nav)] text-white"
+                              : "bg-[var(--color-surface-hover)]"
                         }`}
                       >
                         <p className="whitespace-pre-wrap break-words">{m.deleted ? "Pesan ini dihapus" : m.body}</p>
-                        <p className={`mt-0.5 text-[10px] ${!m.deleted && mine ? "text-white/70" : "text-[var(--color-text-muted)]"}`}>{timeShort(m.created_at)}</p>
+                        <p className={`mt-0.5 text-right text-xs ${!m.deleted && mine ? "text-white/70" : "text-[var(--color-text-muted)]"}`}>{timeShort(m.created_at)}</p>
                       </div>
                     </div>
                   );
@@ -330,7 +382,7 @@ export default function ChatPanel({
               )}
             </div>
             {canCompose ? (
-              <div className="flex items-end gap-2 border-t border-[var(--color-border)] p-2.5">
+              <div className="flex items-end gap-2 border-t border-[var(--color-border)] px-3 py-3">
                 <textarea
                   value={body}
                   onChange={(e) => setBody(e.target.value)}
@@ -342,15 +394,15 @@ export default function ChatPanel({
                   }}
                   rows={1}
                   placeholder="Tulis pesan… (Enter untuk kirim)"
-                  className="max-h-28 flex-1 resize-none rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2 text-sm outline-none focus:border-[var(--color-primary-light)]"
+                  className="max-h-28 flex-1 resize-none rounded-[var(--radius-md)] border border-[var(--color-border-light)] bg-[var(--color-surface)] px-3 py-2 text-[15px] outline-none focus:border-[var(--color-primary-light)]"
                 />
                 <Button type="button" onClick={handleSend} loading={sending} disabled={!body.trim()}>
                   Kirim
                 </Button>
               </div>
             ) : (
-              <p className="border-t border-[var(--color-border)] px-3 py-3 text-center text-xs text-[var(--color-text-muted)]">
-                Ini pengumuman dari Super Admin (hanya bisa dibaca).
+              <p className="border-t border-[var(--color-border)] px-3 py-3 text-center text-sm text-[var(--color-text-muted)]">
+                Pengumuman dari tim ujiancbt.space, hanya bisa dibaca.
               </p>
             )}
           </>
@@ -362,55 +414,75 @@ export default function ChatPanel({
       </div>
 
       {/* Picker kontak */}
-      {picker && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" onClick={() => setPicker(false)}>
-          <div className="w-full max-w-sm rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-[var(--color-surface)] shadow-token-lg" onClick={(e) => e.stopPropagation()}>
-            <div className="flex items-center justify-between border-b border-[var(--color-border)] px-4 py-3">
-              <h3 className="text-sm font-bold">Mulai Percakapan</h3>
-              <button type="button" onClick={() => setPicker(false)} className="text-[var(--color-text-muted)]">✕</button>
-            </div>
-            <div className="max-h-[60vh] overflow-y-auto p-2">
-              {showContactSuperAdmin && (
-                <button type="button" onClick={handleContactSU} className="mb-1 flex w-full items-center gap-2 rounded-lg px-3 py-2.5 text-left text-sm font-semibold text-[var(--color-primary-light)] hover:bg-[var(--color-surface-light)]">
-                  🛟 Hubungi Super Admin
-                </button>
-              )}
-              {contacts.length === 0 ? (
-                <p className="px-3 py-6 text-center text-sm text-[var(--color-text-muted)]">Tidak ada kontak.</p>
-              ) : (
-                contacts.map((c) => (
-                  <button key={c.profile_id} type="button" onClick={() => handleStart(c.profile_id)} className="flex w-full items-center justify-between rounded-lg px-3 py-2.5 text-left hover:bg-[var(--color-surface-light)]">
-                    <span className="truncate text-sm font-medium">{c.full_name}</span>
-                    <span className="shrink-0 text-[11px] text-[var(--color-text-muted)]">{c.role === "admin" ? "Admin" : c.role === "teacher" ? "Guru" : "Super Admin"}</span>
-                  </button>
-                ))
-              )}
-            </div>
-          </div>
+      <Modal open={picker} onClose={() => setPicker(false)} size="sm" title="Percakapan baru" description="Pilih orang yang ingin dihubungi.">
+        <div className="-mx-2 max-h-[55vh] overflow-y-auto">
+          {showContactSuperAdmin && (
+            <button
+              type="button"
+              onClick={handleContactSU}
+              className="flex w-full items-center gap-3 rounded-[var(--radius-md)] px-2 py-2.5 text-left hover:bg-[var(--color-surface-hover)]"
+            >
+              <Avatar title="Tim ujiancbt.space" broadcast />
+              <span className="min-w-0">
+                <span className="block text-[15px] font-medium">Tim ujiancbt.space</span>
+                <span className="block text-[13px] text-[var(--color-text-muted)]">Bantuan teknis dan langganan</span>
+              </span>
+            </button>
+          )}
+          {contacts.length === 0 ? (
+            <p className="px-2 py-6 text-center text-sm text-[var(--color-text-muted)]">Tidak ada kontak.</p>
+          ) : (
+            contacts.map((c) => (
+              <button
+                key={c.profile_id}
+                type="button"
+                onClick={() => handleStart(c.profile_id)}
+                className="flex w-full items-center gap-3 rounded-[var(--radius-md)] px-2 py-2.5 text-left hover:bg-[var(--color-surface-hover)]"
+              >
+                <Avatar title={c.full_name} />
+                <span className="min-w-0 flex-1 truncate text-[15px] font-medium">{c.full_name}</span>
+                <span className="shrink-0 text-[13px] text-[var(--color-text-muted)]">
+                  {c.role === "admin" ? "Admin" : c.role === "teacher" ? "Guru" : "Super admin"}
+                </span>
+              </button>
+            ))
+          )}
         </div>
-      )}
+      </Modal>
 
       {/* Broadcast (super admin) */}
-      {bcOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" onClick={() => setBcOpen(false)}>
-          <div className="w-full max-w-md rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-[var(--color-surface)] shadow-token-lg" onClick={(e) => e.stopPropagation()}>
-            <div className="border-b border-[var(--color-border)] px-4 py-3">
-              <h3 className="text-sm font-bold">Broadcast Pengumuman</h3>
-            </div>
-            <div className="space-y-3 p-4">
-              <div className="flex gap-2 text-sm">
-                <label className="flex items-center gap-1.5"><input type="radio" checked={bcTarget === "admins"} onChange={() => setBcTarget("admins")} /> Semua Admin</label>
-                <label className="flex items-center gap-1.5"><input type="radio" checked={bcTarget === "all"} onChange={() => setBcTarget("all")} /> Admin + Guru</label>
-              </div>
-              <textarea value={bcBody} onChange={(e) => setBcBody(e.target.value)} rows={4} placeholder="Tulis pengumuman…" className="w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2 text-sm outline-none focus:border-[var(--color-primary-light)]" />
-            </div>
-            <div className="flex justify-end gap-2 border-t border-[var(--color-border)] px-4 py-3">
-              <Button type="button" variant="secondary" onClick={() => setBcOpen(false)}>Batal</Button>
-              <Button type="button" onClick={handleBroadcast} disabled={!bcBody.trim()}>Kirim Broadcast</Button>
-            </div>
-          </div>
+      <Modal
+        open={bcOpen}
+        onClose={() => setBcOpen(false)}
+        title="Kirim pengumuman"
+        footer={
+          <>
+            <Button type="button" variant="secondary" onClick={() => setBcOpen(false)}>
+              Batal
+            </Button>
+            <Button type="button" onClick={handleBroadcast} disabled={!bcBody.trim()}>
+              Kirim pengumuman
+            </Button>
+          </>
+        }
+      >
+        <div role="radiogroup" aria-label="Penerima" className="flex flex-wrap gap-x-5 gap-y-2 text-[15px]">
+          <label className="flex items-center gap-2">
+            <input type="radio" checked={bcTarget === "admins"} onChange={() => setBcTarget("admins")} /> Semua admin
+          </label>
+          <label className="flex items-center gap-2">
+            <input type="radio" checked={bcTarget === "all"} onChange={() => setBcTarget("all")} /> Admin dan guru
+          </label>
         </div>
-      )}
+        <textarea
+          value={bcBody}
+          onChange={(e) => setBcBody(e.target.value)}
+          rows={4}
+          placeholder="Tulis pengumuman…"
+          aria-label="Isi pengumuman"
+          className="mt-3 w-full rounded-[var(--radius-md)] border border-[var(--color-border-light)] bg-[var(--color-surface)] px-3 py-2 text-[15px] outline-none focus:border-[var(--color-primary-light)]"
+        />
+      </Modal>
 
       <ConfirmDialog
         open={confirmDel !== null}

@@ -2,16 +2,20 @@
 
 import TutorialLink from "@/components/tutorial/TutorialLink";
 import React, { useState } from "react";
+import clsx from "clsx";
 import { useRouter } from "next/navigation";
 import type { ParsedQuestion, PreviewRow } from "@/lib/importers/types";
 import {
-  getImportValidationSummary,
   validateParsedQuestions,
   MAX_IMPORT_QUESTIONS,
 } from "@/lib/importers/validate-import";
 import { importQuestionsFinal } from "@/app/actions/import";
 import MathText from "@/components/ui/MathText";
 import { useToast } from "@/components/ui/toast";
+import Badge from "@/components/ui/badge";
+import Button from "@/components/ui/button";
+import Icon from "@/components/ui/icon";
+import FilterTiles from "@/components/ui/filter-tiles";
 
 import CsvParser from "./CsvParser";
 import WordParser from "./WordParser";
@@ -22,31 +26,47 @@ interface UnifiedImporterProps {
   basePath: string; // e.g. /admin/exams/[id]/questions
 }
 
-const JENIS_META: Record<string, { label: string; cls: string }> = {
-  pilihan_ganda: { label: "Pilihan Ganda", cls: "bg-[var(--color-info-bg)] text-[var(--color-info-fg)]" },
-  ganda_kompleks: { label: "Ganda Kompleks", cls: "bg-[var(--color-accent-bg)] text-[var(--color-accent-fg)]" },
-  essay: { label: "Essay", cls: "bg-[var(--color-warning-bg)] text-[var(--color-warning-fg)]" },
-  benar_salah: { label: "Benar/Salah", cls: "bg-[var(--color-surface)] text-[var(--color-text-muted)]" },
-  isian_singkat: { label: "Isian Singkat", cls: "bg-[var(--color-success-bg)] text-[var(--color-success-fg)]" },
-  menjodohkan: { label: "Menjodohkan", cls: "bg-[var(--color-accent-bg)] text-[var(--color-accent-fg)]" },
+const JENIS_LABEL: Record<string, string> = {
+  pilihan_ganda: "Pilihan Ganda",
+  ganda_kompleks: "Ganda Kompleks",
+  essay: "Essay",
+  benar_salah: "Benar / Salah",
+  isian_singkat: "Isian Singkat",
+  menjodohkan: "Menjodohkan",
+  matriks: "Matriks Benar/Salah",
 };
 
-function jenisMeta(j?: string) {
-  return JENIS_META[j ?? "pilihan_ganda"] ?? JENIS_META.pilihan_ganda;
+function jenisLabel(j?: string) {
+  return JENIS_LABEL[j ?? "pilihan_ganda"] ?? JENIS_LABEL.pilihan_ganda;
+}
+
+type Tab = "word" | "pdf" | "csv";
+type RowFilter = "all" | "ok" | "check" | "error";
+
+const TABS: Array<{ key: Tab; label: string; note?: string }> = [
+  { key: "word", label: "Word (.docx)" },
+  { key: "pdf", label: "PDF", note: "eksperimental" },
+  { key: "csv", label: "CSV" },
+];
+
+function rowState(row: PreviewRow): Exclude<RowFilter, "all"> {
+  if (row._errors.length > 0) return "error";
+  if (row._warnings.length > 0) return "check";
+  return "ok";
 }
 
 function kunciDisplay(row: PreviewRow): string {
   switch (row.jenis) {
     case "essay":
-      return "Manual";
+      return "dinilai manual";
     case "isian_singkat":
       return "Cek teks";
     case "menjodohkan":
       return "Pasangan";
     case "ganda_kompleks":
-      return (row.kunci_list ?? []).join(", ") || "?";
+      return (row.kunci_list ?? []).join(", ") || "—";
     default:
-      return row.kunci || "?";
+      return row.kunci || "—";
   }
 }
 
@@ -54,17 +74,19 @@ export default function UnifiedImporter({ examId, basePath }: UnifiedImporterPro
   const router = useRouter();
   const toast = useToast();
 
-  const [activeTab, setActiveTab] = useState<"csv" | "word" | "pdf">("word");
+  const [activeTab, setActiveTab] = useState<Tab>("word");
   const [previewData, setPreviewData] = useState<PreviewRow[]>([]);
   const [docNotes, setDocNotes] = useState<string[]>([]);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const [rowFilter, setRowFilter] = useState<RowFilter>("all");
 
   const handleParsed = (questions: ParsedQuestion[], notes: string[] = []) => {
     setSubmitError(null);
     const validatedRows = validateParsedQuestions(questions);
     setPreviewData(validatedRows);
     setDocNotes(notes);
+    setRowFilter("all");
   };
 
   const handleError = (errMessage: string) => {
@@ -77,21 +99,27 @@ export default function UnifiedImporter({ examId, basePath }: UnifiedImporterPro
     setPreviewData([]);
     setDocNotes([]);
     setSubmitError(null);
+    setRowFilter("all");
   };
 
-  const validationSummary = getImportValidationSummary(previewData);
-  const validRows = previewData.length - validationSummary.invalidRows;
-  const totalBobot = previewData.reduce((sum, row) => sum + (row.bobot || 0), 0);
-  const noKeyCount = previewData.filter((r) => r._warnings.some((w) => w.includes("Kunci belum"))).length;
+  const counts = { ok: 0, check: 0, error: 0 };
+  for (const row of previewData) counts[rowState(row)] += 1;
+  const saveRows = previewData.filter((row) => row._errors.length === 0);
+  const totalBobot = Math.round(saveRows.reduce((sum, row) => sum + (row.bobot || 0), 0) * 100) / 100;
+  const noKeyCount = saveRows.filter((r) => r._warnings.some((w) => w.includes("Kunci belum"))).length;
+  const visibleRows = rowFilter === "all" ? previewData : previewData.filter((row) => rowState(row) === rowFilter);
+  const hasPreview = previewData.length > 0;
+  const step = hasPreview ? 2 : 1;
 
   const handleImportFinal = async () => {
-    if (validationSummary.errors > 0 || previewData.length === 0) return;
+    if (saveRows.length === 0) return;
 
     setIsSubmitting(true);
     setSubmitError(null);
 
-    // Bawa seluruh field (jenis, gambar, kunci jamak, jawaban, opsi lengkap)
-    const payload: ParsedQuestion[] = previewData.map((r) => ({
+    // Bawa seluruh field (jenis, gambar, kunci jamak, jawaban, opsi lengkap).
+    // Soal yang error tidak ikut dikirim: server tetap memvalidasi ulang.
+    const payload: ParsedQuestion[] = saveRows.map((r) => ({
       nomor: r.nomor,
       jenis: r.jenis,
       teks_soal: r.teks_soal,
@@ -109,6 +137,7 @@ export default function UnifiedImporter({ examId, basePath }: UnifiedImporterPro
 
     if (result.error) {
       setSubmitError(result.error);
+      toast.error(result.error);
     } else {
       const parts: string[] = [];
       if (result.added) parts.push(`${result.added} ditambah`);
@@ -120,283 +149,300 @@ export default function UnifiedImporter({ examId, basePath }: UnifiedImporterPro
   };
 
   return (
-    <div className="space-y-6">
-      <TutorialLink id="B4" label="Panduan import soal" />
-      {/* Kartu Upload */}
-      <div className="rounded-xl border border-[var(--color-border)] bg-[var(--color-surface-light)] overflow-hidden">
-        
-        {/* Tabs */}
-        <div className="flex border-b border-[var(--color-border)] bg-[var(--color-surface)] overflow-x-auto">
-          <button
-            onClick={() => { setActiveTab("word"); handleReset(); }}
-            className={`px-6 py-3 text-sm font-semibold transition-colors whitespace-nowrap ${
-              activeTab === "word"
-                ? "border-b-2 border-[var(--color-primary)] text-[var(--color-primary-light)]"
-                : "text-[var(--color-text-muted)] hover:bg-[var(--color-surface-light)] hover:text-[var(--color-text)]"
-            }`}
-          >
-            Import Word (.docx)
-          </button>
-          <button
-            onClick={() => { setActiveTab("pdf"); handleReset(); }}
-            className={`px-6 py-3 text-sm font-semibold transition-colors whitespace-nowrap ${
-              activeTab === "pdf"
-                ? "border-b-2 border-[var(--color-primary)] text-[var(--color-primary-light)]"
-                : "text-[var(--color-text-muted)] hover:bg-[var(--color-surface-light)] hover:text-[var(--color-text)]"
-            }`}
-          >
-            Import PDF
-            <span className="ml-2 rounded-full bg-[var(--color-warning-bg)] px-2 py-0.5 text-[10px] font-bold text-[var(--color-warning-fg)]">
-              Eksperimental
-            </span>
-          </button>
-          <button
-            onClick={() => { setActiveTab("csv"); handleReset(); }}
-            className={`px-6 py-3 text-sm font-semibold transition-colors whitespace-nowrap ${
-              activeTab === "csv"
-                ? "border-b-2 border-[var(--color-primary)] text-[var(--color-primary-light)]"
-                : "text-[var(--color-text-muted)] hover:bg-[var(--color-surface-light)] hover:text-[var(--color-text)]"
-            }`}
-          >
-            Import CSV
-          </button>
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <ol aria-label="Langkah impor" className="flex flex-1 flex-wrap items-center gap-2.5">
+          {["Unggah file", "Periksa hasil baca", "Simpan soal"].map((label, i) => {
+            const n = i + 1;
+            const done = n < step;
+            const now = n === step;
+            return (
+              <li
+                key={label}
+                aria-current={now ? "step" : undefined}
+                className={clsx("flex items-center gap-2.5", n < 3 && "flex-1")}
+              >
+                <span
+                  className={clsx(
+                    "flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-sm font-semibold",
+                    done && "bg-[var(--color-nav)] text-white",
+                    now && "bg-[var(--color-primary)] text-white",
+                    !done && !now && "border-2 border-[var(--color-border-light)] text-[var(--color-text-muted)]"
+                  )}
+                >
+                  {done ? <Icon name="check" size={16} strokeWidth={2.6} /> : n}
+                </span>
+                <span
+                  className={clsx(
+                    "whitespace-nowrap text-[15px] font-medium",
+                    !done && !now && "text-[var(--color-text-muted)]"
+                  )}
+                >
+                  {label}
+                </span>
+                {n < 3 && (
+                  <span aria-hidden="true" className="h-0.5 min-w-6 flex-1 bg-[var(--color-border)]" />
+                )}
+              </li>
+            );
+          })}
+        </ol>
+        <TutorialLink id="B4" label="Panduan impor soal" />
+      </div>
+
+      {/* Unggah file */}
+      <section className="rounded-[var(--radius-xl)] border border-[var(--color-border)] bg-[var(--color-surface)]">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-[var(--color-border)] px-5 py-3">
+          <span className="text-sm text-[var(--color-text-muted)]">Jenis file</span>
+          <div role="tablist" aria-label="Jenis file" className="flex flex-wrap gap-1">
+            {TABS.map((tab) => (
+              <button
+                key={tab.key}
+                type="button"
+                role="tab"
+                aria-selected={activeTab === tab.key}
+                onClick={() => {
+                  if (activeTab === tab.key) return;
+                  setActiveTab(tab.key);
+                  handleReset();
+                }}
+                className={clsx(
+                  "focus-ring h-8 rounded-[var(--radius-md)] px-3 text-sm font-medium transition-colors",
+                  activeTab === tab.key
+                    ? "bg-[var(--color-nav)] text-white"
+                    : "text-[var(--color-text-muted)] hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-text)]"
+                )}
+              >
+                {tab.label}
+                {tab.note && <span className="ml-1.5 text-xs opacity-75">{tab.note}</span>}
+              </button>
+            ))}
+          </div>
         </div>
 
-        <div className="p-6">
-          <div className="mb-5 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] p-4 text-sm text-[var(--color-text-muted)]">
-            Mendukung semua jenis soal (PG, ganda kompleks, essay, benar/salah, isian, menjodohkan) — jenis terdeteksi otomatis.
-            Gambar didukung untuk <strong>Word (.docx)</strong>. Maksimal {MAX_IMPORT_QUESTIONS} soal per import; data masuk hanya jika semua baris valid.
-            Klik <strong>panduan format</strong> di tiap tab untuk contoh.
-          </div>
+        <div className="px-5 py-4">
+          <p className="mb-4 text-sm text-[var(--color-text-muted)]">
+            Semua jenis soal dikenali otomatis (PG, ganda kompleks, essay, benar/salah, isian, menjodohkan). Gambar ikut
+            terbawa dari Word. Maksimal {MAX_IMPORT_QUESTIONS} soal sekali impor.
+          </p>
 
           {activeTab === "csv" && <CsvParser onParsed={handleParsed} onError={handleError} />}
           {activeTab === "word" && <WordParser examId={examId} onParsed={handleParsed} onError={handleError} />}
           {activeTab === "pdf" && <PdfParser examId={examId} onParsed={handleParsed} onError={handleError} />}
 
           {submitError && (
-            <div className="mt-4 rounded-lg bg-[var(--color-danger-bg)] p-3 text-sm text-[var(--color-danger-fg)]">
+            <p
+              role="alert"
+              className="mt-4 rounded-[var(--radius-md)] bg-[var(--color-danger-bg)] px-3.5 py-2.5 text-sm text-[var(--color-danger-fg)]"
+            >
               {submitError}
-            </div>
+            </p>
           )}
         </div>
-      </div>
+      </section>
 
-      {/* Tabel Preview */}
-      {previewData.length > 0 && (
-        <div className="rounded-xl border border-[var(--color-border)] bg-[var(--color-surface-light)] p-6">
-          <div className="mb-5 flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
-            <div>
-              <h2 className="text-lg font-bold">Preview Data</h2>
-              <p className="mt-1 text-sm text-[var(--color-text-muted)]">
-                Periksa soal, opsi, kunci, dan bobot sebelum menyimpan.
-              </p>
-            </div>
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-              <ImportMetric label="Baris" value={previewData.length} tone="neutral" />
-              <ImportMetric label="Valid" value={validRows} tone="success" />
-              <ImportMetric label="Error" value={validationSummary.errors} tone="danger" />
-              <ImportMetric label="Bobot" value={Math.round(totalBobot * 100) / 100} tone="neutral" />
-            </div>
+      {/* Hasil baca */}
+      {hasPreview && (
+        <section className="rounded-[var(--radius-xl)] border border-[var(--color-border)] bg-[var(--color-surface)]">
+          <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-b border-[var(--color-border)] px-5 py-3.5 text-[15px]">
+            <h2 className="text-lg font-semibold">Hasil baca</h2>
+            {saveRows.length > 0 &&
+              (totalBobot === 0 ? (
+                <span className="text-sm text-[var(--color-text-muted)]">
+                  Bobot tidak tercantum di file. Bagi jadi 100 di tab Soal setelah disimpan.
+                </span>
+              ) : Math.abs(totalBobot - 100) < 0.01 ? (
+                <span className="inline-flex items-center gap-1.5 text-[var(--color-text-muted)]">
+                  <Icon name="check" size={14} strokeWidth={2.4} />
+                  Total bobot 100
+                </span>
+              ) : (
+                <span className="inline-flex items-center gap-2 text-[var(--color-danger-fg)]">
+                  <span aria-hidden="true" className="h-[7px] w-[7px] rounded-full bg-[var(--color-danger)]" />
+                  Total bobot {totalBobot}. Jadikan 100 di tab Soal setelah disimpan.
+                </span>
+              ))}
           </div>
 
-          {validationSummary.errors > 0 && (
-            <div className="mb-4 rounded-lg border border-[var(--color-danger)]/30 bg-[var(--color-danger-bg)] p-4">
-              <p className="text-sm font-bold text-[var(--color-danger-fg)]">
-                {validationSummary.invalidRows} baris belum bisa diimport.
-              </p>
-              <div className="mt-2 grid gap-2 sm:grid-cols-2">
-                {previewData
-                  .filter((row) => row._errors.length > 0)
-                  .slice(0, 6)
-                  .map((row) => (
-                    <div key={row._index} className="text-xs text-[var(--color-danger-fg)]">
-                      Baris {row._index}: {row._errors.join(", ")}
-                    </div>
-                  ))}
-              </div>
+          <FilterTiles
+            label="Saring hasil baca"
+            active={rowFilter}
+            onChange={setRowFilter}
+            tiles={[
+              { key: "all", label: "Terbaca", value: previewData.length },
+              { key: "ok", label: "Siap", value: counts.ok },
+              { key: "check", label: "Perlu dicek", value: counts.check, sub: "tetap ikut disimpan", alert: counts.check > 0 },
+              { key: "error", label: "Error", value: counts.error, sub: "tidak ikut disimpan", alert: counts.error > 0 },
+            ]}
+          />
+
+          {(docNotes.length > 0 || noKeyCount > 0) && (
+            <div className="space-y-2 border-b border-[var(--color-border)] px-5 py-3.5 text-sm">
+              {docNotes.length > 0 && (
+                <div className="text-[var(--color-danger-fg)]">
+                  <p className="font-medium">Hasil baca belum cocok dengan isi file:</p>
+                  <ul className="mt-1 list-disc space-y-0.5 pl-5">
+                    {docNotes.map((note, i) => (
+                      <li key={i}>{note}</li>
+                    ))}
+                  </ul>
+                  <p className="mt-1 text-[var(--color-text-muted)]">
+                    Soal yang tergabung atau terpecah: rapikan file lalu unggah ulang, atau perbaiki lewat Edit setelah disimpan.
+                  </p>
+                </div>
+              )}
+              {noKeyCount > 0 && (
+                <p className="text-[var(--color-text-muted)]">
+                  {noKeyCount} soal belum punya kunci di file. Tetap bisa disimpan; tandai kuncinya lewat Edit di tab Soal sebelum
+                  ujian dimulai.
+                </p>
+              )}
             </div>
           )}
 
-          {docNotes.length > 0 && (
-            <div className="mb-4 rounded-lg border border-[var(--color-warning)]/30 bg-[var(--color-warning-bg)] p-4 text-sm text-[var(--color-warning-fg)]">
-              <p className="font-bold">Pemeriksa otomatis: hasil baca belum cocok dengan isi file</p>
-              <ul className="mt-2 list-disc space-y-1 pl-5">
-                {docNotes.map((note, i) => (
-                  <li key={i}>{note}</li>
-                ))}
-              </ul>
-              <p className="mt-2 text-xs">
-                Cek soal yang bertanda di tabel di bawah. Bila ada soal yang tergabung atau terpecah, rapikan file Word lalu
-                import ulang, atau perbaiki lewat Edit setelah import.
-              </p>
-            </div>
-          )}
-
-          {validationSummary.errors === 0 && validationSummary.warnings > 0 && (
-            <div className="mb-4 rounded-lg border border-[var(--color-warning)]/30 bg-[var(--color-warning-bg)] p-4 text-sm text-[var(--color-warning-fg)]">
-              Ada {validationSummary.warnings} catatan. Data tetap bisa diimport, tapi sebaiknya dicek dulu.
-            </div>
-          )}
-
-          {validationSummary.errors === 0 && totalBobot === 0 && (
-            <div className="mb-4 rounded-lg border border-[var(--color-info)]/30 bg-[var(--color-info-bg)] p-4 text-sm text-[var(--color-info-fg)]">
-              Bobot semua soal 0 (tidak tercantum di file). Setelah import, atur lewat tombol <strong>Set Total 100</strong> atau edit bobot manual di Kelola Soal sebelum ujian dibuka.
-            </div>
-          )}
-
-          {validationSummary.errors === 0 && noKeyCount > 0 && (
-            <div className="mb-4 rounded-lg border border-[var(--color-info)]/30 bg-[var(--color-info-bg)] p-4 text-sm text-[var(--color-info-fg)]">
-              {noKeyCount} soal belum punya kunci jawaban (tidak tercantum di file). Soal tetap bisa diimport — tandai kunci yang benar lewat <strong>Edit</strong> di Kelola Soal sebelum ujian.
-            </div>
-          )}
-
-          <div className="overflow-x-auto rounded-lg border border-[var(--color-border)]">
-            <table className="w-full text-left text-sm text-[var(--color-text)]">
-              <thead className="bg-[var(--color-surface)] text-xs uppercase text-[var(--color-text-muted)]">
-                <tr className="border-b border-[var(--color-border)]">
-                  <th className="px-4 py-3">No</th>
-                  <th className="px-4 py-3">Soal & Opsi</th>
-                  <th className="px-4 py-3 text-center">Kunci</th>
-                  <th className="px-4 py-3 text-center">Bobot</th>
-                  <th className="px-4 py-3">Status</th>
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[760px] text-left text-[15px]">
+              <thead>
+                <tr className="border-b border-[var(--color-border)] text-[13px] text-[var(--color-text-muted)]">
+                  <th className="w-[7%] px-5 py-2.5 font-medium">No</th>
+                  <th className="w-[47%] px-3 py-2.5 font-medium">Soal &amp; opsi</th>
+                  <th className="w-[13%] px-3 py-2.5 font-medium">Kunci</th>
+                  <th className="w-[8%] px-3 py-2.5 text-center font-medium">Bobot</th>
+                  <th className="w-[25%] px-3 py-2.5 font-medium">Status</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[var(--color-border)]">
-                {previewData.map((row) => (
-                  <tr key={row._index} className={row._errors.length > 0 ? "bg-[var(--color-danger-bg)]" : ""}>
-                    <td className="px-4 py-3 align-top">
-                      <div className="font-mono">{row.nomor !== null ? row.nomor : "?"}</div>
-                      <div className="mt-1 flex flex-col gap-1">
-                        <span className={`inline-flex w-fit rounded-md px-1.5 py-0.5 text-[10px] font-bold ${jenisMeta(row.jenis).cls}`}>
-                          {jenisMeta(row.jenis).label}
-                        </span>
-                        {row.source && (
-                          <span className="inline-flex w-fit rounded-md border border-[var(--color-border)] bg-[var(--color-surface)] px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[var(--color-text-muted)]">
-                            {row.source}
-                          </span>
-                        )}
-                      </div>
-                    </td>
-                    <td className="px-4 py-3 align-top">
-                      <div className="mb-2 max-w-md whitespace-pre-wrap font-medium [&_.cbt-table]:my-1 [&_.cbt-table]:text-xs">
-                        {row.teks_soal ? (
-                          <MathText text={row.teks_soal} html />
-                        ) : row.gambar ? (
-                          "(soal berupa gambar)"
-                        ) : (
-                          "—"
-                        )}
-                      </div>
-                      {row.gambar && (
-                        /* eslint-disable-next-line @next/next/no-img-element */
-                        <img src={row.gambar} alt="" className="mb-2 max-h-28 w-fit rounded-md border border-[var(--color-border)] bg-white object-contain" />
+              <tbody>
+                {visibleRows.map((row) => {
+                  const state = rowState(row);
+                  return (
+                    <tr
+                      key={row._index}
+                      className={clsx(
+                        "border-b border-[var(--color-border)] last:border-b-0",
+                        state !== "ok" && "bg-[var(--color-danger-bg)]/60"
                       )}
-                      <div className="flex flex-col gap-1.5 text-xs text-[var(--color-text-muted)]">
+                    >
+                      <td className="px-5 py-3 align-top tabular-nums">{row.nomor !== null ? row.nomor : "?"}</td>
+                      <td className="px-3 py-3 align-top">
+                        <div className="max-w-xl whitespace-pre-wrap [&_.cbt-table]:my-1 [&_.cbt-table]:text-xs">
+                          {row.teks_soal ? (
+                            <MathText text={row.teks_soal} html />
+                          ) : row.gambar ? (
+                            <span className="text-[var(--color-text-muted)]">(soal berupa gambar)</span>
+                          ) : (
+                            "—"
+                          )}
+                        </div>
+                        {row.gambar && (
+                          /* eslint-disable-next-line @next/next/no-img-element */
+                          <img
+                            src={row.gambar}
+                            alt=""
+                            className="mt-2 max-h-28 w-fit rounded-[6px] border border-[var(--color-border)] bg-white object-contain"
+                          />
+                        )}
+                        <p className="mt-1 text-[13px] text-[var(--color-text-muted)]">
+                          {jenisLabel(row.jenis)}
+                          {row.jenis === "menjodohkan"
+                            ? ` · ${row.options.length} pasangan`
+                            : row.jenis !== "essay" && row.jenis !== "isian_singkat" && row.options.length > 0
+                              ? ` · ${row.options.length} opsi`
+                              : ""}
+                          {row.source ? ` · ${row.source}` : ""}
+                        </p>
                         {row.options.length > 0 ? (
-                          row.options.map((opt) => (
-                            <div key={opt.key} className={opt.is_correct ? "text-[var(--color-text)] font-semibold" : ""}>
-                              {row.jenis === "menjodohkan" ? (
-                                <span><MathText text={opt.teks} /> → <MathText text={opt.pasangan} /></span>
-                              ) : row.jenis === "isian_singkat" ? (
-                                <span>✓ <MathText text={opt.teks} /></span>
-                              ) : (
-                                <span>
-                                  {opt.key}. <MathText text={opt.teks} />
-                                  {opt.is_correct ? " ✓" : ""}
-                                </span>
-                              )}
-                              {opt.gambar && (
-                                /* eslint-disable-next-line @next/next/no-img-element */
-                                <img src={opt.gambar} alt="" className="mt-1 max-h-20 w-fit rounded border border-[var(--color-border)] bg-white object-contain" />
-                              )}
-                            </div>
-                          ))
-                        ) : row.jenis === "essay" ? (
-                          <span className="italic">Essay — dinilai manual</span>
+                          <ul className="mt-1.5 space-y-1 text-sm text-[var(--color-text-muted)]">
+                            {row.options.map((opt) => (
+                              <li key={opt.key} className={clsx(opt.is_correct && "font-medium text-[var(--color-text)]")}>
+                                {row.jenis === "menjodohkan" ? (
+                                  <span>
+                                    <MathText text={opt.teks} /> → <MathText text={opt.pasangan} />
+                                  </span>
+                                ) : row.jenis === "isian_singkat" ? (
+                                  <span>
+                                    diterima: <MathText text={opt.teks} />
+                                  </span>
+                                ) : (
+                                  <span>
+                                    {opt.key}. <MathText text={opt.teks} />
+                                  </span>
+                                )}
+                                {opt.gambar && (
+                                  /* eslint-disable-next-line @next/next/no-img-element */
+                                  <img
+                                    src={opt.gambar}
+                                    alt=""
+                                    className="mt-1 max-h-20 w-fit rounded border border-[var(--color-border)] bg-white object-contain"
+                                  />
+                                )}
+                              </li>
+                            ))}
+                          </ul>
                         ) : (
-                          <span className="italic text-[var(--color-danger-fg)]">Tidak ada opsi</span>
+                          row.jenis !== "essay" && (
+                            <p className="mt-1.5 text-sm text-[var(--color-danger-fg)]">Tidak ada opsi</p>
+                          )
                         )}
-                      </div>
-                    </td>
-                    <td className="px-4 py-3 text-center align-top font-bold text-[var(--color-primary-light)]">
-                      {kunciDisplay(row)}
-                    </td>
-                    <td className="px-4 py-3 text-center text-[var(--color-text-muted)]">
-                      {row.bobot !== null ? row.bobot : 0}
-                    </td>
-                    <td className="px-4 py-3">
-                      {row._errors.length > 0 ? (
-                        <div className="flex flex-col gap-1">
-                          {row._errors.map((err, i) => (
-                            <span key={i} className="text-xs font-semibold text-[var(--color-danger-fg)]">
-                              • {err}
-                            </span>
-                          ))}
-                        </div>
-                      ) : row._warnings.length > 0 ? (
-                        <div className="flex flex-col gap-1">
-                          <span className="inline-flex w-fit rounded-full bg-[var(--color-warning-bg)] px-2 py-0.5 text-xs font-semibold text-[var(--color-warning-fg)]">
-                            Valid dengan catatan
-                          </span>
-                          {row._warnings.map((warning, i) => (
-                            <span key={i} className="text-xs text-[var(--color-warning-fg)]">
-                              {warning}
-                            </span>
-                          ))}
-                        </div>
-                      ) : (
-                        <span className="inline-flex rounded-full bg-[var(--color-success-bg)] px-2 py-0.5 text-xs font-semibold text-[var(--color-success-fg)]">
-                          Valid
+                      </td>
+                      <td className="px-3 py-3 align-top">
+                        <span
+                          className={clsx(
+                            (row.jenis === "essay" || kunciDisplay(row) === "—") && "text-[var(--color-text-muted)]"
+                          )}
+                        >
+                          {kunciDisplay(row)}
                         </span>
-                      )}
-                    </td>
-                  </tr>
-                ))}
+                      </td>
+                      <td className="px-3 py-3 text-center align-top tabular-nums">{row.bobot !== null ? row.bobot : 0}</td>
+                      <td className="px-3 py-3 align-top">
+                        {state === "ok" ? (
+                          <Badge variant="success">Siap</Badge>
+                        ) : (
+                          <>
+                            <Badge variant="danger">{state === "error" ? "Error" : "Perlu dicek"}</Badge>
+                            <ul className="mt-1 space-y-0.5 text-[13px] text-[var(--color-danger-fg)]">
+                              {(state === "error" ? row._errors : row._warnings).map((msg, i) => (
+                                <li key={i}>{msg}</li>
+                              ))}
+                            </ul>
+                          </>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
+        </section>
+      )}
 
-          <div className="mt-6 flex justify-end gap-3">
-            <button
-              onClick={handleReset}
-              className="rounded-lg border border-[var(--color-border)] px-4 py-2 text-sm font-semibold transition-colors hover:bg-[var(--color-surface)]"
-            >
+      {hasPreview && (
+        <div className="sticky bottom-3 z-20 flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-lg)] border border-[var(--color-border-light)] bg-[var(--color-surface)] px-5 py-3.5 shadow-[0_-4px_16px_rgba(20,27,56,0.06)]">
+          <span className="inline-flex min-w-0 items-center gap-2 text-sm text-[var(--color-text-muted)]" aria-live="polite">
+            <span
+              aria-hidden="true"
+              className={clsx(
+                "h-2 w-2 shrink-0 rounded-full",
+                counts.error > 0 ? "bg-[var(--color-danger)]" : "bg-[var(--color-primary)]"
+              )}
+            />
+            {saveRows.length === 0
+              ? "Semua soal error. Perbaiki file lalu unggah ulang."
+              : counts.error > 0
+                ? `${counts.error} soal error tidak ikut disimpan. Perbaiki di file lalu unggah ulang, atau lanjut tanpa soal itu.`
+                : "Soal dengan nomor yang sudah ada di ujian ini akan diganti; yang sama persis dilewati."}
+          </span>
+          <div className="flex flex-wrap gap-2.5">
+            <Button variant="secondary" onClick={handleReset} disabled={isSubmitting}>
               Batal
-            </button>
-            <button
-              onClick={handleImportFinal}
-              disabled={validationSummary.errors > 0 || isSubmitting}
-              className="rounded-lg bg-[var(--color-primary)] px-6 py-2 text-sm font-semibold text-white transition-colors hover:bg-[var(--color-primary-light)] disabled:opacity-50"
-            >
-              {isSubmitting ? "Menyimpan..." : "Import Final"}
-            </button>
+            </Button>
+            <Button onClick={handleImportFinal} loading={isSubmitting} disabled={saveRows.length === 0}>
+              Simpan {saveRows.length} soal
+            </Button>
           </div>
         </div>
       )}
-    </div>
-  );
-}
-
-function ImportMetric({
-  label,
-  value,
-  tone,
-}: {
-  label: string;
-  value: number;
-  tone: "neutral" | "success" | "warning" | "danger";
-}) {
-  const toneClass = {
-    neutral: "border-[var(--color-border)] text-[var(--color-text)]",
-    success: "border-[var(--color-success)]/30 text-[var(--color-success-fg)]",
-    warning: "border-[var(--color-warning)]/30 text-[var(--color-warning-fg)]",
-    danger: "border-[var(--color-danger)]/30 text-[var(--color-danger-fg)]",
-  }[tone];
-
-  return (
-    <div className={`min-w-24 rounded-lg border bg-[var(--color-surface)] px-3 py-2 ${toneClass}`}>
-      <p className="text-[10px] font-bold uppercase text-[var(--color-text-muted)]">{label}</p>
-      <p className="text-lg font-bold">{value}</p>
     </div>
   );
 }

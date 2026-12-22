@@ -27,7 +27,7 @@ export const PLANS: PlanTier[] = [
       "20 peserta ujian bersamaan",
       "1 ujian aktif, maks 24 jam • 1 ujian baru/minggu",
       "1 akun guru",
-      "50 soal di bank soal",
+      "Simpan hingga 50 soal",
       "6 jenis soal, internal & eksternal",
       "Anti-cheat & Safe Exam Browser",
       "Monitoring real-time + ruang tunggu",
@@ -42,7 +42,7 @@ export const PLANS: PlanTier[] = [
     features: [
       "150 peserta bersamaan",
       "Ujian tak terbatas",
-      "1.000 soal di bank soal",
+      "Simpan hingga 1.000 soal",
       "5 akun guru",
       "Import soal Word/PDF/CSV",
       "Randomisasi soal & opsi",
@@ -60,7 +60,7 @@ export const PLANS: PlanTier[] = [
     cta: "Pilih Pro",
     features: [
       "500 peserta bersamaan",
-      "Bank soal & akun guru tak terbatas",
+      "Soal & akun guru tak terbatas",
       "Analisis butir soal",
       "27 alat bantu siswa (semua ekstensi)",
       "Berbagi & beri akses edit ujian antar guru",
@@ -94,7 +94,7 @@ export const PLANS: PlanTier[] = [
     cta: "Daftar sebagai Guru Mandiri",
     features: [
       "50 peserta ujian bersamaan",
-      "Ujian & bank soal tak terbatas",
+      "Ujian & soal tak terbatas",
       "Import soal Word/PDF/CSV",
       "Randomisasi soal & opsi",
       "Roster peserta, KKM & remedial",
@@ -192,48 +192,6 @@ export function durationDiscountTiers(
   return merged.filter((t) => t.discount > 0);
 }
 
-export const FEATURES = [
-  {
-    title: "Aman dengan Safe Exam Browser",
-    desc: "Layar terkunci penuh, anti pindah tab, blokir salin–tempel. Soal tidak bisa diintip.",
-    icon: "M10 1a4.5 4.5 0 00-4.5 4.5V9H5a2 2 0 00-2 2v6a2 2 0 002 2h10a2 2 0 002-2v-6a2 2 0 00-2-2h-.5V5.5A4.5 4.5 0 0010 1zm3 8V5.5a3 3 0 10-6 0V9h6z",
-  },
-  {
-    title: "Pemantauan Real-time",
-    desc: "Pantau status tiap siswa, progres jawaban, sisa waktu, dan pelanggaran secara langsung.",
-    icon: "M15.98 1.804a1 1 0 00-1.96 0l-.24 1.192a1 1 0 01-.784.785l-1.192.238a1 1 0 000 1.962l1.192.238a1 1 0 01.785.785l.238 1.192a1 1 0 001.962 0l.238-1.192a1 1 0 01.785-.785l1.192-.238a1 1 0 000-1.962l-1.192-.238a1 1 0 01-.785-.785l-.238-1.192zM6.949 5.684a1 1 0 00-1.898 0l-.683 2.051a1 1 0 01-.633.633l-2.051.683a1 1 0 000 1.898l2.051.684a1 1 0 01.633.632l.683 2.051a1 1 0 001.898 0l.683-2.051a1 1 0 01.633-.633l2.051-.683a1 1 0 000-1.898l-2.051-.683a1 1 0 01-.633-.633L6.95 5.684z",
-  },
-  {
-    title: "Beragam Jenis Soal",
-    desc: "Pilihan ganda, kompleks, esai, benar/salah, isian, menjodohkan — plus gambar, rich text, & import.",
-    icon: "M4.25 2A2.25 2.25 0 002 4.25v11.5A2.25 2.25 0 004.25 18h11.5A2.25 2.25 0 0018 15.75V4.25A2.25 2.25 0 0015.75 2H4.25zM6 6.75A.75.75 0 016.75 6h6.5a.75.75 0 010 1.5h-6.5A.75.75 0 016 6.75zm0 3A.75.75 0 016.75 9h6.5a.75.75 0 010 1.5h-6.5A.75.75 0 016 9.75zm0 3a.75.75 0 01.75-.75h3.5a.75.75 0 010 1.5h-3.5a.75.75 0 01-.75-.75z",
-  },
-  {
-    title: "Penilaian Otomatis",
-    desc: "Skor dihitung di server (anti-bocor), rekap nilai & analisis butir soal siap diekspor.",
-    icon: "M16.704 4.153a.75.75 0 01.143 1.052l-8 10.5a.75.75 0 01-1.127.075l-4.5-4.5a.75.75 0 011.06-1.06l3.894 3.893 7.48-9.817a.75.75 0 011.05-.143z",
-  },
-  {
-    title: "Ujian Internal & Eksternal",
-    desc: "Buat soal sendiri (CBT internal) atau benamkan Google Form/Wordwall (eksternal) — tetap terpantau & terkunci.",
-    icon: "M12.232 4.232a2.5 2.5 0 013.536 3.536l-1.225 1.224a.75.75 0 001.061 1.06l1.224-1.224a4 4 0 00-5.656-5.656l-3 3a4 4 0 00.225 5.865.75.75 0 00.977-1.138 2.5 2.5 0 01-.142-3.667l3-3z",
-  },
-  {
-    title: "Isolasi Data per Sekolah",
-    desc: "Setiap sekolah punya ruang data terpisah total. Data sekolah lain mustahil bocor.",
-    icon: "M10 2a.75.75 0 01.75.75v.508a8.001 8.001 0 015.357 5.357h.508a.75.75 0 010 1.5h-.508a8.001 8.001 0 01-5.357 5.357v.508a.75.75 0 01-1.5 0v-.508a8.001 8.001 0 01-5.357-5.357H3.18a.75.75 0 010-1.5h.508A8.001 8.001 0 019.25 3.258V2.75A.75.75 0 0110 2zM5.234 8.115a.75.75 0 10.787 1.277 6.5 6.5 0 012.4-.892.75.75 0 10-.242-1.48 8 8 0 00-2.945 1.095z",
-  },
-];
-
-export const STEPS = [
-  { n: 1, title: "Daftar & buat sekolah", desc: "Registrasi gratis, buat ruang sekolah Anda dalam hitungan menit." },
-  { n: 2, title: "Buat ujian / import soal", desc: "Susun soal manual, atau import dari Word/PDF/CSV. Bisa pakai bank soal." },
-  { n: 3, title: "Bagikan token & kode SEB", desc: "Siswa masuk pakai token; pengawas pegang kode keluar SEB." },
-  { n: 4, title: "Siswa ujian terkunci", desc: "Mode Safe Exam Browser — fokus, anti-curang, sinkron waktu server." },
-  { n: 5, title: "Pantau real-time", desc: "Lihat siapa online, progres jawaban, dan pelanggaran secara langsung." },
-  { n: 6, title: "Lihat & ekspor hasil", desc: "Skor otomatis, rekap nilai, analisis butir soal — ekspor Excel/CSV." },
-];
-
 export interface FaqItem {
   q: string;
   a: string;
@@ -279,7 +237,7 @@ export const FAQS: FaqItem[] = [
 
 export const CONTACT = {
   email: "halo@ujiancbt.space",
-  whatsapp: "62881036391654", // WA bisnis 0881-0363-91654 (fallback bila konfig pembayaran kosong)
+  whatsapp: "6287718003215", // WA 0877-1800-3215 (fallback bila konfig pembayaran kosong)
 };
 
 /** Kontak pendampingan langsung untuk sekolah yang baru berlangganan (email sambutan). */

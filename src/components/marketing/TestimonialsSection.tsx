@@ -43,39 +43,30 @@ function LogoBadge({ item }: { item: Testimonial }) {
 }
 
 export default function TestimonialsSection({ items }: { items: Testimonial[] }) {
+  // Hanya testimoni asli yang sudah disetujui super admin; kosong = bagian ini tidak tampil.
   if (!items || items.length === 0) return null;
 
   return (
-    <section id="testimoni" className="bg-gradient-brand-soft py-20">
-      <div className="mx-auto max-w-6xl px-4">
-        <div className="text-center">
-          <p className="text-xs font-semibold uppercase tracking-wider text-[var(--color-accent-fg)]">Testimoni</p>
-          <h2 className="mt-2 text-3xl font-bold tracking-tight sm:text-4xl">Dipercaya sekolah di seluruh Indonesia</h2>
-          <p className="mx-auto mt-3 max-w-2xl text-[var(--color-text-muted)]">
-            Cerita nyata dari sekolah yang sudah menjalankan ujian mereka bersama Ujian CBT.
-          </p>
-        </div>
-
-        <div className="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+    <section id="testimoni" className="border-t border-[var(--color-border)] px-5 py-[72px] sm:px-8">
+      <div className="mx-auto flex max-w-[1240px] flex-wrap items-start gap-12">
+        <h2 className="min-w-0 max-w-[380px] flex-[1_1_320px] text-3xl font-semibold leading-[1.06] tracking-[-0.01em] sm:text-4xl lg:text-[46px]">
+          Kata sekolah yang sudah memakai
+        </h2>
+        <div className="grid min-w-0 flex-[2_1_620px] gap-x-10 sm:grid-cols-2">
           {items.map((t) => (
-            <figure
-              key={t.id}
-              className="flex flex-col rounded-[var(--radius-xl)] border border-[var(--color-border)] bg-[var(--color-surface-light)] p-6 shadow-token-sm"
-            >
+            <figure key={t.id} className="flex flex-col border-t border-[var(--color-border)] py-6">
               {t.rating ? (
                 <div className="mb-3">
                   <Stars rating={t.rating} />
                 </div>
               ) : null}
-              <blockquote className="flex-1 text-sm leading-relaxed text-[var(--color-text)]">
-                “{t.quote}”
-              </blockquote>
-              <figcaption className="mt-5 flex items-center gap-3 border-t border-[var(--color-border)] pt-4">
+              <blockquote className="flex-1 text-[17px] leading-relaxed">“{t.quote}”</blockquote>
+              <figcaption className="mt-5 flex items-center gap-3">
                 <LogoBadge item={t} />
                 <div className="min-w-0">
-                  <p className="truncate text-sm font-bold">{t.school_name}</p>
+                  <p className="truncate font-semibold">{t.school_name}</p>
                   {(t.author_name || t.author_role) && (
-                    <p className="truncate text-xs text-[var(--color-text-muted)]">
+                    <p className="truncate text-sm text-[var(--color-text-muted)]">
                       {[t.author_name, t.author_role].filter(Boolean).join(" · ")}
                     </p>
                   )}

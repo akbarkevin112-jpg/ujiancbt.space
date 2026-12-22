@@ -1,73 +1,159 @@
+"use client";
+
+import { useState } from "react";
 import Link from "next/link";
 import type { Exam } from "@/types";
 import { EXAM_CATEGORY_LABELS } from "@/types";
 import Button from "@/components/ui/button";
 import Badge from "@/components/ui/badge";
-import { formatDateTime } from "@/lib/utils";
-import ExamStatusBadge from "./ExamStatusBadge";
-import DuplicateExamButton from "./DuplicateExamButton";
+import FilterTiles from "@/components/ui/filter-tiles";
+import { DropdownItem, DropdownMenu } from "@/components/ui/dropdown-menu";
+import { getExamTimeStatus, type ExamTimeStatus } from "./ExamStatusBadge";
+import { DuplicateExamDialog } from "./DuplicateExamButton";
+
+type Access = "edit" | "rekap";
+type AccessFilter = "all" | Access;
+type Row = { exam: Exam; access: Access };
+
+function formatDay(value: string) {
+  return new Date(value).toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" });
+}
+function formatTime(value: string) {
+  return new Date(value).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" });
+}
+
+const STATUS_BADGE: Record<ExamTimeStatus, "info" | "neutral" | "success"> = {
+  Aktif: "info",
+  "Belum mulai": "neutral",
+  Selesai: "success",
+};
 
 /**
- * Daftar ujian yang DIBAGIKAN ke guru oleh admin/pembuat. Aksi terbatas: hanya
- * Monitor & Rekap Hasil (nilai essay dari halaman rekap). Tanpa Edit/Hapus/
- * Kelola Soal. Dipakai di halaman khusus /teacher/shared.
+ * Daftar ujian yang DIBAGIKAN ke guru oleh admin/pembuat, dalam satu tabel.
+ * Akses edit: ubah ujian, kelola soal, duplikat, monitor, hasil. Akses rekap:
+ * monitor & hasil saja (nilai essay dari halaman hasil). Tanpa Hapus.
  */
 export default function SharedExamsSection({
-  exams,
+  editable,
+  rekap,
+  owners = {},
   basePath,
-  mode = "rekap",
 }: {
-  exams: Exam[];
+  editable: Exam[];
+  rekap: Exam[];
+  /** Nama pembuat ujian per id profil. */
+  owners?: Record<string, string>;
   basePath: string;
-  /** "rekap" = monitor+rekap saja. "edit" = boleh ubah ujian + kelola soal. */
-  mode?: "rekap" | "edit";
 }) {
-  if (!exams || exams.length === 0) return null;
-  const isEdit = mode === "edit";
+  const [filter, setFilter] = useState<AccessFilter>("all");
+  const [duplicating, setDuplicating] = useState<Exam | null>(null);
+  const [now] = useState(() => Date.now());
+
+  const rows: Row[] = [
+    ...editable.map((exam) => ({ exam, access: "edit" as const })),
+    ...rekap.map((exam) => ({ exam, access: "rekap" as const })),
+  ].sort((a, b) => new Date(b.exam.waktu_mulai).getTime() - new Date(a.exam.waktu_mulai).getTime());
+  const shown = filter === "all" ? rows : rows.filter((r) => r.access === filter);
 
   return (
-    <div className="space-y-2">
-      {exams.map((exam) => (
-        <div
-          key={exam.id}
-          className="flex flex-col gap-2 rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-[var(--color-surface-light)] p-4 shadow-token-sm sm:flex-row sm:items-center sm:justify-between"
-        >
-          <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-1.5">
-              <span className="truncate font-semibold text-[var(--color-text)]">{exam.mapel}</span>
-              <ExamStatusBadge waktuMulai={exam.waktu_mulai} waktuSelesai={exam.waktu_selesai} />
-              <Badge variant={isEdit ? "success" : "purple"}>{isEdit ? "Bisa Diedit" : "Rekap"}</Badge>
-              <span className="rounded-full border border-[var(--color-border)] bg-[var(--color-surface)] px-2 py-0.5 text-[10px] font-semibold text-[var(--color-text-muted)]">
-                {EXAM_CATEGORY_LABELS[exam.kategori ?? "ulangan_harian"].short}
-              </span>
-            </div>
-            <p className="mt-0.5 text-xs text-[var(--color-text-muted)]">
-              {formatDateTime(exam.waktu_mulai)} — {formatDateTime(exam.waktu_selesai)}
-            </p>
-          </div>
-          <div className="flex shrink-0 flex-wrap gap-2">
-            {isEdit && exam.tipe_ujian === "internal" && (
-              <Link href={`${basePath}/${exam.id}/questions`}>
-                <Button variant="secondary" size="sm">Kelola Soal</Button>
-              </Link>
-            )}
-            {isEdit && (
-              <Link href={`${basePath}/${exam.id}/edit`}>
-                <Button variant="secondary" size="sm">Edit Ujian</Button>
-              </Link>
-            )}
-            {isEdit && (
-              <DuplicateExamButton examId={exam.id} mapel={exam.mapel} defaultKategori={exam.kategori ?? "ulangan_harian"} />
-            )}
-            <Link href={`${basePath}/${exam.id}/monitor`}>
-              <Button variant="secondary" size="sm">Monitor</Button>
-            </Link>
-            <Link href={`${basePath}/${exam.id}/results`}>
-              <Button size="sm">{isEdit ? "Rekap" : "Rekap Hasil"}</Button>
-            </Link>
-          </div>
-        </div>
-      ))}
-    </div>
+    <section className="overflow-hidden rounded-[var(--radius-lg)] border border-[var(--color-border-light)] bg-[var(--color-surface)]">
+      <FilterTiles<AccessFilter>
+        label="Saring menurut akses"
+        active={filter}
+        onChange={setFilter}
+        tiles={[
+          { key: "all", label: "Semua", value: rows.length },
+          { key: "edit", label: "Bisa diedit", value: editable.length },
+          { key: "rekap", label: "Rekap hasil", value: rekap.length },
+        ]}
+      />
+      <div className="overflow-x-auto">
+        <table className="w-full min-w-[680px] text-left text-[15px]">
+          <thead>
+            <tr className="whitespace-nowrap border-y border-[var(--color-border)] text-[13px] text-[var(--color-text-muted)]">
+              <th scope="col" className="px-5 py-2.5 font-medium">Ujian</th>
+              <th scope="col" className="px-3 py-2.5 font-medium">Jadwal</th>
+              <th scope="col" className="px-3 py-2.5 font-medium">Akses</th>
+              <th scope="col" className="px-5 py-2.5 text-right font-medium">
+                <span className="sr-only">Aksi</span>
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {shown.map(({ exam, access }) => {
+              const status = getExamTimeStatus(exam.waktu_mulai, exam.waktu_selesai, now, exam.durasi_per_siswa);
+              const base = `${basePath}/${exam.id}`;
+              const internal = exam.tipe_ujian === "internal";
+              const isEdit = access === "edit";
+              // Satu tombol utama sesuai keadaan ujian; sisanya di menu titik tiga.
+              const primary: "monitor" | "results" | "questions" | "edit" =
+                status === "Aktif" ? "monitor" : status === "Selesai" || !isEdit ? "results" : internal ? "questions" : "edit";
+              const primaryLabel = {
+                monitor: "Monitor",
+                results: "Hasil",
+                questions: "Kelola soal",
+                edit: "Pengaturan",
+              }[primary];
+              const primaryHref = { monitor: "monitor", results: "results", questions: "questions", edit: "edit" }[primary];
+              const kategori = EXAM_CATEGORY_LABELS[exam.kategori ?? "ulangan_harian"].full;
+              const owner = exam.created_by ? owners[exam.created_by] : undefined;
+
+              return (
+                <tr key={`${access}-${exam.id}`} className="border-b border-[var(--color-border)] last:border-b-0">
+                  <td className="px-5 py-3 align-top">
+                    <span className="block font-semibold">{exam.mapel}</span>
+                    <span className="block text-sm text-[var(--color-text-muted)]">
+                      {kategori}
+                      {owner && <> · dari {owner}</>}
+                    </span>
+                  </td>
+                  <td className="whitespace-nowrap px-3 py-3 align-top">
+                    <span className="block">{formatDay(exam.waktu_mulai)}</span>
+                    <span className="flex items-center gap-2 text-sm text-[var(--color-text-muted)]">
+                      {formatTime(exam.waktu_mulai)}–{formatTime(exam.waktu_selesai)}
+                      <Badge variant={STATUS_BADGE[status]}>{status === "Aktif" ? "Berjalan" : status}</Badge>
+                    </span>
+                  </td>
+                  <td className="whitespace-nowrap px-3 py-3 align-top">
+                    <span className="rounded-[5px] border border-[var(--color-border-light)] px-2 py-px text-[13px]">
+                      {isEdit ? "Bisa diedit" : "Rekap hasil"}
+                    </span>
+                  </td>
+                  <td className="whitespace-nowrap px-5 py-2.5 align-top">
+                    <div className="flex items-center justify-end gap-1.5">
+                      <Link href={`${base}/${primaryHref}`}>
+                        <Button size="sm" variant={primary === "monitor" ? "primary" : "secondary"}>
+                          {primaryLabel}
+                        </Button>
+                      </Link>
+                      <DropdownMenu label={`Aksi lain untuk ${exam.mapel}`}>
+                        {primary !== "monitor" && <DropdownItem href={`${base}/monitor`}>Pantau (Live Monitor)</DropdownItem>}
+                        {primary !== "results" && <DropdownItem href={`${base}/results`}>Hasil</DropdownItem>}
+                        {isEdit && internal && primary !== "questions" && (
+                          <DropdownItem href={`${base}/questions`}>Kelola soal</DropdownItem>
+                        )}
+                        {isEdit && primary !== "edit" && <DropdownItem href={`${base}/edit`}>Pengaturan</DropdownItem>}
+                        {isEdit && <DropdownItem onClick={() => setDuplicating(exam)}>Duplikat</DropdownItem>}
+                      </DropdownMenu>
+                    </div>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+
+      {duplicating && (
+        <DuplicateExamDialog
+          key={duplicating.id}
+          open
+          examId={duplicating.id}
+          mapel={duplicating.mapel}
+          defaultKategori={duplicating.kategori ?? "ulangan_harian"}
+          onClose={() => setDuplicating(null)}
+        />
+      )}
+    </section>
   );
 }

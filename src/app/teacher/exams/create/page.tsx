@@ -39,8 +39,8 @@ export default async function TeacherCreateExamPage({
       <div className="mb-6">
         <PageHeader
           eyebrow="Workspace Ujian"
-          title="Buat Ujian Baru"
-          description="Siapkan mode ujian, jadwal, token masuk, kode pengawas, dan alat bantu dalam satu layar kerja."
+          title="Buat ujian"
+          description="Isi yang wajib di kartu atas dulu. Soal ditambahkan setelah ujian disimpan."
         />
       </div>
 

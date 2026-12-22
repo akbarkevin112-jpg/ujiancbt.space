@@ -6,7 +6,6 @@ import MonitorTable from "@/components/monitor/MonitorTable";
 import Link from "next/link";
 import DashboardLayout from "@/components/layout/dashboard-layout";
 import ErrorState from "@/components/ui/error-state";
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
 import ExamNav from "@/components/exam/ExamNav";
 
 export const metadata: Metadata = {
@@ -40,63 +39,16 @@ export default async function AdminMonitorPage({
     );
   }
 
-  const { exam, totalQuestions, totalBobot, sessions, sebQuitCode, serverTime } = result.data;
+  const { exam, totalQuestions, totalBobot, sessions, sebQuitCode, codes, serverTime } = result.data;
 
   return (
     <DashboardLayout role="admin" isSolo={session.profile.role === "teacher_solo"} userName={session.profile.full_name}>
-      {/* Header */}
-      <div className="mb-6 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <Link
-            href={`/admin/exams?kategori=${exam.kategori ?? "ulangan_harian"}`}
-            className="text-xs text-[var(--color-text-muted)] hover:text-[var(--color-primary-light)]"
-          >
-            &larr; Daftar Ujian
-          </Link>
-          <h1 className="mt-1 text-2xl font-bold">
-            Live Monitoring
-          </h1>
-          <p className="mt-0.5 text-sm text-[var(--color-text-muted)]">
-            {exam.mapel} ·{" "}
-            {new Date(exam.waktu_mulai).toLocaleDateString("id-ID", {
-              day: "numeric",
-              month: "long",
-              year: "numeric",
-            })}{" "}
-            · {totalQuestions} soal
-          </p>
-        </div>
-        <div className="flex items-center gap-2 text-xs text-[var(--color-text-muted)]">
-          <span>
-            Mulai:{" "}
-            <strong className="text-[var(--color-text)]">
-              {new Date(exam.waktu_mulai).toLocaleTimeString("id-ID", {
-                hour: "2-digit",
-                minute: "2-digit",
-              })}
-            </strong>
-          </span>
-          <span className="text-[var(--color-border)]">|</span>
-          <span>
-            {exam.durasi_per_siswa ? "Batas mulai:" : "Selesai:"}{" "}
-            <strong className="text-[var(--color-text)]">
-              {new Date(exam.waktu_selesai).toLocaleTimeString("id-ID", {
-                hour: "2-digit",
-                minute: "2-digit",
-              })}
-            </strong>
-          </span>
-          {exam.durasi_per_siswa ? (
-            <>
-              <span className="text-[var(--color-border)]">|</span>
-              <span>
-                Durasi:{" "}
-                <strong className="text-[var(--color-text)]">{exam.durasi_per_siswa} menit/siswa</strong>
-              </span>
-            </>
-          ) : null}
-        </div>
-      </div>
+      <ExamNav
+        examId={examId}
+        basePath="/admin/exams"
+        isInternal={exam.tipe_ujian === "internal"}
+        exam={exam}
+      />
 
       {/* Monitor Table */}
       <MonitorTable
@@ -108,6 +60,7 @@ export default async function AdminMonitorPage({
         waktuSelesai={exam.waktu_selesai}
         durasiPerSiswa={exam.durasi_per_siswa ?? null}
         initialSebQuitCode={sebQuitCode}
+        codes={codes ?? null}
         serverTime={serverTime}
       />
     </DashboardLayout>

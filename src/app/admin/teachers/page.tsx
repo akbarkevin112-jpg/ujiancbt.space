@@ -4,15 +4,17 @@ import {
   getTeacherDirectory,
   type TeacherStatusFilter,
 } from "@/app/actions/teachers";
-import TeacherApprovalTable from "@/components/admin/TeacherApprovalTable";
+import TeacherApprovalTable, { PendingQueue } from "@/components/admin/TeacherApprovalTable";
+import TutorialLink from "@/components/tutorial/TutorialLink";
 import InviteManager from "@/components/admin/InviteManager";
 import DashboardLayout from "@/components/layout/dashboard-layout";
 import PageHeader from "@/components/ui/page-header";
 import { getActiveUser, isProfileActive } from "@/lib/auth";
 import { listTeacherInvites } from "@/app/actions/invites";
+import { teacherQuotaError } from "@/lib/entitlements";
 
 export const metadata: Metadata = {
-  title: "Approval Guru - Admin",
+  title: "Guru — Ujian CBT",
 };
 
 const validStatusFilters: TeacherStatusFilter[] = [
@@ -54,24 +56,24 @@ export default async function AdminTeachersPage({
     q: query,
   });
   const invites = await listTeacherInvites();
+  // Hanya dihitung bila ada yang menunggu: antrean menjelaskan kenapa Setujui ditolak.
+  const quotaNote = directory.pending.length > 0 ? await teacherQuotaError(session.profile.institution_id) : null;
 
   return (
     <DashboardLayout role="admin" isSolo={false} userName={session.profile.full_name}>
-      <div className="mb-6">
+      <div className="space-y-6">
         <PageHeader
-          eyebrow="Approval Guru"
-          title="Kelola Registrasi Guru"
-          description="Undang guru lewat link, atau kelola akun guru yang sudah ada. Guru non-active tidak bisa membuka dashboard operasional."
+          title="Guru"
+          description="Setujui guru yang mendaftar, lalu undang yang lain lewat link sekolah."
+          actions={<TutorialLink id="E1" label="Tonton panduan admin" />}
         />
+
+        {directory.pending.length > 0 && <PendingQueue teachers={directory.pending} quotaNote={quotaNote} />}
+
+        <InviteManager initial={invites} />
+
+        <TeacherApprovalTable directory={directory} activeStatus={activeStatus} query={query} />
       </div>
-
-      <InviteManager initial={invites} />
-
-      <TeacherApprovalTable
-        directory={directory}
-        activeStatus={activeStatus}
-        query={query}
-      />
     </DashboardLayout>
   );
 }

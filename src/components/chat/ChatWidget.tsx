@@ -115,7 +115,7 @@ export default function ChatWidget() {
         type="button"
         onClick={toggle}
         aria-label={open ? "Tutup pesan" : unread > 0 ? `Pesan (${unread} belum dibaca)` : "Pesan"}
-        className="fixed bottom-4 right-4 z-[80] flex h-14 w-14 items-center justify-center rounded-full bg-gradient-brand text-white shadow-token-lg transition-transform hover:-translate-y-0.5 active:translate-y-0"
+        className="fixed bottom-4 right-4 z-[80] flex h-14 w-14 items-center justify-center rounded-full bg-[var(--color-nav)] text-white shadow-token-lg transition-transform hover:-translate-y-0.5 active:translate-y-0 dark:ring-1 dark:ring-white/25"
       >
         {open ? (
           <svg viewBox="0 0 20 20" fill="currentColor" className="h-6 w-6">

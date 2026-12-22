@@ -21,14 +21,13 @@ export default async function AdminBankSoalPage() {
     <DashboardLayout role="admin" isSolo={session.profile.role === "teacher_solo"} userName={session.profile.full_name}>
       <div className="mb-6">
         <PageHeader
-          eyebrow="Bank Soal"
-          title="Bank Soal Terpusat"
-          description="Kelola master bank soal. Bank soal yang dibuat di sini dapat diakses dan digunakan oleh seluruh guru."
+          title="Bank soal"
+          description="Master soal sekolah. Bank soal yang dibuat di sini bisa dipakai semua guru untuk membuat ujian kelasnya."
         />
       </div>
 
       {/* Gunakan ulang komponen ExamList namun dengan basePath khusus agar jika diedit kembalinya ke sini */}
-      <ExamList exams={bankExams} basePath="/admin/exams" />
+      <ExamList exams={bankExams} basePath="/admin/exams" variant="bank" />
     </DashboardLayout>
   );
 }

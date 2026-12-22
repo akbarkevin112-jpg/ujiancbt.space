@@ -4,6 +4,8 @@ import { getDashboardPath } from "@/lib/auth";
 import { recordAuditEvent } from "@/lib/security/audit-log";
 import { registerLoginSession } from "@/lib/services/login-devices";
 import { createSoloTeacherTenant } from "@/lib/services/solo-tenant";
+import { teacherQuotaError } from "@/lib/entitlements";
+import { notifyAdminsTeacherWaiting } from "@/lib/services/teacher-quota";
 
 /**
  * Callback OAuth (Google) — tukar code jadi sesi, lalu arahkan sesuai profil:
@@ -78,10 +80,12 @@ export async function GET(request: NextRequest) {
     if (valid && invite) {
       const meta = user.user_metadata as { full_name?: string; name?: string } | null;
       const fullName = meta?.full_name || meta?.name || user.email || "Guru";
+      // Kuota akun guru paket penuh → akun tetap dibuat tapi menunggu admin.
+      const quotaFull = (await teacherQuotaError(invite.institution_id)) !== null;
       const { error: profErr } = await svc.from("profiles").insert({
         id: user.id,
         role: "teacher",
-        status: "active",
+        status: quotaFull ? "pending" : "active",
         full_name: fullName,
         institution_id: invite.institution_id,
       });
@@ -103,6 +107,10 @@ export async function GET(request: NextRequest) {
           actorUserId: user.id,
           metadata: { institution_id: invite.institution_id, via: "google" },
         });
+        if (quotaFull) {
+          await notifyAdminsTeacherWaiting(invite.institution_id, fullName);
+          return go("/pending-approval");
+        }
         // Akun Google tanpa form → minta nomor HP/WA dulu (wajib sejak 2 Des 2026).
         return go("/onboarding/nomor-hp?next=/teacher");
       }

@@ -20,7 +20,7 @@ export default function ForgotForm() {
             <Input id="email" name="email" type="email" required autoComplete="email" placeholder="Email akun Anda" />
           </FormField>
           <Button type="submit" className="w-full" loading={isPending}>
-            {isPending ? "Mengirim…" : "Kirim Tautan Reset"}
+            {isPending ? "Mengirim…" : "Kirim tautan atur ulang"}
           </Button>
         </>
       )}

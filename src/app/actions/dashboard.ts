@@ -75,6 +75,14 @@ export interface DashboardSummary {
   };
   activeOrUpcoming: DashboardExamItem[];
   latestResults: DashboardResultItem[];
+  /** Guru menunggu approval, paling lama dulu (maks 5) — untuk disetujui langsung dari dashboard. */
+  pendingTeacherList: PendingTeacherItem[];
+}
+
+export interface PendingTeacherItem {
+  id: string;
+  full_name: string | null;
+  created_at: string | null;
 }
 
 function getExamStatus(exam: Pick<ExamSummaryRow, "waktu_mulai" | "waktu_selesai">, now: Date): DashboardExamItem["status"] {
@@ -210,17 +218,21 @@ export async function getDashboardSummary(): Promise<DashboardSummary> {
 
   // Guru menunggu approval — khusus admin (RLS membatasi ke institusi admin).
   let pendingTeachers = 0;
+  let pendingTeacherList: PendingTeacherItem[] = [];
   if (session?.profile.role === "admin" && institutionId) {
-    const { count, error: pendingError } = await supabase
+    const { data: pendingRows, count, error: pendingError } = await supabase
       .from("profiles")
-      .select("id", { count: "exact", head: true })
+      .select("id, full_name, created_at", { count: "exact" })
       .eq("role", "teacher")
       .eq("status", "pending")
-      .eq("institution_id", institutionId);
+      .eq("institution_id", institutionId)
+      .order("created_at", { ascending: true })
+      .limit(5);
     if (pendingError) {
       console.error("Gagal menghitung guru pending:", pendingError);
     } else {
       pendingTeachers = count ?? 0;
+      pendingTeacherList = (pendingRows ?? []) as PendingTeacherItem[];
     }
   }
 
@@ -242,5 +254,6 @@ export async function getDashboardSummary(): Promise<DashboardSummary> {
       .sort((a, b) => new Date(a.waktu_mulai).getTime() - new Date(b.waktu_mulai).getTime())
       .slice(0, 5),
     latestResults,
+    pendingTeacherList,
   };
 }

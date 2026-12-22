@@ -10,6 +10,8 @@ import { type PaymentConfig } from "@/lib/payment-config";
 import { notifyMany } from "@/lib/notify";
 import { recordAuditEvent } from "@/lib/security/audit-log";
 import { isMayarEnabled } from "@/lib/mayar";
+import { activeSessionsQuery } from "@/lib/exam-capacity";
+import { countActiveTeachers, countSchoolQuestions } from "@/lib/entitlements";
 import { requireTenantManager, validPlansFor } from "@/lib/subscription-shared";
 import type { Institution, InstitutionPlan, SubscriptionRequest } from "@/types";
 
@@ -78,6 +80,39 @@ export interface SubscriptionContext {
   institutionType: "school" | "individual";
   /** true bila pembayaran otomatis (Mayar) aktif (kredensial env tersedia). */
   mayarEnabled: boolean;
+  /** Pemakaian saat ini; null per item bila gagal dihitung. */
+  usage: PlanUsage;
+}
+
+export interface PlanUsage {
+  /** Peserta yang sedang login/mengerjakan ujian yang belum berakhir. */
+  activeStudents: number | null;
+  /** Akun guru aktif (null untuk guru mandiri). */
+  teachers: number | null;
+  /** Total soal tersimpan sekolah (semua ujian, termasuk arsip). */
+  questions: number | null;
+}
+
+/**
+ * Hitungan pemakaian untuk halaman Langganan. Hanya menghitung (head: true),
+ * tidak mengambil baris, dan hanya jalan saat halaman ini dibuka.
+ */
+async function loadUsage(
+  svc: ReturnType<typeof createServiceClient>,
+  institutionId: string,
+  individual: boolean
+): Promise<PlanUsage> {
+  const [active, teachers, questions] = await Promise.all([
+    activeSessionsQuery(svc, institutionId),
+    individual ? Promise.resolve(null) : countActiveTeachers(institutionId, svc),
+    countSchoolQuestions(institutionId, svc),
+  ]);
+
+  return {
+    activeStudents: active.error ? null : (active.count ?? 0),
+    teachers,
+    questions,
+  };
 }
 
 /** Konteks halaman langganan sekolah (paket aktif + harga + cara bayar + status permintaan). */
@@ -97,12 +132,15 @@ export async function getSubscriptionContext(): Promise<{ data?: SubscriptionCon
   let pending: SubscriptionRequest | null = null;
   let recent: SubscriptionRequest[] = [];
   let supported = true;
-  const { data: reqs, error: reqErr } = await svc
-    .from("subscription_requests")
-    .select("*")
-    .eq("institution_id", guard.institutionId)
-    .order("created_at", { ascending: false })
-    .limit(5);
+  const [{ data: reqs, error: reqErr }, usage] = await Promise.all([
+    svc
+      .from("subscription_requests")
+      .select("*")
+      .eq("institution_id", guard.institutionId)
+      .order("created_at", { ascending: false })
+      .limit(5),
+    loadUsage(svc, guard.institutionId, guard.institutionType === "individual"),
+  ]);
   if (reqErr) {
     if (reqErr.code === "42P01") supported = false; // migrasi belum jalan
   } else {
@@ -122,6 +160,7 @@ export async function getSubscriptionContext(): Promise<{ data?: SubscriptionCon
       supported,
       institutionType: guard.institutionType,
       mayarEnabled: isMayarEnabled(),
+      usage,
     },
   };
 }

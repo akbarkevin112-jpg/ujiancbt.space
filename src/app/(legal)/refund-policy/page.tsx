@@ -52,7 +52,7 @@ const content: LegalContent = {
         "Kami akan berusaha merespons dan memproses setiap klaim yang masuk secepat mungkin. Kerja sama Anda dalam melengkapi bukti akan mempercepat proses verifikasi."
       ],
       "bullets": [
-        "Hubungi kami melalui WhatsApp 0881-0363-91654 (wa.me/62881036391654) atau email halo@ujiancbt.space.",
+        "Hubungi kami melalui WhatsApp 0877-1800-3215 (wa.me/6287718003215) atau email halo@ujiancbt.space.",
         "Sertakan bukti pendukung: bukti transaksi/mutasi yang menunjukkan dana terpotong, tanggal & waktu transaksi, nominal, metode pembayaran, serta nama akun/sekolah yang terdaftar.",
         "Ajukan klaim dalam jangka waktu paling lambat 7 (tujuh) hari sejak tanggal transaksi. Klaim yang diajukan melewati batas waktu ini dapat kami tolak.",
         "Kami akan meninjau dan memverifikasi klaim Anda. Jika klaim disetujui, dana akan dikembalikan ke sumber pembayaran asal."
@@ -80,7 +80,7 @@ const content: LegalContent = {
       "bullets": [
         "Nama operator: Kevin Akbar Maulana",
         "Email: halo@ujiancbt.space",
-        "WhatsApp/Telepon: 0881-0363-91654 (wa.me/62881036391654)",
+        "WhatsApp/Telepon: 0877-1800-3215 (wa.me/6287718003215)",
         "Alamat usaha: Jln. Ahmad Yani Timur, Garut, Jawa Barat, 44182",
         "Website: ujiancbt.space"
       ]

@@ -4,13 +4,16 @@ import TutorialLink from "@/components/tutorial/TutorialLink";
 import Link from "next/link";
 import { useMemo, useState, useTransition } from "react";
 import { autoDistributeScores, bulkDeleteQuestions, deleteQuestion, duplicateQuestion, updateQuestionBobot, updateQuestionTerikat, bulkSetGabungHalaman, bulkSetBobotManual, bulkSetKunciNomor } from "@/app/actions/question";
-import Badge from "@/components/ui/badge";
 import Button from "@/components/ui/button";
+import Icon from "@/components/ui/icon";
+import clsx from "clsx";
+import { DropdownItem, DropdownMenu } from "@/components/ui/dropdown-menu";
 import EmptyState from "@/components/ui/empty-state";
 import ConfirmDialog from "@/components/ui/confirm-dialog";
 import Modal from "@/components/ui/modal";
 import { useToast } from "@/components/ui/toast";
 import MathText from "@/components/ui/MathText";
+import QuestionBody from "@/components/question/QuestionBody";
 import { formatPoin } from "@/lib/utils";
 import { planScoreDistribution, type DistributionMode } from "@/lib/bobot-distribution";
 import type { Exam, FullExamQuestion, QuestionType } from "@/types";
@@ -21,7 +24,7 @@ interface QuestionListProps {
   basePath: string;
 }
 
-type QuestionFilter = QuestionType | "all";
+type QuestionFilter = QuestionType | "all" | "nokey";
 
 const questionTypeMeta: Record<QuestionType, { label: string; short: string; tone: "info" | "success" | "warning" | "purple" | "neutral" }> = {
   pilihan_ganda: { label: "Pilihan Ganda", short: "PG", tone: "info" },
@@ -34,7 +37,7 @@ const questionTypeMeta: Record<QuestionType, { label: string; short: string; ton
 };
 
 const filterOptions: Array<{ value: QuestionFilter; label: string }> = [
-  { value: "all", label: "Semua Jenis" },
+  { value: "all", label: "Semua jenis" },
   { value: "pilihan_ganda", label: "Pilihan Ganda" },
   { value: "ganda_kompleks", label: "Ganda Kompleks" },
   { value: "essay", label: "Essay" },
@@ -50,17 +53,6 @@ function stripText(value: string) {
     .replace(/<[^>]*>/g, "")
     .replace(/\s+/g, " ")
     .trim();
-}
-
-const TONE_SUCCESS = "border-[var(--color-success)]/30 bg-[var(--color-success-bg)] text-[var(--color-success-fg)]";
-const TONE_WARNING = "border-[var(--color-warning)]/30 bg-[var(--color-warning-bg)] text-[var(--color-warning-fg)]";
-const TONE_DANGER = "border-[var(--color-danger)]/30 bg-[var(--color-danger-bg)] text-[var(--color-danger-fg)]";
-
-function getScoreTone(totalBobot: number) {
-  const rounded = Math.round(totalBobot * 100) / 100;
-  if (Math.abs(rounded - 100) < 0.01) return TONE_SUCCESS;
-  if (rounded < 100) return TONE_WARNING;
-  return TONE_DANGER;
 }
 
 /** Editor bobot inline di kartu soal — ubah cepat tanpa buka form Edit. */
@@ -113,204 +105,49 @@ function BobotEditor({
         toast.error(res.error);
         return;
       }
-      toast.success("Bobot soal ini kembali otomatis. Tekan Set Total 100 untuk membagi ulang.");
+      toast.success("Bobot soal ini kembali otomatis. Tekan Jadikan 100 untuk membagi ulang.");
     });
   };
 
   return (
-    <span
-      className={`inline-flex items-center gap-1 rounded-full border py-1 pl-1.5 pr-2.5 text-xs font-semibold text-[var(--color-text-muted)] ${
-        manual
-          ? "border-[var(--color-warning)]/40 bg-[var(--color-warning-bg)]"
-          : "border-[var(--color-border)] bg-[var(--color-surface)]"
-      }`}
-      title={
-        manual
-          ? "Bobot manual: tidak diubah oleh Set Total 100."
-          : "Ubah bobot soal langsung di sini. Bobot yang Anda ubah tidak diubah oleh Set Total 100."
-      }
-    >
-      <input
-        type="number"
-        min="0.1"
-        step="0.1"
-        value={value}
-        onChange={(e) => setValue(e.target.value)}
-        onBlur={commit}
-        onWheel={(e) => e.currentTarget.blur()}
-        onKeyDown={(e) => {
-          if (e.key === "Enter") (e.target as HTMLInputElement).blur();
-        }}
-        disabled={pending}
-        aria-label="Bobot soal"
-        className="w-12 rounded bg-transparent text-center text-sm font-bold text-[var(--color-text)] outline-none focus:bg-[var(--color-surface-light)] disabled:opacity-50 [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
-      />
-      poin
-      {ok && <span className="text-[var(--color-success-fg)]">✓</span>}
+    <span className="inline-flex items-center gap-1.5 text-sm text-[var(--color-text-muted)]">
+      <label className="inline-flex items-center gap-1.5">
+        Bobot
+        <input
+          type="number"
+          min="0.1"
+          step="0.1"
+          value={value}
+          onChange={(e) => setValue(e.target.value)}
+          onBlur={commit}
+          onWheel={(e) => e.currentTarget.blur()}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") (e.target as HTMLInputElement).blur();
+          }}
+          disabled={pending}
+          title="Ubah bobot langsung di sini. Bobot yang diubah tidak ikut dibagi saat Jadikan 100."
+          className="focus-ring h-7 w-12 rounded-[6px] border border-[var(--color-border)] bg-[var(--color-surface)] text-center text-sm font-semibold tabular-nums text-[var(--color-text)] disabled:opacity-50 [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+        />
+      </label>
+      {ok && <Icon name="check" size={14} strokeWidth={2.4} />}
       {manual && (
         <button
           type="button"
           onClick={unpin}
           disabled={pending}
-          title="Bobot manual (tidak diubah Set Total 100). Klik untuk menjadikan otomatis lagi."
-          className="ml-1 rounded-full bg-[var(--color-warning)]/15 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-[var(--color-warning-fg)] hover:bg-[var(--color-warning)]/25 disabled:opacity-50"
+          title="Bobot manual: tidak diubah saat Jadikan 100. Klik untuk menjadikan otomatis lagi."
+          className="text-[13px] underline decoration-dotted underline-offset-2 hover:text-[var(--color-text)] disabled:opacity-50"
         >
-          📌 Manual
+          manual
         </button>
       )}
     </span>
   );
 }
 
-/** Toggle "kunci nomor": soal tetap di nomor aslinya saat soal diacak. */
-function KunciNomorToggle({
-  questionId,
-  examId,
-  initial,
-  nomor,
-}: {
-  questionId: string;
-  examId: string;
-  initial: boolean;
-  nomor: number;
-}) {
-  const toast = useToast();
-  const [pending, startTransition] = useTransition();
-
-  const toggle = () => {
-    const next = !initial;
-    startTransition(async () => {
-      const res = await bulkSetKunciNomor(examId, [questionId], next);
-      if (res?.error) {
-        toast.error(res.error);
-        return;
-      }
-      toast.success(next ? `Soal ${nomor} tetap di nomor ${nomor} saat soal diacak.` : "Kunci nomor dilepas.");
-    });
-  };
-
-  return (
-    <button
-      type="button"
-      onClick={toggle}
-      disabled={pending}
-      title="Kunci nomor: soal ini tetap di nomor aslinya untuk semua siswa walau Acak Soal aktif. Soal lain diacak di sekitarnya."
-      className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-semibold transition-colors disabled:opacity-50 ${
-        initial
-          ? "border-[var(--color-success)]/30 bg-[var(--color-success-bg)] text-[var(--color-success-fg)]"
-          : "border-dashed border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-text-muted)] hover:border-[var(--color-success)]/40 hover:text-[var(--color-success-fg)]"
-      }`}
-    >
-      {initial ? `🔒 Tetap no. ${nomor}` : "+ Kunci nomor"}
-    </button>
-  );
-}
-
-/** Toggle "terikat dengan soal sebelumnya" inline di kartu (tanpa buka form Edit). */
-function TerikatToggle({
-  questionId,
-  examId,
-  initial,
-}: {
-  questionId: string;
-  examId: string;
-  initial: boolean;
-}) {
-  const toast = useToast();
-  const [pending, startTransition] = useTransition();
-
-  const toggle = () => {
-    const next = !initial;
-    startTransition(async () => {
-      const res = await updateQuestionTerikat(questionId, next, examId);
-      if (res?.error) {
-        toast.error(res.error);
-        return;
-      }
-      toast.success(
-        next ? "Soal ditandai terikat dengan soal sebelumnya." : "Tanda terikat dilepas."
-      );
-    });
-  };
-
-  return (
-    <button
-      type="button"
-      onClick={toggle}
-      disabled={pending}
-      title="Ikat ke soal sebelumnya agar tetap satu rangkaian saat soal diacak (stimulus berseri)."
-      className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-semibold transition-colors disabled:opacity-50 ${
-        initial
-          ? "border-[var(--color-info)]/30 bg-[var(--color-info-bg)] text-[var(--color-info-fg)]"
-          : "border-dashed border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-text-muted)] hover:border-[var(--color-info)]/40 hover:text-[var(--color-info-fg)]"
-      }`}
-    >
-      {initial ? "🔗 Terikat" : "+ Terikat"}
-    </button>
-  );
-}
-
-/** Badge read-only: soal ini bagian dari halaman gabungan (rentang nomor tampil). Bukan interaktif — atur lewat centang + tombol "Gabungkan"/"Pisahkan" di atas daftar. */
-function GabungHalamanBadge({ start, end }: { start: number; end: number }) {
-  return (
-    <span
-      title="Soal ini tergabung dalam satu halaman ujian bersama soal lain (tata letak saja, tanpa banner 'saling berkaitan')."
-      className="inline-flex items-center gap-1 rounded-full border border-[var(--color-accent)]/30 bg-[var(--color-accent-bg)] px-2.5 py-1 text-xs font-semibold text-[var(--color-accent-fg)]"
-    >
-      📄 Halaman {start}–{end}
-    </span>
-  );
-}
-
-function getKeyStatus(question: FullExamQuestion) {
-  if (question.jenis_soal === "essay") {
-    return { label: "Manual", tone: TONE_WARNING };
-  }
-
-  const correctCount = question.options?.filter((option) => option.is_correct).length ?? 0;
-  if (correctCount > 0) {
-    return { label: `${correctCount} kunci`, tone: TONE_SUCCESS };
-  }
-
-  return { label: "Belum ada kunci", tone: TONE_DANGER };
-}
-
-/** Ringkasan kunci jawaban untuk ditampilkan langsung di kartu soal. */
-function getAnswerKeyDisplay(question: FullExamQuestion): { label: string; value: string; muted?: boolean } {
-  const opts = question.options ?? [];
-
-  if (question.jenis_soal === "essay") {
-    return { label: "Kunci", value: "Dinilai manual", muted: true };
-  }
-
-  if (question.jenis_soal === "isian_singkat") {
-    const answers = opts.map((o) => o.teks_pilihan?.trim()).filter(Boolean) as string[];
-    return answers.length
-      ? { label: "Jawaban", value: answers.join("  /  ") }
-      : { label: "Kunci", value: "Belum ada", muted: true };
-  }
-
-  if (question.jenis_soal === "menjodohkan") {
-    const pairs = opts
-      .map((o) => {
-        const [l, r] = (o.teks_pilihan ?? "").split("|||");
-        return l && r ? `${l.trim()} → ${r.trim()}` : null;
-      })
-      .filter(Boolean) as string[];
-    return pairs.length
-      ? { label: "Pasangan", value: pairs.join("   •   ") }
-      : { label: "Kunci", value: "Belum ada", muted: true };
-  }
-
-  // pilihan_ganda / ganda_kompleks / benar_salah
-  const correct = opts
-    .map((o, i) => ({ ...o, letter: String.fromCharCode(65 + i) }))
-    .filter((o) => o.is_correct);
-  if (correct.length === 0) return { label: "Kunci", value: "Belum ada", muted: true };
-  return {
-    label: "Kunci",
-    value: correct.map((o) => `${o.letter}. ${o.teks_pilihan?.trim() || "(gambar)"}`).join("    "),
-  };
+function getKeyMissing(question: FullExamQuestion) {
+  if (question.jenis_soal === "essay") return false;
+  return !(question.options?.some((option) => option.is_correct) ?? false);
 }
 
 function countByType(questions: FullExamQuestion[], type: QuestionType) {
@@ -322,7 +159,6 @@ export default function QuestionList({ questions, exam, basePath }: QuestionList
   const [isProcessing, setIsProcessing] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const [activeType, setActiveType] = useState<QuestionFilter>("all");
-  const [expandedQuestionId, setExpandedQuestionId] = useState<string | null>(null);
   const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
   const [confirmAutoDist, setConfirmAutoDist] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -339,15 +175,14 @@ export default function QuestionList({ questions, exam, basePath }: QuestionList
     [questions]
   );
   const manualCount = countByType(questions, "essay");
-  const keyedCount = questions.filter((question) =>
-    question.jenis_soal === "essay" || question.options?.some((option) => option.is_correct)
-  ).length;
 
   const filteredQuestions = useMemo(() => {
     const normalizedQuery = query.trim().toLowerCase();
 
     return questions.filter((question) => {
-      const matchesType = activeType === "all" || question.jenis_soal === activeType;
+      const matchesType =
+        activeType === "all" ||
+        (activeType === "nokey" ? getKeyMissing(question) : question.jenis_soal === activeType);
       if (!matchesType) return false;
       if (!normalizedQuery) return true;
 
@@ -448,7 +283,7 @@ export default function QuestionList({ questions, exam, basePath }: QuestionList
           ? `${ids.length} soal dikunci di nomor aslinya.`
           : kind === "kunci-off"
             ? `Kunci nomor dilepas dari ${ids.length} soal.`
-            : `${ids.length} soal kembali berbobot otomatis. Tekan Set Total 100 untuk membagi ulang.`
+            : `${ids.length} soal kembali berbobot otomatis. Tekan Jadikan 100 untuk membagi ulang.`
       );
       clearSelection();
     } catch {
@@ -558,373 +393,420 @@ export default function QuestionList({ questions, exam, basePath }: QuestionList
     }
   }
 
-  return (
-    <div className="space-y-5">
-      <section className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
-        <MetricCard label="Total Soal" value={questions.length} />
-        <MetricCard label="Total Bobot" value={formatPoin(totalBobot)} tone={getScoreTone(totalBobot)} />
-        <MetricCard label="Kunci Siap" value={`${keyedCount}/${questions.length}`} />
-        <MetricCard label="Perlu Manual" value={manualCount} />
-      </section>
+  async function runSingle(key: string, task: () => Promise<{ error?: string } | void | null | undefined>, success: string) {
+    setIsProcessing(key);
+    try {
+      const res = await task();
+      if (res && "error" in res && res.error) toast.error(res.error);
+      else toast.success(success);
+    } catch {
+      toast.error("Gagal memperbarui soal.");
+    } finally {
+      setIsProcessing(null);
+    }
+  }
 
-      <section className="z-20 rounded-lg xl:sticky xl:top-20 border border-[var(--color-border)] bg-[var(--color-surface-light)] p-4 shadow-lg shadow-black/5">
-        <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
-          <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_220px] xl:w-[560px]">
+  const fieldCls =
+    "focus-ring h-9 rounded-[var(--radius-md)] border border-[var(--color-border-light)] bg-[var(--color-surface)] px-3 text-[15px] text-[var(--color-text)]";
+  const bulkBtn =
+    "h-8 rounded-[var(--radius-md)] border border-white/25 px-3 text-sm font-medium transition-colors hover:bg-white/10 disabled:opacity-40";
+  const roundedTotal = Math.round(totalBobot * 100) / 100;
+  const bobotOk = Math.abs(roundedTotal - 100) < 0.01;
+  const keylessCount = questions.filter(getKeyMissing).length;
+  // Susunan halaman (gabungan) hanya ditampilkan saat daftar tidak disaring.
+  const showStructure = !query.trim() && activeType === "all";
+
+  // Kelompokkan soal tampil: soal yang satu halaman dibungkus jadi satu blok.
+  const blocks = useMemo(() => {
+    const out: Array<{ start: number; end: number; items: FullExamQuestion[] }> = [];
+    if (!showStructure) return filteredQuestions.map((q) => {
+      const n = questions.indexOf(q) + 1;
+      return { start: n, end: n, items: [q] };
+    });
+    let i = 0;
+    while (i < questions.length) {
+      const g = gabungGroups.get(questions[i].id);
+      const end = g ? g.end : i + 1;
+      out.push({ start: i + 1, end, items: questions.slice(i, end) });
+      i = end;
+    }
+    return out;
+  }, [filteredQuestions, gabungGroups, questions, showStructure]);
+
+  const renderCard = (question: FullExamQuestion) => {
+    const nomor = questions.indexOf(question) + 1;
+    const meta = questionTypeMeta[question.jenis_soal] ?? questionTypeMeta.pilihan_ganda;
+    const plainText = stripText(question.teks_soal);
+    const keyMissing = getKeyMissing(question);
+    const busy = isProcessing?.endsWith(question.id) ?? false;
+    return (
+      <article
+        key={question.id}
+        className="rounded-[var(--radius-xl)] border border-[var(--color-border)] bg-[var(--color-surface)] px-5 py-4"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
             <input
-              type="search"
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              placeholder="Cari teks soal atau opsi..."
-              className="w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-4 py-2.5 text-sm text-[var(--color-text)] outline-none placeholder:text-[var(--color-text-muted)]/60 focus:border-[var(--color-primary-light)] focus:ring-1 focus:ring-[var(--color-primary-light)]"
+              type="checkbox"
+              checked={selected.has(question.id)}
+              onChange={() => toggleSelect(question.id)}
+              aria-label={`Pilih soal ${nomor}`}
+              className="h-[17px] w-[17px] shrink-0 accent-[var(--color-primary)]"
             />
+            <span className="min-w-[34px] text-[22px] font-semibold tabular-nums">{nomor}.</span>
+            <span className="whitespace-nowrap rounded-[5px] border border-[var(--color-border-light)] px-2 py-px text-[13px] text-[var(--color-text-muted)]">
+              {meta.label}
+            </span>
+            <BobotEditor
+              key={`bobot-${question.id}-${question.bobot}-${question.bobot_manual ? 1 : 0}`}
+              questionId={question.id}
+              examId={exam.id}
+              initial={question.bobot}
+              manual={Boolean(question.bobot_manual)}
+            />
+            {keyMissing && (
+              <span className="inline-flex items-center gap-1.5 text-sm font-medium text-[var(--color-danger-fg)]">
+                <span aria-hidden="true" className="h-[7px] w-[7px] rounded-full bg-[var(--color-danger)]" />
+                Belum ada kunci
+              </span>
+            )}
+            {question.kunci_nomor && (
+              <span
+                className="text-[13px] text-[var(--color-text-muted)]"
+                title="Soal ini tetap di nomor aslinya walau soal diacak."
+              >
+                nomor dikunci{exam.acak_soal ? "" : " (acak soal belum aktif)"}
+              </span>
+            )}
+            {question.terikat_sebelumnya && nomor > 1 && (
+              <span
+                className="text-[13px] text-[var(--color-text-muted)]"
+                title="Tetap berurutan dengan soal sebelumnya saat soal diacak (stimulus berseri)."
+              >
+                terikat ke soal {nomor - 1}
+              </span>
+            )}
+          </div>
+          <div className="flex items-center gap-1.5">
+            <Link
+              href={`${basePath}/questions/${question.id}/edit`}
+              className="inline-flex h-[34px] items-center rounded-[var(--radius-md)] border border-[var(--color-border-light)] bg-[var(--color-surface)] px-3 text-sm font-medium hover:bg-[var(--color-surface-hover)]"
+            >
+              Edit
+            </Link>
+            <DropdownMenu label={`Aksi lain soal ${nomor}`}>
+              <DropdownItem onClick={() => handleDuplicate(question.id)} disabled={busy}>
+                Duplikat
+              </DropdownItem>
+              {nomor > 1 && (
+                <DropdownItem
+                  disabled={busy}
+                  onClick={() =>
+                    runSingle(
+                      `terikat-${question.id}`,
+                      () => updateQuestionTerikat(question.id, !question.terikat_sebelumnya, exam.id),
+                      question.terikat_sebelumnya ? "Tanda terikat dilepas." : `Soal ${nomor} terikat ke soal ${nomor - 1}.`
+                    )
+                  }
+                >
+                  {question.terikat_sebelumnya ? "Lepas ikatan dengan soal sebelumnya" : "Ikat ke soal sebelumnya"}
+                </DropdownItem>
+              )}
+              {(exam.acak_soal || question.kunci_nomor) && (
+                <DropdownItem
+                  disabled={busy}
+                  onClick={() =>
+                    runSingle(
+                      `kunci-${question.id}`,
+                      () => bulkSetKunciNomor(exam.id, [question.id], !question.kunci_nomor),
+                      question.kunci_nomor ? "Kunci nomor dilepas." : `Soal ${nomor} tetap di nomor ${nomor} saat soal diacak.`
+                    )
+                  }
+                >
+                  {question.kunci_nomor ? "Lepas kunci nomor" : `Kunci di nomor ${nomor}`}
+                </DropdownItem>
+              )}
+              <DropdownItem tone="danger" onClick={() => setPendingDeleteId(question.id)} disabled={busy}>
+                Hapus soal
+              </DropdownItem>
+            </DropdownMenu>
+          </div>
+        </div>
+
+        <p className="mt-3 line-clamp-3 text-base leading-relaxed">
+          {plainText ? <MathText text={plainText} /> : <span className="text-[var(--color-text-muted)]">Soal tanpa teks</span>}
+        </p>
+        {question.gambar && (
+          /* eslint-disable-next-line @next/next/no-img-element */
+          <img
+            src={question.gambar}
+            alt="Gambar pendukung soal"
+            className="mt-3 max-h-44 w-fit rounded-[6px] border border-[var(--color-border)] bg-white object-contain"
+          />
+        )}
+        <QuestionBody question={question} />
+      </article>
+    );
+  };
+
+  return (
+    <div className="space-y-4">
+      <section className="rounded-[var(--radius-xl)] border border-[var(--color-border)] bg-[var(--color-surface)]">
+        <div className="flex flex-wrap items-center gap-x-6 gap-y-2 border-b border-[var(--color-border)] px-5 py-3.5 text-[15px]">
+          <span>
+            <strong className="font-semibold">{questions.length} soal</strong>
+            {manualCount > 0 && <span className="text-[var(--color-text-muted)]"> · {manualCount} essay dinilai manual</span>}
+          </span>
+          {questions.length > 0 &&
+            (bobotOk ? (
+              <span className="inline-flex items-center gap-1.5 text-[var(--color-text-muted)]">
+                <Icon name="check" size={14} strokeWidth={2.4} />
+                Total bobot 100
+              </span>
+            ) : (
+              <span className="inline-flex flex-wrap items-center gap-2.5 text-[var(--color-danger-fg)]">
+                <span aria-hidden="true" className="h-[7px] w-[7px] rounded-full bg-[var(--color-danger)]" />
+                Total bobot {formatPoin(roundedTotal)}, {roundedTotal < 100 ? "kurang" : "lebih"}{" "}
+                {formatPoin(Math.abs(Math.round((100 - roundedTotal) * 100) / 100))} dari 100
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => setConfirmAutoDist(true)}
+                  loading={isProcessing?.startsWith("auto-dist") ?? false}
+                >
+                  Jadikan 100
+                </Button>
+              </span>
+            ))}
+          {keylessCount > 0 && (
+            <button
+              type="button"
+              onClick={() => setActiveType("nokey")}
+              className="inline-flex items-center gap-1.5 text-[var(--color-danger-fg)] underline-offset-2 hover:underline"
+            >
+              <span aria-hidden="true" className="h-[7px] w-[7px] rounded-full bg-[var(--color-danger)]" />
+              {keylessCount} soal belum ada kunci
+            </button>
+          )}
+          {lockedCount > 0 && (
+            <span className="text-sm text-[var(--color-text-muted)]">
+              {lockedCount} nomor dikunci{exam.acak_soal ? "" : " (acak soal belum aktif)"}
+            </span>
+          )}
+          <span className="ml-auto">
+            <TutorialLink id="B3" label="Panduan jenis soal" />
+          </span>
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-3">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <label className="relative">
+              <span className="sr-only">Cari teks soal atau opsi</span>
+              <Icon
+                name="search"
+                size={16}
+                className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[var(--color-text-muted)]"
+              />
+              <input
+                type="search"
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+                placeholder="Cari teks soal atau opsi"
+                className={clsx(fieldCls, "w-64 pl-9")}
+              />
+            </label>
             <select
+              aria-label="Jenis soal"
               value={activeType}
               onChange={(event) => setActiveType(event.target.value as QuestionFilter)}
-              className="w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2.5 text-sm font-semibold text-[var(--color-text)] outline-none focus:border-[var(--color-primary-light)] focus:ring-1 focus:ring-[var(--color-primary-light)]"
+              className={fieldCls}
             >
               {filterOptions.map((option) => (
                 <option key={option.value} value={option.value}>
                   {option.label}
                 </option>
               ))}
+              {(keylessCount > 0 || activeType === "nokey") && <option value="nokey">Belum ada kunci</option>}
             </select>
           </div>
-
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-            <Button
-              type="button"
-              variant="secondary"
-              onClick={() => setConfirmAutoDist(true)}
-              disabled={isProcessing?.startsWith("auto-dist") || questions.length === 0}
-              loading={isProcessing?.startsWith("auto-dist") ?? false}
-            >
-              Set Total 100
-            </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            {questions.length > 0 && bobotOk && (
+              <DropdownMenu label="Aksi lain untuk semua soal">
+                <DropdownItem onClick={() => setConfirmAutoDist(true)}>Bagi ulang bobot jadi 100…</DropdownItem>
+              </DropdownMenu>
+            )}
             <Link href={`${basePath}/questions/import`} className="inline-flex">
-              <Button type="button" variant="secondary" className="w-full">
-                Import Soal
+              <Button type="button" variant="secondary">
+                Impor dari file
               </Button>
             </Link>
             <Link href={`${basePath}/questions/create`} className="inline-flex">
-              <Button type="button" className="w-full">
-                Buat Soal
+              <Button type="button" icon={<Icon name="plus" size={16} />}>
+                Tulis soal
               </Button>
             </Link>
           </div>
         </div>
-
-        <div className="mt-3 flex flex-wrap items-center gap-2 text-xs text-[var(--color-text-muted)]">
-          <span>Menampilkan {filteredQuestions.length} dari {questions.length} soal</span>
-          <span className="text-[var(--color-border)]">/</span>
-          <span>PG {countByType(questions, "pilihan_ganda")}</span>
-          <span>GK {countByType(questions, "ganda_kompleks")}</span>
-          <span>Essay {manualCount}</span>
-          {lockedCount > 0 && (
-            <span
-              className="text-[var(--color-success-fg)]"
-              title={exam.acak_soal ? "Soal ini tetap di nomor aslinya saat diacak." : "Berlaku bila Acak Soal diaktifkan di pengaturan ujian."}
-            >
-              🔒 {lockedCount} nomor terkunci{exam.acak_soal ? "" : " (Acak Soal belum aktif)"}
-            </span>
-          )}
-          <span className="ml-auto"><TutorialLink id="B3" label="Panduan jenis soal" /></span>
-        </div>
       </section>
 
-      {selected.size > 0 && (
-        <section className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[var(--color-danger)]/30 bg-[var(--color-danger-bg)] px-4 py-3">
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
-            <span className="font-semibold text-[var(--color-danger-fg)]">{selected.size} soal dipilih</span>
-            <button
-              type="button"
-              onClick={toggleSelectAllFiltered}
-              className="font-semibold text-[var(--color-text-muted)] underline-offset-2 hover:text-[var(--color-text)] hover:underline"
-            >
-              {allFilteredSelected ? "Batalkan pilihan tampilan" : `Pilih semua (${filteredQuestions.length})`}
-            </button>
-            <button
-              type="button"
-              onClick={clearSelection}
-              className="font-semibold text-[var(--color-text-muted)] underline-offset-2 hover:text-[var(--color-text)] hover:underline"
-            >
-              Bersihkan
-            </button>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <Button
-              type="button"
-              variant="secondary"
-              size="sm"
-              onClick={handleGabungkan}
-              disabled={!selectedContiguousIndices || isProcessing === "gabung"}
-              loading={isProcessing === "gabung"}
-              title={
-                selectedContiguousIndices
-                  ? "Gabungkan soal terpilih jadi satu halaman saat ujian"
-                  : "Pilih minimal 2 soal yang berurutan (tanpa nomor terlewat) untuk digabungkan"
-              }
-            >
-              📄 Gabungkan
-            </Button>
-            <Button
-              type="button"
-              variant="secondary"
-              size="sm"
-              onClick={handlePisahkan}
-              disabled={isProcessing === "pisah"}
-              loading={isProcessing === "pisah"}
-              title="Lepaskan soal terpilih dari halaman gabungan (kembali satu soal per halaman)"
-            >
-              Pisahkan
-            </Button>
-            <Button
-              type="button"
-              variant="secondary"
-              size="sm"
-              onClick={() => handleBulkFlag("kunci-on")}
-              disabled={isProcessing === "kunci-on"}
-              loading={isProcessing === "kunci-on"}
-              title="Soal terpilih tetap di nomor aslinya saat soal diacak"
-            >
-              🔒 Kunci nomor
-            </Button>
-            <Button
-              type="button"
-              variant="secondary"
-              size="sm"
-              onClick={() => handleBulkFlag("kunci-off")}
-              disabled={isProcessing === "kunci-off"}
-              loading={isProcessing === "kunci-off"}
-              title="Lepas kunci nomor dari soal terpilih"
-            >
-              Lepas kunci
-            </Button>
-            <Button
-              type="button"
-              variant="secondary"
-              size="sm"
-              onClick={() => handleBulkFlag("bobot-auto")}
-              disabled={isProcessing === "bobot-auto"}
-              loading={isProcessing === "bobot-auto"}
-              title="Lepas tanda bobot manual: bobot soal terpilih ikut dibagi saat Set Total 100"
-            >
-              Bobot otomatis
-            </Button>
-            <Button
-              type="button"
-              variant="danger"
-              size="sm"
-              onClick={() => setConfirmBulkDelete(true)}
-              loading={isProcessing === "bulk-del"}
-            >
-              Hapus terpilih ({selected.size})
-            </Button>
-          </div>
-        </section>
-      )}
-
       {questions.length === 0 ? (
-        <section className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface-light)]">
+        <section className="rounded-[var(--radius-xl)] border border-[var(--color-border)] bg-[var(--color-surface)]">
           <EmptyState
             title="Belum ada soal"
-            description="Mulai dari buat soal manual atau import bank soal dari dokumen."
+            description="Tulis soal satu per satu, atau impor sekaligus dari file Word, PDF, atau Excel."
             action={
               <div className="flex flex-col gap-2 sm:flex-row">
                 <Link href={`${basePath}/questions/create`}>
-                  <Button type="button">Buat Soal</Button>
+                  <Button type="button">Tulis soal</Button>
                 </Link>
                 <Link href={`${basePath}/questions/import`}>
-                  <Button type="button" variant="secondary">Import Soal</Button>
+                  <Button type="button" variant="secondary">
+                    Impor dari file
+                  </Button>
                 </Link>
               </div>
             }
           />
         </section>
       ) : filteredQuestions.length === 0 ? (
-        <section className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface-light)]">
-          <EmptyState
-            title="Tidak ada soal yang cocok"
-            description="Ubah kata kunci pencarian atau filter jenis soal."
-          />
+        <section className="rounded-[var(--radius-xl)] border border-[var(--color-border)] bg-[var(--color-surface)]">
+          <EmptyState title="Tidak ada soal yang cocok" description="Ubah kata kunci pencarian atau jenis soal." />
         </section>
       ) : (
         <section className="space-y-3">
-          {filteredQuestions.map((question) => {
-            const originalIndex = questions.findIndex((item) => item.id === question.id);
-            const meta = questionTypeMeta[question.jenis_soal] ?? questionTypeMeta.pilihan_ganda;
-            const keyStatus = getKeyStatus(question);
-            const answerKey = getAnswerKeyDisplay(question);
-            const isExpanded = expandedQuestionId === question.id;
-            const plainText = stripText(question.teks_soal);
-
-            return (
-              <article
-                key={question.id}
-                className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface-light)] p-4 transition-colors hover:border-[var(--color-primary-light)]/60"
-              >
-                <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_auto]">
-                  <div className="min-w-0">
-                    <div className="mb-3 flex flex-wrap items-center gap-2">
-                      <input
-                        type="checkbox"
-                        checked={selected.has(question.id)}
-                        onChange={() => toggleSelect(question.id)}
-                        aria-label={`Pilih soal ${originalIndex + 1}`}
-                        title="Pilih untuk aksi massal"
-                        className="h-4 w-4 shrink-0 accent-[var(--color-primary)]"
-                      />
-                      <span className="flex h-7 min-w-7 items-center justify-center rounded-lg bg-[var(--color-surface)] px-2 text-xs font-bold text-[var(--color-text)]">
-                        {originalIndex + 1}
-                      </span>
-                      <Badge variant={meta.tone}>{meta.short}</Badge>
-                      <BobotEditor
-                        key={`bobot-${question.id}-${question.bobot}-${question.bobot_manual ? 1 : 0}`}
-                        questionId={question.id}
-                        examId={exam.id}
-                        initial={question.bobot}
-                        manual={Boolean(question.bobot_manual)}
-                      />
-                      <span className={`rounded-full border px-2.5 py-1 text-xs font-semibold ${keyStatus.tone}`}>
-                        {keyStatus.label}
-                      </span>
-                      {originalIndex > 0 && (
-                        <TerikatToggle
-                          key={`terikat-${question.id}-${question.terikat_sebelumnya ? 1 : 0}`}
-                          questionId={question.id}
-                          examId={exam.id}
-                          initial={Boolean(question.terikat_sebelumnya)}
-                        />
-                      )}
-                      {gabungGroups.has(question.id) && (
-                        <GabungHalamanBadge {...gabungGroups.get(question.id)!} />
-                      )}
-                      {(exam.acak_soal || question.kunci_nomor) && (
-                        <KunciNomorToggle
-                          key={`kunci-${question.id}-${question.kunci_nomor ? 1 : 0}`}
-                          questionId={question.id}
-                          examId={exam.id}
-                          initial={Boolean(question.kunci_nomor)}
-                          nomor={originalIndex + 1}
-                        />
-                      )}
-                    </div>
-
-                    <h3 className="text-sm font-bold text-[var(--color-text)]">
-                      {meta.label}
-                    </h3>
-                    <p className="mt-2 line-clamp-2 text-sm leading-6 text-[var(--color-text-muted)]">
-                      {plainText ? <MathText text={plainText} /> : "Soal tanpa teks"}
-                    </p>
-
-                    {question.gambar && (
-                      /* eslint-disable-next-line @next/next/no-img-element */
-                      <img
-                        src={question.gambar}
-                        alt="Gambar pendukung soal"
-                        className="mt-3 max-h-44 w-fit rounded-lg border border-[var(--color-border)] bg-white object-contain"
-                      />
-                    )}
-
-                    {/* Kunci jawaban (preview langsung) */}
-                    <div className="mt-3 flex flex-wrap items-baseline gap-1.5 text-sm">
-                      <span
-                        className={`shrink-0 font-semibold ${
-                          answerKey.muted ? "text-[var(--color-text-muted)]" : "text-[var(--color-success-fg)]"
-                        }`}
-                      >
-                        {answerKey.label}:
-                      </span>
-                      <span
-                        className={`line-clamp-2 ${
-                          answerKey.muted ? "italic text-[var(--color-text-muted)]" : "text-[var(--color-text)]"
-                        }`}
-                      >
-                        <MathText text={answerKey.value} />
-                      </span>
-                    </div>
-                  </div>
-
-                  <div className="flex flex-wrap items-start gap-2 lg:justify-end">
-                    {question.jenis_soal !== "essay" && question.options && question.options.length > 0 && (
-                      <button
-                        type="button"
-                        onClick={() => setExpandedQuestionId(isExpanded ? null : question.id)}
-                        className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2 text-xs font-semibold text-[var(--color-text-muted)] transition-colors hover:border-[var(--color-primary-light)] hover:text-[var(--color-text)]"
-                      >
-                        {isExpanded ? "Tutup Opsi" : `${question.options.length} Opsi`}
-                      </button>
-                    )}
-                    <Link
-                      href={`${basePath}/questions/${question.id}/edit`}
-                      className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2 text-xs font-semibold transition-colors hover:border-[var(--color-primary-light)] hover:text-[var(--color-text)]"
-                    >
-                      Edit
-                    </Link>
+          {blocks.map((block, bi) => {
+            const next = blocks[bi + 1];
+            const content =
+              block.items.length > 1 ? (
+                <div className="space-y-2.5 border-l-2 border-[var(--color-primary)] pl-3.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-[var(--color-text-muted)]">
+                    <span>
+                      Soal {block.start}–{block.end} tampil di satu halaman.
+                    </span>
                     <button
                       type="button"
-                      onClick={() => handleDuplicate(question.id)}
-                      disabled={isProcessing === `dup-${question.id}`}
-                      title="Duplikat soal ini"
-                      className="rounded-lg border border-[var(--color-accent)]/30 bg-[var(--color-accent-bg)] px-3 py-2 text-xs font-semibold text-[var(--color-accent-fg)] transition-colors hover:opacity-80 disabled:cursor-not-allowed disabled:opacity-50"
+                      disabled={isProcessing === `pisah-${block.items[0].id}`}
+                      onClick={() =>
+                        runSingle(
+                          `pisah-${block.items[0].id}`,
+                          () => bulkSetGabungHalaman(exam.id, block.items.map((q) => ({ id: q.id, value: false }))),
+                          `Soal ${block.start}–${block.end} kembali satu soal per halaman.`
+                        )
+                      }
+                      className="font-medium text-[var(--color-primary-light)] hover:underline disabled:opacity-50"
                     >
-                      {isProcessing === `dup-${question.id}` ? "Menduplikat..." : "Duplikat"}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setPendingDeleteId(question.id)}
-                      disabled={isProcessing === `del-${question.id}`}
-                      className="rounded-lg border border-[var(--color-danger)]/30 bg-[var(--color-danger-bg)] px-3 py-2 text-xs font-semibold text-[var(--color-danger-fg)] transition-colors hover:opacity-80 disabled:cursor-not-allowed disabled:opacity-50"
-                    >
-                      {isProcessing === `del-${question.id}` ? "Menghapus..." : "Hapus"}
+                      Pisahkan
                     </button>
                   </div>
+                  {block.items.map(renderCard)}
                 </div>
-
-                {isExpanded && question.jenis_soal !== "essay" && question.options && question.options.length > 0 && (
-                  <div className="mt-4 grid gap-2 border-t border-[var(--color-border)] pt-4 md:grid-cols-2">
-                    {question.options.map((option, optionIndex) => {
-                      const letter = String.fromCharCode(65 + optionIndex);
-                      return (
-                        <div
-                          key={option.id || optionIndex}
-                          className={`flex items-start gap-3 rounded-lg border p-3 text-sm ${
-                            option.is_correct
-                              ? TONE_SUCCESS
-                              : "border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-text-muted)]"
-                          }`}
-                        >
-                          <span className="font-bold">{letter}</span>
-                          <div className="flex min-w-0 flex-1 flex-col gap-2">
-                            {option.gambar && (
-                              /* eslint-disable-next-line @next/next/no-img-element */
-                              <img
-                                src={option.gambar}
-                                alt={`Gambar opsi ${letter}`}
-                                className="max-h-28 w-fit rounded-md border border-[var(--color-border)] bg-white object-contain"
-                              />
-                            )}
-                            {option.teks_pilihan && <MathText text={option.teks_pilihan} />}
-                          </div>
-                          {option.is_correct && <span className="shrink-0 text-xs font-bold">Kunci</span>}
-                        </div>
-                      );
-                    })}
+              ) : (
+                renderCard(block.items[0])
+              );
+            return (
+              <div key={block.items[0].id}>
+                {content}
+                {showStructure && next && (
+                  <div className="group flex h-6 items-center gap-3 text-sm">
+                    <span className="flex-1 border-t border-dashed border-transparent group-hover:border-[var(--color-border-light)] group-focus-within:border-[var(--color-border-light)]" />
+                    <button
+                      type="button"
+                      disabled={isProcessing === `gabung-${next.items[0].id}`}
+                      onClick={() =>
+                        runSingle(
+                          `gabung-${next.items[0].id}`,
+                          () => bulkSetGabungHalaman(exam.id, [{ id: next.items[0].id, value: true }]),
+                          `Soal ${block.end} dan ${next.start} kini satu halaman.`
+                        )
+                      }
+                      className="inline-flex items-center gap-1.5 text-[var(--color-primary-light)] opacity-0 transition-opacity hover:underline focus:opacity-100 group-hover:opacity-100 disabled:opacity-50"
+                    >
+                      <Icon name="plus" size={14} />
+                      Gabung soal {block.end} dan {next.start} di satu halaman
+                    </button>
+                    <span className="flex-1 border-t border-dashed border-transparent group-hover:border-[var(--color-border-light)] group-focus-within:border-[var(--color-border-light)]" />
                   </div>
                 )}
-              </article>
+              </div>
             );
           })}
 
-          <Link
-            href={`${basePath}/questions/create`}
-            className="group flex items-center justify-center gap-2 rounded-lg border border-dashed border-[var(--color-border)] bg-[var(--color-surface-light)] px-4 py-4 text-sm font-semibold text-[var(--color-text-muted)] transition-colors hover:border-[var(--color-primary-light)] hover:text-[var(--color-text)]"
-          >
-            <span className="flex h-6 w-6 items-center justify-center rounded-full bg-gradient-brand text-base leading-none text-white transition-transform group-hover:scale-110">
-              +
+          <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+            <span className="text-sm text-[var(--color-text-muted)]">
+              Menampilkan {filteredQuestions.length} dari {questions.length} soal
             </span>
-            Tambah Soal
-          </Link>
+            <Link href={`${basePath}/questions/create`} className="inline-flex">
+              <Button type="button" variant="secondary" icon={<Icon name="plus" size={16} />}>
+                Tulis soal ke-{questions.length + 1}
+              </Button>
+            </Link>
+          </div>
         </section>
+      )}
+
+      {/* Aksi massal: muncul hanya saat ada yang dicentang, menempel di bawah layar. */}
+      {selected.size > 0 && (
+        <div
+          role="region"
+          aria-label="Aksi untuk soal yang dipilih"
+          className="sticky bottom-4 z-20 flex flex-wrap items-center gap-2 rounded-[var(--radius-xl)] bg-[var(--color-nav)] px-4 py-2.5 text-white shadow-token-lg"
+        >
+          <strong className="mr-1 font-semibold">{selected.size} dipilih</strong>
+          <button
+            type="button"
+            onClick={handleGabungkan}
+            disabled={!selectedContiguousIndices || isProcessing === "gabung"}
+            title={
+              selectedContiguousIndices
+                ? "Tampilkan soal terpilih di satu halaman saat ujian"
+                : "Pilih minimal 2 soal yang berurutan (tanpa nomor terlewat)"
+            }
+            className={bulkBtn}
+          >
+            Satu halaman
+          </button>
+          <button type="button" onClick={handlePisahkan} disabled={isProcessing === "pisah"} className={bulkBtn}>
+            Pisahkan
+          </button>
+          <button
+            type="button"
+            onClick={() => handleBulkFlag("kunci-on")}
+            disabled={isProcessing === "kunci-on"}
+            title="Soal terpilih tetap di nomor aslinya saat soal diacak"
+            className={bulkBtn}
+          >
+            Kunci nomor
+          </button>
+          <button type="button" onClick={() => handleBulkFlag("kunci-off")} disabled={isProcessing === "kunci-off"} className={bulkBtn}>
+            Lepas kunci
+          </button>
+          <button
+            type="button"
+            onClick={() => handleBulkFlag("bobot-auto")}
+            disabled={isProcessing === "bobot-auto"}
+            title="Bobot soal terpilih ikut dibagi lagi saat Jadikan 100"
+            className={bulkBtn}
+          >
+            Bobot otomatis
+          </button>
+          <button
+            type="button"
+            onClick={() => setConfirmBulkDelete(true)}
+            disabled={isProcessing === "bulk-del"}
+            className="h-8 rounded-[var(--radius-md)] bg-[var(--color-danger)] px-3 text-sm font-medium text-white hover:opacity-90 disabled:opacity-50"
+          >
+            Hapus
+          </button>
+          <span className="ml-auto flex items-center gap-3 text-sm">
+            <button type="button" onClick={toggleSelectAllFiltered} className="text-white/80 hover:text-white">
+              {allFilteredSelected ? "Batalkan pilihan tampilan" : `Pilih semua (${filteredQuestions.length})`}
+            </button>
+            <button type="button" onClick={clearSelection} className="text-white/80 hover:text-white">
+              Batal
+            </button>
+          </span>
+        </div>
       )}
 
       <ConfirmDialog
@@ -992,30 +874,11 @@ export default function QuestionList({ questions, exam, basePath }: QuestionList
               loading={isProcessing === "auto-dist"}
               disabled={!distribution.plan || isProcessing === "auto-dist-all"}
             >
-              Ya, Set Total 100
+              Ya, jadikan 100
             </Button>
           </>
         }
       />
-    </div>
-  );
-}
-
-function MetricCard({
-  label,
-  value,
-  tone,
-}: {
-  label: string;
-  value: string | number;
-  tone?: string;
-}) {
-  return (
-    <div className={`rounded-lg border border-[var(--color-border)] bg-[var(--color-surface-light)] p-4 ${tone ?? ""}`}>
-      <p className="text-xs font-semibold uppercase tracking-wider text-[var(--color-text-muted)]">
-        {label}
-      </p>
-      <p className="mt-2 text-2xl font-bold">{value}</p>
     </div>
   );
 }

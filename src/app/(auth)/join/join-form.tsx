@@ -21,9 +21,9 @@ export default function JoinForm({ token }: { token: string }) {
   if (state.success) {
     return (
       <div className="rounded-lg border border-[var(--color-success)]/30 bg-[var(--color-success-bg)] p-5 text-center">
-        <p className="text-sm font-bold text-[var(--color-success-fg)]">Berhasil bergabung! 🎉</p>
+        <p className="text-sm font-bold text-[var(--color-success-fg)]">Berhasil bergabung.</p>
         <p className="mt-2 text-sm leading-relaxed text-[var(--color-text-muted)]">{state.success}</p>
-        <Link href="/login" className="mt-5 inline-block"><Button>Ke Halaman Login</Button></Link>
+        <Link href="/login" className="mt-5 inline-block"><Button>Ke halaman masuk</Button></Link>
       </div>
     );
   }
@@ -33,7 +33,7 @@ export default function JoinForm({ token }: { token: string }) {
       <input type="hidden" name="token" value={token} />
       {state.error && <Alert variant="error">{state.error}</Alert>}
 
-      <FormField label="Nama Lengkap" id="full_name" required>
+      <FormField label="Nama lengkap" id="full_name" required>
         <Input id="full_name" name="full_name" required autoComplete="name" placeholder="Nama lengkap Anda" />
       </FormField>
       <FormField label="Nomor HP / WhatsApp" id="phone" required hint="Untuk bantuan & info penting akun. Tidak ditampilkan ke publik.">
@@ -42,25 +42,25 @@ export default function JoinForm({ token }: { token: string }) {
       <FormField label="Email" id="email" required>
         <Input id="email" name="email" type="email" required autoComplete="email" placeholder="guru@sekolah.sch.id" />
       </FormField>
-      <FormField label="Mapel / Bidang" id="subject" hint="Opsional.">
+      <FormField label="Mapel atau bidang" id="subject" hint="Opsional.">
         <Input id="subject" name="subject" maxLength={80} placeholder="Contoh: Matematika" />
       </FormField>
       <div className="grid gap-4 sm:grid-cols-2">
-        <FormField label="Password" id="password" required>
+        <FormField label="Kata sandi" id="password" required>
           <PasswordInput id="password" name="password" required minLength={8} autoComplete="new-password" placeholder="Min. 8 karakter" />
         </FormField>
-        <FormField label="Konfirmasi Password" id="confirm_password" required>
-          <PasswordInput id="confirm_password" name="confirm_password" required minLength={8} autoComplete="new-password" placeholder="Ulangi password" />
+        <FormField label="Ulangi kata sandi" id="confirm_password" required>
+          <PasswordInput id="confirm_password" name="confirm_password" required minLength={8} autoComplete="new-password" placeholder="Ulangi kata sandi" />
         </FormField>
       </div>
 
-      <label className="flex gap-3 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] p-3 text-sm text-[var(--color-text-muted)]">
-        <input name="agreement" type="checkbox" required className="mt-0.5 h-4 w-4 rounded accent-[var(--color-primary)]" />
+      <label className="flex items-start gap-2.5 text-sm text-[var(--color-text-muted)]">
+        <input name="agreement" type="checkbox" required className="mt-0.5 h-[18px] w-[18px] shrink-0 rounded accent-[var(--color-primary)]" />
         <span>Saya setuju dengan <a href="/syarat-ketentuan" target="_blank" rel="noopener noreferrer" className="font-medium text-[var(--color-accent-fg)] hover:underline">Syarat &amp; Ketentuan</a> dan <a href="/kebijakan-privasi" target="_blank" rel="noopener noreferrer" className="font-medium text-[var(--color-accent-fg)] hover:underline">Kebijakan Privasi</a>.</span>
       </label>
 
       <Button type="submit" className="w-full" loading={isPending}>
-        {isPending ? "Memproses..." : "Gabung ke Sekolah"}
+        {isPending ? "Memproses..." : "Gabung ke sekolah"}
       </Button>
     </form>
   );

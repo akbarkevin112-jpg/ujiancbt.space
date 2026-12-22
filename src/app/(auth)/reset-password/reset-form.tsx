@@ -19,14 +19,14 @@ export default function ResetForm() {
   return (
     <form action={formAction} className="space-y-4">
       {state.error && <Alert variant="error">{state.error}</Alert>}
-      <FormField label="Password Baru" id="password" required>
+      <FormField label="Kata sandi baru" id="password" required>
         <PasswordInput id="password" name="password" required minLength={8} autoComplete="new-password" placeholder="Minimal 8 karakter" />
       </FormField>
-      <FormField label="Ulangi Password Baru" id="confirm_password" required>
-        <PasswordInput id="confirm_password" name="confirm_password" required minLength={8} autoComplete="new-password" placeholder="Ketik ulang password" />
+      <FormField label="Ulangi kata sandi baru" id="confirm_password" required>
+        <PasswordInput id="confirm_password" name="confirm_password" required minLength={8} autoComplete="new-password" placeholder="Ketik ulang kata sandi" />
       </FormField>
       <Button type="submit" className="w-full" loading={isPending}>
-        {isPending ? "Menyimpan…" : "Simpan Password Baru"}
+        {isPending ? "Menyimpan…" : "Simpan kata sandi baru"}
       </Button>
     </form>
   );

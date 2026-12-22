@@ -100,11 +100,14 @@ export function DropdownMenu({
         aria-expanded={open}
         aria-label={label}
         onClick={() => setOpen((v) => !v)}
-        className="focus-ring inline-flex h-8 w-8 items-center justify-center rounded-[var(--radius-md)] text-[var(--color-text-muted)] transition-colors hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-text)]"
+        className={clsx(
+          "focus-ring inline-flex items-center justify-center rounded-[var(--radius-md)] text-[var(--color-text-muted)] transition-colors hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-text)]",
+          !trigger && "h-[34px] w-[34px] border border-[var(--color-border-light)] bg-[var(--color-surface)]"
+        )}
       >
         {trigger ?? (
-          <svg viewBox="0 0 20 20" fill="currentColor" className="h-5 w-5">
-            <path d="M10 6a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3Zm0 5.5a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3Zm0 5.5a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3Z" />
+          <svg viewBox="0 0 20 20" fill="currentColor" className="h-5 w-5" aria-hidden="true">
+            <path d="M4.5 11.5a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3Zm5.5 0a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3Zm5.5 0a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3Z" />
           </svg>
         )}
       </button>
@@ -117,7 +120,7 @@ export function DropdownMenu({
             role="menu"
             onClick={() => setOpen(false)}
             style={{ position: "fixed", zIndex: 80, ...coords }}
-            className="animate-dialog-in min-w-[10rem] overflow-hidden rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-[var(--color-surface-light)] py-1 shadow-token-lg"
+            className="animate-dialog-in min-w-[12rem] overflow-hidden rounded-[var(--radius-md)] border border-[var(--color-border-light)] bg-[var(--color-surface)] py-1.5 shadow-token-lg"
           >
             {children}
           </div>,
@@ -138,7 +141,7 @@ interface DropdownItemProps {
 
 export function DropdownItem({ onClick, href, tone = "default", icon, children, disabled }: DropdownItemProps) {
   const cls = clsx(
-    "flex w-full items-center gap-2.5 px-3 py-2 text-left text-sm transition-colors",
+    "flex w-full items-center gap-2.5 px-3.5 py-2 text-left text-[15px] transition-colors",
     tone === "danger"
       ? "text-[var(--color-danger-fg)] hover:bg-[var(--color-danger-bg)]"
       : "text-[var(--color-text)] hover:bg-[var(--color-surface-hover)]",

@@ -25,8 +25,8 @@ export default async function AdminRosterPage() {
       <div className="mb-6">
         <PageHeader
           eyebrow="Roster Peserta"
-          title="Daftar Siswa per Kelas"
-          description={"Standarkan nama siswa agar rekap nilai bebas dari salah ketik/duplikat. Ujian bisa di-set 'Dari roster' agar peserta wajib cocok dengan daftar ini."}
+          title="Roster siswa"
+          description="Daftar siswa per kelas. Dengan roster, siswa memilih namanya sendiri saat masuk ujian, jadi rekap nilai bebas salah ketik."
         />
       </div>
 

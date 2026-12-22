@@ -5,6 +5,8 @@ import { getSubscriptionContext } from "@/app/actions/subscription";
 import DashboardLayout from "@/components/layout/dashboard-layout";
 import PageHeader from "@/components/ui/page-header";
 import ErrorState from "@/components/ui/error-state";
+import Icon from "@/components/ui/icon";
+import { buildWaLink } from "@/lib/whatsapp";
 import SubscriptionManager from "@/components/billing/SubscriptionManager";
 
 export const metadata: Metadata = { title: "Langganan — Ujian CBT" };
@@ -19,16 +21,22 @@ export default async function LanggananPage() {
 
   return (
     <DashboardLayout role="admin" isSolo={session.profile.role === "teacher_solo"} userName={session.profile.full_name}>
-      <div className="space-y-6">
+      <div className="space-y-5">
         <PageHeader
-          eyebrow={session.profile.role === "teacher_solo" ? "Guru Mandiri" : "Sekolah"}
-          title="Langganan & Pembayaran"
-          description="Pilih paket, bayar manual (transfer / QRIS / e-wallet), lalu konfirmasi via WhatsApp."
-          icon={
-            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="h-6 w-6">
-              <path d="M1 4.25C1 3.56 1.56 3 2.25 3h15.5c.69 0 1.25.56 1.25 1.25v.5H1v-.5Z" />
-              <path fillRule="evenodd" d="M1 6.5v9.25C1 16.44 1.56 17 2.25 17h15.5c.69 0 1.25-.56 1.25-1.25V6.5H1Zm3 6.75A.75.75 0 0 1 4.75 12.5h3.5a.75.75 0 0 1 0 1.5h-3.5A.75.75 0 0 1 4 13.25Z" clipRule="evenodd" />
-            </svg>
+          title="Langganan"
+          description="Paket aktif, perpanjangan, dan riwayat pembayaran."
+          actions={
+            data ? (
+              <a
+                href={buildWaLink(data.payment.whatsappNumber, `Halo, saya dari ${data.institutionName} ingin bertanya soal langganan Ujian CBT.`)}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex h-9 items-center gap-2 rounded-[var(--radius-md)] border border-[var(--color-border-light)] px-3.5 text-sm font-medium transition-colors hover:bg-[var(--color-surface-hover)]"
+              >
+                <Icon name="whatsapp" size={16} />
+                Tanya lewat WhatsApp
+              </a>
+            ) : undefined
           }
         />
         {error || !data ? <ErrorState message={error ?? "Gagal memuat data langganan."} /> : <SubscriptionManager ctx={data} />}

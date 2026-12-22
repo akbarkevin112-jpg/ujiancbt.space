@@ -9,19 +9,19 @@ const base = {
 };
 
 describe("buildPendampinganEmail", () => {
-  it("memuat nomor pendampingan, nomor teknis, paket, sekolah & tanggal", () => {
+  it("memuat nomor pendampingan, keterangan teknis, paket, sekolah & tanggal", () => {
     const m = buildPendampinganEmail(base);
     expect(m.fromName).toBe("Kevin · ujiancbt.space");
     expect(m.subject).toContain("Pro");
     for (const body of [m.text, m.html]) {
       expect(body).toContain("0877-1800-3215");
-      expect(body).toContain("0881-0363-91654");
+      // Nomor teknis = nomor pendampingan → disebut sekali + keterangan.
+      expect(body).toContain("Nomor yang sama juga melayani pertanyaan teknis");
       expect(body).toContain("SRMA 99 Contoh");
       expect(body).toContain("15 Januari 2027");
       expect(body).toContain("Bapak/Ibu Siti");
     }
     expect(m.html).toContain("https://wa.me/6287718003215?text=");
-    expect(m.html).toContain("https://wa.me/62881036391654");
   });
 
   it("tanpa nama penerima → sapaan umum", () => {

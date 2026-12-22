@@ -4,66 +4,87 @@
 import { useState } from "react";
 import Link from "next/link";
 import ThemeToggle from "@/components/ui/theme-toggle";
-import CtaButton from "@/components/marketing/CtaButton";
+import Icon from "@/components/ui/icon";
+import Wordmark from "@/components/marketing/Wordmark";
 
 const LINKS = [
+  { href: "/#cara-kerja", label: "Cara kerja" },
   { href: "/#fitur", label: "Fitur" },
-  { href: "/#cara-kerja", label: "Cara Kerja" },
   { href: "/#harga", label: "Harga" },
-  { href: "/panduan", label: "Panduan" },
+  { href: "/panduan", label: "Video panduan" },
   { href: "/#faq", label: "FAQ" },
-  { href: "/#kontak", label: "Kontak" },
 ];
 
 export default function MarketingNav() {
   const [open, setOpen] = useState(false);
   return (
-    <header className="sticky top-0 z-40 border-b border-[var(--color-border)] bg-[var(--color-background)]/80 backdrop-blur-md">
-      <nav className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3">
-        <Link href="/" className="flex items-center gap-2">
-          <img src="/logo-mark.png" alt="Ujian CBT" className="app-logo h-9 w-auto object-contain" />
-          <span className="font-display text-sm font-bold">Ujian CBT</span>
+    <header className="sticky top-0 z-40 border-b border-[var(--color-border)] bg-[var(--color-surface)]/95 backdrop-blur">
+      <nav aria-label="Menu utama" className="mx-auto flex h-[68px] max-w-[1240px] items-center justify-between gap-6 px-5 sm:px-8">
+        <Link href="/" className="flex items-center gap-2.5">
+          <img src="/logo-mark.png" alt="" className="app-logo h-9 w-9 object-contain" />
+          <Wordmark className="text-[20px]" />
         </Link>
 
-        <div className="hidden items-center gap-6 md:flex">
+        <div className="hidden items-center gap-8 text-[15px] lg:flex">
           {LINKS.map((l) => (
-            <a key={l.href} href={l.href} className="text-sm font-medium text-[var(--color-text-muted)] transition-colors hover:text-[var(--color-text)]">
+            <a key={l.href} href={l.href} className="hover:text-[var(--color-primary-light)]">
               {l.label}
             </a>
           ))}
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-3 sm:gap-5">
           <ThemeToggle />
-          <Link href="/login" prefetch={false} className="hidden sm:block">
-            <CtaButton variant="secondary">Masuk</CtaButton>
+          <Link href="/login" prefetch={false} className="hidden text-[15px] hover:text-[var(--color-primary-light)] sm:block">
+            Masuk
           </Link>
-          <Link href="/register" prefetch={false} className="hidden sm:block">
-            <CtaButton>Coba Gratis</CtaButton>
+          <Link
+            href="/register"
+            prefetch={false}
+            className="hidden h-10 items-center rounded-[var(--radius-md)] bg-[var(--color-primary)] px-4 text-[15px] font-medium text-white hover:bg-[var(--color-primary-light)] sm:inline-flex"
+          >
+            Daftar sekarang
           </Link>
           <button
+            type="button"
             onClick={() => setOpen((v) => !v)}
             aria-label="Menu"
-            className="rounded-md p-2 text-[var(--color-text-muted)] hover:bg-[var(--color-surface-light)] md:hidden"
+            aria-expanded={open}
+            className="rounded-[var(--radius-md)] p-2 text-[var(--color-text-muted)] hover:bg-[var(--color-surface-hover)] lg:hidden"
           >
-            <svg viewBox="0 0 20 20" fill="currentColor" className="h-5 w-5">
-              <path fillRule="evenodd" d="M2 4.75A.75.75 0 012.75 4h14.5a.75.75 0 010 1.5H2.75A.75.75 0 012 4.75zM2 10a.75.75 0 01.75-.75h14.5a.75.75 0 010 1.5H2.75A.75.75 0 012 10zm0 5.25a.75.75 0 01.75-.75h14.5a.75.75 0 010 1.5H2.75a.75.75 0 01-.75-.75z" clipRule="evenodd" />
-            </svg>
+            <Icon name={open ? "x" : "menu"} size={20} />
           </button>
         </div>
       </nav>
 
       {open && (
-        <div className="border-t border-[var(--color-border)] bg-[var(--color-surface)] px-4 py-3 md:hidden">
-          <div className="flex flex-col gap-1">
+        <div className="border-t border-[var(--color-border)] bg-[var(--color-surface)] px-5 py-3 lg:hidden">
+          <div className="flex flex-col">
             {LINKS.map((l) => (
-              <a key={l.href} href={l.href} onClick={() => setOpen(false)} className="rounded-md px-2 py-2 text-sm font-medium text-[var(--color-text-muted)] hover:bg-[var(--color-surface-light)] hover:text-[var(--color-text)]">
+              <a
+                key={l.href}
+                href={l.href}
+                onClick={() => setOpen(false)}
+                className="border-b border-[var(--color-border)] py-3 text-[15px] last:border-b-0"
+              >
                 {l.label}
               </a>
             ))}
-            <div className="mt-2 flex gap-2">
-              <Link href="/login" prefetch={false} className="flex-1"><CtaButton variant="secondary" className="w-full">Masuk</CtaButton></Link>
-              <Link href="/register" prefetch={false} className="flex-1"><CtaButton className="w-full">Coba Gratis</CtaButton></Link>
+            <div className="mt-3 flex gap-2 sm:hidden">
+              <Link
+                href="/login"
+                prefetch={false}
+                className="flex h-10 flex-1 items-center justify-center rounded-[var(--radius-md)] border border-[var(--color-border-light)] text-[15px] font-medium"
+              >
+                Masuk
+              </Link>
+              <Link
+                href="/register"
+                prefetch={false}
+                className="flex h-10 flex-1 items-center justify-center rounded-[var(--radius-md)] bg-[var(--color-primary)] text-[15px] font-medium text-white"
+              >
+                Daftar sekarang
+              </Link>
             </div>
           </div>
         </div>

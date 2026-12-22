@@ -1,13 +1,14 @@
 import type { Metadata } from "next";
-import { redirect } from "next/navigation";
-import Link from "next/link";
-import { getActiveUser } from "@/lib/auth";
-import { teacherHasEditGrant } from "@/lib/exam-access";
-import UnifiedImporter from "@/components/question/UnifiedImporter";
+import { notFound, redirect } from "next/navigation";
 import { getExamById } from "@/app/actions/exam";
+import ExamNav from "@/components/exam/ExamNav";
+import DashboardLayout from "@/components/layout/dashboard-layout";
+import UnifiedImporter from "@/components/question/UnifiedImporter";
+import { getActiveUser, isProfileActive } from "@/lib/auth";
+import { teacherHasEditGrant } from "@/lib/exam-access";
 
 export const metadata: Metadata = {
-  title: "Import Soal — Guru",
+  title: "Impor Soal - Guru",
 };
 
 export default async function TeacherImportQuestionsPage({
@@ -19,62 +20,22 @@ export default async function TeacherImportQuestionsPage({
 
   const session = await getActiveUser();
   if (!session) redirect("/login");
+  if (!isProfileActive(session.profile)) redirect("/pending-approval");
   if (session.profile.role !== "teacher") redirect("/unauthorized");
 
   const exam = await getExamById(examId);
+  // Impor hanya untuk ujian internal (soal disimpan di aplikasi).
+  if (!exam || exam.tipe_ujian !== "internal") notFound();
 
-  if (!exam) {
-    return (
-      <main className="flex flex-1 flex-col items-center justify-center p-6">
-        <div className="rounded-xl border border-[var(--color-danger)]/30 bg-[var(--color-danger-bg)] px-6 py-4 text-sm text-[var(--color-danger-fg)]">
-          Ujian tidak ditemukan
-        </div>
-      </main>
-    );
-  }
-
+  // PEMBUAT atau guru yang diberi AKSES EDIT boleh impor soal.
   if (exam.created_by !== session.user.id && !(await teacherHasEditGrant(examId, session.user.id))) {
-    return (
-      <main className="flex flex-1 flex-col items-center justify-center p-6">
-        <div className="rounded-xl border border-[var(--color-danger)]/30 bg-[var(--color-danger-bg)] px-6 py-4 text-sm text-[var(--color-danger-fg)]">
-          Anda tidak memiliki akses ke ujian ini
-        </div>
-      </main>
-    );
-  }
-
-  if (exam.tipe_ujian !== "internal") {
-    return (
-      <main className="flex flex-1 flex-col items-center justify-center p-6">
-        <div className="rounded-xl border border-[var(--color-warning)]/30 bg-[var(--color-warning-bg)] px-6 py-4 text-sm text-[var(--color-warning-fg)]">
-          Import soal hanya didukung untuk tipe ujian internal.
-        </div>
-        <Link
-          href={`/teacher/exams`}
-          className="mt-4 text-sm text-[var(--color-primary-light)] hover:underline"
-        >
-          &larr; Kembali ke Daftar Ujian
-        </Link>
-      </main>
-    );
+    redirect("/teacher/exams");
   }
 
   return (
-    <main className="flex flex-1 flex-col p-6">
-      <div className="mb-6">
-        <Link
-          href={`/teacher/exams/${examId}/questions`}
-          className="text-xs text-[var(--color-text-muted)] hover:text-[var(--color-primary-light)]"
-        >
-          &larr; Kembali ke Kelola Soal
-        </Link>
-        <h1 className="mt-1 text-2xl font-bold">Import Soal</h1>
-        <p className="mt-0.5 text-sm text-[var(--color-text-muted)]">
-          {exam.mapel}
-        </p>
-      </div>
-
+    <DashboardLayout role="teacher" userName={session.profile.full_name}>
+      <ExamNav examId={examId} basePath="/teacher/exams" isInternal exam={exam} />
       <UnifiedImporter examId={examId} basePath={`/teacher/exams/${examId}/questions`} />
-    </main>
+    </DashboardLayout>
   );
 }
