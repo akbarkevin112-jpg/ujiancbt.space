@@ -51,36 +51,26 @@ export default async function AdminResultsPage({
 
   return (
     <main className="flex flex-1 flex-col p-6">
-      <ExamNav examId={examId} basePath="/admin/exams" isInternal={exam.tipe_ujian === "internal"} kategori={exam.kategori ?? undefined} />
-      {/* Header */}
-      <div className="mb-6 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <Link
-            href={`/admin/exams?kategori=${exam.kategori ?? "ulangan_harian"}`}
-            className="text-xs text-[var(--color-text-muted)] hover:text-[var(--color-primary-light)]"
-          >
-            &larr; Daftar Ujian
-          </Link>
-          <h1 className="mt-1 text-2xl font-bold">Rekap Hasil Ujian</h1>
-          <p className="mt-0.5 text-sm text-[var(--color-text-muted)]">
-            {exam.mapel} · Tipe:{" "}
-            <span className="uppercase text-[var(--color-primary-light)]">{exam.tipe_ujian}</span>
+      <ExamNav examId={examId} basePath="/admin/exams" isInternal={exam.tipe_ujian === "internal"} exam={exam}
+        pendingGrading={exam.tipe_ujian === "internal" ? pendingEssay : 0}
+        actions={exam.tipe_ujian === "internal" && results.length > 0 ? <ExportMenu examId={exam.id} canExportDocs={limits.canExportDocs} /> : undefined}
+      />
+      {exam.tipe_ujian === "internal" && pendingEssay > 0 && (
+        <div
+          role="status"
+          className="mb-5 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-[var(--radius-lg)] border border-[var(--color-danger)]/30 bg-[var(--color-danger-bg)] px-4 py-3 text-[15px] text-[var(--color-danger-fg)]"
+        >
+          <p className="flex-1">
+            <strong className="font-semibold">{pendingEssay} siswa</strong> punya jawaban essay yang belum dinilai. Nilai mereka di bawah masih sementara.
           </p>
+          <Link
+            href={`/admin/exams/${exam.id}/grade`}
+            className="rounded-[var(--radius-md)] bg-[var(--color-danger)] px-3.5 py-1.5 text-sm font-medium text-white transition-opacity hover:opacity-90"
+          >
+            Koreksi essay
+          </Link>
         </div>
-        <div className="flex gap-2">
-          {exam.tipe_ujian === "internal" && pendingEssay > 0 && (
-            <Link
-              href={`/admin/exams/${exam.id}/grade`}
-              className="flex items-center gap-1.5 rounded-lg border border-[var(--color-warning)]/30 bg-[var(--color-warning-bg)] px-4 py-2 text-sm font-semibold text-[var(--color-warning-fg)] transition-colors hover:opacity-90"
-            >
-              Koreksi Essay ({pendingEssay})
-            </Link>
-          )}
-          {exam.tipe_ujian === "internal" && results.length > 0 && (
-            <ExportMenu examId={exam.id} canExportDocs={limits.canExportDocs} />
-          )}
-        </div>
-      </div>
+      )}
 
       {exam.tipe_ujian === "external" ? (
         <div className="flex flex-1 flex-col items-center justify-center rounded-xl border border-[var(--color-border)] bg-[var(--color-surface-light)] p-8 text-center">

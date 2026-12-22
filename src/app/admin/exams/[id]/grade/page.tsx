@@ -38,14 +38,13 @@ export default async function AdminGradePage({
 
   return (
     <main className="flex flex-1 flex-col p-6">
-      <ExamNav examId={id} basePath="/admin/exams" isInternal={true} kategori={exam.kategori ?? undefined} />
+      <ExamNav examId={id} basePath="/admin/exams" isInternal={true} exam={exam} pendingGrading={pendingResults.length} />
       
-      <div className="mb-6">
-        <h1 className="text-2xl font-bold">Koreksi Jawaban Uraian / Essay</h1>
-        <p className="text-sm text-[var(--color-text-muted)]">
-          Manajemen soal uraian ujian {exam.mapel}. Terdapat {pendingResults.length} siswa yang butuh koreksi.
-        </p>
-      </div>
+      <p className="mb-4 text-[15px] text-[var(--color-text-muted)]">
+        {pendingResults.length > 0
+          ? `${pendingResults.length} siswa menunggu koreksi essay. Nilai mereka masih sementara sampai dikoreksi.`
+          : "Semua jawaban essay sudah dinilai."}
+      </p>
 
       <GradingList examId={id} results={pendingResults} />
     </main>

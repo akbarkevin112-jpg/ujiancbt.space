@@ -41,6 +41,8 @@ export interface MonitorPayload {
     waktu_selesai: string;
     tipe_ujian: string;
     kategori?: string | null;
+    /** Pembuat ujian — dipakai kepala halaman untuk menentukan tab Soal/Pengaturan. */
+    created_by?: string | null;
     /** Menit per siswa (mode durasi per siswa); null = semua berhenti di waktu_selesai. */
     durasi_per_siswa?: number | null;
   };
@@ -224,6 +226,7 @@ export async function getMonitorPayload(
         waktu_selesai: exam.waktu_selesai,
         tipe_ujian: exam.tipe_ujian,
         kategori: exam.kategori ?? null,
+        created_by: exam.created_by ?? null,
         durasi_per_siswa: durasiPerSiswa,
       },
       totalQuestions: totalQuestions ?? 0,
