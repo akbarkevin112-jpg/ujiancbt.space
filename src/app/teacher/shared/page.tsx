@@ -17,7 +17,7 @@ export default async function TeacherSharedExamsPage() {
   if (!session) redirect("/login");
   if (session.profile.role !== "teacher") redirect("/unauthorized");
 
-  const { editable, rekap } = await getSharedExams();
+  const { editable, rekap, owners } = await getSharedExams();
   const total = editable.length + rekap.length;
 
   return (
@@ -34,7 +34,7 @@ export default async function TeacherSharedExamsPage() {
             description="Saat admin atau guru lain membagikan akses ujian ke Anda, ujiannya muncul di sini."
           />
         ) : (
-          <SharedExamsSection editable={editable} rekap={rekap} basePath="/teacher/exams" />
+          <SharedExamsSection editable={editable} rekap={rekap} owners={owners} basePath="/teacher/exams" />
         )}
 
         <section className="rounded-[var(--radius-lg)] border border-[var(--color-border-light)] bg-[var(--color-surface)] p-5 sm:p-6">

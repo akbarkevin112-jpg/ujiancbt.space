@@ -36,10 +36,13 @@ const STATUS_BADGE: Record<ExamTimeStatus, "info" | "neutral" | "success"> = {
 export default function SharedExamsSection({
   editable,
   rekap,
+  owners = {},
   basePath,
 }: {
   editable: Exam[];
   rekap: Exam[];
+  /** Nama pembuat ujian per id profil. */
+  owners?: Record<string, string>;
   basePath: string;
 }) {
   const [filter, setFilter] = useState<AccessFilter>("all");
@@ -93,12 +96,16 @@ export default function SharedExamsSection({
               }[primary];
               const primaryHref = { monitor: "monitor", results: "results", questions: "questions", edit: "edit" }[primary];
               const kategori = EXAM_CATEGORY_LABELS[exam.kategori ?? "ulangan_harian"].full;
+              const owner = exam.created_by ? owners[exam.created_by] : undefined;
 
               return (
                 <tr key={`${access}-${exam.id}`} className="border-b border-[var(--color-border)] last:border-b-0">
                   <td className="px-5 py-3 align-top">
                     <span className="block font-semibold">{exam.mapel}</span>
-                    <span className="block text-sm text-[var(--color-text-muted)]">{kategori}</span>
+                    <span className="block text-sm text-[var(--color-text-muted)]">
+                      {kategori}
+                      {owner && <> · dari {owner}</>}
+                    </span>
                   </td>
                   <td className="whitespace-nowrap px-3 py-3 align-top">
                     <span className="block">{formatDay(exam.waktu_mulai)}</span>

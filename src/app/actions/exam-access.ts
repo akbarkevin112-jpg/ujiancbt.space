@@ -340,25 +340,27 @@ export interface SharedExamsResult {
   editable: Exam[];
   /** Ujian yang diberi akses REKAP saja (monitor + rekap). */
   rekap: Exam[];
+  /** Nama pemilik (pembuat) ujian, per id profil. */
+  owners: Record<string, string>;
 }
 
 /** Ujian yang DIBAGIKAN ke guru yang login (bukan miliknya), terbelah per level. */
 export async function getSharedExams(): Promise<SharedExamsResult> {
   const session = await getActiveUser();
-  if (!session || session.profile.role !== "teacher") return { editable: [], rekap: [] };
+  if (!session || session.profile.role !== "teacher") return { editable: [], rekap: [], owners: {} };
   const svc = createServiceClient();
 
   // Ambil grant + level (defensif bila kolom access_level belum dimigrasi).
   let grants: { exam_id: string; access_level?: string | null }[] = [];
   const primary = await svc.from("exam_access").select("exam_id, access_level").eq("teacher_id", session.user.id);
   if (primary.error) {
-    if (!missingColumn(primary.error)) return { editable: [], rekap: [] };
+    if (!missingColumn(primary.error)) return { editable: [], rekap: [], owners: {} };
     const fb = await svc.from("exam_access").select("exam_id").eq("teacher_id", session.user.id);
     grants = (fb.data || []) as { exam_id: string }[];
   } else {
     grants = (primary.data || []) as { exam_id: string; access_level?: string | null }[];
   }
-  if (grants.length === 0) return { editable: [], rekap: [] };
+  if (grants.length === 0) return { editable: [], rekap: [], owners: {} };
 
   const levelByExam = new Map(grants.map((g) => [g.exam_id, g.access_level ?? "rekap"]));
   const ids = grants.map((g) => g.exam_id);
@@ -369,9 +371,21 @@ export async function getSharedExams(): Promise<SharedExamsResult> {
     .neq("created_by", session.user.id)
     .order("created_at", { ascending: false });
   const all = (exams as Exam[]) || [];
+
+  // Nama pemilik: satu query kecil (id + nama) untuk pembuat yang unik.
+  const ownerIds = [...new Set(all.map((e) => e.created_by).filter((id): id is string => Boolean(id)))];
+  const owners: Record<string, string> = {};
+  if (ownerIds.length > 0) {
+    const { data: people } = await svc.from("profiles").select("id, full_name").in("id", ownerIds);
+    for (const p of (people as { id: string; full_name: string | null }[] | null) ?? []) {
+      if (p.full_name) owners[p.id] = p.full_name;
+    }
+  }
+
   return {
     editable: all.filter((e) => levelByExam.get(e.id) === "edit"),
     rekap: all.filter((e) => levelByExam.get(e.id) !== "edit"),
+    owners,
   };
 }
 
