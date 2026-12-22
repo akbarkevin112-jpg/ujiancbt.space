@@ -200,7 +200,7 @@ export default function SubscriptionManager({ ctx }: { ctx: SubscriptionContext 
 
   return (
     <div className="space-y-5">
-      {plan && <CurrentPlanCard plan={plan} individual={ctx.institutionType === "individual"} />}
+      {plan && <CurrentPlanCard plan={plan} individual={ctx.institutionType === "individual"} usage={ctx.usage} />}
 
       {activeMayarInvoice ? (
         <MayarInvoicePanel
@@ -351,12 +351,62 @@ export default function SubscriptionManager({ ctx }: { ctx: SubscriptionContext 
   );
 }
 
-function CurrentPlanCard({ plan, individual }: { plan: NonNullable<SubscriptionContext["plan"]>; individual: boolean }) {
-  const limit = (value: number | null) => (value == null ? "Tak terbatas" : value.toLocaleString("id-ID"));
-  const stats: Array<[string, string]> = [
-    ["Peserta ujian bersamaan", plan.limits.maxConcurrentStudents.toLocaleString("id-ID")],
-    ...(individual ? [] : ([["Akun guru", limit(plan.limits.teacherLimit)]] as Array<[string, string]>)),
-    ["Bank soal", limit(plan.limits.bankSoalLimit)],
+type Meter = { label: string; used: number | null; limit: number | null; unit?: string; note?: string };
+
+function UsageMeter({ label, used, limit, unit, note }: Meter) {
+  const fmt = (n: number) => n.toLocaleString("id-ID");
+  const pct = used != null && limit ? Math.min(100, Math.round((used / limit) * 100)) : null;
+  return (
+    <div className="min-w-[150px] flex-1">
+      <dt className="text-sm text-[var(--color-text-muted)]">{label}</dt>
+      <dd className="mt-0.5">
+        {used != null ? (
+          <>
+            <span className="text-xl font-semibold tabular-nums">
+              {fmt(used)}
+              {unit ? ` ${unit}` : ""}
+            </span>
+            <span className="text-sm text-[var(--color-text-muted)]">
+              {limit != null ? ` / ${fmt(limit)}` : " · tak terbatas"}
+              {note ? ` ${note}` : ""}
+            </span>
+          </>
+        ) : (
+          <span className="text-xl font-semibold tabular-nums">{limit != null ? fmt(limit) : "Tak terbatas"}</span>
+        )}
+        {pct != null && (
+          <div
+            role="progressbar"
+            aria-label={label}
+            aria-valuenow={pct}
+            aria-valuemin={0}
+            aria-valuemax={100}
+            className="mt-2 h-1.5 overflow-hidden rounded-full bg-[var(--color-border)]"
+          >
+            <div
+              className={clsx("h-full rounded-full", pct >= 90 ? "bg-[var(--color-danger)]" : "bg-[var(--color-primary)]")}
+              style={{ width: `${Math.max(pct, used ? 2 : 0)}%` }}
+            />
+          </div>
+        )}
+      </dd>
+    </div>
+  );
+}
+
+function CurrentPlanCard({
+  plan,
+  individual,
+  usage,
+}: {
+  plan: NonNullable<SubscriptionContext["plan"]>;
+  individual: boolean;
+  usage: SubscriptionContext["usage"];
+}) {
+  const meters: Meter[] = [
+    { label: "Peserta ujian bersamaan", used: usage.activeStudents, limit: plan.limits.maxConcurrentStudents, note: "saat ini" },
+    ...(individual ? [] : [{ label: "Akun guru", used: usage.teachers, limit: plan.limits.teacherLimit }]),
+    { label: "Bank soal", used: usage.bankQuestions, limit: plan.limits.bankSoalLimit, unit: "soal" },
   ];
   return (
     <section className={clsx(CARD, "flex flex-wrap items-center gap-x-10 gap-y-5 p-5 sm:p-6")}>
@@ -376,12 +426,9 @@ function CurrentPlanCard({ plan, individual }: { plan: NonNullable<SubscriptionC
           <p className="mt-1 text-sm text-[var(--color-text-muted)]">Tanpa batas waktu</p>
         ) : null}
       </div>
-      <dl className="flex flex-[2_1_420px] flex-wrap gap-x-10 gap-y-4">
-        {stats.map(([label, value]) => (
-          <div key={label}>
-            <dt className="text-sm text-[var(--color-text-muted)]">{label}</dt>
-            <dd className="mt-0.5 text-xl font-semibold tabular-nums">{value}</dd>
-          </div>
+      <dl className="flex flex-[2_1_480px] flex-wrap gap-x-8 gap-y-4">
+        {meters.map((m) => (
+          <UsageMeter key={m.label} {...m} />
         ))}
       </dl>
     </section>
