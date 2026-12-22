@@ -21,9 +21,8 @@ export function Card({ children, className, padding = "md", hover = false }: Car
   return (
     <div
       className={clsx(
-        "rounded-[var(--radius-xl)] border border-[var(--color-border)] bg-[var(--color-surface-light)] shadow-token-sm",
-        hover &&
-          "transition-all duration-150 hover:-translate-y-0.5 hover:border-[var(--color-accent-light)]/50 hover:shadow-token-md",
+        "rounded-[var(--radius-xl)] border border-[var(--color-border)] bg-[var(--color-surface)]",
+        hover && "transition-colors duration-150 hover:border-[var(--color-border-light)]",
         paddings[padding],
         className
       )}
@@ -55,20 +54,18 @@ export function StatCard({ label, value, icon, trend, sub, className }: StatCard
   return (
     <div
       className={clsx(
-        "rounded-[var(--radius-xl)] border border-[var(--color-border)] bg-[var(--color-surface-light)] p-4 shadow-token-sm transition-all duration-150 hover:-translate-y-0.5 hover:shadow-token-md",
+        "rounded-[var(--radius-xl)] border border-[var(--color-border)] bg-[var(--color-surface)] p-4",
         className
       )}
     >
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="text-xs font-medium uppercase tracking-wider text-[var(--color-text-muted)]">
-            {label}
-          </p>
-          <p className={clsx("mt-1.5 font-display text-2xl font-bold", trendColor)}>{value}</p>
-          {sub && <p className="mt-0.5 text-xs text-[var(--color-text-muted)]">{sub}</p>}
+          <p className="text-sm text-[var(--color-text-muted)]">{label}</p>
+          <p className={clsx("mt-0.5 text-[28px] font-semibold leading-tight tabular-nums", trendColor)}>{value}</p>
+          {sub && <p className="mt-0.5 text-[13px] text-[var(--color-text-muted)]">{sub}</p>}
         </div>
         {icon && (
-          <div className="rounded-[var(--radius-lg)] bg-[var(--color-accent-bg)] p-2.5 text-[var(--color-accent-fg)]">
+          <div className="text-[var(--color-text-muted)]">
             {icon}
           </div>
         )}

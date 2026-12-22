@@ -11,23 +11,25 @@ interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
   icon?: React.ReactNode;
 }
 
+// Datar, tanpa gradasi dan tanpa efek terangkat. Satu tombol biru per layar;
+// sisanya putih bergaris.
 const variantStyles: Record<ButtonVariant, string> = {
   primary:
-    "bg-gradient-brand text-white shadow-token-sm hover:shadow-token-md hover:-translate-y-px active:translate-y-0 active:shadow-token-sm",
+    "border border-[var(--color-primary)] bg-[var(--color-primary)] text-white hover:border-[var(--color-primary-hover)] hover:bg-[var(--color-primary-hover)]",
   accent:
-    "bg-[var(--color-accent)] text-white shadow-token-sm hover:bg-[var(--color-accent-hover)] hover:shadow-token-md hover:-translate-y-px active:translate-y-0",
+    "border border-[var(--color-accent)] bg-[var(--color-accent)] text-white hover:bg-[var(--color-accent-hover)]",
   secondary:
-    "border border-[var(--color-border)] bg-[var(--color-surface-light)] text-[var(--color-text)] hover:bg-[var(--color-surface-hover)] hover:border-[var(--color-border-light)]",
+    "border border-[var(--color-border-light)] bg-[var(--color-surface)] text-[var(--color-text)] hover:bg-[var(--color-surface-hover)]",
   danger:
-    "bg-[var(--color-danger)] text-white shadow-token-sm hover:opacity-90 hover:shadow-token-md hover:-translate-y-px active:translate-y-0",
+    "border border-[var(--color-danger)] bg-[var(--color-danger)] text-white hover:opacity-90",
   ghost:
-    "text-[var(--color-text-muted)] hover:text-[var(--color-text)] hover:bg-[var(--color-surface-light)]",
+    "border border-transparent text-[var(--color-primary-light)] hover:bg-[var(--color-surface-hover)]",
 };
 
 const sizeStyles: Record<ButtonSize, string> = {
-  sm: "px-3 py-1.5 text-xs gap-1.5 rounded-[var(--radius-md)]",
-  md: "px-4 py-2 text-sm gap-2 rounded-[var(--radius-lg)]",
-  lg: "px-6 py-2.5 text-sm gap-2 rounded-[var(--radius-lg)]",
+  sm: "px-3 py-1.5 text-sm gap-1.5 rounded-[var(--radius-md)]",
+  md: "px-4 py-2 text-[15px] gap-2 rounded-[var(--radius-md)]",
+  lg: "px-5 py-2.5 text-[15px] gap-2 rounded-[var(--radius-md)]",
 };
 
 export default function Button({
@@ -43,7 +45,7 @@ export default function Button({
   return (
     <button
       className={clsx(
-        "inline-flex items-center justify-center font-semibold transition-all duration-150 focus-ring",
+        "inline-flex items-center justify-center font-medium transition-colors duration-150 focus-ring",
         "disabled:pointer-events-none disabled:opacity-50",
         variantStyles[variant],
         sizeStyles[size],

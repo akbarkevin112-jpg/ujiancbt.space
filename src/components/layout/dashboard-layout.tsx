@@ -1,12 +1,13 @@
 "use client";
 
-import React, { Suspense, useState } from "react";
+import React, { Suspense, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { usePathname, useSearchParams } from "next/navigation";
+import { usePathname } from "next/navigation";
 import clsx from "clsx";
-import LogoutButton from "@/components/ui/logout-button";
-import Badge from "@/components/ui/badge";
-import ThemeToggle from "@/components/ui/theme-toggle";
+import { useTheme } from "next-themes";
+import { logoutAction } from "@/app/(auth)/actions";
+import Icon, { type IconName } from "@/components/ui/icon";
+import { waLink } from "@/lib/legal";
 import NotificationBell from "@/components/layout/NotificationBell";
 import WelcomeModal from "@/components/layout/WelcomeModal";
 import NavProgress from "@/components/layout/NavProgress";
@@ -24,193 +25,41 @@ interface DashboardLayoutProps {
   isSolo?: boolean;
 }
 
-interface NavChild {
-  label: string;
-  href: string;
-}
-
 interface NavItem {
   label: string;
   href: string;
-  icon: React.ReactNode;
-  children?: NavChild[];
+  icon: IconName;
   /** Buka di tab baru supaya dashboard tetap terbuka, mis. saat memantau ujian. */
   newTab?: boolean;
+  /** Judul kelompok kecil yang tampil di atas menu ini. */
+  group?: string;
 }
 
-const PANDUAN_NAV: NavItem = {
-  label: "Panduan",
-  href: "/panduan",
-  newTab: true,
-  icon: (
-    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="h-5 w-5">
-      <path fillRule="evenodd" d="M2 10a8 8 0 1 1 16 0 8 8 0 0 1-16 0Zm6.39-2.91A.75.75 0 0 0 7.25 7.75v4.5a.75.75 0 0 0 1.14.66l3.75-2.25a.75.75 0 0 0 0-1.3L8.39 7.09Z" clipRule="evenodd" />
-    </svg>
-  ),
-};
+const PANDUAN_NAV: NavItem = { label: "Panduan", href: "/panduan", icon: "play", newTab: true };
 
-const ACCOUNT_ICON = (
-  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="h-5 w-5">
-    <path
-      fillRule="evenodd"
-      d="M18 10a8 8 0 1 1-16 0 8 8 0 0 1 16 0Zm-5.5-2.5a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0ZM10 12a5.99 5.99 0 0 0-4.793 2.39A6.483 6.483 0 0 0 10 16.5a6.483 6.483 0 0 0 4.793-2.11A5.99 5.99 0 0 0 10 12Z"
-      clipRule="evenodd"
-    />
-  </svg>
-);
-
-const examCategoryChildren = (base: string): NavChild[] => [
-  { label: "Ulangan Harian", href: `${base}?kategori=ulangan_harian` },
-  { label: "Sumatif Tengah Semester", href: `${base}?kategori=sts` },
-  { label: "Sumatif Akhir Semester", href: `${base}?kategori=sas` },
-  { label: "Remedial", href: `${base}?kategori=remedial` },
-];
-
+// Kategori ujian tidak lagi jadi sub-menu: sudah ada sebagai filter di daftar ujian.
+// "Akun saya" dan pilihan tema pindah ke menu akun di kanan atas.
 const adminNav: NavItem[] = [
-  {
-    label: "Dashboard",
-    href: "/admin",
-    icon: (
-      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="h-5 w-5">
-        <path fillRule="evenodd" d="M9.293 2.293a1 1 0 0 1 1.414 0l7 7A1 1 0 0 1 17 11h-1v6a1 1 0 0 1-1 1h-2a1 1 0 0 1-1-1v-3a1 1 0 0 0-1-1H9a1 1 0 0 0-1 1v3a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-6H3a1 1 0 0 1-.707-1.707l7-7Z" clipRule="evenodd" />
-      </svg>
-    ),
-  },
-  {
-    label: "Guru",
-    href: "/admin/teachers",
-    icon: (
-      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="h-5 w-5">
-        <path d="M10 8a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM3.465 14.493a1.23 1.23 0 0 0 .41 1.412A9.957 9.957 0 0 0 10 18c2.31 0 4.438-.784 6.131-2.1a1.23 1.23 0 0 0 .408-1.412A7.002 7.002 0 0 0 3.465 14.493Z" />
-      </svg>
-    ),
-  },
-  {
-    label: "Ujian",
-    href: "/admin/exams",
-    icon: (
-      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="h-5 w-5">
-        <path fillRule="evenodd" d="M3 3.5A1.5 1.5 0 0 1 4.5 2h6.879a1.5 1.5 0 0 1 1.06.44l4.122 4.12A1.5 1.5 0 0 1 17 7.622V16.5a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 3 16.5v-13Z" clipRule="evenodd" />
-      </svg>
-    ),
-    children: examCategoryChildren("/admin/exams"),
-  },
-  {
-    label: "Roster",
-    href: "/admin/roster",
-    icon: (
-      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="h-5 w-5">
-        <path fillRule="evenodd" d="M1 6a3 3 0 0 1 3-3h12a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3H4a3 3 0 0 1-3-3V6Zm4 1.5a2 2 0 1 0 0 4 2 2 0 0 0 0-4Zm-.5 5a2.5 2.5 0 0 0-2.45 2.005A.5.5 0 0 0 2.5 16h4a.5.5 0 0 0 .45-.495A2.5 2.5 0 0 0 4.5 12.5Zm6-3a.75.75 0 0 0 0 1.5h4a.75.75 0 0 0 0-1.5h-4Zm0 2.5a.75.75 0 0 0 0 1.5h4a.75.75 0 0 0 0-1.5h-4Z" clipRule="evenodd" />
-      </svg>
-    ),
-  },
-  {
-    label: "Bank Soal",
-    href: "/admin/bank-soal",
-    icon: (
-      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="h-5 w-5">
-        <path d="M2 3a1 1 0 00-1 1v1a1 1 0 001 1h16a1 1 0 001-1V4a1 1 0 00-1-1H2z" />
-        <path fillRule="evenodd" d="M2 7.5h16l-.811 7.71a2 2 0 01-1.99 1.79H4.802a2 2 0 01-1.99-1.79L2 7.5zM7 11a1 1 0 011-1h4a1 1 0 110 2H8a1 1 0 01-1-1z" clipRule="evenodd" />
-      </svg>
-    ),
-  },
-  {
-    label: "Kode SEB",
-    href: "/admin/seb-codes",
-    icon: (
-      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="h-5 w-5">
-        <path fillRule="evenodd" d="M10 1a4.5 4.5 0 00-4.5 4.5V9H5a2 2 0 00-2 2v6a2 2 0 002 2h10a2 2 0 002-2v-6a2 2 0 00-2-2h-.5V5.5A4.5 4.5 0 0010 1zm3 8V5.5a3 3 0 10-6 0V9h6z" clipRule="evenodd" />
-      </svg>
-    ),
-  },
-  {
-    label: "Profil Sekolah",
-    href: "/admin/sekolah",
-    icon: (
-      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="h-5 w-5">
-        <path d="M10 2 2 6v2h16V6l-8-4ZM4 9.5v6H3v1.5h14V15.5h-1v-6h-2v6h-2v-6H8v6H6v-6H4Z" />
-      </svg>
-    ),
-  },
-  {
-    label: "Langganan",
-    href: "/admin/langganan",
-    icon: (
-      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="h-5 w-5">
-        <path d="M1 4.25C1 3.56 1.56 3 2.25 3h15.5c.69 0 1.25.56 1.25 1.25v.5H1v-.5Z" />
-        <path fillRule="evenodd" d="M1 6.5v9.25C1 16.44 1.56 17 2.25 17h15.5c.69 0 1.25-.56 1.25-1.25V6.5H1Zm3 6.75A.75.75 0 0 1 4.75 12.5h3.5a.75.75 0 0 1 0 1.5h-3.5A.75.75 0 0 1 4 13.25Z" clipRule="evenodd" />
-      </svg>
-    ),
-  },
-  { label: "Akun Saya", href: "/admin/akun", icon: ACCOUNT_ICON },
+  { label: "Dashboard", href: "/admin", icon: "grid" },
+  { label: "Ujian", href: "/admin/exams", icon: "exam" },
+  { label: "Bank soal", href: "/admin/bank-soal", icon: "book" },
+  { label: "Roster", href: "/admin/roster", icon: "users" },
+  { label: "Kode SEB", href: "/admin/seb-codes", icon: "shield" },
+  { label: "Guru", href: "/admin/teachers", icon: "usercheck", group: "Sekolah" },
+  { label: "Profil sekolah", href: "/admin/sekolah", icon: "school" },
+  { label: "Langganan", href: "/admin/langganan", icon: "card" },
   PANDUAN_NAV,
 ];
 
 const teacherNav: NavItem[] = [
-  {
-    label: "Dashboard",
-    href: "/teacher",
-    icon: (
-      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="h-5 w-5">
-        <path fillRule="evenodd" d="M9.293 2.293a1 1 0 0 1 1.414 0l7 7A1 1 0 0 1 17 11h-1v6a1 1 0 0 1-1 1h-2a1 1 0 0 1-1-1v-3a1 1 0 0 0-1-1H9a1 1 0 0 0-1 1v3a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-6H3a1 1 0 0 1-.707-1.707l7-7Z" clipRule="evenodd" />
-      </svg>
-    ),
-  },
-  {
-    label: "Ujian",
-    href: "/teacher/exams",
-    icon: (
-      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="h-5 w-5">
-        <path fillRule="evenodd" d="M3 3.5A1.5 1.5 0 0 1 4.5 2h6.879a1.5 1.5 0 0 1 1.06.44l4.122 4.12A1.5 1.5 0 0 1 17 7.622V16.5a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 3 16.5v-13Z" clipRule="evenodd" />
-      </svg>
-    ),
-    children: examCategoryChildren("/teacher/exams"),
-  },
-  {
-    label: "Ujian Dibagikan",
-    href: "/teacher/shared",
-    icon: (
-      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="h-5 w-5">
-        <path d="M13 4.5a2.5 2.5 0 1 1 .702 1.737L6.97 9.604a2.518 2.518 0 0 1 0 .792l6.733 3.367a2.5 2.5 0 1 1-.671 1.341l-6.733-3.367a2.5 2.5 0 1 1 0-3.475l6.733-3.366A2.52 2.52 0 0 1 13 4.5Z" />
-      </svg>
-    ),
-  },
-  {
-    label: "Roster",
-    href: "/teacher/roster",
-    icon: (
-      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="h-5 w-5">
-        <path fillRule="evenodd" d="M1 6a3 3 0 0 1 3-3h12a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3H4a3 3 0 0 1-3-3V6Zm4 1.5a2 2 0 1 0 0 4 2 2 0 0 0 0-4Zm-.5 5a2.5 2.5 0 0 0-2.45 2.005A.5.5 0 0 0 2.5 16h4a.5.5 0 0 0 .45-.495A2.5 2.5 0 0 0 4.5 12.5Zm6-3a.75.75 0 0 0 0 1.5h4a.75.75 0 0 0 0-1.5h-4Zm0 2.5a.75.75 0 0 0 0 1.5h4a.75.75 0 0 0 0-1.5h-4Z" clipRule="evenodd" />
-      </svg>
-    ),
-  },
-  {
-    label: "Kode SEB",
-    href: "/teacher/seb-codes",
-    icon: (
-      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="h-5 w-5">
-        <path fillRule="evenodd" d="M10 1a4.5 4.5 0 00-4.5 4.5V9H5a2 2 0 00-2 2v6a2 2 0 002 2h10a2 2 0 002-2v-6a2 2 0 00-2-2h-.5V5.5A4.5 4.5 0 0010 1zm3 8V5.5a3 3 0 10-6 0V9h6z" clipRule="evenodd" />
-      </svg>
-    ),
-  },
-  {
-    label: "Bank Soal",
-    href: "/teacher/bank-soal",
-    icon: (
-      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="h-5 w-5">
-        <path d="M2 3a1 1 0 00-1 1v1a1 1 0 001 1h16a1 1 0 001-1V4a1 1 0 00-1-1H2z" />
-        <path fillRule="evenodd" d="M2 7.5h16l-.811 7.71a2 2 0 01-1.99 1.79H4.802a2 2 0 01-1.99-1.79L2 7.5zM7 11a1 1 0 011-1h4a1 1 0 110 2H8a1 1 0 01-1-1z" clipRule="evenodd" />
-      </svg>
-    ),
-  },
-  { label: "Akun Saya", href: "/teacher/akun", icon: ACCOUNT_ICON },
+  { label: "Dashboard", href: "/teacher", icon: "grid" },
+  { label: "Ujian saya", href: "/teacher/exams", icon: "exam" },
+  { label: "Dibagikan ke saya", href: "/teacher/shared", icon: "share" },
+  { label: "Bank soal", href: "/teacher/bank-soal", icon: "book" },
+  { label: "Roster", href: "/teacher/roster", icon: "users" },
+  { label: "Kode SEB", href: "/teacher/seb-codes", icon: "shield" },
   PANDUAN_NAV,
 ];
-
-const NAV_BASE =
-  "group relative flex items-center gap-3 rounded-[var(--radius-lg)] px-3 py-2.5 text-sm font-medium transition-colors duration-100";
-const ACCENT_BAR =
-  "absolute left-0 top-1/2 h-6 w-1 -translate-y-1/2 rounded-r-full bg-gradient-brand transition-opacity";
 
 function NavEntry({
   item,
@@ -223,70 +72,56 @@ function NavEntry({
   pathname: string;
   onNavigate: () => void;
 }) {
-  const base = item.href.split("?")[0];
-  const active = base === `/${role}` ? pathname === base : pathname.startsWith(base);
-  const [open, setOpen] = useState(active);
-  const searchParams = useSearchParams();
-  const currentKategori = searchParams.get("kategori");
-
-  const stateClasses = active
-    ? "bg-[var(--color-accent-bg)] text-[var(--color-accent-fg)]"
-    : "text-[var(--color-text-muted)] hover:bg-[var(--color-surface-light)] hover:text-[var(--color-text)]";
-
-  if (!item.children?.length) {
-    return (
-      <Link href={item.href} target={item.newTab ? "_blank" : undefined} onClick={onNavigate} className={clsx(NAV_BASE, stateClasses)}>
-        <span className={clsx(ACCENT_BAR, active ? "opacity-100" : "opacity-0")} />
-        {item.icon}
+  const active = item.href === `/${role}` ? pathname === item.href : pathname.startsWith(item.href);
+  return (
+    <>
+      {item.group && (
+        <p className="mx-3 mb-1 mt-4 text-[13px] text-[var(--color-nav-soft)]">{item.group}</p>
+      )}
+      <Link
+        href={item.href}
+        target={item.newTab ? "_blank" : undefined}
+        onClick={onNavigate}
+        aria-current={active ? "page" : undefined}
+        className={clsx(
+          "flex items-center gap-3 rounded-[var(--radius-md)] px-3 py-[9px] text-[15px] transition-colors",
+          active
+            ? "bg-[var(--color-nav-active)] font-semibold text-white"
+            : "text-[var(--color-nav-text)] hover:bg-[var(--color-nav-active)] hover:text-white"
+        )}
+      >
+        <Icon name={item.icon} />
         {item.label}
       </Link>
-    );
-  }
-
-  return (
-    <div>
-      <button
-        type="button"
-        onClick={() => setOpen((v) => !v)}
-        aria-label={open ? `Tutup submenu ${item.label}` : `Buka submenu ${item.label}`}
-        aria-expanded={open}
-        className={clsx(NAV_BASE, "w-full text-left", stateClasses)}
-      >
-        <span className={clsx(ACCENT_BAR, active ? "opacity-100" : "opacity-0")} />
-        {item.icon}
-        <span className="flex-1">{item.label}</span>
-        <svg viewBox="0 0 20 20" fill="currentColor" className={clsx("h-4 w-4 shrink-0 transition-transform", open && "rotate-180")}>
-          <path fillRule="evenodd" d="M5.23 7.21a.75.75 0 0 1 1.06.02L10 11.17l3.71-3.94a.75.75 0 1 1 1.08 1.04l-4.25 4.5a.75.75 0 0 1-1.08 0L5.21 8.27a.75.75 0 0 1 .02-1.06Z" clipRule="evenodd" />
-        </svg>
-      </button>
-      {open && (
-        <div className="mt-1 space-y-0.5 pl-9">
-          {item.children.map((child) => {
-            const childKategori = new URLSearchParams(child.href.split("?")[1] ?? "").get("kategori");
-            const childActive = pathname.startsWith(base) && currentKategori === childKategori;
-            return (
-              <Link
-                key={child.href}
-                href={child.href}
-                onClick={onNavigate}
-                className={clsx(
-                  "block rounded-[var(--radius-md)] px-3 py-2 text-sm font-medium transition-colors",
-                  childActive
-                    ? "bg-[var(--color-accent-bg)] text-[var(--color-accent-fg)]"
-                    : "text-[var(--color-text-muted)] hover:bg-[var(--color-surface-light)] hover:text-[var(--color-text)]"
-                )}
-              >
-                {child.label}
-              </Link>
-            );
-          })}
-        </div>
-      )}
-    </div>
+    </>
   );
 }
 
+/** Nama yang tampil di jejak lokasi (breadcrumb) untuk tiap bagian URL. */
+const CRUMB_LABELS: Record<string, string> = {
+  exams: "Ujian",
+  teachers: "Guru",
+  "bank-soal": "Bank soal",
+  "seb-codes": "Kode SEB",
+  sekolah: "Profil sekolah",
+  langganan: "Langganan",
+  akun: "Akun saya",
+  roster: "Roster",
+  shared: "Dibagikan ke saya",
+  rapor: "Rapor",
+  monitor: "Live Monitor",
+  results: "Hasil",
+  grade: "Koreksi essay",
+  questions: "Soal",
+  import: "Impor",
+  edit: "Pengaturan",
+  create: "Buat baru",
+  preview: "Pratinjau",
+};
+
 const SCHOOL_ONLY_HREFS = ["/admin/teachers", "/admin/sekolah"];
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 export default function DashboardLayout({ children, role, userName, isSolo = false }: DashboardLayoutProps) {
   const pathname = usePathname();
@@ -294,7 +129,10 @@ export default function DashboardLayout({ children, role, userName, isSolo = fal
   // Guru mandiri: pakai nav admin tanpa menu yang khusus sekolah.
   const navItems =
     role === "admin" ? (isSolo ? adminNav.filter((i) => !SCHOOL_ONLY_HREFS.includes(i.href)) : adminNav) : teacherNav;
-  const roleLabel = role === "admin" ? (isSolo ? "Guru Mandiri" : "Admin") : "Guru";
+  const roleLabel = role === "admin" ? (isSolo ? "Guru Mandiri" : "Admin sekolah") : "Guru";
+  // Guru (dan guru mandiri) paling sering membuat ujian: tombolnya di atas menu.
+  const createHref = role === "teacher" ? "/teacher/exams/create" : isSolo ? "/admin/exams/create" : null;
+  const accountHref = role === "admin" ? "/admin/akun" : "/teacher/akun";
 
   return (
     <div className="flex min-h-screen">
@@ -307,26 +145,32 @@ export default function DashboardLayout({ children, role, userName, isSolo = fal
       <WelcomeModal />
       {/* ── Mobile Overlay ── */}
       {sidebarOpen && (
-        <div
-          className="fixed inset-0 z-40 bg-black/50 lg:hidden"
-          onClick={() => setSidebarOpen(false)}
-        />
+        <div className="fixed inset-0 z-40 bg-black/50 lg:hidden" onClick={() => setSidebarOpen(false)} />
       )}
 
-      {/* ── Sidebar ── */}
+      {/* ── Menu samping (navy) ── */}
       <aside
         className={clsx(
-          "fixed inset-y-0 left-0 z-50 flex w-64 flex-col border-r border-[var(--color-border)] bg-[var(--color-surface)] transition-transform duration-200 lg:sticky lg:top-0 lg:h-screen lg:self-start lg:translate-x-0",
+          "fixed inset-y-0 left-0 z-50 flex w-64 flex-col gap-5 bg-[var(--color-nav)] px-3.5 py-5 transition-transform duration-200 lg:sticky lg:top-0 lg:h-screen lg:self-start lg:translate-x-0",
           sidebarOpen ? "translate-x-0" : "-translate-x-full"
         )}
       >
-        {/* Brand */}
-        <div className="flex h-16 items-center gap-3 border-b border-[var(--color-border)] px-4 sm:px-5">
+        <div className="flex items-center gap-2.5 px-1.5">
           <SchoolBrand />
         </div>
 
-        {/* Navigation */}
-        <nav className="flex-1 space-y-1 overflow-y-auto px-3 py-4">
+        {createHref && (
+          <Link
+            href={createHref}
+            onClick={() => setSidebarOpen(false)}
+            className="flex items-center justify-center gap-2 rounded-[var(--radius-md)] bg-white px-3.5 py-2.5 text-[15px] font-medium text-[#0e1a4f] transition-opacity hover:opacity-90"
+          >
+            <Icon name="plus" size={16} strokeWidth={2.4} />
+            Buat ujian
+          </Link>
+        )}
+
+        <nav aria-label="Menu utama" className="custom-scrollbar flex flex-1 flex-col gap-0.5 overflow-y-auto">
           {navItems.map((item) => (
             <NavEntry
               key={item.href}
@@ -338,6 +182,12 @@ export default function DashboardLayout({ children, role, userName, isSolo = fal
           ))}
         </nav>
 
+        <div className="border-t border-[var(--color-nav-line)] px-3 pt-3.5 text-sm text-[var(--color-nav-text)]">
+          Ada yang macet?{" "}
+          <a href={waLink()} target="_blank" rel="noopener noreferrer" className="font-semibold text-white underline-offset-2 hover:underline">
+            Chat WhatsApp
+          </a>
+        </div>
       </aside>
 
       {/* ── Main ── */}
@@ -347,117 +197,168 @@ export default function DashboardLayout({ children, role, userName, isSolo = fal
           tidak pernah scroll sehingga sticky mati. overflow-x-clip memotong konten lebar
           tanpa membuat kontainer scroll. */}
       <div className="flex min-w-0 flex-1 flex-col overflow-x-clip">
-        {/* Top bar */}
-        <header className="sticky top-0 z-30 flex h-16 items-center gap-4 border-b border-[var(--color-border)] bg-[var(--color-surface)]/80 px-4 backdrop-blur-sm lg:px-8">
+        <header className="sticky top-0 z-30 flex h-16 items-center gap-4 border-b border-[var(--color-border)] bg-[var(--color-surface)] px-4 lg:px-8">
           <button
+            type="button"
             onClick={() => setSidebarOpen(true)}
-            className="rounded-[var(--radius-md)] p-2 text-[var(--color-text-muted)] hover:bg-[var(--color-surface-light)] hover:text-[var(--color-text)] lg:hidden"
+            aria-label="Buka menu"
+            className="rounded-[var(--radius-md)] p-2 text-[var(--color-text-muted)] hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-text)] lg:hidden"
           >
-            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="h-5 w-5">
-              <path fillRule="evenodd" d="M2 4.75A.75.75 0 0 1 2.75 4h14.5a.75.75 0 0 1 0 1.5H2.75A.75.75 0 0 1 2 4.75ZM2 10a.75.75 0 0 1 .75-.75h14.5a.75.75 0 0 1 0 1.5H2.75A.75.75 0 0 1 2 10Zm0 5.25a.75.75 0 0 1 .75-.75h14.5a.75.75 0 0 1 0 1.5H2.75a.75.75 0 0 1-.75-.75Z" clipRule="evenodd" />
-            </svg>
+            <Icon name="menu" size={20} />
           </button>
-          
-          {/* Breadcrumbs */}
-          <nav className="flex items-center text-sm font-medium text-[var(--color-text-muted)]">
-            <Link href={`/${role}`} className="hover:text-[var(--color-primary-light)] transition-colors">
-              Dashboard
-            </Link>
-            {pathname !== `/${role}` && pathname.split("/").filter(Boolean).map((segment, idx, arr) => {
-              if (idx === 0 && (segment === "admin" || segment === "teacher")) return null; // Skip root role in breadcrumbs
 
-              const href = `/${arr.slice(0, idx + 1).join("/")}`;
-              const isLast = idx === arr.length - 1;
-              const formattedSegment = segment.replace(/-/g, " ").replace(/\b\w/g, l => l.toUpperCase());
+          <Breadcrumbs role={role} pathname={pathname} />
 
-              // Skip UUIDs in breadcrumbs to make it cleaner
-              const isUUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(segment);
-              if (isUUID) {
-                return (
-                  <React.Fragment key={href}>
-                    <span className="mx-2 text-[var(--color-border)]">/</span>
-                    <span className={isLast ? "text-[var(--color-text)] font-semibold truncate max-w-[100px]" : "truncate max-w-[100px]"}>
-                      {segment.slice(0, 8)}...
-                    </span>
-                  </React.Fragment>
-                );
-              }
-
-              return (
-                <React.Fragment key={href}>
-                  <span className="mx-2 text-[var(--color-border)]">/</span>
-                  {isLast ? (
-                    <span className="text-[var(--color-text)] font-semibold">{formattedSegment}</span>
-                  ) : (
-                    <Link href={href} className="hover:text-[var(--color-primary-light)] transition-colors">
-                      {formattedSegment}
-                    </Link>
-                  )}
-                </React.Fragment>
-              );
-            })}
-          </nav>
-
-          {/* Profil + Tema + Keluar (kanan atas, selaras) */}
-          <div className="ml-auto flex items-center gap-3">
-            <HeaderProfile
-              href={role === "admin" ? "/admin/akun" : "/teacher/akun"}
-              userName={userName}
-              roleLabel={roleLabel}
-              badgeVariant={role === "admin" && !isSolo ? "danger" : "success"}
-            />
+          <div className="ml-auto flex items-center gap-2.5">
             {(role === "admin" || role === "teacher") && <NotificationBell />}
-            <ThemeToggle />
-            <LogoutButton />
+            <AccountMenu href={accountHref} userName={userName} roleLabel={roleLabel} />
           </div>
         </header>
 
         <MaintenanceBanner />
         <AnnouncementBanner />
 
-        {/* Content */}
-        <main className="surface-mesh flex-1 px-4 py-6 lg:px-8 lg:py-8">
-          {children}
-        </main>
+        <main className="flex-1 px-4 py-6 lg:px-9 lg:py-7">{children}</main>
       </div>
     </div>
   );
 }
 
-/** Profil di kanan atas: bisa diklik ke halaman Akun Saya (foto & kata sandi). */
-function HeaderProfile({
-  href,
-  userName,
-  roleLabel,
-  badgeVariant,
-}: {
-  href: string;
-  userName: string;
-  roleLabel: string;
-  badgeVariant: "danger" | "success";
-}) {
+function Breadcrumbs({ role, pathname }: { role: string; pathname: string }) {
+  const parts = pathname.split("/").filter(Boolean).slice(1); // tanpa /admin atau /teacher
+  const items = [{ href: `/${role}`, label: "Dashboard" }];
+  parts.forEach((segment, idx) => {
+    const href = `/${role}/${parts.slice(0, idx + 1).join("/")}`;
+    if (UUID_RE.test(segment)) {
+      // Halaman detail tidak punya alamat sendiri: tampilkan sebagai teks saja.
+      items.push({ href: "", label: parts[idx - 1] === "exams" ? "Detail ujian" : "Detail" });
+      return;
+    }
+    items.push({ href, label: CRUMB_LABELS[segment] ?? segment.replace(/-/g, " ") });
+  });
+  return (
+    <nav aria-label="Lokasi" className="hidden min-w-0 items-center text-sm text-[var(--color-text-muted)] sm:flex">
+      {items.map((it, i) => {
+        const last = i === items.length - 1;
+        return (
+          <React.Fragment key={`${it.href}-${i}`}>
+            {i > 0 && (
+              <span aria-hidden="true" className="mx-2 text-[var(--color-border-light)]">
+                /
+              </span>
+            )}
+            {last || !it.href ? (
+              <span className={clsx("truncate", last && "text-[var(--color-text)]")}>{it.label}</span>
+            ) : (
+              <Link href={it.href} className="truncate hover:text-[var(--color-text)]">
+                {it.label}
+              </Link>
+            )}
+          </React.Fragment>
+        );
+      })}
+    </nav>
+  );
+}
+
+/** Nama di kanan atas membuka menu akun: Akun saya, tampilan terang/gelap, panduan, keluar. */
+function AccountMenu({ href, userName, roleLabel }: { href: string; userName: string; roleLabel: string }) {
   const identity = useDashboardIdentity();
   const avatarUrl = identity?.avatarUrl ?? null;
+  const { resolvedTheme, setTheme } = useTheme();
+  const [open, setOpen] = useState(false);
+  const [mounted, setMounted] = useState(false);
+  const boxRef = useRef<HTMLDivElement>(null);
+
+  // eslint-disable-next-line react-hooks/set-state-in-effect
+  useEffect(() => setMounted(true), []);
+
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: MouseEvent) => {
+      if (!boxRef.current?.contains(e.target as Node)) setOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpen(false);
+    };
+    document.addEventListener("mousedown", onDown);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onDown);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
+
+  const dark = mounted && resolvedTheme === "dark";
+  const initials =
+    userName
+      .split(/\s+/)
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((w) => w[0])
+      .join("")
+      .toUpperCase() || "?";
+  const item =
+    "flex w-full items-center gap-2.5 px-3.5 py-2 text-left text-[15px] text-[var(--color-text)] hover:bg-[var(--color-surface-hover)]";
+
   return (
-    <Link
-      href={href}
-      title="Akun Saya — foto profil & kata sandi"
-      className="group flex items-center gap-2.5 rounded-[var(--radius-lg)] p-1 transition-colors hover:bg-[var(--color-surface-light)] sm:pr-2"
-    >
-      <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-gradient-brand text-xs font-bold uppercase text-white shadow-token-sm ring-2 ring-transparent transition group-hover:ring-[var(--color-primary-light)]/40">
-        {avatarUrl ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={avatarUrl} alt="" className="h-full w-full object-cover" />
-        ) : (
-          userName.charAt(0)
-        )}
-      </div>
-      <div className="hidden min-w-0 sm:block">
-        <p className="max-w-[160px] truncate text-sm font-medium leading-tight">{userName}</p>
-        <Badge variant={badgeVariant} className="mt-0.5">
-          {roleLabel}
-        </Badge>
-      </div>
-    </Link>
+    <div ref={boxRef} className="relative">
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-label="Menu akun"
+        className="flex items-center gap-2.5 rounded-[var(--radius-md)] p-1 text-left hover:bg-[var(--color-surface-hover)] sm:pr-2"
+      >
+        <span className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#0e1a4f] text-sm font-semibold text-white">
+          {avatarUrl ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={avatarUrl} alt="" className="h-full w-full object-cover" />
+          ) : (
+            initials
+          )}
+        </span>
+        <span className="hidden min-w-0 sm:block">
+          <span className="block max-w-[180px] truncate text-[15px] font-medium leading-tight">{userName}</span>
+          <span className="block text-[13px] text-[var(--color-text-muted)]">{roleLabel}</span>
+        </span>
+        <Icon name="chevd" size={16} className="hidden text-[var(--color-text-muted)] sm:block" />
+      </button>
+
+      {open && (
+        <div
+          role="menu"
+          className="animate-dialog-in absolute right-0 top-full z-50 mt-1.5 w-60 overflow-hidden rounded-[var(--radius-md)] border border-[var(--color-border-light)] bg-[var(--color-surface)] py-1.5 shadow-token-lg"
+        >
+          <Link href={href} role="menuitem" onClick={() => setOpen(false)} className={item}>
+            <Icon name="user" size={16} className="text-[var(--color-text-muted)]" />
+            Akun saya
+          </Link>
+          <button
+            type="button"
+            role="menuitemradio"
+            aria-checked={dark}
+            onClick={() => setTheme(dark ? "light" : "dark")}
+            className={item}
+          >
+            <Icon name={dark ? "moon" : "sun"} size={16} className="text-[var(--color-text-muted)]" />
+            <span className="flex-1">Tampilan</span>
+            <span className="text-sm text-[var(--color-text-muted)]">{dark ? "Gelap" : "Terang"}</span>
+          </button>
+          <Link href="/panduan" target="_blank" role="menuitem" onClick={() => setOpen(false)} className={item}>
+            <Icon name="play" size={16} className="text-[var(--color-text-muted)]" />
+            Panduan
+          </Link>
+          <div className="my-1.5 border-t border-[var(--color-border)]" />
+          <form action={logoutAction}>
+            <button type="submit" role="menuitem" className={item}>
+              <Icon name="logout" size={16} className="text-[var(--color-text-muted)]" />
+              Keluar
+            </button>
+          </form>
+        </div>
+      )}
+    </div>
   );
 }

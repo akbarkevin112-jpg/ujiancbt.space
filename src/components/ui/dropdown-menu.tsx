@@ -117,7 +117,7 @@ export function DropdownMenu({
             role="menu"
             onClick={() => setOpen(false)}
             style={{ position: "fixed", zIndex: 80, ...coords }}
-            className="animate-dialog-in min-w-[10rem] overflow-hidden rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-[var(--color-surface-light)] py-1 shadow-token-lg"
+            className="animate-dialog-in min-w-[12rem] overflow-hidden rounded-[var(--radius-md)] border border-[var(--color-border-light)] bg-[var(--color-surface)] py-1.5 shadow-token-lg"
           >
             {children}
           </div>,
@@ -138,7 +138,7 @@ interface DropdownItemProps {
 
 export function DropdownItem({ onClick, href, tone = "default", icon, children, disabled }: DropdownItemProps) {
   const cls = clsx(
-    "flex w-full items-center gap-2.5 px-3 py-2 text-left text-sm transition-colors",
+    "flex w-full items-center gap-2.5 px-3.5 py-2 text-left text-[15px] transition-colors",
     tone === "danger"
       ? "text-[var(--color-danger-fg)] hover:bg-[var(--color-danger-bg)]"
       : "text-[var(--color-text)] hover:bg-[var(--color-surface-hover)]",

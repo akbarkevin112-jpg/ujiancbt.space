@@ -30,21 +30,21 @@ export default function PageHeader({
     >
       <div className="flex items-start gap-4">
         {icon && (
-          <div className="hidden h-12 w-12 shrink-0 items-center justify-center rounded-[var(--radius-lg)] bg-gradient-brand text-white shadow-token-sm sm:flex">
+          <div className="hidden h-11 w-11 shrink-0 items-center justify-center rounded-[var(--radius-md)] border border-[var(--color-border)] text-[var(--color-text-muted)] sm:flex">
             {icon}
           </div>
         )}
         <div className="min-w-0">
           {eyebrow && (
-            <p className="text-xs font-semibold uppercase tracking-wider text-[var(--color-accent-fg)]">
+            <p className="text-sm font-medium text-[var(--color-text-muted)]">
               {eyebrow}
             </p>
           )}
-          <h1 className="mt-1 text-2xl font-bold tracking-tight text-[var(--color-text)]">
+          <h1 className="text-[28px] font-semibold leading-tight text-[var(--color-text)] sm:text-[32px]">
             {title}
           </h1>
           {description && (
-            <p className="mt-1 max-w-2xl text-sm text-[var(--color-text-muted)]">
+            <p className="mt-1.5 max-w-2xl text-base text-[var(--color-text-muted)]">
               {description}
             </p>
           )}
