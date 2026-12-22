@@ -1,52 +1,76 @@
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
+import Link from "next/link";
+import { notFound, redirect } from "next/navigation";
+import { getActiveUser } from "@/lib/auth";
 import { getExamById } from "@/app/actions/exam";
 import { getExamResults } from "@/app/actions/results";
+import DashboardLayout from "@/components/layout/dashboard-layout";
 import ExamNav from "@/components/exam/ExamNav";
-import GradingList from "@/components/monitor/GradingList";
+import GradeQueue, { buildGradeQueue } from "@/components/monitor/GradeQueue";
 
 export const metadata: Metadata = {
-  title: "Koreksi Essay - Admin",
+  title: "Koreksi essay — Admin",
 };
 
+/** Koreksi essay: langsung membuka siswa pertama yang menunggu; bila tak ada, ringkasannya. */
 export default async function AdminGradePage({
   params,
 }: {
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  const exam = await getExamById(id);
+  const session = await getActiveUser();
+  if (!session) redirect("/login");
+  if (session.profile.role !== "admin" && session.profile.role !== "teacher_solo") redirect("/unauthorized");
 
+  // getExamById via RLS: pembuat, admin sekolah, atau guru yang di-grant.
+  const exam = await getExamById(id);
   if (!exam || exam.tipe_ujian !== "internal") {
     notFound();
   }
 
   const result = await getExamResults(id);
-  
   if (result.error || !result.data) {
     return (
-      <main className="flex flex-1 flex-col p-6">
-        <div className="rounded-xl border border-[var(--color-danger)]/30 bg-[var(--color-danger-bg)] px-6 py-4 text-sm text-[var(--color-danger-fg)]">
-          Gagal memuat data hasil ujian.
-        </div>
-      </main>
+      <DashboardLayout role="admin" isSolo={session.profile.role === "teacher_solo"} userName={session.profile.full_name}>
+        <ExamNav examId={id} basePath="/admin/exams" isInternal exam={exam} />
+        <p className="rounded-[var(--radius-lg)] border border-[var(--color-danger)]/30 bg-[var(--color-danger-bg)] px-5 py-4 text-sm text-[var(--color-danger-fg)]">
+          {result.error ?? "Gagal memuat data hasil ujian."}
+        </p>
+      </DashboardLayout>
     );
   }
 
-  // Ambil hanya hasil yang punya pending essay
-  const pendingResults = result.data.results.filter(r => r.has_pending_essay);
+  const { pending, done } = buildGradeQueue(result.data.results);
+  if (pending.length > 0) {
+    redirect(`/admin/exams/${id}/grade/${pending[0].session_id}`);
+  }
+
 
   return (
-    <main className="flex flex-1 flex-col p-6">
-      <ExamNav examId={id} basePath="/admin/exams" isInternal={true} exam={exam} pendingGrading={pendingResults.length} />
-      
-      <p className="mb-4 text-[15px] text-[var(--color-text-muted)]">
-        {pendingResults.length > 0
-          ? `${pendingResults.length} siswa menunggu koreksi essay. Nilai mereka masih sementara sampai dikoreksi.`
-          : "Semua jawaban essay sudah dinilai."}
-      </p>
-
-      <GradingList examId={id} results={pendingResults} />
-    </main>
+    <DashboardLayout role="admin" isSolo={session.profile.role === "teacher_solo"} userName={session.profile.full_name}>
+      <ExamNav examId={id} basePath="/admin/exams" isInternal exam={exam} />
+      <div className="grid items-start gap-5 lg:grid-cols-[300px_minmax(0,1fr)]">
+        {done.length > 0 && <GradeQueue baseHref={`/admin/exams/${id}/grade`} pending={[]} done={done} />}
+        <section className="rounded-[var(--radius-xl)] border border-[var(--color-border)] bg-[var(--color-surface)] px-6 py-10 text-center lg:col-start-2">
+          <h2 className="text-lg font-semibold">
+            {done.length > 0 ? "Semua jawaban essay sudah dinilai" : "Belum ada jawaban untuk dikoreksi"}
+          </h2>
+          <p className="mt-1 text-[15px] text-[var(--color-text-muted)]">
+            {done.length > 0
+              ? "Nilai siswa sudah final. Pilih nama di samping bila ingin mengubah nilainya."
+              : "Jawaban essay muncul di sini setelah siswa mengumpulkan ujian."}
+          </p>
+          {done.length > 0 && (
+            <Link
+              href={`/admin/exams/${id}/results`}
+              className="mt-5 inline-flex h-10 items-center rounded-[var(--radius-md)] bg-[var(--color-primary)] px-4 text-sm font-medium text-white hover:opacity-90"
+            >
+              Lihat hasil
+            </Link>
+          )}
+        </section>
+      </div>
+    </DashboardLayout>
   );
 }

@@ -10,6 +10,7 @@ import QuestionRecapPanel from "@/components/monitor/QuestionRecapPanel";
 import ScoreDistribution from "@/components/monitor/ScoreDistribution";
 import { getQuestionRecap } from "@/app/actions/question-recap";
 import ExamNav from "@/components/exam/ExamNav";
+import DashboardLayout from "@/components/layout/dashboard-layout";
 import ExportMenu from "@/components/exam/ExportMenu";
 
 export const metadata: Metadata = {
@@ -30,9 +31,10 @@ export default async function TeacherResultsPage({
 
   const result = await getExamResults(examId);
 
-    if (result.error || !result.data) {
+  if (result.error || !result.data) {
     return (
-      <main className="flex flex-1 flex-col items-center justify-center p-6">
+      <DashboardLayout role="teacher" userName={session.profile.full_name}>
+        <div className="flex flex-col items-center justify-center py-16">
         <div className="rounded-xl border border-[var(--color-danger)]/30 bg-[var(--color-danger-bg)] px-6 py-4 text-sm text-[var(--color-danger-fg)]">
           {result.error ?? "Gagal memuat hasil ujian"}
         </div>
@@ -42,7 +44,8 @@ export default async function TeacherResultsPage({
         >
           &larr; Kembali ke Daftar Ujian
         </Link>
-      </main>
+      </div>
+      </DashboardLayout>
     );
   }
 
@@ -54,7 +57,7 @@ export default async function TeacherResultsPage({
   const recap = exam.tipe_ujian === "internal" ? await getQuestionRecap(examId) : null;
 
   return (
-    <main className="flex flex-1 flex-col p-6">
+    <DashboardLayout role="teacher" userName={session.profile.full_name}>
       <ExamNav examId={examId} basePath="/teacher/exams" isInternal={exam.tipe_ujian === "internal"} canManage={canManage} exam={exam}
         pendingGrading={exam.tipe_ujian === "internal" ? pendingEssay : 0}
         actions={exam.tipe_ujian === "internal" && results.length > 0 ? <ExportMenu examId={exam.id} canExportDocs={limits.canExportDocs} /> : undefined}
@@ -104,6 +107,6 @@ export default async function TeacherResultsPage({
           </div>
         </div>
       )}
-    </main>
+    </DashboardLayout>
   );
 }

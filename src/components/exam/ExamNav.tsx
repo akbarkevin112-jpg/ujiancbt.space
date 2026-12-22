@@ -90,16 +90,14 @@ export default function ExamNav({
   const pathname = usePathname();
   const listLabel = basePath.startsWith("/teacher") ? "Ujian saya" : "Ujian";
 
-  // Di sub-halaman, tautan kembali mengarah ke daftar induknya: buat/edit/impor
-  // soal → Soal; detail koreksi → Koreksi essay; selain itu → daftar ujian.
+  // Di sub-halaman soal (buat/edit/impor) tautan kembali mengarah ke Soal;
+  // selain itu ke daftar ujian. Koreksi essay tidak perlu: antreannya ada di
+  // samping lembar koreksi.
   let backHref = basePath;
   let backLabel = listLabel;
   if (pathname.includes(`/${examId}/questions/`)) {
     backHref = `${basePath}/${examId}/questions`;
     backLabel = "Soal";
-  } else if (pathname.includes(`/${examId}/grade/`)) {
-    backHref = `${basePath}/${examId}/grade`;
-    backLabel = "Koreksi essay";
   }
 
   const base = `${basePath}/${examId}`;
