@@ -21,9 +21,8 @@ export default async function AdminBankSoalPage() {
     <DashboardLayout role="admin" isSolo={session.profile.role === "teacher_solo"} userName={session.profile.full_name}>
       <div className="mb-6">
         <PageHeader
-          eyebrow="Bank Soal"
           title="Bank soal"
-          description="Kelola master bank soal. Bank soal yang dibuat di sini dapat diakses dan digunakan oleh seluruh guru."
+          description="Master soal sekolah. Bank soal yang dibuat di sini bisa dipakai semua guru untuk membuat ujian kelasnya."
         />
       </div>
 
