@@ -11,6 +11,7 @@ import DashboardLayout from "@/components/layout/dashboard-layout";
 import PageHeader from "@/components/ui/page-header";
 import { getActiveUser, isProfileActive } from "@/lib/auth";
 import { listTeacherInvites } from "@/app/actions/invites";
+import { teacherQuotaError } from "@/lib/entitlements";
 
 export const metadata: Metadata = {
   title: "Guru — Ujian CBT",
@@ -55,6 +56,8 @@ export default async function AdminTeachersPage({
     q: query,
   });
   const invites = await listTeacherInvites();
+  // Hanya dihitung bila ada yang menunggu: antrean menjelaskan kenapa Setujui ditolak.
+  const quotaNote = directory.pending.length > 0 ? await teacherQuotaError(session.profile.institution_id) : null;
 
   return (
     <DashboardLayout role="admin" isSolo={false} userName={session.profile.full_name}>
@@ -65,7 +68,7 @@ export default async function AdminTeachersPage({
           actions={<TutorialLink id="E1" label="Tonton panduan admin" />}
         />
 
-        {directory.pending.length > 0 && <PendingQueue teachers={directory.pending} />}
+        {directory.pending.length > 0 && <PendingQueue teachers={directory.pending} quotaNote={quotaNote} />}
 
         <InviteManager initial={invites} />
 

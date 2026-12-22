@@ -114,3 +114,13 @@ export function getEffectivePlan(inst: InstitutionLike): EffectivePlan {
 export function planLabel(p: InstitutionPlan): string {
   return { gratis: "Gratis", basic: "Basic", pro: "Pro", institusi: "Institusi", guru: "Guru" }[p] ?? "Gratis";
 }
+
+/** true bila menambah `adding` ke `used` melewati batas (`limit` null = tak terbatas). */
+export function exceedsLimit(used: number, adding: number, limit: number | null): boolean {
+  return limit != null && used + adding > limit;
+}
+
+/** Pesan penolakan saat kuota akun guru paket sudah penuh. */
+export function teacherQuotaMessage(planLabel: string, used: number, limit: number): string {
+  return `Kuota akun guru paket ${planLabel} sudah penuh (${used} dari ${limit}). Upgrade paket di menu Langganan, atau suspend guru yang sudah tidak aktif.`;
+}

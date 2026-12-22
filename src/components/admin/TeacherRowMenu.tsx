@@ -4,7 +4,7 @@ import { useState, useTransition } from "react";
 import ConfirmDialog from "@/components/ui/confirm-dialog";
 import { DropdownItem, DropdownMenu } from "@/components/ui/dropdown-menu";
 import { useToast } from "@/components/ui/toast";
-import { deleteTeacher, updateTeacherStatus } from "@/app/actions/teachers";
+import { changeTeacherStatus, deleteTeacher } from "@/app/actions/teachers";
 import type { ProfileStatus } from "@/types";
 
 /** Aksi jarang untuk satu guru (suspend/tolak), lalu Hapus paling bawah (merah). Aktifkan & Setujui ada di baris. */
@@ -23,10 +23,11 @@ export default function TeacherRowMenu({
 
   function run(action: "reject" | "suspend", done: string) {
     startTransition(async () => {
-      const fd = new FormData();
-      fd.set("teacher_id", teacherId);
-      fd.set("action", action);
-      await updateTeacherStatus(fd);
+      const res = await changeTeacherStatus(teacherId, action);
+      if (res.error) {
+        toast.error(res.error);
+        return;
+      }
       toast.success(done);
       setConfirm(null);
     });

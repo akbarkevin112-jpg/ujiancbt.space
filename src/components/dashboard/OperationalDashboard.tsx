@@ -4,7 +4,7 @@ import Button from "@/components/ui/button";
 import EmptyState from "@/components/ui/empty-state";
 import Icon from "@/components/ui/icon";
 import type { DashboardSummary, DashboardExamItem } from "@/app/actions/dashboard";
-import { updateTeacherStatus } from "@/app/actions/teachers";
+import TeacherStatusButton from "@/components/admin/TeacherStatusButton";
 import type { EffectivePlan } from "@/lib/plan";
 import { pendingGradingHref } from "@/lib/pending-grading";
 
@@ -179,20 +179,12 @@ export default function OperationalDashboard({
                         )}
                       </span>
                       <span className="inline-flex gap-2">
-                        <form action={updateTeacherStatus}>
-                          <input type="hidden" name="teacher_id" value={teacher.id} />
-                          <input type="hidden" name="action" value="approve" />
-                          <Button type="submit" size="sm" variant="secondary" icon={<Icon name="check" size={15} />}>
-                            Setujui
-                          </Button>
-                        </form>
-                        <form action={updateTeacherStatus}>
-                          <input type="hidden" name="teacher_id" value={teacher.id} />
-                          <input type="hidden" name="action" value="reject" />
-                          <Button type="submit" size="sm" variant="ghost">
-                            Tolak
-                          </Button>
-                        </form>
+                        <TeacherStatusButton teacherId={teacher.id} action="approve" icon={<Icon name="check" size={15} />}>
+                          Setujui
+                        </TeacherStatusButton>
+                        <TeacherStatusButton teacherId={teacher.id} action="reject" variant="ghost">
+                          Tolak
+                        </TeacherStatusButton>
                       </span>
                     </li>
                   ))}

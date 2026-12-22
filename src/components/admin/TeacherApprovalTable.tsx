@@ -1,13 +1,12 @@
 import Link from "next/link";
 import clsx from "clsx";
 import Badge from "@/components/ui/badge";
-import Button from "@/components/ui/button";
 import EmptyState from "@/components/ui/empty-state";
 import { Card } from "@/components/ui/card";
 import Icon from "@/components/ui/icon";
 import TeacherRowMenu from "@/components/admin/TeacherRowMenu";
+import TeacherStatusButton from "@/components/admin/TeacherStatusButton";
 import {
-  updateTeacherStatus,
   type TeacherDirectory,
   type TeacherListItem,
   type TeacherStatusFilter,
@@ -61,13 +60,9 @@ function StatusForm({
   icon?: React.ReactNode;
 }) {
   return (
-    <form action={updateTeacherStatus}>
-      <input type="hidden" name="teacher_id" value={teacherId} />
-      <input type="hidden" name="action" value={action} />
-      <Button type="submit" size="sm" variant={variant} icon={icon}>
-        {children}
-      </Button>
-    </form>
+    <TeacherStatusButton teacherId={teacherId} action={action} variant={variant} icon={icon}>
+      {children}
+    </TeacherStatusButton>
   );
 }
 
@@ -89,7 +84,7 @@ function Contact({ teacher }: { teacher: TeacherListItem }) {
 }
 
 /** Antrean persetujuan: tugas paling sering di halaman ini, jadi paling atas dan diselesaikan di tempat. */
-export function PendingQueue({ teachers }: { teachers: TeacherListItem[] }) {
+export function PendingQueue({ teachers, quotaNote }: { teachers: TeacherListItem[]; quotaNote?: string | null }) {
   return (
     <Card padding="none" className="overflow-hidden border-[var(--color-danger)]/30 border-l-[3px] border-l-[var(--color-danger)]">
       <div className="px-5 pb-2 pt-4">
@@ -97,6 +92,14 @@ export function PendingQueue({ teachers }: { teachers: TeacherListItem[] }) {
         <p className="mt-0.5 text-sm text-[var(--color-text-muted)]">
           Mereka belum bisa membuka dashboard sampai Anda setujui.
         </p>
+        {quotaNote && (
+          <p className="mt-2 text-sm text-[var(--color-danger-fg)]">
+            {quotaNote}{" "}
+            <Link href="/admin/langganan" className="font-medium underline-offset-2 hover:underline">
+              Lihat paket
+            </Link>
+          </p>
+        )}
       </div>
       <ul>
         {teachers.map((teacher) => (

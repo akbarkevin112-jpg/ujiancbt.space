@@ -11,6 +11,7 @@ import { notifyMany } from "@/lib/notify";
 import { recordAuditEvent } from "@/lib/security/audit-log";
 import { isMayarEnabled } from "@/lib/mayar";
 import { activeSessionsQuery } from "@/lib/exam-capacity";
+import { countActiveTeachers } from "@/lib/entitlements";
 import { requireTenantManager, validPlansFor } from "@/lib/subscription-shared";
 import type { Institution, InstitutionPlan, SubscriptionRequest } from "@/types";
 
@@ -103,14 +104,7 @@ async function loadUsage(
 ): Promise<PlanUsage> {
   const [active, teachers, banks] = await Promise.all([
     activeSessionsQuery(svc, institutionId),
-    individual
-      ? Promise.resolve(null)
-      : svc
-          .from("profiles")
-          .select("id", { count: "exact", head: true })
-          .eq("institution_id", institutionId)
-          .eq("role", "teacher")
-          .eq("status", "active"),
+    individual ? Promise.resolve(null) : countActiveTeachers(institutionId, svc),
     svc.from("exams").select("id").eq("institution_id", institutionId).eq("tipe_ujian", "bank"),
   ]);
 
@@ -127,7 +121,7 @@ async function loadUsage(
 
   return {
     activeStudents: active.error ? null : (active.count ?? 0),
-    teachers: !teachers || teachers.error ? null : (teachers.count ?? 0),
+    teachers,
     bankQuestions,
   };
 }

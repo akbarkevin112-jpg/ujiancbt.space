@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { getEffectivePlan, PLAN_LIMITS } from "@/lib/plan";
+import { exceedsLimit, getEffectivePlan, PLAN_LIMITS, teacherQuotaMessage } from "@/lib/plan";
 
 const base = {
   plan: "gratis" as const,
@@ -131,5 +131,31 @@ describe("PLAN_LIMITS — matriks gating fitur berbayar", () => {
     expect(PLAN_LIMITS.basic.canMinigame).toBe(false);
     expect(PLAN_LIMITS.pro.canMinigame).toBe(true);
     expect(PLAN_LIMITS.institusi.canMinigame).toBe(true);
+  });
+});
+
+describe("exceedsLimit", () => {
+  it("tak terbatas (null) tidak pernah melewati batas", () => {
+    expect(exceedsLimit(10_000, 1, null)).toBe(false);
+  });
+  it("masih ada sisa → boleh; tepat penuh → tolak tambahan", () => {
+    expect(exceedsLimit(4, 1, 5)).toBe(false);
+    expect(exceedsLimit(5, 1, 5)).toBe(true);
+  });
+  it("sudah melebihi (data lama) → tetap tolak tambahan", () => {
+    expect(exceedsLimit(3, 1, 1)).toBe(true);
+  });
+  it("menambah banyak sekaligus dihitung total", () => {
+    expect(exceedsLimit(40, 10, 50)).toBe(false);
+    expect(exceedsLimit(40, 11, 50)).toBe(true);
+  });
+});
+
+describe("teacherQuotaMessage", () => {
+  it("menyebut paket, terpakai, batas, dan jalan keluar", () => {
+    const msg = teacherQuotaMessage("Basic", 5, 5);
+    expect(msg).toContain("Basic");
+    expect(msg).toContain("5 dari 5");
+    expect(msg).toContain("Langganan");
   });
 });
