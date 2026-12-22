@@ -52,6 +52,18 @@ const PATHS = {
       <path d="M9 21v-5h6v5" />
     </>
   ),
+  copy: (
+    <>
+      <rect x="9" y="9" width="11" height="11" rx="2" />
+      <path d="M5 15V6a2 2 0 0 1 2-2h8" />
+    </>
+  ),
+  search: (
+    <>
+      <circle cx="11" cy="11" r="7" />
+      <path d="M20 20l-3.5-3.5" />
+    </>
+  ),
   card: (
     <>
       <rect x="3" y="5" width="18" height="14" rx="2" />

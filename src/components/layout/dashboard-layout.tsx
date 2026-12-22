@@ -131,7 +131,7 @@ export default function DashboardLayout({ children, role, userName, isSolo = fal
     role === "admin" ? (isSolo ? adminNav.filter((i) => !SCHOOL_ONLY_HREFS.includes(i.href)) : adminNav) : teacherNav;
   const roleLabel = role === "admin" ? (isSolo ? "Guru Mandiri" : "Admin sekolah") : "Guru";
   // Guru (dan guru mandiri) paling sering membuat ujian: tombolnya di atas menu.
-  const createHref = role === "teacher" ? "/teacher/exams/create" : isSolo ? "/admin/exams/create" : null;
+  const createHref = role === "teacher" ? "/teacher/exams/create" : "/admin/exams/create";
   const accountHref = role === "admin" ? "/admin/akun" : "/teacher/akun";
 
   return (
@@ -159,16 +159,14 @@ export default function DashboardLayout({ children, role, userName, isSolo = fal
           <SchoolBrand />
         </div>
 
-        {createHref && (
-          <Link
-            href={createHref}
-            onClick={() => setSidebarOpen(false)}
-            className="flex items-center justify-center gap-2 rounded-[var(--radius-md)] bg-white px-3.5 py-2.5 text-[15px] font-medium text-[#0e1a4f] transition-opacity hover:opacity-90"
-          >
-            <Icon name="plus" size={16} strokeWidth={2.4} />
-            Buat ujian
-          </Link>
-        )}
+        <Link
+          href={createHref}
+          onClick={() => setSidebarOpen(false)}
+          className="flex items-center justify-center gap-2 rounded-[var(--radius-md)] bg-white px-3.5 py-2.5 text-[15px] font-medium text-[#0e1a4f] transition-opacity hover:opacity-90"
+        >
+          <Icon name="plus" size={16} strokeWidth={2.4} />
+          Buat ujian
+        </Link>
 
         <nav aria-label="Menu utama" className="custom-scrollbar flex flex-1 flex-col gap-0.5 overflow-y-auto">
           {navItems.map((item) => (
@@ -234,7 +232,9 @@ function Breadcrumbs({ role, pathname }: { role: string; pathname: string }) {
       items.push({ href: "", label: parts[idx - 1] === "exams" ? "Detail ujian" : "Detail" });
       return;
     }
-    items.push({ href, label: CRUMB_LABELS[segment] ?? segment.replace(/-/g, " ") });
+    // Guru melihat menunya sebagai "Ujian saya"; samakan jejak lokasinya.
+    const label = segment === "exams" && role === "teacher" ? "Ujian saya" : CRUMB_LABELS[segment];
+    items.push({ href, label: label ?? segment.replace(/-/g, " ") });
   });
   return (
     <nav aria-label="Lokasi" className="hidden min-w-0 items-center text-sm text-[var(--color-text-muted)] sm:flex">

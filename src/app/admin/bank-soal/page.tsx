@@ -28,7 +28,7 @@ export default async function AdminBankSoalPage() {
       </div>
 
       {/* Gunakan ulang komponen ExamList namun dengan basePath khusus agar jika diedit kembalinya ke sini */}
-      <ExamList exams={bankExams} basePath="/admin/exams" />
+      <ExamList exams={bankExams} basePath="/admin/exams" variant="bank" />
     </DashboardLayout>
   );
 }
