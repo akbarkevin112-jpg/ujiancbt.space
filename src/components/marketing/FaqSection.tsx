@@ -10,8 +10,8 @@ export default function FaqSection() {
             Pertanyaan yang sering masuk
           </h2>
           <p className="mt-7 max-w-[380px] text-[17px] leading-relaxed text-[var(--color-text-muted)]">
-            ujiancbt.space berawal dari kebutuhan SRMA 14 Bandung Barat akan ujian digital yang aman dan mudah dipakai guru,
-            lalu dibuka untuk sekolah lain di seluruh Indonesia.
+            ujiancbt.space dibuat oleh guru yang butuh ujian digital yang aman dan mudah dipakai, dan kini dipakai banyak
+            sekolah di Indonesia.
           </p>
         </div>
         <dl className="m-0 min-w-0 flex-[2_1_620px]">

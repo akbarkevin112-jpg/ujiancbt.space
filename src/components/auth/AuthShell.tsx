@@ -44,7 +44,7 @@ export default function AuthShell({
           <p className="max-w-[480px] text-[34px] font-semibold leading-[1.08]">
             Ujian sekolah tanpa celah nyontek. Nilai langsung jadi.
           </p>
-          <p className="text-[15px] text-[#C7CEE8]">Dipakai SRMA 14 Bandung Barat</p>
+          <p className="text-[15px] text-[#C7CEE8]">Dipakai banyak sekolah di Indonesia</p>
         </div>
       </aside>
 
