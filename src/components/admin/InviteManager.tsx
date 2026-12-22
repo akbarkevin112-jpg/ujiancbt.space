@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import Button from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import Icon from "@/components/ui/icon";
@@ -18,9 +18,15 @@ function inviteLink(token: string) {
   return `${origin}/join?token=${token}`;
 }
 
-/** Tampilan link tanpa https:// supaya ringkas dibaca. */
-function shortLink(token: string) {
-  return inviteLink(token).replace(/^https?:\/\//, "");
+/** Tampilan link tanpa https:// supaya ringkas dibaca. `host` kosong saat render server. */
+function shortLink(token: string, host: string) {
+  return `${host}/join?token=${token}`;
+}
+
+const noopSubscribe = () => () => {};
+/** Host situs (mis. ujiancbt.space); "" saat render server agar hidrasi cocok. */
+function useHost() {
+  return useSyncExternalStore(noopSubscribe, () => window.location.host, () => "");
 }
 
 const dateFmt = new Intl.DateTimeFormat("id-ID", { timeZone: "Asia/Jakarta", day: "numeric", month: "short", year: "numeric" });
@@ -37,6 +43,7 @@ function stateOf(inv: InviteRow): InviteState {
 const STATE_LABEL: Record<InviteState, string> = { aktif: "Aktif", terpakai: "Terpakai", kedaluwarsa: "Kedaluwarsa" };
 
 export default function InviteManager({ initial }: { initial: InviteRow[] }) {
+  const host = useHost();
   const toast = useToast();
   const [invites, setInvites] = useState<InviteRow[]>(initial);
   const [creating, setCreating] = useState<"permanen" | "sekali" | "ganti" | null>(null);
@@ -165,7 +172,7 @@ export default function InviteManager({ initial }: { initial: InviteRow[] }) {
               Link undangan sekolah · bisa dipakai banyak guru
               {schoolLink.redeemed_count > 0 ? ` · sudah dipakai ${schoolLink.redeemed_count} guru` : ""}
             </span>
-            <span className="block break-all font-mono text-[15px] font-semibold sm:text-[17px]">{shortLink(schoolLink.token)}</span>
+            <span className="block break-all font-mono text-[15px] font-semibold sm:text-[17px]">{shortLink(schoolLink.token, host)}</span>
           </div>
           <Button onClick={() => copyLink(schoolLink.token)} icon={<Icon name={copied === schoolLink.token ? "check" : "copy"} size={16} />}>
             {copied === schoolLink.token ? "Tersalin" : "Salin link"}
@@ -231,7 +238,7 @@ export default function InviteManager({ initial }: { initial: InviteRow[] }) {
                   className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-[var(--color-border)] py-2.5"
                 >
                   <span className="min-w-0 flex-[1_1_260px] break-all font-mono text-sm">
-                    {st === "aktif" ? shortLink(inv.token) : `••••${inv.token.slice(-6)}`}
+                    {st === "aktif" ? shortLink(inv.token, host) : `••••${inv.token.slice(-6)}`}
                   </span>
                   <span className="flex-[1_1_180px] text-sm text-[var(--color-text-muted)]">{meta}</span>
                   <span
