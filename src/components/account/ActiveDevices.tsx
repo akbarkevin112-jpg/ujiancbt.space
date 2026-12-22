@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import { Card } from "@/components/ui/card";
 import Button from "@/components/ui/button";
 import Badge from "@/components/ui/badge";
+import Icon from "@/components/ui/icon";
 import { useToast } from "@/components/ui/toast";
 import { revokeDevice, revokeOtherDevices, type DevicesResult } from "@/app/actions/account";
 import { MAX_ADMIN_SESSIONS, type DeviceKind, type LoginDevice } from "@/lib/login-devices";
@@ -85,8 +86,8 @@ export default function ActiveDevices({ initialDevices, available, limited }: Ac
     <Card>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 className="text-lg font-bold">Perangkat yang Sedang Masuk</h2>
-          <p className="mt-1 text-sm text-[var(--color-text-muted)]">
+          <h2 className="text-lg font-semibold">Perangkat yang sedang masuk</h2>
+          <p className="mt-0.5 text-[15px] text-[var(--color-text-muted)]">
             {limited
               ? `Akun admin sekolah bisa masuk di maksimal ${MAX_ADMIN_SESSIONS} perangkat sekaligus. Saat masuk di perangkat berikutnya, perangkat yang paling lama tidak dipakai otomatis keluar.`
               : "Daftar perangkat yang sedang masuk ke akun Anda. Keluarkan perangkat yang tidak Anda kenali."}
@@ -100,34 +101,34 @@ export default function ActiveDevices({ initialDevices, available, limited }: Ac
       </div>
 
       {!available ? (
-        <p className="mt-5 rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-[var(--color-surface)] px-4 py-3 text-sm text-[var(--color-text-muted)]">
+        <p className="mt-4 border-t border-[var(--color-border)] pt-3 text-sm text-[var(--color-text-muted)]">
           Daftar perangkat belum aktif. Coba lagi nanti.
         </p>
       ) : devices.length === 0 ? (
-        <p className="mt-5 text-sm text-[var(--color-text-muted)]">Belum ada data perangkat.</p>
+        <p className="mt-4 border-t border-[var(--color-border)] pt-3 text-sm text-[var(--color-text-muted)]">Belum ada data perangkat.</p>
       ) : (
-        <ul className="mt-5 divide-y divide-[var(--color-border)] rounded-[var(--radius-lg)] border border-[var(--color-border)]">
+        <ul className="mt-3">
           {devices.map((device) => (
-            <li key={device.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--color-accent-bg)] text-[var(--color-accent-fg)]">
+            <li key={device.id} className="flex flex-wrap items-center gap-3.5 border-t border-[var(--color-border)] py-3.5">
+              <span className="flex shrink-0 text-[var(--color-text-muted)]">
                 <DeviceIcon kind={device.kind} />
               </span>
-              <div className="min-w-0 flex-1">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="font-semibold">{device.label}</span>
-                  {device.isCurrent && <Badge variant="success">Perangkat ini</Badge>}
-                </div>
-                <p className="mt-0.5 text-xs text-[var(--color-text-muted)]">
+              <div className="min-w-0 flex-[1_1_200px]">
+                <span className="block font-medium">{device.label}</span>
+                <p className="mt-0.5 text-sm text-[var(--color-text-muted)]">
                   {device.isCurrent ? "Sedang dipakai" : `Terakhir aktif ${device.lastActiveLabel}`}
                   {" · "}Masuk {device.signedInLabel}
                   {device.ip ? ` · IP ${device.ip}` : ""}
                 </p>
               </div>
-              {!device.isCurrent && (
+              {device.isCurrent ? (
+                <Badge variant="success">Perangkat ini</Badge>
+              ) : (
                 <Button
                   type="button"
                   size="sm"
                   variant="secondary"
+                  icon={<Icon name="logout" size={15} />}
                   loading={busyId === device.id}
                   disabled={isPending}
                   onClick={() => handleRevoke(device.id)}
@@ -141,16 +142,17 @@ export default function ActiveDevices({ initialDevices, available, limited }: Ac
       )}
 
       {available && otherCount > 0 && (
-        <div className="mt-4">
+        <div className="border-t border-[var(--color-border)] pt-3.5">
           <Button
             type="button"
             size="sm"
-            variant="danger"
+            variant="ghost"
+            className="-ml-3 !text-[var(--color-danger-fg)]"
             loading={busyId === "__others__"}
             disabled={isPending}
             onClick={handleRevokeOthers}
           >
-            Keluarkan Semua Perangkat Lain
+            Keluarkan semua perangkat lain
           </Button>
         </div>
       )}
