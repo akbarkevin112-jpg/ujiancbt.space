@@ -1,4 +1,3 @@
-/* eslint-disable @next/next/no-img-element */
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
@@ -8,7 +7,7 @@ import PricingSection from "@/components/marketing/PricingSection";
 import FaqSection from "@/components/marketing/FaqSection";
 import TestimonialsSection from "@/components/marketing/TestimonialsSection";
 import WhatsAppFab, { WhatsAppIcon, WA_WEBSITE_TEXT } from "@/components/marketing/WhatsAppFab";
-import Wordmark from "@/components/marketing/Wordmark";
+import SiteFooter from "@/components/marketing/SiteFooter";
 import Icon from "@/components/ui/icon";
 import { waLink } from "@/lib/legal";
 import { listPublishedTestimonials } from "@/app/actions/testimonials";
@@ -586,27 +585,7 @@ export default async function HomePage() {
         </section>
       </main>
 
-      <footer className="bg-[var(--color-surface)] px-5 py-9 sm:px-8">
-        <div className={clsx(INNER, "flex flex-wrap items-center justify-between gap-5")}>
-          <div className="flex items-center gap-2.5">
-            <img src="/logo-mark.png" alt="" className="app-logo h-7 w-7 object-contain" />
-            <Wordmark className="text-[17px]" />
-          </div>
-          <nav aria-label="Tautan bawah" className="flex flex-wrap gap-x-5 gap-y-2 text-[15px] text-[var(--color-text-muted)]">
-            <a href="#harga" className="hover:text-[var(--color-text)]">Harga</a>
-            <Link href="/panduan" className="hover:text-[var(--color-text)]">Video panduan</Link>
-            <Link href="/faq" className="hover:text-[var(--color-text)]">FAQ</Link>
-            <Link href="/syarat-ketentuan" className="hover:text-[var(--color-text)]">Syarat &amp; Ketentuan</Link>
-            <Link href="/kebijakan-privasi" className="hover:text-[var(--color-text)]">Privasi</Link>
-            <Link href="/refund-policy" className="hover:text-[var(--color-text)]">Refund</Link>
-            <Link href="/kontak" className="hover:text-[var(--color-text)]">Kontak</Link>
-            <Link href="/login" className="hover:text-[var(--color-text)]">Masuk</Link>
-          </nav>
-          <span className="text-sm text-[var(--color-text-muted)]">
-            {CONTACT.email} · © {new Date().getFullYear()}
-          </span>
-        </div>
-      </footer>
+      <SiteFooter />
       <WhatsAppFab />
     </div>
   );

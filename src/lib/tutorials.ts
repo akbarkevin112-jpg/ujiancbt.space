@@ -22,11 +22,11 @@ export type Tutorial = {
 
 /** Urutan bagian di halaman /panduan. Grup internal sengaja tidak masuk. */
 export const TUTORIAL_GROUPS: { id: TutorialGroupId; label: string; description: string }[] = [
-  { id: "mulai", label: "Mulai di sini", description: "Kenalan dengan aplikasi, lalu buat ujian pertama Anda." },
-  { id: "guru", label: "Untuk Guru", description: "Membuat ujian, mengisi soal, memantau, sampai mengunduh nilai." },
-  { id: "seb", label: "Safe Exam Browser", description: "Menyiapkan komputer siswa dan menutup SEB setelah ujian." },
-  { id: "siswa", label: "Untuk Siswa", description: "Cara masuk dan mengerjakan ujian." },
-  { id: "admin", label: "Untuk Admin Sekolah", description: "Menyiapkan sekolah dan mengundang guru." },
+  { id: "mulai", label: "Mulai", description: "Dari daftar akun sampai ujian pertama." },
+  { id: "guru", label: "Guru", description: "Membuat ujian, soal, memantau, dan rekap nilai." },
+  { id: "seb", label: "Safe Exam Browser", description: "Menyiapkan komputer lab dan menutup SEB." },
+  { id: "siswa", label: "Siswa", description: "Diputar di kelas sebelum ujian pertama." },
+  { id: "admin", label: "Admin sekolah", description: "Profil, logo sekolah, dan akun guru." },
 ];
 
 export const TUTORIALS: Tutorial[] = [
@@ -56,6 +56,12 @@ export function canWatch(tutorial: Tutorial): boolean {
 
 export function tutorialsInGroup(group: TutorialGroupId): Tutorial[] {
   return TUTORIALS.filter((t) => t.group === group);
+}
+
+/** "1:40" → 100 detik. */
+export function durationSeconds(duration: string): number {
+  const [m, s] = duration.split(":").map(Number);
+  return (m || 0) * 60 + (s || 0);
 }
 
 export function tutorialUrl(tutorial: Tutorial): string {
