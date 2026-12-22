@@ -566,7 +566,7 @@ export default async function HomePage() {
               <h2 className={H2}>Siapkan ujian berikutnya di ujiancbt.space</h2>
               <p className="mt-4 text-lg leading-relaxed text-[#C7CEE8]">
                 Daftar dalam beberapa menit, atau tanya dulu lewat WhatsApp{" "}
-                <span className="whitespace-nowrap">0881-0363-91654</span> dan email{" "}
+                <span className="whitespace-nowrap">0877-1800-3215</span> dan email{" "}
                 <a href={`mailto:${CONTACT.email}`} className="text-white underline-offset-2 hover:underline">
                   {CONTACT.email}
                 </a>

@@ -92,7 +92,7 @@ export default function PaymentConfigEditor({ initial }: { initial: PaymentConfi
             inputMode="numeric"
             value={cfg.whatsappNumber}
             onChange={(e) => patch({ whatsappNumber: waDigits(e.target.value) })}
-            placeholder="62881036391654"
+            placeholder="6287718003215"
           />
         </label>
       </div>

@@ -56,8 +56,8 @@ export default function EmailVerifiedPage() {
 
             <p className="text-center text-xs text-[var(--color-text-muted)]">
               Butuh bantuan? Hubungi tim kami via WhatsApp di{" "}
-              <a href="https://wa.me/62881036391654" target="_blank" rel="noopener noreferrer" className="font-semibold text-[var(--color-accent-fg)] hover:underline">
-                0881-0363-91654
+              <a href="https://wa.me/6287718003215" target="_blank" rel="noopener noreferrer" className="font-semibold text-[var(--color-accent-fg)] hover:underline">
+                0877-1800-3215
               </a>
               .
             </p>

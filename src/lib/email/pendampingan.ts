@@ -31,7 +31,7 @@ function formatTanggal(d: Date): string {
   return d.toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric", timeZone: "Asia/Jakarta" });
 }
 
-/** 0881-0363-91654 dari "62881036391654". */
+/** 0877-1800-3215 dari "6287718003215". */
 function formatWa(intl: string): string {
   const local = intl.startsWith("62") ? "0" + intl.slice(2) : intl;
   return local.replace(/^(\d{4})(\d{4})(\d+)$/, "$1-$2-$3");
@@ -51,6 +51,11 @@ export function buildPendampinganEmail(input: PendampinganEmailInput): BuiltEmai
   const waTeknis = `https://wa.me/${CONTACT.whatsapp}`;
   const waTeknisDisplay = formatWa(CONTACT.whatsapp);
   const p = PENDAMPINGAN_CONTACT;
+  // Bila nomor teknis = nomor pendampingan, cukup sebut sekali.
+  const satuNomor = CONTACT.whatsapp === p.whatsapp;
+  const teknisText = satuNomor
+    ? "Nomor yang sama juga melayani pertanyaan teknis (kendala saat ujian, cara pakai fitur)."
+    : `Untuk pertanyaan teknis (kendala saat ujian, cara pakai fitur), hubungi WhatsApp ujiancbt.space: ${waTeknisDisplay} (${waTeknis}).`;
 
   const subject = `Paket ${input.planLabel} aktif — jadwalkan pendampingan ujian pertama`;
 
@@ -64,7 +69,7 @@ export function buildPendampinganEmail(input: PendampinganEmailInput): BuiltEmai
     `Silakan hubungi saya lewat WhatsApp untuk menjadwalkan pendampingan: ${p.whatsappDisplay}`,
     waLink,
     "",
-    `Untuk pertanyaan teknis (kendala saat ujian, cara pakai fitur), hubungi WhatsApp ujiancbt.space: ${waTeknisDisplay} (${waTeknis}).`,
+    teknisText,
     "",
     "Salam,",
     p.nama,
@@ -85,7 +90,11 @@ export function buildPendampinganEmail(input: PendampinganEmailInput): BuiltEmai
           <p style="margin:0 0 12px;">Agar ujian pertama berjalan lancar, Bapak/Ibu mendapat <strong>pendampingan langsung</strong> dari kami: setup akun guru &amp; kelas, impor soal dari Word, simulasi dengan siswa, sampai ujian pertama.</p>
           <p style="margin:0 0 16px;">Silakan hubungi saya lewat WhatsApp untuk menjadwalkan pendampingan:</p>
           <p style="margin:0 0 20px;"><a href="${e(waLink)}" style="display:inline-block;background:#16a34a;color:#ffffff;text-decoration:none;font-weight:bold;padding:12px 20px;border-radius:8px;">Chat WhatsApp ${e(p.nama)} · ${e(p.whatsappDisplay)}</a></p>
-          <p style="margin:0 0 20px;font-size:13px;color:#475569;">Untuk pertanyaan teknis (kendala saat ujian, cara pakai fitur), hubungi WhatsApp ujiancbt.space: <a href="${e(waTeknis)}" style="color:#059669;">${e(waTeknisDisplay)}</a>.</p>
+          <p style="margin:0 0 20px;font-size:13px;color:#475569;">${
+            satuNomor
+              ? e(teknisText)
+              : `Untuk pertanyaan teknis (kendala saat ujian, cara pakai fitur), hubungi WhatsApp ujiancbt.space: <a href="${e(waTeknis)}" style="color:#059669;">${e(waTeknisDisplay)}</a>.`
+          }</p>
           <p style="margin:0;">Salam,<br><strong>${e(p.nama)}</strong><br><span style="color:#475569;">Tim Pendampingan ujiancbt.space</span></p>
         </td></tr>
       </table>
