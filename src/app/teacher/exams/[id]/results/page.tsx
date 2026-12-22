@@ -7,6 +7,7 @@ import { getLimitsFor } from "@/lib/entitlements";
 import { getExamResults } from "@/app/actions/results";
 import ResultsTable from "@/components/monitor/ResultsTable";
 import QuestionRecapPanel from "@/components/monitor/QuestionRecapPanel";
+import ScoreDistribution from "@/components/monitor/ScoreDistribution";
 import { getQuestionRecap } from "@/app/actions/question-recap";
 import ExamNav from "@/components/exam/ExamNav";
 import ExportMenu from "@/components/exam/ExportMenu";
@@ -95,9 +96,12 @@ export default async function TeacherResultsPage({
           </p>
         </div>
       ) : (
-        <div className="space-y-4">
-          {recap?.data && <QuestionRecapPanel examId={examId} canManage={canManage} recap={recap.data} />}
+        <div className="space-y-6">
           <ResultsTable results={results} kkm={exam.kkm} />
+          <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+            {recap?.data && <QuestionRecapPanel examId={examId} canManage={canManage} recap={recap.data} />}
+            <ScoreDistribution results={results} kkm={exam.kkm ?? 75} />
+          </div>
         </div>
       )}
     </main>
