@@ -18,7 +18,8 @@ export const config = {
      *   lewat token, tidak memakai sesi Supabase Auth. Tiap simpan jawaban
      *   dulu ikut memicu proxy.
      * - webhook pembayaran (/api/mayar/…, /api/ipaymu/…)
+     * - cron harian Vercel (/api/cron/…) — pakai CRON_SECRET, bukan sesi login
      */
-    "/((?!_next/static|_next/image|favicon.ico|sitemap.xml|robots.txt|exam(?:/|$)|seb-quit|api/seb/|api/mayar/|api/ipaymu/|.*\\.(?:png|jpe?g|gif|webp|avif|svg|ico|apk|docx?|xlsx?|pdf|json|txt|xml|webmanifest|mp4|webm|woff2?)$).*)",
+    "/((?!_next/static|_next/image|favicon.ico|sitemap.xml|robots.txt|exam(?:/|$)|seb-quit|api/seb/|api/mayar/|api/ipaymu/|api/cron/|.*\\.(?:png|jpe?g|gif|webp|avif|svg|ico|apk|docx?|xlsx?|pdf|json|txt|xml|webmanifest|mp4|webm|woff2?)$).*)",
   ],
 };
