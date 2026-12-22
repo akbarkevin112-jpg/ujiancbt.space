@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState, useEffect } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { loginAction, type AuthActionResult } from "@/app/(auth)/actions";
 import { FormField, Input } from "@/components/ui/form-field";
@@ -34,12 +35,12 @@ export default function LoginForm() {
           type="email"
           required
           autoComplete="email"
-          placeholder="admin@srma14.sch.id"
+          placeholder="nama@sekolah.sch.id"
           suppressHydrationWarning
         />
       </FormField>
 
-      <FormField label="Password" id="password" required>
+      <FormField label="Kata sandi" id="password" required>
         <PasswordInput
           id="password"
           name="password"
@@ -49,6 +50,12 @@ export default function LoginForm() {
           suppressHydrationWarning
         />
       </FormField>
+
+      <div className="-mt-2 text-right text-sm">
+        <Link href="/forgot-password" className="font-semibold text-[var(--color-primary-light)] hover:underline">
+          Lupa kata sandi?
+        </Link>
+      </div>
 
       <Button type="submit" className="w-full" loading={isPending} suppressHydrationWarning>
         {isPending ? "Memproses..." : "Masuk"}

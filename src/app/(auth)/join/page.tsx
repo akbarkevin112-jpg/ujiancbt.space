@@ -1,8 +1,8 @@
-/* eslint-disable @next/next/no-img-element */
 import type { Metadata } from "next";
 import Link from "next/link";
 import { createServiceClient } from "@/lib/supabase/server";
-import FloatingThemeToggle from "@/components/ui/floating-theme-toggle";
+import AuthShell, { AuthDivider } from "@/components/auth/AuthShell";
+import { Alert } from "@/components/ui/error-state";
 import GoogleAuthButton from "@/components/auth/GoogleAuthButton";
 import JoinForm from "./join-form";
 
@@ -45,39 +45,21 @@ export default async function JoinPage({
   const { schoolName, invalidReason } = await resolveInvite(token);
 
   return (
-    <main className="surface-mesh flex min-h-screen flex-col items-center justify-center px-4 py-10">
-      <FloatingThemeToggle />
-      <div className="w-full max-w-md">
-        <div className="overflow-hidden rounded-[var(--radius-xl)] border border-[var(--color-border)] bg-[var(--color-surface-light)] shadow-token-lg">
-          <div className="bg-gradient-brand px-8 py-7 text-center text-white">
-            <img src="/logo.png" alt="" className="mx-auto mb-3 h-14 w-auto object-contain brightness-0 invert" />
-            <h1 className="text-xl font-bold">Undangan Guru</h1>
-            {schoolName && <p className="mt-1 text-sm text-white/85">Bergabung ke {schoolName}</p>}
-          </div>
-          <div className="p-7">
-            {invalidReason ? (
-              <div className="text-center">
-                <p className="rounded-lg border border-[var(--color-danger)]/30 bg-[var(--color-danger-bg)] px-4 py-3 text-sm text-[var(--color-danger-fg)]">
-                  {invalidReason}
-                </p>
-                <Link href="/" className="mt-5 inline-block text-sm font-semibold text-[var(--color-accent-fg)] hover:underline">
-                  ← Ke beranda
-                </Link>
-              </div>
-            ) : (
-              <div className="space-y-4">
-                <GoogleAuthButton label="Gabung dengan Google" inviteToken={token!} />
-                <div className="flex items-center gap-3 text-xs text-[var(--color-text-muted)]">
-                  <span className="h-px flex-1 bg-[var(--color-border)]" />
-                  atau isi data manual
-                  <span className="h-px flex-1 bg-[var(--color-border)]" />
-                </div>
-                <JoinForm token={token!} />
-              </div>
-            )}
-          </div>
-        </div>
-      </div>
-    </main>
+    <AuthShell title="Undangan guru" subtitle={schoolName ? `Bergabung ke ${schoolName}` : undefined}>
+      {invalidReason ? (
+        <>
+          <Alert variant="error">{invalidReason}</Alert>
+          <Link href="/" className="text-sm font-semibold text-[var(--color-primary-light)] hover:underline">
+            Ke beranda
+          </Link>
+        </>
+      ) : (
+        <>
+          <GoogleAuthButton label="Gabung dengan Google" inviteToken={token!} />
+          <AuthDivider label="atau isi data manual" />
+          <JoinForm token={token!} />
+        </>
+      )}
+    </AuthShell>
   );
 }
