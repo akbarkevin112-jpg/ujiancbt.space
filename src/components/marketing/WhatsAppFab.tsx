@@ -18,12 +18,12 @@ export default function WhatsAppFab() {
       href={waLink(WA_WEBSITE_TEXT)}
       target="_blank"
       rel="noopener noreferrer"
-      aria-label="Tanya via WhatsApp"
-      className="fixed right-4 z-[60] flex items-center gap-2 rounded-full bg-[#25D366] p-3.5 text-white shadow-token-lg transition-transform hover:-translate-y-0.5 active:translate-y-0 sm:px-5 sm:py-3"
+      aria-label="Tanya lewat WhatsApp"
+      className="fixed right-4 z-[60] flex items-center gap-2 rounded-full bg-[var(--color-nav)] p-3.5 text-white shadow-token-lg dark:ring-1 dark:ring-white/25 transition-transform hover:-translate-y-0.5 active:translate-y-0 sm:right-8 sm:px-5 sm:py-3"
       style={{ bottom: "max(1rem, env(safe-area-inset-bottom))" }}
     >
-      <WhatsAppIcon className="h-7 w-7 sm:h-6 sm:w-6" />
-      <span className="hidden text-sm font-semibold sm:inline">Tanya via WhatsApp</span>
+      <WhatsAppIcon className="h-6 w-6 sm:h-5 sm:w-5" />
+      <span className="hidden text-[15px] font-medium sm:inline">Tanya lewat WhatsApp</span>
     </a>
   );
 }

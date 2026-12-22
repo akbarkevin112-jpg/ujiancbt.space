@@ -1,5 +1,10 @@
 @import "tailwindcss";
 
+/* Varian `dark:` mengikuti tema aplikasi (atribut data-theme dari next-themes),
+   bukan setelan gelap/terang OS. Tanpa ini, komputer ber-OS gelap ikut memakai
+   warna gelap walau aplikasi sedang terang. */
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
 /* Huruf: Jost untuk semua teks, IBM Plex Mono untuk kode/token. */
 @theme inline {
   --font-sans: var(--font-sans-ui), "Segoe UI", system-ui, sans-serif;

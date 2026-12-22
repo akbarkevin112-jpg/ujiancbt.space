@@ -2,9 +2,34 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import clsx from "clsx";
 import { PLANS, DURATIONS, formatRupiah, computePlanPrice, durationDiscount, schoolPlans, resolveGuruPlan, type PlanTier, type DurationOption } from "@/lib/marketing";
-import Button from "@/components/ui/button";
 import CustomMonthsPicker from "@/components/billing/CustomMonthsPicker";
+import Icon from "@/components/ui/icon";
+
+/** "5% untuk 2–3 bulan, 12% untuk 6 bulan, dan 20% untuk 12 bulan" — dari konfigurasi durasi. */
+function discountSummary(durations: DurationOption[]): string {
+  const groups: Array<{ pct: number; months: number[] }> = [];
+  for (const d of durations) {
+    if (d.discount <= 0) continue;
+    const pct = Math.round(d.discount * 100);
+    const last = groups[groups.length - 1];
+    if (last && last.pct === pct) last.months.push(d.months);
+    else groups.push({ pct, months: [d.months] });
+  }
+  const parts = groups.map((g) => {
+    const a = g.months[0];
+    const b = g.months[g.months.length - 1];
+    return `${g.pct}% untuk ${a === b ? a : `${a}–${b}`} bulan`;
+  });
+  if (parts.length === 0) return "";
+  if (parts.length === 1) return parts[0];
+  return `${parts.slice(0, -1).join(", ")}, dan ${parts[parts.length - 1]}`;
+}
+
+function planHref(p: PlanTier) {
+  return p.monthly == null ? "#kontak" : "/register";
+}
 
 export default function PricingSection({ plans = PLANS, durations = DURATIONS }: { plans?: PlanTier[]; durations?: DurationOption[] }) {
   const [durIdx, setDurIdx] = useState(Math.max(0, durations.length - 1)); // default durasi terpanjang (paling hemat)
@@ -13,189 +38,171 @@ export default function PricingSection({ plans = PLANS, durations = DURATIONS }:
   const dur = durations[Math.min(durIdx, durations.length - 1)] ?? durations[0];
   const months = customMonths ?? dur.months;
   const customDiscount = customMonths != null ? durationDiscount(customMonths, durations) : 0;
-  const schoolTiers = schoolPlans(plans);
+  const tiers = schoolPlans(plans);
   const guru = resolveGuruPlan(plans);
   const guruPrice = computePlanPrice(guru.monthly, months, durations).perMonth;
+  const hemat = discountSummary(durations);
+
+  const segBtn = (active: boolean) =>
+    clsx(
+      "focus-ring h-9 rounded-[var(--radius-md)] px-3.5 text-sm font-medium transition-colors",
+      active ? "bg-[var(--color-nav)] text-white" : "text-[var(--color-text-muted)] hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-text)]"
+    );
+  const cellHi = (p: PlanTier) => (p.highlight ? "bg-[var(--color-info-bg)]/70" : "");
 
   return (
-    <section id="harga" className="mx-auto max-w-6xl px-4 py-20">
-      <div className="text-center">
-        <p className="text-xs font-semibold uppercase tracking-wider text-[var(--color-accent-fg)]">Paket & Harga</p>
-        <h2 className="mt-2 text-3xl font-bold tracking-tight sm:text-4xl">Pilih paket yang pas untuk sekolah Anda</h2>
-        <p className="mx-auto mt-3 max-w-2xl text-[var(--color-text-muted)]">
-          Berlangganan prabayar. Semakin panjang durasi, semakin hemat per bulan — atau pilih jumlah bulan sendiri.
-        </p>
-      </div>
-
-      {/* Duration toggle */}
-      <div className="mt-8 flex justify-center">
-        <div className="inline-flex flex-wrap justify-center gap-1 rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-[var(--color-surface)] p-1">
-          {durations.map((d, i) => {
-            const active = customMonths == null && i === durIdx;
-            return (
+    <section id="harga" className="border-t border-[var(--color-border)] px-5 py-20 sm:px-8 lg:py-24">
+      <div className="mx-auto max-w-[1240px]">
+        <div className="flex flex-wrap items-end justify-between gap-6">
+          <div className="max-w-[720px]">
+            <h2 className="text-3xl font-semibold leading-[1.06] tracking-[-0.01em] sm:text-4xl lg:text-[46px]">Harga</h2>
+            <p className="mt-4 max-w-[620px] text-lg leading-relaxed text-[var(--color-text-muted)]">
+              Per bulan, bayar di muka.{hemat ? ` Hemat ${hemat}.` : ""} Bisa juga pilih jumlah bulan sendiri.
+            </p>
+          </div>
+          <div role="group" aria-label="Lama langganan" className="flex flex-wrap gap-1">
+            {durations.map((d, i) => (
               <button
                 key={d.months}
+                type="button"
+                aria-pressed={customMonths == null && i === durIdx}
                 onClick={() => {
                   setDurIdx(i);
                   setCustomMonths(null);
                 }}
-                className={`relative rounded-[var(--radius-md)] px-4 py-2 text-sm font-semibold transition-colors ${
-                  active
-                    ? "bg-gradient-brand text-white shadow-token-sm"
-                    : "text-[var(--color-text-muted)] hover:bg-[var(--color-surface-light)] hover:text-[var(--color-text)]"
-                }`}
+                className={segBtn(customMonths == null && i === durIdx)}
               >
                 {d.label}
-                {d.discount > 0 && (
-                  <span className={`ml-1.5 text-[10px] font-bold ${active ? "text-white/90" : "text-[var(--color-success-fg)]"}`}>
-                    −{Math.round(d.discount * 100)}%
-                  </span>
-                )}
-                {d.note && active && (
-                  <span className="absolute -top-2 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-[var(--color-success-fg)] px-2 py-0.5 text-[9px] font-bold text-white">
-                    {d.note}
-                  </span>
-                )}
               </button>
-            );
-          })}
-          <button
-            onClick={() => setCustomMonths(customMonths ?? dur.months)}
-            className={`rounded-[var(--radius-md)] px-4 py-2 text-sm font-semibold transition-colors ${
-              customMonths != null
-                ? "bg-gradient-brand text-white shadow-token-sm"
-                : "text-[var(--color-text-muted)] hover:bg-[var(--color-surface-light)] hover:text-[var(--color-text)]"
-            }`}
-          >
-            Custom
-          </button>
-        </div>
-      </div>
-
-      {customMonths != null && (
-        <div className="mx-auto mt-4 flex max-w-md flex-col items-center gap-2">
-          <CustomMonthsPicker value={customMonths} onChange={setCustomMonths} durations={durations} />
-          {customDiscount > 0 && (
-            <span className="rounded-full bg-[var(--color-success-bg)] px-2.5 py-0.5 text-xs font-bold text-[var(--color-success-fg)]">
-              Hemat {Math.round(customDiscount * 100)}% untuk {customMonths} bulan
-            </span>
-          )}
-        </div>
-      )}
-
-      {/* Plan cards (sekolah) */}
-      <div className="mt-10 grid gap-5 lg:grid-cols-4">
-        {schoolTiers.map((p) => {
-          const { perMonth } = computePlanPrice(p.monthly, months, durations);
-          return (
-            <div
-              key={p.id}
-              className={`relative flex flex-col rounded-[var(--radius-xl)] border bg-[var(--color-surface-light)] p-6 shadow-token-sm transition-all duration-150 hover:-translate-y-0.5 hover:shadow-token-md ${
-                p.highlight ? "border-[var(--color-accent)] ring-1 ring-[var(--color-accent)]" : "border-[var(--color-border)]"
-              }`}
+            ))}
+            <button
+              type="button"
+              aria-pressed={customMonths != null}
+              onClick={() => setCustomMonths(customMonths ?? dur.months)}
+              className={segBtn(customMonths != null)}
             >
-              {p.badge && (
-                <span className="absolute -top-3 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-gradient-brand px-3 py-1 text-[11px] font-bold text-white shadow-token-sm">
-                  {p.badge}
-                </span>
-              )}
-              <h3 className="text-lg font-bold">{p.name}</h3>
-              <p className="mt-1 min-h-[2.5rem] text-xs leading-relaxed text-[var(--color-text-muted)]">{p.tagline}</p>
-
-              <div className="mt-4">
-                {p.monthly === 0 ? (
-                  <p className="font-display text-3xl font-bold">Gratis</p>
-                ) : perMonth == null ? (
-                  <p className="font-display text-3xl font-bold">Custom</p>
-                ) : (
-                  <>
-                    <p className="font-display text-3xl font-bold">
-                      {formatRupiah(perMonth)}
-                      <span className="text-sm font-medium text-[var(--color-text-muted)]">/bln</span>
-                    </p>
-                    {months > 1 && (
-                      <p className="mt-1 text-xs text-[var(--color-text-muted)]">
-                        Ditagih {formatRupiah(perMonth * months)} / {months} bln
-                      </p>
-                    )}
-                  </>
-                )}
-              </div>
-
-              <Link href={p.monthly === 0 ? "/register" : p.monthly == null ? "#kontak" : "/register"} className="mt-5">
-                <Button variant={p.highlight ? "primary" : "secondary"} className="w-full">
-                  {p.cta}
-                </Button>
-              </Link>
-
-              <ul className="mt-6 space-y-2.5 text-sm">
-                {p.features.map((f) => (
-                  <li key={f} className="flex items-start gap-2">
-                    <svg viewBox="0 0 20 20" fill="currentColor" className="mt-0.5 h-4 w-4 shrink-0 text-[var(--color-success-fg)]">
-                      <path fillRule="evenodd" d="M16.704 4.153a.75.75 0 01.143 1.052l-8 10.5a.75.75 0 01-1.127.075l-4.5-4.5a.75.75 0 011.06-1.06l3.894 3.893 7.48-9.817a.75.75 0 011.05-.143z" clipRule="evenodd" />
-                    </svg>
-                    <span className="text-[var(--color-text-muted)]">{f}</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          );
-        })}
-      </div>
-
-      {/* Paket khusus Guru Mandiri */}
-      <div className="mt-12">
-        <div className="text-center">
-          <p className="text-xs font-semibold uppercase tracking-wider text-[var(--color-accent-fg)]">Untuk Guru</p>
-          <h3 className="mt-2 text-2xl font-bold tracking-tight">Guru individu? Pakai mandiri, tanpa perlu sekolah</h3>
-          <p className="mx-auto mt-2 max-w-2xl text-sm text-[var(--color-text-muted)]">
-            Cocok untuk bimbel, les privat, atau guru yang ingin ujian sendiri. Daftar gratis, upgrade kapan saja.
-          </p>
+              Lainnya
+            </button>
+          </div>
         </div>
 
-        <div className="mx-auto mt-6 max-w-md">
-          <div className="relative flex flex-col rounded-[var(--radius-xl)] border border-[var(--color-accent)] bg-[var(--color-surface-light)] p-6 shadow-token-sm ring-1 ring-[var(--color-accent)]">
-            <span className="absolute -top-3 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-gradient-brand px-3 py-1 text-[11px] font-bold text-white shadow-token-sm">
-              {guru.badge ?? "Untuk Guru"}
-            </span>
-            <h4 className="text-lg font-bold">{guru.name}</h4>
-            <p className="mt-1 text-xs leading-relaxed text-[var(--color-text-muted)]">{guru.tagline}</p>
-
-            <div className="mt-4">
-              {guru.monthly === 0 ? (
-                <p className="font-display text-3xl font-bold">Gratis</p>
-              ) : guruPrice == null ? (
-                <p className="font-display text-3xl font-bold">Custom</p>
-              ) : (
-                <>
-                  <p className="font-display text-3xl font-bold">
-                    {formatRupiah(guruPrice)}
-                    <span className="text-sm font-medium text-[var(--color-text-muted)]">/bln</span>
-                  </p>
-                  {months > 1 && (
-                    <p className="mt-1 text-xs text-[var(--color-text-muted)]">
-                      Ditagih {formatRupiah(guruPrice * months)} / {months} bln
-                    </p>
-                  )}
-                </>
-              )}
-            </div>
-
-            <Link href="/register?tipe=guru" className="mt-5">
-              <Button variant="primary" className="w-full">{guru.cta}</Button>
-            </Link>
-
-            <ul className="mt-6 grid gap-2.5 text-sm sm:grid-cols-2">
-              {guru.features.map((f) => (
-                <li key={f} className="flex items-start gap-2">
-                  <svg viewBox="0 0 20 20" fill="currentColor" className="mt-0.5 h-4 w-4 shrink-0 text-[var(--color-success-fg)]">
-                    <path fillRule="evenodd" d="M16.704 4.153a.75.75 0 01.143 1.052l-8 10.5a.75.75 0 01-1.127.075l-4.5-4.5a.75.75 0 011.06-1.06l3.894 3.893 7.48-9.817a.75.75 0 011.05-.143z" clipRule="evenodd" />
-                  </svg>
-                  <span className="text-[var(--color-text-muted)]">{f}</span>
-                </li>
-              ))}
-            </ul>
+        {customMonths != null && (
+          <div className="mt-5 flex flex-wrap items-center justify-end gap-3">
+            <CustomMonthsPicker value={customMonths} onChange={setCustomMonths} durations={durations} />
+            {customDiscount > 0 && (
+              <span className="text-sm text-[var(--color-text-muted)]">
+                Hemat {Math.round(customDiscount * 100)}% untuk {customMonths} bulan
+              </span>
+            )}
           </div>
+        )}
+
+        <div className="mt-10 overflow-x-auto">
+          <table className="w-full min-w-[900px] text-left text-[15px] tabular-nums">
+            <thead>
+              <tr>
+                <th scope="col" className="w-[22%] border-b-[1.5px] border-[var(--color-text)] py-3.5 pr-5 font-normal text-[var(--color-text-muted)]">
+                  Paket
+                </th>
+                {tiers.map((p) => (
+                  <th
+                    key={p.id}
+                    scope="col"
+                    className={clsx(
+                      "border-b-[1.5px] border-[var(--color-text)] px-5 py-3.5 text-xl font-semibold",
+                      p.highlight && "bg-[var(--color-nav)] text-white"
+                    )}
+                  >
+                    {p.name}
+                    <span className={clsx("block text-[13px] font-normal", p.highlight ? "text-[#C7CEE8]" : "invisible")}>
+                      {p.highlight ? (p.badge ?? "paling banyak dipilih").toLowerCase() : "-"}
+                    </span>
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              <tr className="border-b border-[var(--color-border)]">
+                <th scope="row" className="py-3.5 pr-5 align-top font-normal text-[var(--color-text-muted)]">Untuk</th>
+                {tiers.map((p) => (
+                  <td key={p.id} className={clsx("px-5 py-3.5 align-top", cellHi(p))}>
+                    {p.tagline}
+                  </td>
+                ))}
+              </tr>
+              <tr className="border-b border-[var(--color-border)]">
+                <th scope="row" className="py-3.5 pr-5 align-top font-normal text-[var(--color-text-muted)]">Harga per bulan</th>
+                {tiers.map((p) => {
+                  const { perMonth } = computePlanPrice(p.monthly, months, durations);
+                  return (
+                    <td key={p.id} className={clsx("px-5 py-3.5 align-top", cellHi(p))}>
+                      {perMonth == null ? (
+                        <span className="text-xl font-semibold">Sesuai kebutuhan</span>
+                      ) : (
+                        <>
+                          <span className="text-[28px] font-semibold leading-tight">{formatRupiah(perMonth).replace(" ", "")}</span>
+                          {perMonth > 0 && months > 1 && (
+                            <span className="mt-1 block text-[13px] text-[var(--color-text-muted)]">
+                              ditagih {formatRupiah(perMonth * months)} / {months} bulan
+                            </span>
+                          )}
+                        </>
+                      )}
+                    </td>
+                  );
+                })}
+              </tr>
+              <tr className="border-b border-[var(--color-border)]">
+                <th scope="row" className="py-3.5 pr-5 align-top font-normal text-[var(--color-text-muted)]">Termasuk</th>
+                {tiers.map((p) => (
+                  <td key={p.id} className={clsx("px-5 py-3.5 align-top", cellHi(p))}>
+                    <ul className="space-y-2">
+                      {p.features.map((f) => (
+                        <li key={f} className="flex items-start gap-2">
+                          <Icon name="check" size={16} strokeWidth={2.4} className="mt-[3px] shrink-0 text-[var(--color-nav)] dark:text-[var(--color-info-fg)]" />
+                          <span>{f}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </td>
+                ))}
+              </tr>
+              <tr>
+                <td />
+                {tiers.map((p) => (
+                  <td key={p.id} className={clsx("px-5 py-4", cellHi(p))}>
+                    <Link
+                      href={planHref(p)}
+                      prefetch={false}
+                      className={clsx(
+                        "inline-flex h-10 items-center rounded-[var(--radius-md)] px-4 text-[15px] font-medium",
+                        p.highlight
+                          ? "bg-[var(--color-primary)] text-white hover:bg-[var(--color-primary-light)]"
+                          : "border border-[var(--color-border-light)] bg-[var(--color-surface)] hover:bg-[var(--color-surface-hover)]"
+                      )}
+                    >
+                      {p.cta}
+                    </Link>
+                  </td>
+                ))}
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div className="mt-8 flex flex-wrap items-center justify-between gap-4 border-t-[1.5px] border-[var(--color-text)] pt-5">
+          <p className="max-w-[820px] text-[17px]">
+            <strong className="font-semibold">Guru mandiri, tanpa akun sekolah?</strong> Paket {guru.name}{" "}
+            {guruPrice ? `${formatRupiah(guruPrice).replace(" ", "")} per bulan` : guru.monthly === 0 ? "gratis" : "sesuai kebutuhan"}
+            {guru.features.length > 0 ? `: ${guru.features.slice(0, 4).join(", ")}.` : "."}
+          </p>
+          <Link
+            href="/register?tipe=guru"
+            prefetch={false}
+            className="inline-flex h-10 items-center rounded-[var(--radius-md)] border border-[var(--color-border-light)] bg-[var(--color-surface)] px-4 text-[15px] font-medium hover:bg-[var(--color-surface-hover)]"
+          >
+            Daftar sebagai guru
+          </Link>
         </div>
       </div>
     </section>
