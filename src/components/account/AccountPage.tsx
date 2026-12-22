@@ -1,6 +1,7 @@
 import { getSchoolBranding } from "@/app/actions/school";
 import AccountSettings from "@/components/account/AccountSettings";
 import ActiveDevices from "@/components/account/ActiveDevices";
+import AppearanceCard from "@/components/account/AppearanceCard";
 import DashboardLayout from "@/components/layout/dashboard-layout";
 import PageHeader from "@/components/ui/page-header";
 import type { ActiveSession } from "@/lib/auth";
@@ -41,18 +42,8 @@ export default async function AccountPage({
     >
       <div className="space-y-6">
         <PageHeader
-          eyebrow="Akun"
-          title="Akun Saya"
-          description="Atur foto profil, kata sandi, dan perangkat yang sedang masuk ke akun Anda."
-          icon={
-            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="h-6 w-6">
-              <path
-                fillRule="evenodd"
-                d="M18 10a8 8 0 1 1-16 0 8 8 0 0 1 16 0Zm-5.5-2.5a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0ZM10 12a5.99 5.99 0 0 0-4.793 2.39A6.483 6.483 0 0 0 10 16.5a6.483 6.483 0 0 0 4.793-2.11A5.99 5.99 0 0 0 10 12Z"
-                clipRule="evenodd"
-              />
-            </svg>
-          }
+          title="Akun saya"
+          description="Foto profil, kata sandi, tampilan, dan perangkat yang sedang masuk ke akun Anda."
         />
         <AccountSettings
           fullName={session.profile.full_name}
@@ -62,6 +53,7 @@ export default async function AccountPage({
           avatarUrl={session.profile.avatar_url ?? null}
           hasPassword={hasPassword}
         />
+        <AppearanceCard />
         <ActiveDevices
           // Daftar baru dari server (mis. sesudah ganti kata sandi) → pasang ulang.
           key={myDevices.devices.map((d) => d.id).join(",")}
