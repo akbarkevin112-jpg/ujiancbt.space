@@ -19,16 +19,10 @@ export default async function SchoolProfilePage() {
 
   return (
     <DashboardLayout role="admin" userName={session.profile.full_name}>
-      <div className="space-y-6">
+      <div className="space-y-5">
         <PageHeader
-          eyebrow="Sekolah"
           title="Profil sekolah"
-          description="Atur identitas sekolah yang tampil di aplikasi."
-          icon={
-            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="h-6 w-6">
-              <path d="M10 2 2 6v2h16V6l-8-4ZM4 9.5v6H3v1.5h14V15.5h-1v-6h-2v6h-2v-6H8v6H6v-6H4Z" />
-            </svg>
-          }
+          description="Nama dan logo sekolah tampil di menu aplikasi dan di layar ujian siswa."
         />
         {error || !data ? <ErrorState message={error ?? "Gagal memuat profil sekolah."} /> : <SchoolProfileManager profile={data} />}
       </div>
