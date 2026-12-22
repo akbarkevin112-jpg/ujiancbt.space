@@ -22,7 +22,7 @@ export default async function LanggananPage() {
       <div className="space-y-6">
         <PageHeader
           eyebrow={session.profile.role === "teacher_solo" ? "Guru Mandiri" : "Sekolah"}
-          title="Langganan & Pembayaran"
+          title="Langganan"
           description="Pilih paket, bayar manual (transfer / QRIS / e-wallet), lalu konfirmasi via WhatsApp."
           icon={
             <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="h-6 w-6">

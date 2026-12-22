@@ -132,7 +132,7 @@ export default function SebCodesManager() {
     <div className="space-y-6">
       <PageHeader
         eyebrow="Keamanan Ujian"
-        title="Kode Keluar SEB Per Ujian"
+        title="Kode keluar SEB"
         description="Satu kode aktif berlaku untuk semua peserta di ujian yang sama, dan tidak berlaku untuk ujian lain."
         icon={
           <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="h-6 w-6">

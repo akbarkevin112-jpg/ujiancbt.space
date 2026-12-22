@@ -24,7 +24,7 @@ export default async function TeacherSharedExamsPage() {
       <div className="mb-6">
         <PageHeader
           eyebrow="Kolaborasi"
-          title="Ujian Dibagikan"
+          title="Dibagikan ke saya"
           description="Ujian dari guru/admin lain yang dibagikan ke Anda — sebagian bisa Anda edit (ubah ujian & soal), sebagian hanya untuk kelola rekap (lihat hasil, ekspor, monitor, nilai essay)."
           icon={
             <svg viewBox="0 0 20 20" fill="currentColor" className="h-6 w-6">

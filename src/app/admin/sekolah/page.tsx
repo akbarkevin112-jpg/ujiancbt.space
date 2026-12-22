@@ -22,7 +22,7 @@ export default async function SchoolProfilePage() {
       <div className="space-y-6">
         <PageHeader
           eyebrow="Sekolah"
-          title="Profil Sekolah"
+          title="Profil sekolah"
           description="Atur identitas sekolah yang tampil di aplikasi."
           icon={
             <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="h-6 w-6">

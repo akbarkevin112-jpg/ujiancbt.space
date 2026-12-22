@@ -22,7 +22,7 @@ export default async function TeacherBankSoalPage() {
       <div className="mb-6">
         <PageHeader
           eyebrow="Bank Soal"
-          title="Bank Soal Terpusat"
+          title="Bank soal"
           description="Cari bank soal yang tersedia, pratinjau isinya, dan gunakan untuk membuat ujian kelas Anda secara instan."
         />
       </div>
