@@ -66,6 +66,8 @@ export type TeacherListItem = Pick<
 
 export interface TeacherDirectory {
   teachers: TeacherListItem[];
+  /** Semua guru menunggu persetujuan (tanpa saringan status/kata kunci), paling lama dulu. */
+  pending: TeacherListItem[];
   stats: Record<ProfileStatus, number> & { total: number };
 }
 
@@ -157,6 +159,7 @@ export async function getTeacherDirectory(options?: {
   if (!session) {
     return {
       teachers: [],
+      pending: [],
       stats: {
         total: 0,
         pending: 0,
@@ -180,6 +183,7 @@ export async function getTeacherDirectory(options?: {
     console.error("Gagal mengambil daftar guru:", error);
     return {
       teachers: [],
+      pending: [],
       stats: {
         total: 0,
         pending: 0,
@@ -236,6 +240,7 @@ export async function getTeacherDirectory(options?: {
 
   return {
     stats,
+    pending: teachersWithEmail.filter((teacher) => teacher.status === "pending").reverse(),
     teachers: teachersWithEmail.filter((teacher) => {
       const statusMatches = status === "all" || teacher.status === status;
       return statusMatches && teacherMatchesSearch(teacher, q);

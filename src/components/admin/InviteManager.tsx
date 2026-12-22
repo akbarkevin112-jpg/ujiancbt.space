@@ -1,9 +1,9 @@
 "use client";
 
-import TutorialLink from "@/components/tutorial/TutorialLink";
 import { useState } from "react";
 import Button from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import Icon from "@/components/ui/icon";
 import { useToast } from "@/components/ui/toast";
 import ConfirmDialog from "@/components/ui/confirm-dialog";
 import {
@@ -18,39 +18,53 @@ function inviteLink(token: string) {
   return `${origin}/join?token=${token}`;
 }
 
-function statusOf(inv: InviteRow): { label: string; cls: string; live: boolean } {
-  if (inv.reusable) return { label: "Permanen", cls: "bg-[var(--color-success-bg)] text-[var(--color-success-fg)]", live: true };
-  if (inv.used_at) return { label: "Terpakai", cls: "bg-[var(--color-neutral-bg)] text-[var(--color-neutral-fg)]", live: false };
-  if (inv.expires_at && new Date(inv.expires_at).getTime() < Date.now())
-    return { label: "Kedaluwarsa", cls: "bg-[var(--color-danger-bg)] text-[var(--color-danger-fg)]", live: false };
-  return { label: "Aktif", cls: "bg-[var(--color-success-bg)] text-[var(--color-success-fg)]", live: true };
+/** Tampilan link tanpa https:// supaya ringkas dibaca. */
+function shortLink(token: string) {
+  return inviteLink(token).replace(/^https?:\/\//, "");
 }
+
+const dateFmt = new Intl.DateTimeFormat("id-ID", { timeZone: "Asia/Jakarta", day: "numeric", month: "short", year: "numeric" });
+
+type InviteState = "aktif" | "terpakai" | "kedaluwarsa";
+
+function stateOf(inv: InviteRow): InviteState {
+  if (inv.reusable) return "aktif";
+  if (inv.used_at) return "terpakai";
+  if (inv.expires_at && new Date(inv.expires_at).getTime() < Date.now()) return "kedaluwarsa";
+  return "aktif";
+}
+
+const STATE_LABEL: Record<InviteState, string> = { aktif: "Aktif", terpakai: "Terpakai", kedaluwarsa: "Kedaluwarsa" };
 
 export default function InviteManager({ initial }: { initial: InviteRow[] }) {
   const toast = useToast();
   const [invites, setInvites] = useState<InviteRow[]>(initial);
-  const [creating, setCreating] = useState<"permanen" | "sekali" | null>(null);
+  const [creating, setCreating] = useState<"permanen" | "sekali" | "ganti" | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [clearing, setClearing] = useState(false);
   const [pendingRevoke, setPendingRevoke] = useState<InviteRow | null>(null);
+  const [replaceOpen, setReplaceOpen] = useState(false);
   const [revoking, setRevoking] = useState(false);
   const [copied, setCopied] = useState<string | null>(null);
 
-  const finishedCount = invites.filter((i) => !statusOf(i).live).length;
+  // Link sekolah = link permanen terbaru. Link permanen lain (jarang) ikut daftar di bawah.
+  const schoolLink = invites.find((i) => i.reusable) ?? null;
+  const others = invites.filter((i) => i !== schoolLink);
+  const finishedCount = invites.filter((i) => stateOf(i) !== "aktif").length;
 
-  async function handleCreate(reusable: boolean) {
-    setCreating(reusable ? "permanen" : "sekali");
+  async function create(reusable: boolean, copy = true): Promise<string | null> {
     const res = await createTeacherInvite({ reusable });
-    setCreating(null);
     if (res.error || !res.token) {
       toast.error(res.error ?? "Gagal membuat undangan.");
-      return;
+      return null;
     }
     const token = res.token;
-    try {
-      await navigator.clipboard.writeText(inviteLink(token));
-    } catch {
-      /* clipboard tak tersedia */
+    if (copy) {
+      try {
+        await navigator.clipboard.writeText(inviteLink(token));
+      } catch {
+        /* clipboard tak tersedia */
+      }
     }
     setInvites((prev) => [
       {
@@ -65,17 +79,30 @@ export default function InviteManager({ initial }: { initial: InviteRow[] }) {
       },
       ...prev,
     ]);
-    toast.success(
-      reusable
-        ? "Link permanen dibuat & disalin. Bisa dipakai banyak guru sampai dicabut."
-        : "Link sekali pakai (14 hari) dibuat & disalin."
-    );
+    return token;
+  }
+
+  async function handleCreate(reusable: boolean) {
+    setCreating(reusable ? "permanen" : "sekali");
+    const token = await create(reusable);
+    setCreating(null);
+    if (token) {
+      toast.success(
+        reusable
+          ? "Link sekolah dibuat & disalin. Bisa dipakai banyak guru sampai dicabut."
+          : "Link sekali pakai (14 hari) dibuat & disalin."
+      );
+    }
   }
 
   async function copyLink(token: string) {
-    await navigator.clipboard.writeText(inviteLink(token));
-    setCopied(token);
-    window.setTimeout(() => setCopied(null), 1500);
+    try {
+      await navigator.clipboard.writeText(inviteLink(token));
+      setCopied(token);
+      window.setTimeout(() => setCopied(null), 1500);
+    } catch {
+      toast.error("Tidak bisa menyalin. Salin link secara manual.");
+    }
   }
 
   async function deleteFinished(inv: InviteRow) {
@@ -83,10 +110,7 @@ export default function InviteManager({ initial }: { initial: InviteRow[] }) {
     const res = await revokeTeacherInvite(inv.id);
     setBusy(null);
     if (res.error) toast.error(res.error);
-    else {
-      setInvites((prev) => prev.filter((i) => i.id !== inv.id));
-      toast.success("Link dihapus.");
-    }
+    else setInvites((prev) => prev.filter((i) => i.id !== inv.id));
   }
 
   async function handleClear() {
@@ -95,7 +119,7 @@ export default function InviteManager({ initial }: { initial: InviteRow[] }) {
     setClearing(false);
     if (res.error) toast.error(res.error);
     else {
-      setInvites((prev) => prev.filter((i) => statusOf(i).live));
+      setInvites((prev) => prev.filter((i) => stateOf(i) === "aktif"));
       toast.success(`${res.deleted ?? 0} link tak terpakai dibersihkan.`);
     }
   }
@@ -108,81 +132,159 @@ export default function InviteManager({ initial }: { initial: InviteRow[] }) {
     if (res.error) toast.error(res.error);
     else {
       setInvites((prev) => prev.filter((i) => i.id !== pendingRevoke.id));
-      toast.success("Undangan dicabut.");
+      toast.success("Link dicabut.");
     }
     setPendingRevoke(null);
   }
 
-  return (
-    <Card className="mb-6">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-        <div>
-          <h2 className="text-lg font-bold">Undang Guru</h2>
-          <p className="mt-1 max-w-xl text-sm text-[var(--color-text-muted)]">
-            Buat link undangan lalu bagikan ke guru — mereka langsung gabung tanpa approval.
-            <strong> Link permanen</strong> bisa dipakai banyak guru sampai kamu cabut; link sekali pakai berlaku 14 hari.
-          </p>
-          <div className="mt-2"><TutorialLink id="E1" label="Panduan admin sekolah" /></div>
-        </div>
-        <div className="flex shrink-0 flex-col items-stretch gap-2">
-          <Button onClick={() => handleCreate(true)} loading={creating === "permanen"}>
-            + Buat Link Permanen
-          </Button>
-          <Button variant="secondary" size="sm" onClick={() => handleCreate(false)} loading={creating === "sekali"}>
-            Sekali pakai (14 hari)
-          </Button>
-        </div>
-      </div>
+  /** Link sekolah bocor: cabut yang lama, buat yang baru, salin. */
+  async function confirmReplace() {
+    if (!schoolLink) return;
+    setCreating("ganti");
+    const res = await revokeTeacherInvite(schoolLink.id);
+    if (res.error) {
+      setCreating(null);
+      toast.error(res.error);
+      return;
+    }
+    setInvites((prev) => prev.filter((i) => i.id !== schoolLink.id));
+    const token = await create(true);
+    setCreating(null);
+    setReplaceOpen(false);
+    if (token) toast.success("Link lama dicabut. Link sekolah baru sudah disalin.");
+  }
 
-      {finishedCount > 0 && (
-        <div className="mt-4 flex items-center justify-end">
-          <Button variant="ghost" size="sm" onClick={handleClear} loading={clearing} className="!text-[var(--color-text-muted)]">
-            🧹 Bersihkan {finishedCount} link tak terpakai
+  return (
+    <Card>
+      <h2 className="text-lg font-semibold">Undang guru</h2>
+
+      {schoolLink ? (
+        <div className="mt-3.5 flex flex-wrap items-center gap-3 rounded-[var(--radius-md)] border border-[var(--color-border-light)] px-4 py-3.5">
+          <div className="min-w-0 flex-[1_1_320px]">
+            <span className="block text-[13px] text-[var(--color-text-muted)]">
+              Link undangan sekolah · bisa dipakai banyak guru
+              {schoolLink.redeemed_count > 0 ? ` · sudah dipakai ${schoolLink.redeemed_count} guru` : ""}
+            </span>
+            <span className="block break-all font-mono text-[15px] font-semibold sm:text-[17px]">{shortLink(schoolLink.token)}</span>
+          </div>
+          <Button onClick={() => copyLink(schoolLink.token)} icon={<Icon name={copied === schoolLink.token ? "check" : "copy"} size={16} />}>
+            {copied === schoolLink.token ? "Tersalin" : "Salin link"}
+          </Button>
+        </div>
+      ) : (
+        <div className="mt-3.5 flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-md)] border border-dashed border-[var(--color-border-light)] px-4 py-3.5">
+          <p className="min-w-0 flex-[1_1_320px] text-sm text-[var(--color-text-muted)]">
+            Buat satu link untuk sekolah, lalu bagikan di grup guru. Guru yang daftar lewat link ini langsung aktif.
+          </p>
+          <Button onClick={() => handleCreate(true)} loading={creating === "permanen"}>
+            Buat link sekolah
           </Button>
         </div>
       )}
 
-      {invites.length > 0 && (
-        <div className="mt-4 space-y-2">
-          {invites.map((inv) => {
-            const st = statusOf(inv);
-            return (
-              <div key={inv.id} className="flex flex-wrap items-center gap-3 rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-[var(--color-surface)] p-3">
-                <span className={`rounded-full px-2.5 py-1 text-xs font-bold ${st.cls}`}>{st.label}</span>
-                <span className="flex-1 truncate font-mono text-xs text-[var(--color-text-muted)]">
-                  {st.live ? inviteLink(inv.token) : `••••${inv.token.slice(-6)}`}
-                </span>
-                <span className="text-xs text-[var(--color-text-muted)]">
-                  {inv.reusable
-                    ? `Berlaku selamanya${inv.redeemed_count > 0 ? ` · dipakai ${inv.redeemed_count} guru` : ""}`
-                    : inv.expires_at
-                      ? `Berlaku s/d ${new Date(inv.expires_at).toLocaleDateString("id-ID")}`
-                      : "—"}
-                </span>
-                {st.live ? (
-                  <>
-                    <Button variant="secondary" size="sm" onClick={() => copyLink(inv.token)}>
-                      {copied === inv.token ? "Tersalin ✓" : "Salin Link"}
-                    </Button>
-                    <Button variant="ghost" size="sm" className="!text-[var(--color-danger-fg)]" onClick={() => setPendingRevoke(inv)}>
-                      Cabut
-                    </Button>
-                  </>
-                ) : (
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    className="!text-[var(--color-danger-fg)]"
-                    loading={busy === inv.id}
-                    onClick={() => deleteFinished(inv)}
+      <p className="mt-2.5 text-sm text-[var(--color-text-muted)]">
+        Untuk satu orang saja?{" "}
+        <button
+          type="button"
+          onClick={() => handleCreate(false)}
+          disabled={creating !== null}
+          className="font-medium text-[var(--color-primary-light)] hover:underline disabled:opacity-60"
+        >
+          {creating === "sekali" ? "Membuat…" : "Buat link sekali pakai"}
+        </button>{" "}
+        (berlaku 14 hari).
+        {schoolLink && (
+          <>
+            {" "}
+            Link bocor?{" "}
+            <button
+              type="button"
+              onClick={() => setReplaceOpen(true)}
+              className="text-[var(--color-danger-fg)] hover:underline"
+            >
+              Cabut dan ganti link sekolah
+            </button>
+            .
+          </>
+        )}
+      </p>
+
+      {others.length > 0 && (
+        <details className="group mt-3">
+          <summary className="inline-flex cursor-pointer list-none items-center gap-1.5 text-sm font-medium [&::-webkit-details-marker]:hidden">
+            <Icon name="chevd" size={14} className="transition-transform group-open:rotate-180" />
+            Link lainnya <span className="font-normal text-[var(--color-text-muted)]">{others.length}</span>
+          </summary>
+          <ul className="mt-2">
+            {others.map((inv) => {
+              const st = stateOf(inv);
+              const meta = inv.reusable
+                ? `permanen${inv.redeemed_count > 0 ? ` · dipakai ${inv.redeemed_count} guru` : ""}`
+                : st === "terpakai"
+                  ? `terpakai${inv.used_at ? ` ${dateFmt.format(new Date(inv.used_at))}` : ""}`
+                  : inv.expires_at
+                    ? `${st === "kedaluwarsa" ? "berakhir" : "berlaku sampai"} ${dateFmt.format(new Date(inv.expires_at))}`
+                    : "—";
+              return (
+                <li
+                  key={inv.id}
+                  className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-[var(--color-border)] py-2.5"
+                >
+                  <span className="min-w-0 flex-[1_1_260px] break-all font-mono text-sm">
+                    {st === "aktif" ? shortLink(inv.token) : `••••${inv.token.slice(-6)}`}
+                  </span>
+                  <span className="flex-[1_1_180px] text-sm text-[var(--color-text-muted)]">{meta}</span>
+                  <span
+                    className={
+                      st === "aktif"
+                        ? "text-sm text-[var(--color-info-fg)]"
+                        : "text-sm text-[var(--color-text-muted)]"
+                    }
                   >
-                    Hapus
-                  </Button>
-                )}
-              </div>
-            );
-          })}
-        </div>
+                    {STATE_LABEL[st]}
+                  </span>
+                  <span className="inline-flex min-w-[8rem] justify-end gap-1.5">
+                    {st === "aktif" ? (
+                      <>
+                        <Button size="sm" variant="secondary" onClick={() => copyLink(inv.token)}>
+                          {copied === inv.token ? "Tersalin" : "Salin"}
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          className="text-[var(--color-danger-fg)]!"
+                          onClick={() => setPendingRevoke(inv)}
+                        >
+                          Cabut
+                        </Button>
+                      </>
+                    ) : (
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        className="text-[var(--color-text-muted)]!"
+                        loading={busy === inv.id}
+                        onClick={() => deleteFinished(inv)}
+                      >
+                        Hapus
+                      </Button>
+                    )}
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+          {finishedCount > 1 && (
+            <button
+              type="button"
+              onClick={handleClear}
+              disabled={clearing}
+              className="mt-1 text-sm text-[var(--color-text-muted)] hover:underline disabled:opacity-60"
+            >
+              {clearing ? "Membersihkan…" : `Bersihkan ${finishedCount} link yang sudah tidak berlaku`}
+            </button>
+          )}
+        </details>
       )}
 
       <ConfirmDialog
@@ -193,11 +295,21 @@ export default function InviteManager({ initial }: { initial: InviteRow[] }) {
             ? "Link ini tidak akan bisa dipakai guru mana pun lagi."
             : "Link undangan ini tidak akan bisa dipakai lagi."
         }
-        confirmLabel="Ya, Cabut"
+        confirmLabel="Ya, cabut"
         tone="danger"
         loading={revoking}
         onConfirm={confirmRevoke}
         onCancel={() => setPendingRevoke(null)}
+      />
+      <ConfirmDialog
+        open={replaceOpen}
+        title="Cabut dan ganti link sekolah?"
+        description="Link lama langsung tidak bisa dipakai. Guru yang sudah bergabung tetap aktif. Link baru otomatis disalin untuk dibagikan ulang."
+        confirmLabel="Ya, ganti link"
+        tone="danger"
+        loading={creating === "ganti"}
+        onConfirm={confirmReplace}
+        onCancel={() => setReplaceOpen(false)}
       />
     </Card>
   );

@@ -1,23 +1,17 @@
 import Link from "next/link";
+import clsx from "clsx";
 import Badge from "@/components/ui/badge";
 import Button from "@/components/ui/button";
 import EmptyState from "@/components/ui/empty-state";
-import { Card, StatCard } from "@/components/ui/card";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableRow,
-} from "@/components/ui/table";
+import { Card } from "@/components/ui/card";
+import Icon from "@/components/ui/icon";
+import TeacherRowMenu from "@/components/admin/TeacherRowMenu";
 import {
   updateTeacherStatus,
   type TeacherDirectory,
   type TeacherListItem,
   type TeacherStatusFilter,
 } from "@/app/actions/teachers";
-import { formatDateTime } from "@/lib/utils";
-import DeleteTeacherButton from "@/components/admin/DeleteTeacherButton";
 import type { ProfileStatus } from "@/types";
 
 interface TeacherApprovalTableProps {
@@ -26,23 +20,15 @@ interface TeacherApprovalTableProps {
   query: string;
 }
 
-const statusTabs: Array<{ key: TeacherStatusFilter; label: string }> = [
-  { key: "all", label: "Semua" },
-  { key: "pending", label: "Pending" },
-  { key: "active", label: "Aktif" },
-  { key: "rejected", label: "Ditolak" },
-  { key: "suspended", label: "Suspend" },
-];
-
-const statusMeta: Record<
-  ProfileStatus,
-  { label: string; variant: "success" | "warning" | "danger" | "neutral" }
-> = {
+const statusMeta: Record<ProfileStatus, { label: string; variant: "success" | "warning" | "neutral" }> = {
   pending: { label: "Menunggu", variant: "warning" },
   active: { label: "Aktif", variant: "success" },
-  rejected: { label: "Ditolak", variant: "danger" },
+  rejected: { label: "Ditolak", variant: "neutral" },
   suspended: { label: "Suspend", variant: "neutral" },
 };
+
+const dateFmt = new Intl.DateTimeFormat("id-ID", { timeZone: "Asia/Jakarta", day: "numeric", month: "short", year: "numeric" });
+const shortDateFmt = new Intl.DateTimeFormat("id-ID", { timeZone: "Asia/Jakarta", day: "numeric", month: "short" });
 
 function statusHref(status: TeacherStatusFilter, query: string) {
   const params = new URLSearchParams();
@@ -52,163 +38,225 @@ function statusHref(status: TeacherStatusFilter, query: string) {
   return qs ? `/admin/teachers?${qs}` : "/admin/teachers";
 }
 
-function TeacherActions({ teacher }: { teacher: TeacherListItem }) {
-  return (
-    <>
-      {teacher.status === "pending" && (
-        <>
-          <TeacherActionForm teacherId={teacher.id} action="approve" label="Approve" />
-          <TeacherActionForm teacherId={teacher.id} action="reject" label="Reject" variant="danger" />
-        </>
-      )}
-      {teacher.status === "active" && (
-        <TeacherActionForm teacherId={teacher.id} action="suspend" label="Suspend" variant="secondary" />
-      )}
-      {(teacher.status === "rejected" || teacher.status === "suspended") && (
-        <TeacherActionForm teacherId={teacher.id} action="reactivate" label="Aktifkan" />
-      )}
-      <DeleteTeacherButton teacherId={teacher.id} teacherName={teacher.full_name} />
-    </>
-  );
+/** Nomor lokal (08…, +62…, 62…) → tautan wa.me. Null bila bukan nomor. */
+function waHref(phone: string | null) {
+  if (!phone) return null;
+  let digits = phone.replace(/\D/g, "");
+  if (digits.startsWith("0")) digits = `62${digits.slice(1)}`;
+  else if (digits.startsWith("8")) digits = `62${digits}`;
+  return digits.length >= 9 ? `https://wa.me/${digits}` : null;
 }
 
-function TeacherActionForm({
+function StatusForm({
   teacherId,
   action,
-  label,
-  variant = "primary",
+  children,
+  variant = "secondary",
+  icon,
 }: {
   teacherId: string;
-  action: "approve" | "reject" | "suspend" | "reactivate";
-  label: string;
-  variant?: "primary" | "secondary" | "danger";
+  action: "approve" | "reject" | "reactivate";
+  children: React.ReactNode;
+  variant?: "primary" | "secondary" | "ghost";
+  icon?: React.ReactNode;
 }) {
   return (
     <form action={updateTeacherStatus}>
       <input type="hidden" name="teacher_id" value={teacherId} />
       <input type="hidden" name="action" value={action} />
-      <Button type="submit" size="sm" variant={variant}>
-        {label}
+      <Button type="submit" size="sm" variant={variant} icon={icon}>
+        {children}
       </Button>
     </form>
   );
 }
 
-export default function TeacherApprovalTable({
-  directory,
-  activeStatus,
-  query,
-}: TeacherApprovalTableProps) {
+function Contact({ teacher }: { teacher: TeacherListItem }) {
+  const wa = waHref(teacher.phone);
   return (
-    <div className="space-y-6">
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
-        <StatCard label="Total Guru" value={directory.stats.total} />
-        <StatCard label="Pending" value={directory.stats.pending} trend={directory.stats.pending > 0 ? "up" : "neutral"} />
-        <StatCard label="Aktif" value={directory.stats.active} trend="neutral" />
-        <StatCard label="Ditolak" value={directory.stats.rejected} trend="down" />
-        <StatCard label="Suspend" value={directory.stats.suspended} trend="neutral" />
+    <span className="block truncate text-sm text-[var(--color-text-muted)]">
+      {teacher.email ?? "Email tidak tersedia"}
+      {" · "}
+      {wa ? (
+        <a href={wa} target="_blank" rel="noopener noreferrer" className="text-[var(--color-primary-light)] hover:underline">
+          WhatsApp
+        </a>
+      ) : (
+        "belum isi nomor"
+      )}
+    </span>
+  );
+}
+
+/** Antrean persetujuan: tugas paling sering di halaman ini, jadi paling atas dan diselesaikan di tempat. */
+export function PendingQueue({ teachers }: { teachers: TeacherListItem[] }) {
+  return (
+    <Card padding="none" className="overflow-hidden border-[var(--color-danger)]/30 border-l-[3px] border-l-[var(--color-danger)]">
+      <div className="px-5 pb-2 pt-4">
+        <h2 className="text-lg font-semibold">Menunggu persetujuan</h2>
+        <p className="mt-0.5 text-sm text-[var(--color-text-muted)]">
+          Mereka belum bisa membuka dashboard sampai Anda setujui.
+        </p>
       </div>
+      <ul>
+        {teachers.map((teacher) => (
+          <li
+            key={teacher.id}
+            className="flex flex-wrap items-center gap-x-5 gap-y-2.5 border-t border-[var(--color-border)] px-5 py-3.5"
+          >
+            <div className="min-w-0 flex-[2_1_260px]">
+              <span className="block font-medium">{teacher.full_name || "Tanpa nama"}</span>
+              <Contact teacher={teacher} />
+            </div>
+            <div className="min-w-0 flex-[1_1_200px]">
+              <span className="block truncate">{teacher.institution_name ?? teacher.institution ?? "—"}</span>
+              <span className="block truncate text-sm text-[var(--color-text-muted)]">
+                {[teacher.subject, teacher.created_at ? `daftar ${shortDateFmt.format(new Date(teacher.created_at))}` : null]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </span>
+            </div>
+            <div className="inline-flex gap-2">
+              <StatusForm teacherId={teacher.id} action="approve" variant="primary" icon={<Icon name="check" size={15} />}>
+                Setujui
+              </StatusForm>
+              <StatusForm teacherId={teacher.id} action="reject">
+                Tolak
+              </StatusForm>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </Card>
+  );
+}
 
-      <Card className="space-y-4">
-        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-          <div className="flex flex-wrap gap-2">
-            {statusTabs.map((tab) => (
-              <Link
-                key={tab.key}
-                href={statusHref(tab.key, query)}
-                className={`rounded-lg border px-3 py-2 text-sm font-semibold transition-colors ${
-                  activeStatus === tab.key
-                    ? "border-[var(--color-primary)] bg-[var(--color-primary)] text-white"
-                    : "border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-text-muted)] hover:border-[var(--color-primary-light)] hover:text-[var(--color-text)]"
-                }`}
-              >
-                {tab.label}
-              </Link>
-            ))}
-          </div>
+export default function TeacherApprovalTable({ directory, activeStatus, query }: TeacherApprovalTableProps) {
+  const tiles: Array<{ key: TeacherStatusFilter; label: string; value: number; alert?: boolean }> = [
+    { key: "all", label: "Semua", value: directory.stats.total },
+    { key: "active", label: "Aktif", value: directory.stats.active },
+    { key: "pending", label: "Menunggu", value: directory.stats.pending, alert: directory.stats.pending > 0 },
+    { key: "suspended", label: "Suspend", value: directory.stats.suspended },
+    { key: "rejected", label: "Ditolak", value: directory.stats.rejected },
+  ];
 
-          <form action="/admin/teachers" className="flex w-full gap-2 lg:w-auto">
-            {activeStatus !== "all" && (
-              <input type="hidden" name="status" value={activeStatus} />
-            )}
-            <input
-              type="search"
-              name="q"
-              defaultValue={query}
-              placeholder="Cari nama, instansi, mapel..."
-              className="min-w-0 flex-1 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2 text-sm text-[var(--color-text)] outline-none placeholder:text-[var(--color-text-muted)]/60 focus:border-[var(--color-primary-light)] focus:ring-1 focus:ring-[var(--color-primary-light)] lg:w-80"
-            />
-            <Button type="submit" variant="secondary">
-              Cari
-            </Button>
+  return (
+    <Card padding="none" className="overflow-hidden">
+        <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-4">
+          <h2 className="text-lg font-semibold">Semua guru</h2>
+          <form action="/admin/teachers" role="search" className="flex w-full gap-2 sm:w-auto">
+            {activeStatus !== "all" && <input type="hidden" name="status" value={activeStatus} />}
+            <label className="relative min-w-0 flex-1 sm:w-72 sm:flex-none">
+              <span className="sr-only">Cari guru</span>
+              <Icon
+                name="search"
+                size={16}
+                className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[var(--color-text-muted)]"
+              />
+              <input
+                type="search"
+                name="q"
+                defaultValue={query}
+                placeholder="Cari nama, instansi, mapel"
+                className="focus-ring h-9 w-full rounded-[var(--radius-md)] border border-[var(--color-border-light)] bg-[var(--color-surface)] pl-9 pr-3 text-[15px] text-[var(--color-text)] placeholder:text-[var(--color-text-muted)]"
+              />
+            </label>
           </form>
         </div>
-      </Card>
 
-      {directory.teachers.length === 0 ? (
-        <Card>
+        <nav aria-label="Saring guru" className="grid grid-cols-3 border-y border-[var(--color-border)] sm:grid-cols-5">
+          {tiles.map((tile) => {
+            const active = activeStatus === tile.key;
+            return (
+              <Link
+                key={tile.key}
+                href={statusHref(tile.key, query)}
+                aria-current={active ? "page" : undefined}
+                className={clsx(
+                  "focus-ring border-b-2 px-5 py-3 transition-colors",
+                  active
+                    ? "border-b-[var(--color-primary)] bg-[var(--color-surface-hover)]"
+                    : "border-b-transparent hover:bg-[var(--color-surface-hover)]"
+                )}
+              >
+                <span className="block text-sm text-[var(--color-text-muted)]">{tile.label}</span>
+                <span
+                  className={clsx(
+                    "block text-2xl font-semibold tabular-nums",
+                    tile.alert && "text-[var(--color-danger-fg)]"
+                  )}
+                >
+                  {tile.value}
+                </span>
+              </Link>
+            );
+          })}
+        </nav>
+
+        {directory.teachers.length === 0 ? (
           <EmptyState
-            title="Tidak ada guru pada filter ini"
-            description="Coba ubah status atau kata kunci pencarian."
+            title="Tidak ada guru pada saringan ini"
+            description="Coba saringan lain atau ubah kata kunci pencarian."
           />
-        </Card>
-      ) : (
-        <Table>
-          <TableHead>
-            <TableCell header>Guru</TableCell>
-            <TableCell header>Instansi</TableCell>
-            <TableCell header>Status</TableCell>
-            <TableCell header>Diajukan</TableCell>
-            <TableCell header className="text-right">Aksi</TableCell>
-          </TableHead>
-          <TableBody>
-            {directory.teachers.map((teacher) => {
-              const meta = statusMeta[teacher.status];
-
-              return (
-                <TableRow key={teacher.id}>
-                  <TableCell>
-                    <div className="min-w-56">
-                      <p className="font-bold text-[var(--color-text)]">
-                        {teacher.full_name}
-                      </p>
-                      <p className="mt-1 text-xs text-[var(--color-text-muted)]">
-                        {teacher.email ?? "-"}
-                      </p>
-                      <p className="mt-1 text-xs text-[var(--color-text-muted)]">
-                        {teacher.phone ?? "No kontak belum tersedia"}
-                      </p>
-                    </div>
-                  </TableCell>
-                  <TableCell>
-                    <div className="min-w-52">
-                      <p className="font-medium">
-                        {teacher.institution_name ?? teacher.institution ?? "-"}
-                      </p>
-                      <p className="mt-1 text-xs text-[var(--color-text-muted)]">
-                        {teacher.subject ?? "-"}
-                      </p>
-                    </div>
-                  </TableCell>
-                  <TableCell>
-                    <Badge variant={meta.variant} dot>
-                      {meta.label}
-                    </Badge>
-                  </TableCell>
-                  <TableCell className="text-[var(--color-text-muted)]">
-                    {formatDateTime(teacher.created_at)}
-                  </TableCell>
-                  <TableCell>
-                    <div className="flex justify-end gap-2">
-                      <TeacherActions teacher={teacher} />
-                    </div>
-                  </TableCell>
-                </TableRow>
-              );
-            })}
-          </TableBody>
-        </Table>
-      )}
-    </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[760px] text-left text-[15px]">
+              <thead>
+                <tr className="text-[13px] text-[var(--color-text-muted)]">
+                  <th scope="col" className="border-b border-[var(--color-border)] py-2.5 pl-5 pr-3 font-medium">Guru</th>
+                  <th scope="col" className="border-b border-[var(--color-border)] px-3 py-2.5 font-medium">Instansi & mapel</th>
+                  <th scope="col" className="border-b border-[var(--color-border)] px-3 py-2.5 font-medium">Status</th>
+                  <th scope="col" className="border-b border-[var(--color-border)] px-3 py-2.5 font-medium">Bergabung</th>
+                  <th scope="col" className="border-b border-[var(--color-border)] py-2.5 pl-3 pr-5 text-right font-medium">
+                    <span className="sr-only">Tindakan</span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {directory.teachers.map((teacher) => {
+                  const meta = statusMeta[teacher.status];
+                  return (
+                    <tr key={teacher.id} className="border-b border-[var(--color-border)] last:border-0">
+                      <th scope="row" className="max-w-[18rem] py-3 pl-5 pr-3 font-normal">
+                        <span className="block truncate font-medium">{teacher.full_name || "Tanpa nama"}</span>
+                        <Contact teacher={teacher} />
+                      </th>
+                      <td className="max-w-[14rem] px-3 py-3">
+                        <span className="block truncate">{teacher.institution_name ?? teacher.institution ?? "—"}</span>
+                        <span className="block truncate text-sm text-[var(--color-text-muted)]">{teacher.subject ?? "—"}</span>
+                      </td>
+                      <td className="px-3 py-3">
+                        <Badge variant={meta.variant}>{meta.label}</Badge>
+                      </td>
+                      <td className="whitespace-nowrap px-3 py-3 text-[var(--color-text-muted)]">
+                        {teacher.created_at ? dateFmt.format(new Date(teacher.created_at)) : "—"}
+                      </td>
+                      <td className="py-3 pl-3 pr-5">
+                        <div className="flex items-center justify-end gap-2">
+                          {teacher.status === "pending" && (
+                            <StatusForm teacherId={teacher.id} action="approve" icon={<Icon name="check" size={15} />}>
+                              Setujui
+                            </StatusForm>
+                          )}
+                          {(teacher.status === "suspended" || teacher.status === "rejected") && (
+                            <StatusForm teacherId={teacher.id} action="reactivate">
+                              Aktifkan
+                            </StatusForm>
+                          )}
+                          <TeacherRowMenu
+                            teacherId={teacher.id}
+                            teacherName={teacher.full_name || "Tanpa nama"}
+                            status={teacher.status}
+                          />
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+    </Card>
   );
 }
