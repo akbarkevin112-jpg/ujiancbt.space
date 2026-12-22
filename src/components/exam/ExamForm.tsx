@@ -3,6 +3,7 @@
 import TutorialLink from "@/components/tutorial/TutorialLink";
 import { useActionState, useMemo, useState } from "react";
 import Link from "next/link";
+import Icon from "@/components/ui/icon";
 import { createExam, updateExam, type ActionResponse } from "@/app/actions/exam";
 import type { Exam, ExamType, ExamCategory, ExamFolder } from "@/types";
 import { EXAM_CATEGORY_LABELS } from "@/types";
@@ -120,6 +121,17 @@ export default function ExamForm({ initialData, basePath, canRoster = true, canM
 
   const selectedExtensionCount = selectedExtensions.size;
 
+  // "Ada perubahan": input biasa ditandai lewat onChange formulir; nilai yang dikendalikan
+  // (token, jadwal, pengacakan, alat bantu) dibandingkan dengan nilai awalnya.
+  const [touched, setTouched] = useState(false);
+  const [initialSnapshot] = useState(() =>
+    JSON.stringify([mapel, tipeUjian, token, proctorPin, acakSoal, acakOpsi, soalPerHalaman, waktuMulai, waktuSelesai, perSiswaEnabled, perSiswaMinutes, [...selectedExtensions].sort()])
+  );
+  const dirty =
+    touched ||
+    initialSnapshot !==
+      JSON.stringify([mapel, tipeUjian, token, proctorPin, acakSoal, acakOpsi, soalPerHalaman, waktuMulai, waktuSelesai, perSiswaEnabled, perSiswaMinutes, [...selectedExtensions].sort()]);
+
   const missingItems = useMemo(() => {
     const items: string[] = [];
     if (!mapel.trim()) items.push("mapel");
@@ -159,7 +171,11 @@ export default function ExamForm({ initialData, basePath, canRoster = true, canM
   };
 
   return (
-    <form action={formAction} className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">
+    <form
+      action={formAction}
+      onChange={() => setTouched(true)}
+      className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_320px] xl:items-start"
+    >
       <ExamHiddenFields
         tipeUjian={tipeUjian}
         waktuMulai={waktuMulai}
@@ -171,9 +187,9 @@ export default function ExamForm({ initialData, basePath, canRoster = true, canM
         durasiPerSiswa={perSiswaEnabled ? perSiswaMinutes : null}
       />
 
+      <div className="min-w-0 space-y-5">
       <ExamMainColumn
         errorMsg={state.error}
-        isEditing={isEditing}
         initialData={initialData}
         currentKategori={currentKategori}
         folders={folders}
@@ -208,11 +224,17 @@ export default function ExamForm({ initialData, basePath, canRoster = true, canM
         onDurationChange={setDuration}
       />
 
-      <ExamSummaryPanel
+      <SaveBar
         basePath={basePath}
         currentKategori={currentKategori}
         isEditing={isEditing}
         isPending={isPending}
+        dirty={dirty}
+        missingItems={missingItems}
+      />
+      </div>
+
+      <ExamReadinessPanel
         mapel={mapel}
         tipeUjian={tipeUjian}
         token={token}
@@ -221,10 +243,6 @@ export default function ExamForm({ initialData, basePath, canRoster = true, canM
         waktuSelesai={waktuSelesai}
         durasiUjian={durasiUjian}
         durasiPerSiswa={perSiswaEnabled ? perSiswaMinutes : null}
-        selectedExtensionCount={selectedExtensionCount}
-        acakSoal={acakSoal}
-        acakOpsi={acakOpsi}
-        missingItems={missingItems}
       />
     </form>
   );
@@ -267,7 +285,6 @@ function ExamHiddenFields({
 
 function ExamMainColumn({
   errorMsg,
-  isEditing,
   initialData,
   currentKategori,
   folders,
@@ -302,7 +319,6 @@ function ExamMainColumn({
   onDurationChange,
 }: {
   errorMsg?: string;
-  isEditing: boolean;
   initialData?: Exam;
   currentKategori: ExamCategory;
   folders: ExamFolder[];
@@ -337,90 +353,112 @@ function ExamMainColumn({
   onDurationChange: (duration: number) => void;
 }) {
   return (
-    <div className="min-w-0 space-y-4">
-      <TutorialLink id="B2" />
+    <div className="min-w-0 space-y-5">
       {errorMsg && (
-        <div className="rounded-lg border border-[var(--color-danger)]/30 bg-[var(--color-danger-bg)] px-4 py-3 text-sm text-[var(--color-danger-fg)]">
+        <div role="alert" className="rounded-[var(--radius-lg)] border border-[var(--color-danger)]/30 bg-[var(--color-danger-bg)] px-4 py-3 text-sm text-[var(--color-danger-fg)]">
           {errorMsg}
         </div>
       )}
 
-      <ExamIdentitySection
-        isEditing={isEditing}
-        initialData={initialData}
-        mapel={mapel}
-        tipeUjian={tipeUjian}
-        onMapelChange={onMapelChange}
-        onTipeUjianChange={onTipeUjianChange}
-      />
-
-      <ExamScheduleSection
-        initialData={initialData}
-        waktuMulai={waktuMulai}
-        waktuSelesai={waktuSelesai}
-        durasiUjian={durasiUjian}
-        perStudent={perStudent}
-        onWaktuMulaiChange={onWaktuMulaiChange}
-        onWaktuSelesaiChange={onWaktuSelesaiChange}
-        onDurationChange={onDurationChange}
-      />
-
-      <ExamSecuritySection
-        tipeUjian={tipeUjian}
-        token={token}
-        proctorPin={proctorPin}
-        acakSoal={acakSoal}
-        acakOpsi={acakOpsi}
-        soalPerHalaman={soalPerHalaman}
-        onTokenChange={onTokenChange}
-        onProctorPinChange={onProctorPinChange}
-        onAcakSoalChange={onAcakSoalChange}
-        onAcakOpsiChange={onAcakOpsiChange}
-        onSoalPerHalamanChange={onSoalPerHalamanChange}
-      />
-
-      <KategoriField initialValue={currentKategori} />
-
-      {folders.length > 0 && <FolderField folders={folders} initialValue={initialFolderId} />}
-
-      <PesertaModeSection initialValue={initialData?.peserta_mode ?? "bebas"} locked={!canRoster} />
-
-      <KkmField initialValue={initialData?.kkm ?? 75} locked={!canRoster} />
-
-      {tipeUjian === "internal" && (
-        <UlangUjianField
-          initialEnabled={initialData?.ulang_aktif ?? false}
-          initialThreshold={initialData?.ulang_batas_nilai ?? 75}
-          initialMax={initialData?.ulang_maks ?? 1}
+      <FormGroup title="Dasar" aside={<TutorialLink id="B2" />}>
+        <ExamIdentitySection
+          initialData={initialData}
+          mapel={mapel}
+          tipeUjian={tipeUjian}
+          onMapelChange={onMapelChange}
+          onTipeUjianChange={onTipeUjianChange}
         />
-      )}
+        <KategoriField initialValue={currentKategori} />
+        {folders.length > 0 && <FolderField folders={folders} initialValue={initialFolderId} />}
+      </FormGroup>
 
-      {tipeUjian === "internal" && (
-        <TampilkanSkorField initialValue={initialData?.tampilkan_skor !== false} />
-      )}
+      <FormGroup title="Jadwal">
+        <ExamScheduleSection
+          initialData={initialData}
+          waktuMulai={waktuMulai}
+          waktuSelesai={waktuSelesai}
+          durasiUjian={durasiUjian}
+          perStudent={perStudent}
+          onWaktuMulaiChange={onWaktuMulaiChange}
+          onWaktuSelesaiChange={onWaktuSelesaiChange}
+          onDurationChange={onDurationChange}
+        />
+      </FormGroup>
 
-      <MinigameField initialValue={initialData?.allow_minigame ?? false} locked={!canMinigame} />
+      <FormGroup title="Masuk dan pengawasan">
+        <ExamSecuritySection
+          token={token}
+          proctorPin={proctorPin}
+          onTokenChange={onTokenChange}
+          onProctorPinChange={onProctorPinChange}
+        />
+        <PesertaModeSection initialValue={initialData?.peserta_mode ?? "bebas"} locked={!canRoster} />
+      </FormGroup>
 
-      <ExamExtensionsSection
-        extensionsOpen={extensionsOpen}
-        selectedExtensions={selectedExtensions}
-        selectedExtensionCount={selectedExtensionCount}
-        onExtensionsOpenChange={onExtensionsOpenChange}
-        onSelectedExtensionsChange={onSelectedExtensionsChange}
-      />
+      <FormGroup title="Penilaian">
+        <KkmField initialValue={initialData?.kkm ?? 75} locked={!canRoster} />
+        {tipeUjian === "internal" && (
+          <UlangUjianField
+            initialEnabled={initialData?.ulang_aktif ?? false}
+            initialThreshold={initialData?.ulang_batas_nilai ?? 75}
+            initialMax={initialData?.ulang_maks ?? 1}
+          />
+        )}
+        {tipeUjian === "internal" && <TampilkanSkorField initialValue={initialData?.tampilkan_skor !== false} />}
+      </FormGroup>
+
+      {/* Jarang diubah: dilipat. Isinya tetap terkirim bersama formulir walau tertutup. */}
+      <details className="group rounded-[var(--radius-xl)] border border-[var(--color-border)] bg-[var(--color-surface)]">
+        <summary className="flex cursor-pointer list-none items-center justify-between gap-4 p-5 [&::-webkit-details-marker]:hidden">
+          <span>
+            <span className="block text-lg font-semibold">Lanjutan</span>
+            <span className="mt-0.5 block text-sm text-[var(--color-text-muted)]">
+              {[
+                tipeUjian === "internal"
+                  ? `${acakSoal || acakOpsi ? [acakSoal && "soal", acakOpsi && "opsi"].filter(Boolean).join(" & ") + " diacak" : "tanpa pengacakan"}`
+                  : null,
+                tipeUjian === "internal" ? `${soalPerHalaman} soal per halaman` : null,
+                `${selectedExtensionCount} alat bantu`,
+              ]
+                .filter(Boolean)
+                .join(" · ")
+                .replace(/^./, (c) => c.toUpperCase())}
+            </span>
+          </span>
+          <Icon name="chevd" size={18} className="shrink-0 text-[var(--color-text-muted)] transition-transform group-open:rotate-180" />
+        </summary>
+        <div className="space-y-5 border-t border-[var(--color-border)] p-5">
+          {tipeUjian === "internal" && (
+            <ExamOrderSection
+              acakSoal={acakSoal}
+              acakOpsi={acakOpsi}
+              soalPerHalaman={soalPerHalaman}
+              onAcakSoalChange={onAcakSoalChange}
+              onAcakOpsiChange={onAcakOpsiChange}
+              onSoalPerHalamanChange={onSoalPerHalamanChange}
+            />
+          )}
+          <ExamExtensionsSection
+            extensionsOpen={extensionsOpen}
+            selectedExtensions={selectedExtensions}
+            selectedExtensionCount={selectedExtensionCount}
+            onExtensionsOpenChange={onExtensionsOpenChange}
+            onSelectedExtensionsChange={onSelectedExtensionsChange}
+          />
+          <MinigameField initialValue={initialData?.allow_minigame ?? false} locked={!canMinigame} />
+        </div>
+      </details>
     </div>
   );
 }
 
 function ExamIdentitySection({
-  isEditing,
   initialData,
   mapel,
   tipeUjian,
   onMapelChange,
   onTipeUjianChange,
 }: {
-  isEditing: boolean;
   initialData?: Exam;
   mapel: string;
   tipeUjian: ExamType;
@@ -428,14 +466,7 @@ function ExamIdentitySection({
   onTipeUjianChange: (value: ExamType) => void;
 }) {
   return (
-    <section className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface-light)] p-5">
-      <div className="mb-5 flex flex-col gap-2 border-b border-[var(--color-border)] pb-4 sm:flex-row sm:items-end sm:justify-between">
-        <SectionTitle eyebrow="Identitas Ujian" title={isEditing ? "Pengaturan Dasar" : "Setup Awal"} />
-        <span className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-1.5 text-xs font-semibold text-[var(--color-text-muted)]">
-          {tipeUjian === "internal" ? "CBT Lokal" : "Link Eksternal"}
-        </span>
-      </div>
-
+    <section className={SUB}>
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_280px]">
         <div className="space-y-2">
           <label htmlFor="mapel" className="block text-sm font-semibold text-[var(--color-text)]">
@@ -495,9 +526,9 @@ function ExamScheduleSection({
   onDurationChange: (duration: number) => void;
 }) {
   return (
-    <section className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface-light)] p-5">
-      <div className="mb-5 flex flex-col gap-2 border-b border-[var(--color-border)] pb-4 sm:flex-row sm:items-center sm:justify-between">
-        <SectionTitle eyebrow="Jadwal" title="Waktu Pelaksanaan" />
+    <section className={SUB}>
+      <div className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-2">
+        <span className="text-sm text-[var(--color-text-muted)]">Durasi cepat</span>
         <DurationPresets value={durasiUjian} onChange={onDurationChange} />
       </div>
 
@@ -553,36 +584,18 @@ function ExamScheduleSection({
 }
 
 function ExamSecuritySection({
-  tipeUjian,
   token,
   proctorPin,
-  acakSoal,
-  acakOpsi,
-  soalPerHalaman,
   onTokenChange,
   onProctorPinChange,
-  onAcakSoalChange,
-  onAcakOpsiChange,
-  onSoalPerHalamanChange,
 }: {
-  tipeUjian: ExamType;
   token: string;
   proctorPin: string;
-  acakSoal: boolean;
-  acakOpsi: boolean;
-  soalPerHalaman: number;
   onTokenChange: (value: string) => void;
   onProctorPinChange: (value: string) => void;
-  onAcakSoalChange: (checked: boolean) => void;
-  onAcakOpsiChange: (checked: boolean) => void;
-  onSoalPerHalamanChange: (value: number) => void;
 }) {
   return (
-    <section className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface-light)] p-5">
-      <div className="mb-5 border-b border-[var(--color-border)] pb-4">
-        <SectionTitle eyebrow="Akses dan Keamanan" title="Token, Kode Pengawas, dan Pengacakan" />
-      </div>
-
+    <section className={SUB}>
       <div className="grid gap-4 lg:grid-cols-2">
         <CodeInput
           id="token"
@@ -600,27 +613,46 @@ function ExamSecuritySection({
           hint="Dipakai untuk membuka layar siswa yang terkunci anti-cheat."
         />
       </div>
+    </section>
+  );
+}
 
-      {tipeUjian === "internal" && (
-        <>
-          <div className="mt-4 grid gap-3 sm:grid-cols-2">
-            <ToggleRow
-              title="Acak Soal"
-              description="Urutan soal berbeda per siswa."
-              checked={acakSoal}
-              onChange={onAcakSoalChange}
-            />
-            <ToggleRow
-              title="Acak Opsi"
-              description="Posisi pilihan ganda diacak otomatis."
-              checked={acakOpsi}
-              onChange={onAcakOpsiChange}
-            />
-          </div>
+function ExamOrderSection({
+  acakSoal,
+  acakOpsi,
+  soalPerHalaman,
+  onAcakSoalChange,
+  onAcakOpsiChange,
+  onSoalPerHalamanChange,
+}: {
+  acakSoal: boolean;
+  acakOpsi: boolean;
+  soalPerHalaman: number;
+  onAcakSoalChange: (checked: boolean) => void;
+  onAcakOpsiChange: (checked: boolean) => void;
+  onSoalPerHalamanChange: (value: number) => void;
+}) {
+  return (
+    <section className={SUB}>
+      <div className="mb-3">
+        <SectionTitle title="Pengacakan dan tampilan soal" />
+      </div>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <ToggleRow
+          title="Acak Soal"
+          description="Urutan soal berbeda per siswa."
+          checked={acakSoal}
+          onChange={onAcakSoalChange}
+        />
+        <ToggleRow
+          title="Acak Opsi"
+          description="Posisi pilihan ganda diacak otomatis."
+          checked={acakOpsi}
+          onChange={onAcakOpsiChange}
+        />
+      </div>
 
-          <SoalPerHalamanField value={soalPerHalaman} onChange={onSoalPerHalamanChange} />
-        </>
-      )}
+      <SoalPerHalamanField value={soalPerHalaman} onChange={onSoalPerHalamanChange} />
     </section>
   );
 }
@@ -704,10 +736,10 @@ function PesertaModeSection({ initialValue, locked = false }: { initialValue: "b
   ];
 
   return (
-    <section className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface-light)] p-5">
+    <section className={SUB}>
       <input type="hidden" name="peserta_mode" value={mode} />
-      <div className="mb-4 border-b border-[var(--color-border)] pb-4">
-        <SectionTitle eyebrow="Peserta" title="Mode Identitas Peserta" />
+      <div className="mb-3">
+        <SectionTitle title="Identitas peserta" />
       </div>
 
       <div className="grid gap-3 sm:grid-cols-2">
@@ -769,10 +801,10 @@ function PesertaModeSection({ initialValue, locked = false }: { initialValue: "b
 function TampilkanSkorField({ initialValue }: { initialValue: boolean }) {
   const [on, setOn] = useState(initialValue);
   return (
-    <section className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface-light)] p-5">
+    <section className={SUB}>
       <input type="hidden" name="tampilkan_skor" value={on ? "true" : "false"} />
-      <div className="mb-4 border-b border-[var(--color-border)] pb-4">
-        <SectionTitle eyebrow="Setelah Submit" title="Skor untuk Siswa" />
+      <div className="mb-3">
+        <SectionTitle title="Skor untuk siswa" />
       </div>
       <div className="flex items-start justify-between gap-4">
         <div className="min-w-0">
@@ -804,10 +836,10 @@ function MinigameField({ initialValue, locked = false }: { initialValue: boolean
   // Paket non-Pro: minigame dikunci → paksa nonaktif.
   const [on, setOn] = useState(locked ? false : initialValue);
   return (
-    <section className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface-light)] p-5">
+    <section className={SUB}>
       <input type="hidden" name="allow_minigame" value={on ? "true" : "false"} />
-      <div className="mb-4 border-b border-[var(--color-border)] pb-4">
-        <SectionTitle eyebrow="Setelah Submit" title="Minigame Saat Menunggu" />
+      <div className="mb-3">
+        <SectionTitle title="Minigame di ruang tunggu" />
       </div>
       <div className="flex items-start justify-between gap-4">
         <div className="min-w-0">
@@ -852,12 +884,12 @@ function UlangUjianField({
   const [maxRetakes, setMaxRetakes] = useState(initialMax);
 
   return (
-    <section className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface-light)] p-5">
+    <section className={SUB}>
       <input type="hidden" name="ulang_aktif" value={on ? "true" : "false"} />
       <input type="hidden" name="ulang_batas_nilai" value={threshold === "" ? 75 : threshold} />
       <input type="hidden" name="ulang_maks" value={maxRetakes} />
-      <div className="mb-4 border-b border-[var(--color-border)] pb-4">
-        <SectionTitle eyebrow="Setelah Selesai" title="Pengulangan Ujian" />
+      <div className="mb-3">
+        <SectionTitle title="Pengulangan ujian" />
       </div>
 
       <div className="flex items-start justify-between gap-4">
@@ -935,9 +967,9 @@ function KkmField({ initialValue, locked = false }: { initialValue: number; lock
   // Paket gratis: KKM custom dikunci → tetap default 75.
   const [kkm, setKkm] = useState<number | "">(locked ? 75 : initialValue);
   return (
-    <section className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface-light)] p-5">
-      <div className="mb-4 flex items-center gap-2 border-b border-[var(--color-border)] pb-4">
-        <SectionTitle eyebrow="Penilaian" title="KKM (Batas Lulus)" />
+    <section className={SUB}>
+      <div className="mb-3 flex items-center gap-2">
+        <SectionTitle title="KKM (batas lulus)" />
         {locked && <PlanLockBadge plan="Basic" />}
       </div>
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-4">
@@ -976,10 +1008,10 @@ function KategoriField({ initialValue }: { initialValue: ExamCategory }) {
   const [kategori, setKategori] = useState<ExamCategory>(initialValue);
   const order: ExamCategory[] = ["ulangan_harian", "sts", "sas", "remedial"];
   return (
-    <section className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface-light)] p-5">
+    <section className={SUB}>
       <input type="hidden" name="kategori" value={kategori} />
-      <div className="mb-4 border-b border-[var(--color-border)] pb-4">
-        <SectionTitle eyebrow="Jenis Penilaian" title="Kategori Ujian" />
+      <div className="mb-3">
+        <SectionTitle title="Kategori" />
       </div>
       <div className="grid gap-3 grid-cols-2 lg:grid-cols-4">
         {order.map((value) => {
@@ -1013,9 +1045,9 @@ function FolderField({ folders, initialValue }: { folders: ExamFolder[]; initial
   const known = folders.some((f) => f.id === initialValue);
   const [folderId, setFolderId] = useState(known ? initialValue : "");
   return (
-    <section className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface-light)] p-5">
-      <div className="mb-4 border-b border-[var(--color-border)] pb-4">
-        <SectionTitle eyebrow="Pengelompokan" title="Folder Ujian" />
+    <section className={SUB}>
+      <div className="mb-3">
+        <SectionTitle title="Folder" />
       </div>
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-4">
         <select
@@ -1055,28 +1087,26 @@ function ExamExtensionsSection({
   onSelectedExtensionsChange: (extensions: Set<string>) => void;
 }) {
   return (
-    <section className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface-light)]">
-      <button
-        type="button"
-        onClick={() => onExtensionsOpenChange((value) => !value)}
-        className="flex w-full items-center justify-between gap-4 p-5 text-left"
-      >
+    <section className={SUB}>
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <span>
-          <span className="block text-xs font-semibold uppercase tracking-wider text-[var(--color-primary-light)]">
-            Alat Bantu
-          </span>
-          <span className="mt-1 block text-lg font-bold">Ekstensi Ujian</span>
-          <span className="mt-1 block text-sm text-[var(--color-text-muted)]">
+          <SectionTitle title="Alat bantu siswa" />
+          <span className="mt-0.5 block text-sm text-[var(--color-text-muted)]">
             {selectedExtensionCount} dari {AVAILABLE_EXTENSIONS.length} alat dipilih
           </span>
         </span>
-        <span className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2 text-xs font-semibold text-[var(--color-text-muted)]">
-          {extensionsOpen ? "Tutup" : "Atur"}
-        </span>
-      </button>
+        <button
+          type="button"
+          aria-expanded={extensionsOpen}
+          onClick={() => onExtensionsOpenChange((value) => !value)}
+          className="focus-ring rounded-[var(--radius-md)] border border-[var(--color-border-light)] bg-[var(--color-surface)] px-3 py-1.5 text-sm font-medium hover:bg-[var(--color-surface-hover)]"
+        >
+          {extensionsOpen ? "Tutup" : "Pilih alat"}
+        </button>
+      </div>
 
       {extensionsOpen && (
-        <div className="space-y-5 border-t border-[var(--color-border)] p-5">
+        <div className="mt-4 space-y-5">
           <div className="flex flex-wrap gap-2">
             <button
               type="button"
@@ -1149,11 +1179,67 @@ function ExamExtensionsSection({
   );
 }
 
-function ExamSummaryPanel({
+/** Tombol simpan selalu di tempat yang sama: menempel di bawah formulir. */
+function SaveBar({
   basePath,
   currentKategori,
   isEditing,
   isPending,
+  dirty,
+  missingItems,
+}: {
+  basePath: string;
+  currentKategori: ExamCategory;
+  isEditing: boolean;
+  isPending: boolean;
+  dirty: boolean;
+  missingItems: string[];
+}) {
+  const note =
+    missingItems.length > 0
+      ? `Lengkapi: ${missingItems.join(", ")}`
+      : isEditing
+        ? dirty
+          ? "Ada perubahan yang belum disimpan"
+          : "Belum ada perubahan"
+        : "Siap disimpan";
+  const alert = missingItems.length > 0 || (isEditing && dirty);
+  return (
+    <div className="sticky bottom-3 z-20 flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-lg)] border border-[var(--color-border-light)] bg-[var(--color-surface)] px-5 py-3.5 shadow-[0_-4px_16px_rgba(20,27,56,0.06)]">
+      <span className="inline-flex min-w-0 items-center gap-2 text-sm text-[var(--color-text-muted)]" aria-live="polite">
+        <span
+          aria-hidden="true"
+          className={`h-2 w-2 shrink-0 rounded-full ${
+            missingItems.length > 0
+              ? "bg-[var(--color-danger)]"
+              : alert
+                ? "bg-[var(--color-primary)]"
+                : "bg-[var(--color-border-light)]"
+          }`}
+        />
+        {note}
+      </span>
+      <div className="flex gap-2.5">
+        <Link
+          href={`${basePath}?kategori=${currentKategori}`}
+          className="focus-ring inline-flex h-10 items-center rounded-[var(--radius-md)] border border-[var(--color-border-light)] bg-[var(--color-surface)] px-4 text-[15px] font-medium hover:bg-[var(--color-surface-hover)]"
+        >
+          Batal
+        </Link>
+        <button
+          type="submit"
+          disabled={isPending}
+          className="focus-ring inline-flex h-10 items-center rounded-[var(--radius-md)] bg-[var(--color-primary)] px-5 text-[15px] font-medium text-white transition-colors hover:bg-[var(--color-primary-light)] disabled:cursor-not-allowed disabled:opacity-60"
+        >
+          {isPending ? "Menyimpan…" : isEditing ? "Simpan pengaturan" : "Simpan ujian"}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/** Kesiapan ujian: yang wajib diisi tampil sebagai daftar periksa di samping formulir. */
+function ExamReadinessPanel({
   mapel,
   tipeUjian,
   token,
@@ -1162,15 +1248,7 @@ function ExamSummaryPanel({
   waktuSelesai,
   durasiUjian,
   durasiPerSiswa,
-  selectedExtensionCount,
-  acakSoal,
-  acakOpsi,
-  missingItems,
 }: {
-  basePath: string;
-  currentKategori: ExamCategory;
-  isEditing: boolean;
-  isPending: boolean;
   mapel: string;
   tipeUjian: ExamType;
   token: string;
@@ -1179,71 +1257,77 @@ function ExamSummaryPanel({
   waktuSelesai: string;
   durasiUjian: number;
   durasiPerSiswa: number | null;
-  selectedExtensionCount: number;
-  acakSoal: boolean;
-  acakOpsi: boolean;
-  missingItems: string[];
 }) {
+  const checks = [
+    { ok: !!mapel.trim(), title: "Mata pelajaran", sub: mapel.trim() || "Belum diisi" },
+    {
+      ok: !!waktuMulai && !!waktuSelesai,
+      title: "Jadwal",
+      sub:
+        waktuMulai && waktuSelesai
+          ? `${formatCompactDateTime(waktuMulai)} · ${durasiPerSiswa ? `${durasiPerSiswa} menit/siswa` : `${durasiUjian || 0} menit`}`
+          : "Waktu mulai dan selesai belum diisi",
+    },
+    { ok: !!token.trim(), title: "Token masuk", sub: token.trim() || "Belum dibuat", mono: !!token.trim() },
+    { ok: !!proctorPin.trim(), title: "Kode Pengawas", sub: proctorPin.trim() || "Belum dibuat", mono: !!proctorPin.trim() },
+    { ok: true, title: "Tempat mengerjakan", sub: tipeUjian === "internal" ? "Di ujiancbt.space" : "Link eksternal" },
+  ];
+  const ready = checks.filter((c) => c.ok).length;
   return (
-    <aside className="order-first xl:order-none">
-      {/* Ikut scroll di layar lebar; kalau lebih tinggi dari layar, isinya bisa di-scroll sendiri. */}
-      <div className="space-y-4 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface-light)] p-5 xl:sticky xl:top-24 xl:max-h-[calc(100dvh_-_7rem)] xl:overflow-y-auto">
-        <SectionTitle eyebrow="Ringkasan Setup" title={mapel.trim() || "Ujian baru"} />
-
-        <div className="grid gap-2 text-sm">
-          <SummaryRow label="Mode" value={tipeUjian === "internal" ? "Internal CBT" : "External Link"} />
-          <SummaryRow label="Token" value={token || "-"} mono />
-          <SummaryRow label="Kode Pengawas" value={proctorPin || "-"} mono />
-          <SummaryRow label="Mulai" value={formatCompactDateTime(waktuMulai)} />
-          <SummaryRow label={durasiPerSiswa ? "Batas mulai" : "Selesai"} value={formatCompactDateTime(waktuSelesai)} />
-          <SummaryRow
-            label="Durasi"
-            value={durasiPerSiswa ? `${durasiPerSiswa} menit/siswa` : `${durasiUjian || 0} menit`}
-          />
-          <SummaryRow label="Ekstensi" value={`${selectedExtensionCount} aktif`} />
-        </div>
-
-        <div className="grid gap-2 border-t border-[var(--color-border)] pt-4">
-          <button
-            type="submit"
-            disabled={isPending}
-            className="rounded-lg bg-[var(--color-primary)] px-4 py-3 text-sm font-semibold text-white transition-colors hover:bg-[var(--color-primary-light)] disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            {isPending ? "Menyimpan..." : isEditing ? "Simpan Perubahan" : "Simpan Ujian"}
-          </button>
-          <Link
-            href={`${basePath}?kategori=${currentKategori}`}
-            className="rounded-lg border border-[var(--color-border)] px-4 py-2.5 text-center text-sm font-semibold text-[var(--color-text-muted)] transition-colors hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-text)]"
-          >
-            Batal
-          </Link>
-        </div>
-
-        {tipeUjian === "internal" && (
-          <div className="grid grid-cols-2 gap-2">
-            <StatusPill active={acakSoal} label="Acak Soal" />
-            <StatusPill active={acakOpsi} label="Acak Opsi" />
-          </div>
-        )}
-
-        {missingItems.length > 0 && (
-          <div className="rounded-lg border border-[var(--color-warning)]/30 bg-[var(--color-warning-bg)] p-3 text-xs leading-5 text-[var(--color-warning-fg)]">
-            Lengkapi: {missingItems.join(", ")}.
-          </div>
-        )}
+    <aside className="rounded-[var(--radius-xl)] border border-[var(--color-border)] bg-[var(--color-surface)] p-5 xl:sticky xl:top-24">
+      <div className="flex items-baseline justify-between gap-2">
+        <h2 className="text-lg font-semibold">Kesiapan ujian</h2>
+        <span className="text-sm text-[var(--color-text-muted)]">
+          {ready} dari {checks.length} siap
+        </span>
       </div>
+      <ul className="mt-3">
+        {checks.map((c) => (
+          <li key={c.title} className="flex gap-3 border-t border-[var(--color-border)] py-3 first:border-t-0">
+            {c.ok ? (
+              <span aria-hidden="true" className="flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-full bg-[var(--color-nav)] text-white">
+                <Icon name="check" size={13} strokeWidth={3} />
+              </span>
+            ) : (
+              <span aria-hidden="true" className="flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-full border-2 border-[var(--color-danger)] text-[13px] font-semibold text-[var(--color-danger-fg)]">
+                !
+              </span>
+            )}
+            <div className="min-w-0">
+              <span className="block font-medium">
+                {c.title}
+                <span className="sr-only">{c.ok ? " — siap" : " — belum siap"}</span>
+              </span>
+              <span
+                className={`block truncate text-sm ${c.ok ? "text-[var(--color-text-muted)]" : "text-[var(--color-danger-fg)]"} ${c.mono ? "font-mono" : ""}`}
+              >
+                {c.sub}
+              </span>
+            </div>
+          </li>
+        ))}
+      </ul>
     </aside>
   );
 }
 
-function SectionTitle({ eyebrow, title }: { eyebrow: string; title: string }) {
+/** Bagian di dalam satu kartu kelompok: dipisah garis tipis, tanpa kartu sendiri. */
+const SUB = "border-t border-[var(--color-border)] pt-5 first:border-t-0 first:pt-0";
+
+function SectionTitle({ title }: { title: string }) {
+  return <h3 className="text-base font-semibold">{title}</h3>;
+}
+
+/** Satu kartu kelompok pengaturan (Dasar, Jadwal, Masuk dan pengawasan, Penilaian). */
+function FormGroup({ title, aside, children }: { title: string; aside?: React.ReactNode; children: React.ReactNode }) {
   return (
-    <div>
-      <p className="text-xs font-semibold uppercase tracking-wider text-[var(--color-primary-light)]">
-        {eyebrow}
-      </p>
-      <h2 className="mt-1 text-lg font-bold">{title}</h2>
-    </div>
+    <section className="rounded-[var(--radius-xl)] border border-[var(--color-border)] bg-[var(--color-surface)] p-5">
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+        <h2 className="text-lg font-semibold">{title}</h2>
+        {aside}
+      </div>
+      <div className="space-y-5">{children}</div>
+    </section>
   );
 }
 
@@ -1568,35 +1652,3 @@ function ToggleRow({
   );
 }
 
-function SummaryRow({
-  label,
-  value,
-  mono = false,
-}: {
-  label: string;
-  value: string;
-  mono?: boolean;
-}) {
-  return (
-    <div className="flex items-center justify-between gap-3 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2">
-      <span className="text-xs font-semibold uppercase text-[var(--color-text-muted)]">{label}</span>
-      <span className={`truncate text-right text-sm font-bold text-[var(--color-text)] ${mono ? "font-mono" : ""}`}>
-        {value}
-      </span>
-    </div>
-  );
-}
-
-function StatusPill({ active, label }: { active: boolean; label: string }) {
-  return (
-    <span
-      className={`rounded-lg border px-3 py-2 text-center text-xs font-bold ${
-        active
-          ? "border-[var(--color-success)]/30 bg-[var(--color-success-bg)] text-[var(--color-success-fg)]"
-          : "border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-text-muted)]"
-      }`}
-    >
-      {label}: {active ? "Aktif" : "Nonaktif"}
-    </span>
-  );
-}
