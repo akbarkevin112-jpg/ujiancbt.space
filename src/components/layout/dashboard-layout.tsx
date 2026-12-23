@@ -40,7 +40,7 @@ interface NavItem {
 
 const PANDUAN_NAV: NavItem = { label: "Panduan", href: "/panduan", icon: "play", newTab: true };
 
-// "Akun saya" dan pilihan tema pindah ke menu akun di kanan atas.
+// "Akun saya" juga ada di menu akun kanan atas, bersama pilihan tema dan tombol keluar.
 const adminNav: NavItem[] = [
   { label: "Dashboard", href: "/admin", icon: "grid" },
   { label: "Ujian", href: "/admin/exams", icon: "exam", examCategories: true },
@@ -50,6 +50,7 @@ const adminNav: NavItem[] = [
   { label: "Guru", href: "/admin/teachers", icon: "usercheck", group: "Sekolah" },
   { label: "Profil sekolah", href: "/admin/sekolah", icon: "school" },
   { label: "Langganan", href: "/admin/langganan", icon: "card" },
+  { label: "Akun saya", href: "/admin/akun", icon: "user" },
   PANDUAN_NAV,
 ];
 
@@ -60,6 +61,7 @@ const teacherNav: NavItem[] = [
   { label: "Bank soal", href: "/teacher/bank-soal", icon: "book" },
   { label: "Roster", href: "/teacher/roster", icon: "users" },
   { label: "Kode SEB", href: "/teacher/seb-codes", icon: "shield" },
+  { label: "Akun saya", href: "/teacher/akun", icon: "user" },
   PANDUAN_NAV,
 ];
 

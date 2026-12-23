@@ -618,6 +618,7 @@ export default function MonitorTable({
                 </th>
                 <th scope="col" className="border-b border-[var(--color-border)] px-3 py-2.5 font-medium">Siswa</th>
                 <th scope="col" className="border-b border-[var(--color-border)] px-3 py-2.5 font-medium">Status</th>
+                <th scope="col" className="border-b border-[var(--color-border)] px-3 py-2.5 font-medium">Login</th>
                 <th scope="col" className="w-[24%] border-b border-[var(--color-border)] px-3 py-2.5 font-medium">Progres jawaban</th>
                 <th scope="col" className="border-b border-[var(--color-border)] px-3 py-2.5 font-medium">Peringatan</th>
                 <th scope="col" className="border-b border-[var(--color-border)] px-3 py-2.5 text-right font-medium">Skor</th>
@@ -629,7 +630,7 @@ export default function MonitorTable({
             <tbody>
               {filteredSessions.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="px-5 py-12 text-center text-[var(--color-text-muted)]">
+                  <td colSpan={8} className="px-5 py-12 text-center text-[var(--color-text-muted)]">
                     {sessions.length === 0
                       ? "Belum ada siswa yang bergabung ke ujian ini."
                       : "Tidak ada siswa yang cocok dengan saringan ini."}
@@ -665,9 +666,9 @@ export default function MonitorTable({
                         <StatusLabel status={s.status} />
                         <span suppressHydrationWarning className="block text-[13px] text-[var(--color-text-muted)]">
                           {s.status === "login" ? (
-                            `belum mulai · login ${formatClock(s.waktu_login)}`
+                            "belum mulai"
                           ) : isDone ? (
-                            `${s.status === "exit_verified" ? "SEB ditutup" : "selesai"} ${formatClock(s.waktu_selesai_pengerjaan)}`
+                            s.status === "exit_verified" ? "SEB ditutup" : "selesai"
                           ) : (
                             <>
                               sisa{" "}
@@ -683,6 +684,12 @@ export default function MonitorTable({
                             </>
                           )}
                         </span>
+                      </td>
+                      <td suppressHydrationWarning className="whitespace-nowrap px-3 py-3 text-sm tabular-nums">
+                        {formatClock(s.waktu_login)}
+                        {s.waktu_selesai_pengerjaan && (
+                          <span className="block text-[13px] text-[var(--color-text-muted)]">s/d {formatClock(s.waktu_selesai_pengerjaan)}</span>
+                        )}
                       </td>
                       <td className="px-3 py-3">
                         <ProgressBar

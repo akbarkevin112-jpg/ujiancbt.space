@@ -16,7 +16,10 @@ interface ResultsTableProps {
   kkm?: number;
 }
 
-type NilaiFilter = "ALL" | "tuntas" | "belum" | "sementara";
+type NilaiFilter = "ALL" | "tuntas" | "belum" | "sementara" | "tinjau";
+
+/** Perlu ditinjau guru: ada essay belum dinilai atau ada pelanggaran. */
+const needsReview = (r: StudentResult) => r.has_pending_essay || r.infraction_count > 0;
 
 const SORT_OPTIONS: { value: `${SortField}-${SortOrder}`; label: string }[] = [
   { value: "score-desc", label: "Nilai tertinggi" },
@@ -74,12 +77,15 @@ export default function ResultsTable({ results, kkm = 75 }: ResultsTableProps) {
   }, [results, search, filterKelas, filterStatus]);
 
   const counts = useMemo(() => {
-    const c = { tuntas: 0, belum: 0, sementara: 0 };
+    const c = { tuntas: 0, belum: 0, sementara: 0, tinjau: 0, dikumpulkan: 0, waktuHabis: 0 };
     for (const r of base) {
       const k = ketuntasanOf(r.score, kkm);
       if (k === "tuntas") c.tuntas += 1;
       if (k === "belum") c.belum += 1;
       if (r.has_pending_essay) c.sementara += 1;
+      if (needsReview(r)) c.tinjau += 1;
+      if (displayStatus(r.status) === "submitted") c.dikumpulkan += 1;
+      if (r.status === "time_expired") c.waktuHabis += 1;
     }
     return c;
   }, [base, kkm]);
@@ -88,6 +94,7 @@ export default function ResultsTable({ results, kkm = 75 }: ResultsTableProps) {
     const filtered = base.filter((r) => {
       if (filterNilai === "ALL") return true;
       if (filterNilai === "sementara") return r.has_pending_essay;
+      if (filterNilai === "tinjau") return needsReview(r);
       return ketuntasanOf(r.score, kkm) === filterNilai;
     });
     return sortResults(filtered, sortField, sortOrder);
@@ -101,6 +108,22 @@ export default function ResultsTable({ results, kkm = 75 }: ResultsTableProps) {
     const low = scored.reduce((a, b) => (b.score < a.score ? b : a));
     return { avg, top, low };
   }, [base]);
+
+  const toggleSort = (field: SortField) => {
+    if (sortField === field) setSortOrder(sortOrder === "asc" ? "desc" : "asc");
+    else {
+      setSortField(field);
+      // Nilai: klik pertama langsung tertinggi dulu.
+      setSortOrder(field === "score" ? "desc" : "asc");
+    }
+  };
+  const sortHead = (field: SortField, label: string) => (
+    <button type="button" onClick={() => toggleSort(field)} title={`Urutkan menurut ${label.toLowerCase()}`} className="focus-ring hover:text-[var(--color-text)]">
+      {label}
+      {sortField === field && (sortOrder === "asc" ? " ↑" : " ↓")}
+    </button>
+  );
+  const ariaSort = (field: SortField) => (sortField === field ? (sortOrder === "asc" ? "ascending" : "descending") : undefined);
 
   const scoredTotal = counts.tuntas + counts.belum;
 
@@ -139,7 +162,7 @@ export default function ResultsTable({ results, kkm = 75 }: ResultsTableProps) {
         active={filterNilai}
         onChange={setFilterNilai}
         tiles={[
-          { key: "ALL", label: "Semua peserta", value: base.length },
+          { key: "ALL", label: "Semua peserta", value: base.length, sub: `${counts.dikumpulkan} dikumpulkan, ${counts.waktuHabis} waktu habis` },
           {
             key: "tuntas",
             label: "Tuntas",
@@ -147,6 +170,7 @@ export default function ResultsTable({ results, kkm = 75 }: ResultsTableProps) {
             sub: scoredTotal > 0 ? `${Math.round((counts.tuntas * 100) / scoredTotal)}%` : undefined,
           },
           { key: "belum", label: "Remedial", value: counts.belum, sub: "di bawah KKM", alert: counts.belum > 0 },
+          { key: "tinjau", label: "Perlu ditinjau", value: counts.tinjau, sub: "essay atau pelanggaran", alert: counts.tinjau > 0 },
           ...(counts.sementara > 0 || filterNilai === "sementara"
             ? [
                 {
@@ -214,16 +238,18 @@ export default function ResultsTable({ results, kkm = 75 }: ResultsTableProps) {
       </div>
 
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[880px] text-left text-[15px]">
+        <table className="w-full min-w-[940px] text-left text-[15px]">
           <thead>
             <tr className="text-[13px] text-[var(--color-text-muted)]">
-              <th scope="col" className="border-b border-[var(--color-border)] py-2.5 pl-5 pr-3 font-medium">Siswa</th>
+              <th scope="col" aria-sort={ariaSort("nama")} className="border-b border-[var(--color-border)] py-2.5 pl-5 pr-3 font-medium">{sortHead("nama", "Nama")}</th>
+              <th scope="col" aria-sort={ariaSort("kelas")} className="border-b border-[var(--color-border)] px-3 py-2.5 font-medium">{sortHead("kelas", "Kelas")}</th>
+              <th scope="col" className="border-b border-[var(--color-border)] px-3 py-2.5 font-medium">Status</th>
               <th scope="col" className="border-b border-[var(--color-border)] px-3 py-2.5 text-center font-medium">Benar</th>
               <th scope="col" className="border-b border-[var(--color-border)] px-3 py-2.5 text-center font-medium">Salah</th>
               <th scope="col" className="border-b border-[var(--color-border)] px-3 py-2.5 text-center font-medium">Kosong</th>
               <th scope="col" className="border-b border-[var(--color-border)] px-3 py-2.5 font-medium">Durasi</th>
               <th scope="col" className="border-b border-[var(--color-border)] px-3 py-2.5 font-medium">Peringatan</th>
-              <th scope="col" className="border-b border-[var(--color-border)] px-3 py-2.5 text-right font-medium">Nilai</th>
+              <th scope="col" aria-sort={ariaSort("score")} className="border-b border-[var(--color-border)] px-3 py-2.5 text-right font-medium">{sortHead("score", "Nilai")}</th>
               <th scope="col" className="border-b border-[var(--color-border)] px-3 py-2.5 font-medium">Ketuntasan</th>
               <th scope="col" className="border-b border-[var(--color-border)] py-2.5 pl-3 pr-5">
                 <span className="sr-only">Rincian jawaban</span>
@@ -233,7 +259,7 @@ export default function ResultsTable({ results, kkm = 75 }: ResultsTableProps) {
           <tbody>
             {rows.length === 0 ? (
               <tr>
-                <td colSpan={9} className="px-5 py-10 text-center text-[var(--color-text-muted)]">
+                <td colSpan={11} className="px-5 py-10 text-center text-[var(--color-text-muted)]">
                   Tidak ada siswa yang cocok dengan saringan ini.
                 </td>
               </tr>
@@ -241,23 +267,19 @@ export default function ResultsTable({ results, kkm = 75 }: ResultsTableProps) {
               rows.map((row) => {
                 const k = ketuntasanOf(row.score, kkm);
                 const open = expandedRow === row.session_id;
-                const statusNote =
-                  row.status === "exit_verified"
-                    ? "keluar SEB"
-                    : row.status === "time_expired"
-                      ? "waktu habis"
-                      : row.status === "login" || row.status === "in_progress"
-                        ? STATUS_LABELS[row.status].toLowerCase()
-                        : null;
                 return (
                   <React.Fragment key={row.session_id}>
                     <tr className="border-b border-[var(--color-border)] last:border-0">
                       <th scope="row" className="py-3 pl-5 pr-3 font-normal">
                         <span className="block font-medium">{row.nama}</span>
-                        <span className="block text-[13px] text-[var(--color-text-muted)]">
-                          {[row.kelas, statusNote].filter(Boolean).join(" · ")}
-                        </span>
                       </th>
+                      <td className="px-3 py-3 text-[var(--color-text-muted)]">{row.kelas}</td>
+                      <td className="whitespace-nowrap px-3 py-3 text-sm">
+                        {STATUS_LABELS[displayStatus(row.status)] ?? row.status}
+                        {row.status === "exit_verified" && (
+                          <span className="block text-[13px] text-[var(--color-text-muted)]">keluar SEB</span>
+                        )}
+                      </td>
                       <td className="px-3 py-3 text-center tabular-nums">{row.benar}</td>
                       <td className="px-3 py-3 text-center tabular-nums">{row.salah}</td>
                       <td className="px-3 py-3 text-center tabular-nums">{row.kosong}</td>
@@ -316,7 +338,7 @@ export default function ResultsTable({ results, kkm = 75 }: ResultsTableProps) {
 
                     {open && (
                       <tr className="border-b border-[var(--color-border)] bg-[var(--color-surface-hover)]">
-                        <td colSpan={9} className="px-5 py-4">
+                        <td colSpan={11} className="px-5 py-4">
                           <p className="mb-2.5 text-sm text-[var(--color-text-muted)]">
                             Jawaban per nomor soal. Biru benar, merah salah, abu-abu kosong, lingkaran oranye = ragu-ragu.
                           </p>

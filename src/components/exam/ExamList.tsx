@@ -83,6 +83,16 @@ const SORT_OPTIONS: Array<{ key: SortKey; label: string }> = [
 
 const MANAGE_FOLDERS = "__kelola__";
 
+/* Saringan jadwal: tab di atas daftar. */
+type TimeFilter = "all" | "active" | "upcoming" | "finished";
+
+const TIME_FILTERS: Array<{ key: TimeFilter; label: string }> = [
+  { key: "all", label: "Semua" },
+  { key: "active", label: "Berjalan" },
+  { key: "upcoming", label: "Belum mulai" },
+  { key: "finished", label: "Selesai" },
+];
+
 function ms(value: string): number {
   const t = new Date(value).getTime();
   return Number.isNaN(t) ? 0 : t;
@@ -290,13 +300,26 @@ interface RowHandlers {
 }
 
 /* Semua aksi selain tombol utama. Yang jarang/berisiko di bawah; Hapus paling akhir. */
-function RowMenu({ exam, primary, pending, h }: { exam: Exam; primary: ActionKey; pending: number; h: RowHandlers }) {
+function RowMenu({
+  exam,
+  primary,
+  pending,
+  showMonitor,
+  h,
+}: {
+  exam: Exam;
+  primary: ActionKey;
+  pending: number;
+  /** Tampilkan Pantau di menu (bila tombolnya tidak ada di baris). */
+  showMonitor: boolean;
+  h: RowHandlers;
+}) {
   const base = `${h.basePath}/${exam.id}`;
   const internal = exam.tipe_ujian === "internal";
   const archived = isArchived(exam);
   return (
     <DropdownMenu label={`Aksi lain untuk ${exam.mapel}`}>
-      {primary !== "monitor" && <DropdownItem href={`${base}/monitor`}>Pantau (Live Monitor)</DropdownItem>}
+      {showMonitor && <DropdownItem href={`${base}/monitor`}>Pantau (Live Monitor)</DropdownItem>}
       {internal && primary !== "questions" && <DropdownItem href={`${base}/questions`}>Kelola soal</DropdownItem>}
       {primary !== "results" && <DropdownItem href={`${base}/results`}>Hasil</DropdownItem>}
       {pending > 0 && primary !== "grade" && <DropdownItem href={`${base}/grade`}>Koreksi essay</DropdownItem>}
@@ -374,6 +397,7 @@ export default function ExamList({
   const [isDeleting, setIsDeleting] = useState<string | null>(null);
   const [pendingDelete, setPendingDelete] = useState<Exam | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
+  const [timeFilter, setTimeFilter] = useState<TimeFilter>("all");
   // Saringan "Perlu koreksi" (dari tautan dashboard ?koreksi=1).
   const [needsGradingOnly, setNeedsGradingOnly] = useState(initialNeedsGrading);
   // Kategori mengikuti URL (?kategori=) supaya sama dengan dropdown Ujian di menu samping.
@@ -473,6 +497,19 @@ export default function ExamList({
     [exams, pendingGrading]
   );
 
+  // Angka pada tombol "Perlu koreksi": ujian di tampilan & kategori ini yang essay-nya belum dinilai.
+  const gradingCount = useMemo(
+    () =>
+      exams.filter(
+        (e) =>
+          (showArchived ? isArchived(e) : !isArchived(e)) &&
+          (categoryFilter === "all" || examCategory(e) === categoryFilter) &&
+          e.tipe_ujian === "internal" &&
+          (pendingGrading[e.id] ?? 0) > 0
+      ).length,
+    [exams, pendingGrading, categoryFilter, showArchived]
+  );
+
   // Jumlah per folder mengikuti tampilan (aktif/arsip) & kategori yang sedang dibuka.
   const folderCounts = useMemo(
     () =>
@@ -503,10 +540,13 @@ export default function ExamList({
       const matchesCategory = categoryFilter === "all" || examCategory(exam) === categoryFilter;
       const matchesGrading =
         !needsGradingOnly || (exam.tipe_ujian === "internal" && (pendingGrading[exam.id] ?? 0) > 0);
-      return matchesArchive && matchesQuery && matchesCategory && matchesGrading && matchesFolder(exam, folderFilter);
+      const matchesTime = timeFilter === "all" || getTimeStatus(exam) === timeFilter;
+      return (
+        matchesArchive && matchesQuery && matchesTime && matchesCategory && matchesGrading && matchesFolder(exam, folderFilter)
+      );
     });
     return filtered.sort((a, b) => compareExams(a, b, sort));
-  }, [exams, searchQuery, categoryFilter, sort, showArchived, folderFilter, needsGradingOnly, pendingGrading]);
+  }, [exams, searchQuery, categoryFilter, sort, showArchived, folderFilter, needsGradingOnly, pendingGrading, timeFilter]);
 
   // Kelompok tampil. Arsip & bank soal: satu daftar tanpa pengelompokan tahap.
   const grouped = variant === "exams" && !showArchived;
@@ -641,8 +681,9 @@ export default function ExamList({
     clearSelection();
   };
 
-  // Ujian selesai dipotong hanya bila tidak sedang mencari.
-  const truncateFinished = !showAllFinished && searchQuery.trim() === "";
+  // Ujian selesai dipotong hanya bila tidak sedang mencari atau menyaring "Selesai".
+  const canTruncateFinished = searchQuery.trim() === "" && timeFilter !== "finished";
+  const truncateFinished = !showAllFinished && canTruncateFinished;
 
   function rowsOf(group: (typeof groups)[number]) {
     if (group.key === "selesai" && truncateFinished) return group.items.slice(0, FINISHED_PREVIEW);
@@ -658,14 +699,21 @@ export default function ExamList({
     const titleHref = exam.tipe_ujian === "internal" ? `${base}/questions` : `${base}/edit`;
     const tint = urgent ? "bg-[var(--color-danger-bg)]" : "";
     const actions = (
-      <div className="inline-flex items-center gap-1.5">
+      <div className="inline-flex items-center gap-1.5 whitespace-nowrap">
         <PrimaryAction
           action={primary}
           href={primaryHref}
           onActivate={() => handleToggleActive(exam)}
           busy={isBulkProcessing}
         />
-        <RowMenu exam={exam} primary={primary} pending={pending} h={handlers} />
+        {variant === "exams" && primary !== "monitor" && (
+          <Link href={`${base}/monitor`}>
+            <Button size="sm" variant="secondary" tabIndex={-1}>
+              Pantau
+            </Button>
+          </Link>
+        )}
+        <RowMenu exam={exam} primary={primary} pending={pending} showMonitor={variant === "bank"} h={handlers} />
       </div>
     );
     const title = (
@@ -681,6 +729,21 @@ export default function ExamList({
           <Link href={titleHref} className="font-medium text-[var(--color-text)] hover:underline">
             {exam.mapel}
           </Link>
+          {variant === "exams" && (
+            <span
+              title={isDeactivated(exam) ? "Ujian dinonaktifkan: siswa tidak bisa masuk" : "Ujian aktif: siswa bisa masuk sesuai jadwal"}
+              className={clsx(
+                "ml-2 inline-flex items-center gap-1.5 whitespace-nowrap text-[13px]",
+                isDeactivated(exam) ? "text-[var(--color-danger-fg)]" : "text-[var(--color-text-muted)]"
+              )}
+            >
+              <span
+                aria-hidden="true"
+                className={clsx("h-[7px] w-[7px] rounded-full", isDeactivated(exam) ? "bg-[var(--color-danger)]" : "bg-[var(--color-success)]")}
+              />
+              {isDeactivated(exam) ? "Nonaktif" : "Aktif"}
+            </span>
+          )}
           <p className="mt-0.5 text-[13px] text-[var(--color-text-muted)]">{examMeta(exam, folderNames)}</p>
         </div>
       </div>
@@ -718,6 +781,61 @@ export default function ExamList({
 
   return (
     <div className="space-y-4">
+      <div className="flex flex-wrap items-center gap-2.5">
+        {variant === "exams" && (
+          <div role="group" aria-label="Saring jadwal" className="flex rounded-[var(--radius-md)] border border-[var(--color-border-light)] bg-[var(--color-surface)] p-0.5">
+            {TIME_FILTERS.map((item) => (
+              <button
+                key={item.key}
+                type="button"
+                aria-pressed={timeFilter === item.key}
+                onClick={() => {
+                  setTimeFilter(item.key);
+                  clearSelection();
+                }}
+                className={clsx(
+                  "focus-ring whitespace-nowrap rounded-[var(--radius-sm)] px-2.5 py-1.5 text-sm transition-colors sm:px-3",
+                  timeFilter === item.key
+                    ? "bg-[var(--color-nav)] font-medium text-white"
+                    : "text-[var(--color-text-muted)] hover:text-[var(--color-text)]"
+                )}
+              >
+                {item.label}
+              </button>
+            ))}
+          </div>
+        )}
+        {(gradingCount > 0 || needsGradingOnly) && (
+          <button
+            type="button"
+            aria-pressed={needsGradingOnly}
+            onClick={() => {
+              setNeedsGradingOnly((v) => !v);
+              clearSelection();
+            }}
+            className={clsx(
+              "focus-ring inline-flex h-9 items-center gap-1.5 rounded-[var(--radius-md)] border px-3 text-sm font-medium text-[var(--color-danger-fg)]",
+              needsGradingOnly
+                ? "border-[var(--color-danger)] bg-[var(--color-danger-bg)]"
+                : "border-[var(--color-danger)]/40 bg-[var(--color-surface)] hover:bg-[var(--color-danger-bg)]"
+            )}
+          >
+            Perlu koreksi ({gradingCount})
+            {needsGradingOnly && <Icon name="x" size={14} />}
+          </button>
+        )}
+        <span className="flex flex-wrap gap-2.5 sm:ml-auto">
+          {canManageFolders && (
+            <Button size="sm" variant="secondary" onClick={() => setFolderManagerOpen(true)}>
+              {folders.length > 0 ? "Kelola folder" : "Buat folder"}
+            </Button>
+          )}
+          <Button size="sm" variant="secondary" aria-pressed={showArchived} onClick={() => switchArchiveView(!showArchived)}>
+            {showArchived ? "Lihat ujian aktif" : `Arsip${archivedCount > 0 ? ` (${archivedCount})` : ""}`}
+          </Button>
+        </span>
+      </div>
+
       {/* Saringan: satu baris, tanpa tombol "Buat ujian" kedua (sudah di menu samping). */}
       <div className="flex flex-wrap items-center gap-2.5 rounded-[var(--radius-xl)] border border-[var(--color-border)] bg-[var(--color-surface)] p-3">
         <div className="relative w-full sm:w-64">
@@ -750,7 +868,7 @@ export default function ExamList({
           ))}
         </select>
 
-        {folders.length > 0 ? (
+        {folders.length > 0 && (
           <select
             value={folderFilter}
             onChange={(e) => {
@@ -773,27 +891,6 @@ export default function ExamList({
             <option value={NO_FOLDER}>Tanpa folder ({folderCounts[NO_FOLDER] ?? 0})</option>
             {canManageFolders && <option value={MANAGE_FOLDERS}>Kelola folder…</option>}
           </select>
-        ) : (
-          canManageFolders && (
-            <Button size="sm" variant="secondary" onClick={() => setFolderManagerOpen(true)}>
-              Buat folder
-            </Button>
-          )
-        )}
-
-        {needsGradingOnly && (
-          <button
-            type="button"
-            onClick={() => {
-              setNeedsGradingOnly(false);
-              clearSelection();
-            }}
-            className="focus-ring inline-flex items-center gap-1.5 rounded-[var(--radius-md)] border border-[var(--color-danger)]/40 bg-[var(--color-danger-bg)] px-2.5 py-1.5 text-sm font-medium text-[var(--color-danger-fg)]"
-          >
-            Hanya yang perlu koreksi
-            <Icon name="x" size={14} />
-            <span className="sr-only">Hapus saringan</span>
-          </button>
         )}
 
         <label className="ml-auto flex items-center gap-2 text-sm text-[var(--color-text-muted)]">
@@ -837,7 +934,7 @@ export default function ExamList({
             <p className="px-5 py-12 text-center text-[var(--color-text-muted)]">
               {needsGradingOnly
                 ? !showArchived && archivedGradingCount > 0
-                  ? "Ujian yang menunggu koreksi ada di arsip. Buka arsip di bawah daftar untuk melihatnya."
+                  ? "Ujian yang menunggu koreksi ada di arsip. Klik tombol Arsip untuk melihatnya."
                   : "Tidak ada ujian yang menunggu koreksi essay di tampilan ini."
                 : showArchived
                   ? "Belum ada ujian yang diarsipkan."
@@ -884,7 +981,7 @@ export default function ExamList({
                             >
                               {group.title}{" "}
                               <span className="font-normal text-[var(--color-text-muted)]">{group.items.length}</span>
-                              {group.key === "selesai" && group.items.length > FINISHED_PREVIEW && searchQuery.trim() === "" && (
+                              {group.key === "selesai" && group.items.length > FINISHED_PREVIEW && canTruncateFinished && (
                                 <button
                                   type="button"
                                   onClick={() => setShowAllFinished((v) => !v)}
@@ -917,7 +1014,7 @@ export default function ExamList({
                         <span>
                           {group.title} <span className="font-normal text-[var(--color-text-muted)]">{group.items.length}</span>
                         </span>
-                        {group.key === "selesai" && group.items.length > FINISHED_PREVIEW && searchQuery.trim() === "" && (
+                        {group.key === "selesai" && group.items.length > FINISHED_PREVIEW && canTruncateFinished && (
                           <button
                             type="button"
                             onClick={() => setShowAllFinished((v) => !v)}
