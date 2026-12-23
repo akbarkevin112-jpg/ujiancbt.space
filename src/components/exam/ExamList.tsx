@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import clsx from "clsx";
 import type { Exam, ExamCategory, ExamFolder } from "@/types";
 import { EXAM_CATEGORY_LABELS, EXAM_CATEGORIES } from "@/types";
@@ -25,8 +25,6 @@ import type { PendingGradingCounts } from "@/lib/pending-grading";
 interface ExamListProps {
   exams: Exam[];
   basePath: string;
-  /** Kategori awal dari URL (?kategori=...) untuk filter. */
-  initialCategory?: string;
   /** Gating paket: berbagi & akses edit ujian (Pro+). Default true. */
   canShareExam?: boolean;
   /** Folder ujian sekolah (mis. "ASAS 2026"); dibuat admin, terlihat semua guru. */
@@ -364,7 +362,6 @@ function examMeta(exam: Exam, folderNames: Map<string, string>): string {
 export default function ExamList({
   exams,
   basePath,
-  initialCategory,
   canShareExam = true,
   folders = [],
   canManageFolders = false,
@@ -379,12 +376,18 @@ export default function ExamList({
   const [searchQuery, setSearchQuery] = useState("");
   // Saringan "Perlu koreksi" (dari tautan dashboard ?koreksi=1).
   const [needsGradingOnly, setNeedsGradingOnly] = useState(initialNeedsGrading);
-  // Kategori kini disaring di laman ini (sub-menu kategori di menu samping sudah dihapus).
-  const [categoryFilter, setCategoryFilter] = useState<ExamCategory | "all">(
-    initialCategory && (EXAM_CATEGORIES as string[]).includes(initialCategory)
-      ? (initialCategory as ExamCategory)
-      : "all"
-  );
+  // Kategori mengikuti URL (?kategori=) supaya sama dengan dropdown Ujian di menu samping.
+  const kategoriParam = useSearchParams().get("kategori");
+  const categoryFilter: ExamCategory | "all" =
+    kategoriParam && (EXAM_CATEGORIES as string[]).includes(kategoriParam) ? (kategoriParam as ExamCategory) : "all";
+  // Ganti URL tanpa memuat ulang data; semua ujian sudah ada di laman ini.
+  const setCategoryFilter = (next: ExamCategory | "all") => {
+    const params = new URLSearchParams(window.location.search);
+    if (next === "all") params.delete("kategori");
+    else params.set("kategori", next);
+    const query = params.toString();
+    window.history.replaceState(null, "", query ? `?${query}` : window.location.pathname);
+  };
   // Filter folder: "all", NO_FOLDER, atau id folder. Folder yang baru dihapus → kembali ke "all".
   const [folderFilterRaw, setFolderFilter] = useState<string>("all");
   const folderFilter =
@@ -405,6 +408,12 @@ export default function ExamList({
   const [showAllFinished, setShowAllFinished] = useState(false);
   // Pilih banyak ujian -> aksi massal (hapus / pindah kategori / arsip).
   const [selected, setSelected] = useState<Set<string>>(new Set());
+  // Pindah kategori → lepas centang, agar aksi massal tidak mengenai ujian yang tak terlihat.
+  const [selectionCategory, setSelectionCategory] = useState(categoryFilter);
+  if (selectionCategory !== categoryFilter) {
+    setSelectionCategory(categoryFilter);
+    setSelected(new Set());
+  }
   const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
   const [isBulkProcessing, startBulk] = useTransition();
   const [accessExam, setAccessExam] = useState<Exam | null>(null);
@@ -729,7 +738,6 @@ export default function ExamList({
           value={categoryFilter}
           onChange={(e) => {
             setCategoryFilter(e.target.value as ExamCategory | "all");
-            clearSelection();
           }}
           aria-label="Saring kategori"
           className={SELECT_CLASS}
