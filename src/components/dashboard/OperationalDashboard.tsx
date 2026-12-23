@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Card } from "@/components/ui/card";
 import Button from "@/components/ui/button";
 import EmptyState from "@/components/ui/empty-state";
-import Icon from "@/components/ui/icon";
+import Icon, { type IconName } from "@/components/ui/icon";
 import type { DashboardSummary, DashboardExamItem } from "@/app/actions/dashboard";
 import TeacherStatusButton from "@/components/admin/TeacherStatusButton";
 import type { EffectivePlan } from "@/lib/plan";
@@ -22,6 +22,12 @@ const headingDateFmt = new Intl.DateTimeFormat("id-ID", { timeZone: TZ, weekday:
 const dayKeyFmt = new Intl.DateTimeFormat("en-CA", { timeZone: TZ, year: "numeric", month: "2-digit", day: "2-digit" });
 const shortDateFmt = new Intl.DateTimeFormat("id-ID", { timeZone: TZ, day: "numeric", month: "short" });
 const timeFmt = new Intl.DateTimeFormat("id-ID", { timeZone: TZ, hour: "2-digit", minute: "2-digit" });
+
+const RESULT_STATUS: Record<string, string> = {
+  submitted: "Dikumpulkan",
+  time_expired: "Waktu habis",
+  exit_verified: "Keluar SEB",
+};
 
 function capitalize(text: string) {
   return text.charAt(0).toUpperCase() + text.slice(1);
@@ -113,6 +119,13 @@ export default function OperationalDashboard({
 }: OperationalDashboardProps) {
   const basePath = `/${role}`;
   const { stats } = summary;
+  const shortcuts: Array<{ label: string; href: string; icon: IconName }> = [
+    { label: "Buat ujian", href: `${basePath}/exams/create`, icon: "plus" },
+    { label: "Kelola ujian", href: `${basePath}/exams`, icon: "exam" },
+    { label: "Bank soal", href: `${basePath}/bank-soal`, icon: "book" },
+    { label: "Kode SEB", href: `${basePath}/seb-codes`, icon: "shield" },
+    ...(role === "admin" && !isSolo ? [{ label: "Persetujuan guru", href: "/admin/teachers", icon: "usercheck" as const }] : []),
+  ];
   const grading = stats.pendingGradingSummary;
   const showTeacherQueue = role === "admin" && !isSolo && stats.pendingTeachers > 0;
   const hasTodo = stats.pendingGrading > 0 || showTeacherQueue;
@@ -202,6 +215,20 @@ export default function OperationalDashboard({
         <Stat label="Bank soal" value={stats.bankExams} />
       </div>
 
+      <nav aria-label="Pintasan" className="flex flex-wrap items-center gap-2.5">
+        <span className="mr-1 text-sm text-[var(--color-text-muted)]">Pintasan</span>
+        {shortcuts.map((item) => (
+          <Link
+            key={item.href}
+            href={item.href}
+            className="focus-ring inline-flex h-10 items-center gap-2 rounded-[var(--radius-md)] border border-[var(--color-border-light)] bg-[var(--color-surface)] px-3.5 text-[15px] font-medium hover:bg-[var(--color-surface-hover)]"
+          >
+            <Icon name={item.icon} size={17} />
+            {item.label}
+          </Link>
+        ))}
+      </nav>
+
       <div className="grid gap-6 xl:grid-cols-[1.6fr_1fr]">
         <Card padding="none" className="overflow-hidden">
           <div className="flex items-center justify-between gap-3 border-b border-[var(--color-border)] px-5 py-4">
@@ -249,13 +276,18 @@ export default function OperationalDashboard({
                         )}
                       </td>
                       <td className="py-3 pl-3 pr-5 text-right">
-                        {exam.status === "Aktif" && (
+                        <span className="inline-flex gap-1.5">
                           <Link href={`${basePath}/exams/${exam.id}/monitor`}>
                             <Button size="sm" variant="secondary" tabIndex={-1}>
                               Pantau
                             </Button>
                           </Link>
-                        )}
+                          <Link href={`${basePath}/exams/${exam.id}/results`}>
+                            <Button size="sm" variant="ghost" tabIndex={-1}>
+                              Hasil
+                            </Button>
+                          </Link>
+                        </span>
                       </td>
                     </tr>
                   ))}
@@ -281,7 +313,7 @@ export default function OperationalDashboard({
                     <span className="min-w-0">
                       <span className="block truncate font-medium">{result.nama}</span>
                       <span className="block truncate text-[13px] text-[var(--color-text-muted)]">
-                        {[result.kelas, result.mapel].filter(Boolean).join(" · ")}
+                        {[result.kelas, result.mapel, RESULT_STATUS[result.status]].filter(Boolean).join(" · ")}
                       </span>
                     </span>
                     <span className="shrink-0 text-xl font-semibold tabular-nums">{result.score ?? "–"}</span>

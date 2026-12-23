@@ -2,11 +2,12 @@
 
 import React, { Suspense, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import clsx from "clsx";
 import { useTheme } from "next-themes";
 import { logoutAction } from "@/app/(auth)/actions";
 import Icon, { type IconName } from "@/components/ui/icon";
+import { EXAM_CATEGORIES, EXAM_CATEGORY_LABELS } from "@/types";
 import { waLink } from "@/lib/legal";
 import NotificationBell from "@/components/layout/NotificationBell";
 import WelcomeModal from "@/components/layout/WelcomeModal";
@@ -33,33 +34,73 @@ interface NavItem {
   newTab?: boolean;
   /** Judul kelompok kecil yang tampil di atas menu ini. */
   group?: string;
+  /** Menu yang dibuka-tutup dan berisi kategori ujian (?kategori=). */
+  examCategories?: boolean;
 }
 
 const PANDUAN_NAV: NavItem = { label: "Panduan", href: "/panduan", icon: "play", newTab: true };
 
-// Kategori ujian tidak lagi jadi sub-menu: sudah ada sebagai filter di daftar ujian.
-// "Akun saya" dan pilihan tema pindah ke menu akun di kanan atas.
+// "Akun saya" juga ada di menu akun kanan atas, bersama pilihan tema dan tombol keluar.
 const adminNav: NavItem[] = [
   { label: "Dashboard", href: "/admin", icon: "grid" },
-  { label: "Ujian", href: "/admin/exams", icon: "exam" },
+  { label: "Ujian", href: "/admin/exams", icon: "exam", examCategories: true },
   { label: "Bank soal", href: "/admin/bank-soal", icon: "book" },
   { label: "Roster", href: "/admin/roster", icon: "users" },
   { label: "Kode SEB", href: "/admin/seb-codes", icon: "shield" },
   { label: "Guru", href: "/admin/teachers", icon: "usercheck", group: "Sekolah" },
   { label: "Profil sekolah", href: "/admin/sekolah", icon: "school" },
   { label: "Langganan", href: "/admin/langganan", icon: "card" },
+  { label: "Akun saya", href: "/admin/akun", icon: "user" },
   PANDUAN_NAV,
 ];
 
 const teacherNav: NavItem[] = [
   { label: "Dashboard", href: "/teacher", icon: "grid" },
-  { label: "Ujian saya", href: "/teacher/exams", icon: "exam" },
+  { label: "Ujian saya", href: "/teacher/exams", icon: "exam", examCategories: true },
   { label: "Dibagikan ke saya", href: "/teacher/shared", icon: "share" },
   { label: "Bank soal", href: "/teacher/bank-soal", icon: "book" },
   { label: "Roster", href: "/teacher/roster", icon: "users" },
   { label: "Kode SEB", href: "/teacher/seb-codes", icon: "shield" },
+  { label: "Akun saya", href: "/teacher/akun", icon: "user" },
   PANDUAN_NAV,
 ];
+
+/** Isi dropdown menu Ujian: semua ujian, lalu satu tautan per kategori. */
+function ExamCategoryLinks({ base, pathname, onNavigate }: { base: string; pathname: string; onNavigate: () => void }) {
+  const current = useSearchParams().get("kategori");
+  const links = [
+    { key: null as string | null, label: "Semua ujian", href: base },
+    ...EXAM_CATEGORIES.map((cat) => ({
+      key: cat as string | null,
+      label: EXAM_CATEGORY_LABELS[cat].full,
+      href: `${base}?kategori=${cat}`,
+    })),
+  ];
+  return (
+    <ul className="mt-0.5 space-y-0.5 pl-[33px]">
+      {links.map((link) => {
+        const active = pathname === base && current === link.key;
+        return (
+          <li key={link.href}>
+            <Link
+              href={link.href}
+              onClick={onNavigate}
+              aria-current={active ? "page" : undefined}
+              className={clsx(
+                "block rounded-[var(--radius-md)] px-3 py-[7px] text-sm transition-colors",
+                active
+                  ? "bg-[var(--color-nav-active)] font-semibold text-white"
+                  : "text-[var(--color-nav-text)] hover:bg-[var(--color-nav-active)] hover:text-white"
+              )}
+            >
+              {link.label}
+            </Link>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
 
 function NavEntry({
   item,
@@ -73,6 +114,34 @@ function NavEntry({
   onNavigate: () => void;
 }) {
   const active = item.href === `/${role}` ? pathname === item.href : pathname.startsWith(item.href);
+  const [open, setOpen] = useState(active);
+
+  if (item.examCategories) {
+    return (
+      <div>
+        <button
+          type="button"
+          onClick={() => setOpen((v) => !v)}
+          aria-expanded={open}
+          className={clsx(
+            "flex w-full items-center gap-3 rounded-[var(--radius-md)] px-3 py-[9px] text-left text-[15px] transition-colors hover:bg-[var(--color-nav-active)] hover:text-white",
+            active ? "font-semibold text-white" : "text-[var(--color-nav-text)]",
+            active && !open && "bg-[var(--color-nav-active)]"
+          )}
+        >
+          <Icon name={item.icon} />
+          <span className="flex-1">{item.label}</span>
+          <Icon name="chevd" size={16} className={clsx("transition-transform", open && "rotate-180")} />
+        </button>
+        {open && (
+          <Suspense fallback={null}>
+            <ExamCategoryLinks base={item.href} pathname={pathname} onNavigate={onNavigate} />
+          </Suspense>
+        )}
+      </div>
+    );
+  }
+
   return (
     <>
       {item.group && (

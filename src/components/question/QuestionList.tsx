@@ -512,20 +512,18 @@ export default function QuestionList({ questions, exam, basePath }: QuestionList
                   {question.terikat_sebelumnya ? "Lepas ikatan dengan soal sebelumnya" : "Ikat ke soal sebelumnya"}
                 </DropdownItem>
               )}
-              {(exam.acak_soal || question.kunci_nomor) && (
-                <DropdownItem
-                  disabled={busy}
-                  onClick={() =>
-                    runSingle(
-                      `kunci-${question.id}`,
-                      () => bulkSetKunciNomor(exam.id, [question.id], !question.kunci_nomor),
-                      question.kunci_nomor ? "Kunci nomor dilepas." : `Soal ${nomor} tetap di nomor ${nomor} saat soal diacak.`
-                    )
-                  }
-                >
-                  {question.kunci_nomor ? "Lepas kunci nomor" : `Kunci di nomor ${nomor}`}
-                </DropdownItem>
-              )}
+              <DropdownItem
+                disabled={busy}
+                onClick={() =>
+                  runSingle(
+                    `kunci-${question.id}`,
+                    () => bulkSetKunciNomor(exam.id, [question.id], !question.kunci_nomor),
+                    question.kunci_nomor ? "Kunci nomor dilepas." : `Soal ${nomor} tetap di nomor ${nomor} saat soal diacak.`
+                  )
+                }
+              >
+                {question.kunci_nomor ? "Lepas kunci nomor" : `Kunci di nomor ${nomor}`}
+              </DropdownItem>
               <DropdownItem tone="danger" onClick={() => setPendingDeleteId(question.id)} disabled={busy}>
                 Hapus soal
               </DropdownItem>
@@ -632,9 +630,9 @@ export default function QuestionList({ questions, exam, basePath }: QuestionList
           </div>
           <div className="flex flex-wrap items-center gap-2">
             {questions.length > 0 && bobotOk && (
-              <DropdownMenu label="Aksi lain untuk semua soal">
-                <DropdownItem onClick={() => setConfirmAutoDist(true)}>Bagi ulang bobot jadi 100…</DropdownItem>
-              </DropdownMenu>
+              <Button type="button" variant="secondary" onClick={() => setConfirmAutoDist(true)} title="Bagi ulang bobot semua soal supaya totalnya 100">
+                Bagi ulang bobot
+              </Button>
             )}
             <Link href={`${basePath}/questions/import`} className="inline-flex">
               <Button type="button" variant="secondary">

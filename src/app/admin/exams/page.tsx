@@ -23,7 +23,7 @@ export default async function AdminExamsPage({
   if (!session) redirect("/login");
   if (session.profile.role !== "admin" && session.profile.role !== "teacher_solo") redirect("/unauthorized");
 
-  const { kategori, koreksi } = await searchParams;
+  const { koreksi } = await searchParams;
   const [exams, limits, folders] = await Promise.all([
     getExams(),
     getLimitsFor(session.profile.institution_id),
@@ -46,10 +46,9 @@ export default async function AdminExamsPage({
       </div>
 
       <ExamList
-        key={`${kategori ?? "all"}-${needsGrading ? "koreksi" : ""}`}
+        key={needsGrading ? "koreksi" : "semua"}
         exams={exams}
         basePath="/admin/exams"
-        initialCategory={kategori}
         canShareExam={limits.canShareExam}
         folders={folders}
         canManageFolders
