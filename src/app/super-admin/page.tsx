@@ -37,7 +37,7 @@ export default async function SuperAdminPage() {
   ]);
 
   return (
-    <div className="min-h-screen">
+    <div className="app-shell min-h-screen">
       <Suspense fallback={null}>
         <NavProgress />
       </Suspense>

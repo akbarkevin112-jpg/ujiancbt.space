@@ -63,14 +63,14 @@ export default function QuestionBody({ question }: { question: FullExamQuestion 
             key={option.id || i}
             className={clsx(
               "flex items-center gap-3 rounded-[8px] border px-3.5 py-2 text-[15px]",
-              key ? "border-[var(--color-info)]/35 bg-[var(--color-info-bg)]" : "border-[var(--color-border)]"
+              key ? "border-[var(--color-success-fg)]/50 bg-[var(--color-success-bg)]" : "border-[var(--color-border)]"
             )}
           >
             {!matrix && (
               <span
                 className={clsx(
                   "flex h-[26px] w-[26px] shrink-0 items-center justify-center rounded-full text-[13px] font-semibold",
-                  key ? "bg-[var(--color-nav)] text-white" : "bg-[var(--color-surface-hover)] text-[var(--color-text-muted)]"
+                  key ? "bg-[#1f7a4f] text-white" : "bg-[var(--color-surface-hover)] text-[var(--color-text-muted)]"
                 )}
               >
                 {letter}
@@ -88,11 +88,11 @@ export default function QuestionBody({ question }: { question: FullExamQuestion 
               {option.teks_pilihan && <MathText text={option.teks_pilihan} />}
             </span>
             {matrix ? (
-              <span className={clsx("text-[13px]", option.is_correct ? "font-medium" : "text-[var(--color-text-muted)]")}>
+              <span className={clsx("text-[13px]", option.is_correct ? "font-semibold text-[var(--color-success-fg)]" : "font-medium text-[var(--color-danger-fg)]")}>
                 {option.is_correct ? "Benar" : "Salah"}
               </span>
             ) : (
-              key && <span className="text-[13px] text-[var(--color-nav)] dark:text-[var(--color-info-fg)]">Kunci</span>
+              key && <span className="text-[13px] font-semibold text-[var(--color-success-fg)]">Kunci</span>
             )}
           </li>
         );

@@ -22,7 +22,7 @@ export default function PageHeader({ title, description, actions, className }: P
       )}
     >
       <div className="min-w-0">
-        <h1 className="text-[28px] font-semibold leading-tight text-[var(--color-text)] sm:text-[32px]">{title}</h1>
+        <h1 className="text-[28px] font-bold leading-tight text-[var(--color-text)] sm:text-[32px]">{title}</h1>
         {description && <p className="mt-1.5 max-w-2xl text-base text-[var(--color-text-muted)]">{description}</p>}
       </div>
 

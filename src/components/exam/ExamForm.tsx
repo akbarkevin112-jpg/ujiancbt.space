@@ -479,7 +479,7 @@ function ExamIdentitySection({
             onChange={(event) => onMapelChange(event.target.value)}
             required
             placeholder="Contoh: Sejarah Indonesia"
-            className="w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-4 py-2.5 text-sm text-[var(--color-text)] outline-none transition-colors placeholder:text-[var(--color-text-muted)]/60 focus:border-[var(--color-primary-light)] focus:ring-1 focus:ring-[var(--color-primary-light)]"
+            className="w-full rounded-lg border border-[var(--color-border-light)] bg-[var(--color-surface)] px-4 py-2.5 text-sm text-[var(--color-text)] outline-none transition-colors placeholder:text-[var(--color-text-muted)]/60 focus:border-[var(--color-primary-light)] focus:ring-1 focus:ring-[var(--color-primary-light)]"
           />
         </div>
 
@@ -497,7 +497,7 @@ function ExamIdentitySection({
               defaultValue={initialData?.link_eksternal || ""}
               required={tipeUjian === "external"}
               placeholder="https://forms.google.com/..."
-              className="w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-4 py-2.5 text-sm text-[var(--color-text)] outline-none transition-colors placeholder:text-[var(--color-text-muted)]/60 focus:border-[var(--color-primary-light)] focus:ring-1 focus:ring-[var(--color-primary-light)]"
+              className="w-full rounded-lg border border-[var(--color-border-light)] bg-[var(--color-surface)] px-4 py-2.5 text-sm text-[var(--color-text)] outline-none transition-colors placeholder:text-[var(--color-text-muted)]/60 focus:border-[var(--color-primary-light)] focus:ring-1 focus:ring-[var(--color-primary-light)]"
             />
           </div>
         )}
@@ -560,7 +560,7 @@ function ExamScheduleSection({
         <label htmlFor="durasi_minimal_tombol_selesai" className="block text-sm font-semibold text-[var(--color-text)]">
           Tombol selesai muncul setelah <span className="text-[var(--color-danger-fg)]">*</span>
         </label>
-        <div className="flex rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] focus-within:border-[var(--color-primary-light)] focus-within:ring-1 focus-within:ring-[var(--color-primary-light)]">
+        <div className="flex rounded-lg border border-[var(--color-border-light)] bg-[var(--color-surface)] focus-within:border-[var(--color-primary-light)] focus-within:ring-1 focus-within:ring-[var(--color-primary-light)]">
           <input
             id="durasi_minimal_tombol_selesai"
             name="durasi_minimal_tombol_selesai"
@@ -700,7 +700,7 @@ function SoalPerHalamanField({ value, onChange }: { value: number; onChange: (va
                 setLastChoice(n);
                 onChange(n);
               }}
-              className="h-11 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface-light)] px-3 text-sm font-semibold text-[var(--color-text)] outline-none focus:border-[var(--color-primary-light)] focus:ring-1 focus:ring-[var(--color-primary-light)]"
+              className="h-11 rounded-lg border border-[var(--color-border-light)] bg-[var(--color-surface-light)] px-3 text-sm font-semibold text-[var(--color-text)] outline-none focus:border-[var(--color-primary-light)] focus:ring-1 focus:ring-[var(--color-primary-light)]"
             >
               {SOAL_PER_HALAMAN_OPTIONS.map((n) => (
                 <option key={n} value={n}>
@@ -931,7 +931,7 @@ function UlangUjianField({
                 setThreshold(Math.max(0, Math.min(100, Math.round(Number(raw)))));
               }}
               onWheel={(event) => event.currentTarget.blur()}
-              className="mt-3 h-11 w-24 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface-light)] px-3 text-center text-xl font-bold text-[var(--color-text)] outline-none focus:border-[var(--color-primary-light)] focus:ring-1 focus:ring-[var(--color-primary-light)]"
+              className="mt-3 h-11 w-24 rounded-lg border border-[var(--color-border-light)] bg-[var(--color-surface-light)] px-3 text-center text-xl font-bold text-[var(--color-text)] outline-none focus:border-[var(--color-primary-light)] focus:ring-1 focus:ring-[var(--color-primary-light)]"
             />
           </label>
 
@@ -944,7 +944,7 @@ function UlangUjianField({
               id="ulang_maks_select"
               value={maxRetakes}
               onChange={(event) => setMaxRetakes(Number(event.target.value))}
-              className="mt-3 h-11 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface-light)] px-3 text-sm font-semibold text-[var(--color-text)] outline-none focus:border-[var(--color-primary-light)] focus:ring-1 focus:ring-[var(--color-primary-light)]"
+              className="mt-3 h-11 rounded-lg border border-[var(--color-border-light)] bg-[var(--color-surface-light)] px-3 text-sm font-semibold text-[var(--color-text)] outline-none focus:border-[var(--color-primary-light)] focus:ring-1 focus:ring-[var(--color-primary-light)]"
             >
               {[1, 2, 3, 4, 5].map((n) => (
                 <option key={n} value={n}>
@@ -983,7 +983,7 @@ function KkmField({ initialValue, locked = false }: { initialValue: number; lock
           title={locked ? "Atur KKM custom mulai paket Basic" : undefined}
           onChange={(event) => setKkm(event.target.value === "" ? "" : Number(event.target.value))}
           onWheel={(event) => event.currentTarget.blur()}
-          className="h-12 w-24 shrink-0 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3 text-center text-2xl font-bold text-[var(--color-text)] outline-none focus:border-[var(--color-primary-light)] focus:ring-1 focus:ring-[var(--color-primary-light)] disabled:cursor-not-allowed disabled:opacity-60"
+          className="h-12 w-24 shrink-0 rounded-lg border border-[var(--color-border-light)] bg-[var(--color-surface)] px-3 text-center text-2xl font-bold text-[var(--color-text)] outline-none focus:border-[var(--color-primary-light)] focus:ring-1 focus:ring-[var(--color-primary-light)] disabled:cursor-not-allowed disabled:opacity-60"
         />
         <p className="text-xs leading-relaxed text-[var(--color-text-muted)]">
           {locked ? (
@@ -1055,7 +1055,7 @@ function FolderField({ folders, initialValue }: { folders: ExamFolder[]; initial
           value={folderId}
           onChange={(event) => setFolderId(event.target.value)}
           aria-label="Folder ujian"
-          className="h-11 w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3 text-sm font-semibold text-[var(--color-text)] outline-none focus:border-[var(--color-primary-light)] focus:ring-1 focus:ring-[var(--color-primary-light)] sm:max-w-xs"
+          className="h-11 w-full rounded-lg border border-[var(--color-border-light)] bg-[var(--color-surface)] px-3 text-sm font-semibold text-[var(--color-text)] outline-none focus:border-[var(--color-primary-light)] focus:ring-1 focus:ring-[var(--color-primary-light)] sm:max-w-xs"
         >
           <option value="">Tanpa folder</option>
           {folders.map((folder) => (
@@ -1285,7 +1285,7 @@ function ExamReadinessPanel({
         {checks.map((c) => (
           <li key={c.title} className="flex gap-3 border-t border-[var(--color-border)] py-3 first:border-t-0">
             {c.ok ? (
-              <span aria-hidden="true" className="flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-full bg-[var(--color-nav)] text-white">
+              <span aria-hidden="true" className="flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-full bg-[#1f7a4f] text-white">
                 <Icon name="check" size={13} strokeWidth={3} />
               </span>
             ) : (
@@ -1427,7 +1427,7 @@ function DateTimeField({
   const minutes = mm && !MINUTE_STEP5.includes(mm) ? [...MINUTE_STEP5, mm].sort() : MINUTE_STEP5;
 
   const selectCls =
-    "rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-2 py-2.5 text-sm text-[var(--color-text)] outline-none focus:border-[var(--color-primary-light)] focus:ring-1 focus:ring-[var(--color-primary-light)]";
+    "rounded-lg border border-[var(--color-border-light)] bg-[var(--color-surface)] px-2 py-2.5 text-sm text-[var(--color-text)] outline-none focus:border-[var(--color-primary-light)] focus:ring-1 focus:ring-[var(--color-primary-light)]";
 
   return (
     <div className="space-y-2">
@@ -1442,7 +1442,7 @@ function DateTimeField({
           value={datePart}
           onChange={(e) => onChange(e.target.value ? compose(e.target.value, hh, mm) : "")}
           required={required}
-          className="w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2.5 text-sm text-[var(--color-text)] outline-none focus:border-[var(--color-primary-light)] focus:ring-1 focus:ring-[var(--color-primary-light)]"
+          className="w-full rounded-lg border border-[var(--color-border-light)] bg-[var(--color-surface)] px-3 py-2.5 text-sm text-[var(--color-text)] outline-none focus:border-[var(--color-primary-light)] focus:ring-1 focus:ring-[var(--color-primary-light)]"
         />
         {/* Jam : Menit */}
         <div className="flex items-center gap-2">
@@ -1489,7 +1489,7 @@ function DurationField({
       <label htmlFor="durasi_auto" className="block text-sm font-semibold text-[var(--color-text)]">
         {label}
       </label>
-      <div className="flex rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] focus-within:border-[var(--color-primary-light)] focus-within:ring-1 focus-within:ring-[var(--color-primary-light)]">
+      <div className="flex rounded-lg border border-[var(--color-border-light)] bg-[var(--color-surface)] focus-within:border-[var(--color-primary-light)] focus-within:ring-1 focus-within:ring-[var(--color-primary-light)]">
         <input
           id="durasi_auto"
           type="number"
@@ -1551,7 +1551,7 @@ function PerStudentTimingField({
             <label htmlFor="durasi_per_siswa_input" className="block text-sm font-semibold text-[var(--color-text)]">
               Durasi per siswa <span className="text-[var(--color-danger-fg)]">*</span>
             </label>
-            <div className="flex rounded-lg border border-[var(--color-border)] bg-[var(--color-surface-light)] focus-within:border-[var(--color-primary-light)] focus-within:ring-1 focus-within:ring-[var(--color-primary-light)]">
+            <div className="flex rounded-lg border border-[var(--color-border-light)] bg-[var(--color-surface-light)] focus-within:border-[var(--color-primary-light)] focus-within:ring-1 focus-within:ring-[var(--color-primary-light)]">
               <input
                 id="durasi_per_siswa_input"
                 type="number"
@@ -1610,7 +1610,7 @@ function CodeInput({
           value={value}
           onChange={(event) => onChange(event.target.value.toUpperCase())}
           required
-          className="min-w-0 flex-1 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-4 py-2.5 font-mono text-sm uppercase text-[var(--color-text)] outline-none focus:border-[var(--color-primary-light)] focus:ring-1 focus:ring-[var(--color-primary-light)]"
+          className="min-w-0 flex-1 rounded-lg border border-[var(--color-border-light)] bg-[var(--color-surface)] px-4 py-2.5 font-mono text-sm uppercase text-[var(--color-text)] outline-none focus:border-[var(--color-primary-light)] focus:ring-1 focus:ring-[var(--color-primary-light)]"
         />
         <button
           type="button"

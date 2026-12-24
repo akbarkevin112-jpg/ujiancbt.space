@@ -141,6 +141,52 @@
 }
 
 /* ═══════════════════════════════════════════════════════════ */
+/* AREA KERJA (admin, guru, super admin)                      */
+/* Latar abu kebiruan supaya kartu putih terpisah jelas, garis */
+/* lebih tegas, kepala tabel berwarna. Dibatasi ke .app-shell: */
+/* landing, masuk, dan layar ujian siswa tidak ikut berubah.   */
+/* ═══════════════════════════════════════════════════════════ */
+.app-shell {
+  --color-background: #e9edf6;
+  --color-surface-light: #f2f5fb;
+  --color-surface-hover: #e6ebf6;
+  --color-border: #ccd4e5;
+  --color-border-light: #909bb8;
+  --color-text-muted: #465070;
+  --color-table-head: #dfe6f5;
+
+  background-color: var(--color-background);
+}
+[data-theme="dark"] .app-shell {
+  --color-background: #070d24;
+  --color-surface: #131c44;
+  --color-surface-light: #1a2553;
+  --color-surface-hover: #222f64;
+  --color-border: #33407a;
+  --color-border-light: #6473ad;
+  --color-text-muted: #b1b9d6;
+  --color-table-head: #1f2b5e;
+}
+.app-shell h1,
+.app-shell h2 {
+  font-weight: 700;
+}
+/* Di layer components supaya utilitas Tailwind di komponen tetap menang. */
+@layer components {
+  .app-shell thead th {
+    background-color: var(--color-table-head);
+    color: var(--color-text);
+  }
+  /* Teks sr-only (absolute) di dalam tabel gulir jangan sampai melebarkan halaman di HP. */
+  .app-shell .overflow-x-auto {
+    position: relative;
+  }
+  .app-shell tbody tr:not(.cbt-table *):hover {
+    background-color: var(--color-surface-light);
+  }
+}
+
+/* ═══════════════════════════════════════════════════════════ */
 /* BASE                                                       */
 /* ═══════════════════════════════════════════════════════════ */
 body {

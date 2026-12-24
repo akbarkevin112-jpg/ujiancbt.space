@@ -73,7 +73,7 @@ function categoryLabel(kategori?: string | null): string {
 function StatusChip({ exam, stage }: { exam: ExamHeadInfo; stage: StageKey | null }) {
   if (exam.aktif === false) return <Badge variant="danger">Nonaktif</Badge>;
   if (stage === "laksanakan") return <Badge variant="info">Berjalan</Badge>;
-  if (stage === "nilai") return <Badge variant="neutral">Selesai</Badge>;
+  if (stage === "nilai") return <Badge variant="success">Selesai</Badge>;
   if (stage === "siapkan") return <Badge variant="neutral">Belum mulai</Badge>;
   return null;
 }
@@ -125,7 +125,7 @@ export default function ExamNav({
   const now = exam ? currentStage(exam) : null;
 
   return (
-    <div className="mb-6 border-b border-[var(--color-border)]">
+    <div className="mb-6 border-b border-[var(--color-border-light)]">
       <Link
         href={backHref}
         className="inline-flex items-center gap-1.5 text-sm text-[var(--color-text-muted)] transition-colors hover:text-[var(--color-text)]"
@@ -138,7 +138,7 @@ export default function ExamNav({
         <div className="mt-1.5 flex flex-wrap items-center justify-between gap-4">
           <div className="min-w-0">
             <div className="flex flex-wrap items-baseline gap-x-3.5 gap-y-1">
-              <h1 className="text-[26px] font-semibold leading-tight text-[var(--color-text)] sm:text-[32px]">{exam.mapel}</h1>
+              <h1 className="text-[26px] font-bold leading-tight text-[var(--color-text)] sm:text-[32px]">{exam.mapel}</h1>
               <StatusChip exam={exam} stage={now} />
             </div>
             <p className="mt-1 text-[15px] text-[var(--color-text-muted)]">
@@ -161,8 +161,8 @@ export default function ExamNav({
                   className={clsx(
                     "whitespace-nowrap rounded-[4px] px-2 py-0.5 text-xs",
                     isNow
-                      ? "bg-[var(--color-info-bg)] font-semibold text-[var(--color-info-fg)]"
-                      : "bg-[var(--color-surface-hover)] text-[var(--color-text-muted)]"
+                      ? "bg-[var(--color-primary)] font-semibold text-white"
+                      : "border border-[var(--color-border-light)] bg-[var(--color-surface)] text-[var(--color-text-muted)]"
                   )}
                 >
                   {i + 1} {stage.label}
@@ -176,9 +176,9 @@ export default function ExamNav({
                       href={tab.href}
                       aria-current={active ? "page" : undefined}
                       className={clsx(
-                        "inline-flex items-center gap-1.5 whitespace-nowrap border-b-2 px-0.5 py-2.5 text-[15px] transition-colors",
+                        "inline-flex items-center gap-1.5 whitespace-nowrap border-b-[3px] px-0.5 py-2.5 text-[15px] transition-colors",
                         active
-                          ? "border-[var(--color-primary)] font-semibold text-[var(--color-text)]"
+                          ? "border-[var(--color-primary)] font-semibold text-[var(--color-primary-light)]"
                           : "border-transparent text-[var(--color-text-muted)] hover:text-[var(--color-text)]"
                       )}
                     >

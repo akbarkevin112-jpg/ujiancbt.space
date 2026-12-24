@@ -89,7 +89,7 @@ function ExamCategoryLinks({ base, pathname, onNavigate }: { base: string; pathn
               className={clsx(
                 "block rounded-[var(--radius-md)] px-3 py-[7px] text-sm transition-colors",
                 active
-                  ? "bg-[var(--color-nav-active)] font-semibold text-white"
+                  ? "bg-[#1e46e0] font-semibold text-white"
                   : "text-[var(--color-nav-text)] hover:bg-[var(--color-nav-active)] hover:text-white"
               )}
             >
@@ -126,7 +126,7 @@ function NavEntry({
           className={clsx(
             "flex w-full items-center gap-3 rounded-[var(--radius-md)] px-3 py-[9px] text-left text-[15px] transition-colors hover:bg-[var(--color-nav-active)] hover:text-white",
             active ? "font-semibold text-white" : "text-[var(--color-nav-text)]",
-            active && !open && "bg-[var(--color-nav-active)]"
+            active && !open && "bg-[#1e46e0]"
           )}
         >
           <Icon name={item.icon} />
@@ -155,7 +155,7 @@ function NavEntry({
         className={clsx(
           "flex items-center gap-3 rounded-[var(--radius-md)] px-3 py-[9px] text-[15px] transition-colors",
           active
-            ? "bg-[var(--color-nav-active)] font-semibold text-white"
+            ? "bg-[#1e46e0] font-semibold text-white"
             : "text-[var(--color-nav-text)] hover:bg-[var(--color-nav-active)] hover:text-white"
         )}
       >
@@ -204,7 +204,7 @@ export default function DashboardLayout({ children, role, userName, isSolo = fal
   const accountHref = role === "admin" ? "/admin/akun" : "/teacher/akun";
 
   return (
-    <div className="flex min-h-screen">
+    <div className="app-shell flex min-h-screen">
       <Suspense fallback={null}>
         <NavProgress />
       </Suspense>
@@ -231,7 +231,7 @@ export default function DashboardLayout({ children, role, userName, isSolo = fal
         <Link
           href={createHref}
           onClick={() => setSidebarOpen(false)}
-          className="flex items-center justify-center gap-2 rounded-[var(--radius-md)] bg-white px-3.5 py-2.5 text-[15px] font-medium text-[#0e1a4f] transition-opacity hover:opacity-90"
+          className="flex items-center justify-center gap-2 rounded-[var(--radius-md)] bg-white px-3.5 py-2.5 text-[15px] font-semibold text-[#0e1a4f] transition-opacity hover:opacity-90"
         >
           <Icon name="plus" size={16} strokeWidth={2.4} />
           Buat ujian

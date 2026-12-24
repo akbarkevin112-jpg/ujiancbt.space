@@ -53,9 +53,18 @@ const SELECT_CLASS =
 /* Tahap ujian. Urutan = urutan tampil: yang perlu ditindak sekarang di atas. */
 type Stage = "berlangsung" | "koreksi" | "akan" | "selesai" | "nonaktif";
 
-const STAGES: Array<{ key: Stage; title: string; urgent?: boolean }> = [
+/** Warna baris judul tiap tahap: hijau berjalan, merah perlu dikoreksi, biru menunggu, abu sisanya. */
+const STAGE_HEAD: Record<Stage, string> = {
+  berlangsung: "bg-[var(--color-success-bg)] text-[var(--color-success-fg)]",
+  koreksi: "bg-[var(--color-danger-bg)] text-[var(--color-danger-fg)]",
+  akan: "bg-[var(--color-info-bg)] text-[var(--color-info-fg)]",
+  selesai: "bg-[var(--color-surface-light)] text-[var(--color-text)]",
+  nonaktif: "bg-[var(--color-surface-light)] text-[var(--color-text-muted)]",
+};
+
+const STAGES: Array<{ key: Stage; title: string}> = [
   { key: "berlangsung", title: "Sedang berlangsung" },
-  { key: "koreksi", title: "Perlu koreksi essay", urgent: true },
+  { key: "koreksi", title: "Perlu koreksi essay" },
   { key: "akan", title: "Akan datang" },
   { key: "selesai", title: "Selesai" },
   { key: "nonaktif", title: "Nonaktif" },
@@ -271,15 +280,15 @@ function PrimaryAction({
 }) {
   if (action === "activate") {
     return (
-      <Button size="sm" variant="secondary" onClick={onActivate} disabled={busy}>
+      <Button size="sm" variant="success" onClick={onActivate} disabled={busy}>
         Aktifkan
       </Button>
     );
   }
-  const variant = action === "monitor" ? "primary" : action === "grade" ? "danger" : "secondary";
+  const variant = action === "monitor" ? "primary" : action === "grade" ? "danger" : "soft";
   return (
     <Link href={href}>
-      <Button size="sm" variant={variant} tabIndex={-1}>
+      <Button size="sm" variant={variant} icon={action === "monitor" ? <Icon name="eye" size={15} /> : undefined} tabIndex={-1}>
         {ACTION_LABELS[action]}
       </Button>
     </Link>
@@ -551,7 +560,7 @@ export default function ExamList({
   // Kelompok tampil. Arsip & bank soal: satu daftar tanpa pengelompokan tahap.
   const grouped = variant === "exams" && !showArchived;
   const groups = useMemo(() => {
-    if (!grouped) return [{ key: null as Stage | null, title: "", urgent: false, items: visibleExams }];
+    if (!grouped) return [{ key: null as Stage | null, title: "", items: visibleExams }];
     const buckets = new Map<Stage, Exam[]>();
     for (const exam of visibleExams) {
       const stage = stageOf(exam, exam.tipe_ujian === "internal" ? pendingGrading[exam.id] ?? 0 : 0);
@@ -562,7 +571,6 @@ export default function ExamList({
     return STAGES.filter((s) => buckets.has(s.key)).map((s) => ({
       key: s.key as Stage | null,
       title: s.title,
-      urgent: Boolean(s.urgent),
       items: buckets.get(s.key)!,
     }));
   }, [grouped, visibleExams, pendingGrading]);
@@ -690,14 +698,13 @@ export default function ExamList({
     return group.items;
   }
 
-  function renderRow(exam: Exam, stage: Stage | null, urgent: boolean) {
+  function renderRow(exam: Exam, stage: Stage | null) {
     const pending = pendingOf(exam);
     const effectiveStage = stage ?? stageOf(exam, pending);
     const primary = primaryActionOf(exam, effectiveStage, showArchived, variant);
     const base = `${basePath}/${exam.id}`;
     const primaryHref = `${base}/${primary === "activate" ? "edit" : primary}`;
     const titleHref = exam.tipe_ujian === "internal" ? `${base}/questions` : `${base}/edit`;
-    const tint = urgent ? "bg-[var(--color-danger-bg)]" : "";
     const actions = (
       <div className="inline-flex items-center gap-1.5 whitespace-nowrap">
         <PrimaryAction
@@ -726,7 +733,7 @@ export default function ExamList({
           className={clsx("mt-1", CHECKBOX_CLASS)}
         />
         <div className="min-w-0">
-          <Link href={titleHref} className="font-medium text-[var(--color-text)] hover:underline">
+          <Link href={titleHref} className="font-semibold text-[var(--color-text)] hover:text-[var(--color-primary-light)] hover:underline">
             {exam.mapel}
           </Link>
           {variant === "exams" && (
@@ -734,7 +741,7 @@ export default function ExamList({
               title={isDeactivated(exam) ? "Ujian dinonaktifkan: siswa tidak bisa masuk" : "Ujian aktif: siswa bisa masuk sesuai jadwal"}
               className={clsx(
                 "ml-2 inline-flex items-center gap-1.5 whitespace-nowrap text-[13px]",
-                isDeactivated(exam) ? "text-[var(--color-danger-fg)]" : "text-[var(--color-text-muted)]"
+                isDeactivated(exam) ? "text-[var(--color-danger-fg)]" : "text-[var(--color-success-fg)]"
               )}
             >
               <span
@@ -751,7 +758,7 @@ export default function ExamList({
 
     return {
       desktop: (
-        <tr key={exam.id} className={tint}>
+        <tr key={exam.id}>
           <th scope="row" className="border-b border-[var(--color-border)] py-3 pl-5 pr-3.5 text-left align-middle font-normal">
             {title}
           </th>
@@ -765,7 +772,7 @@ export default function ExamList({
         </tr>
       ),
       mobile: (
-        <li key={exam.id} className={clsx("space-y-3 border-b border-[var(--color-border)] px-4 py-4", tint)}>
+        <li key={exam.id} className="space-y-3 border-b border-[var(--color-border)] px-4 py-4">
           {title}
           <div className="grid grid-cols-2 gap-3 pl-7 text-sm">
             <Schedule exam={exam} />
@@ -796,7 +803,7 @@ export default function ExamList({
                 className={clsx(
                   "focus-ring whitespace-nowrap rounded-[var(--radius-sm)] px-2.5 py-1.5 text-sm transition-colors sm:px-3",
                   timeFilter === item.key
-                    ? "bg-[var(--color-nav)] font-medium text-white"
+                    ? "bg-[var(--color-primary)] font-semibold text-white"
                     : "text-[var(--color-text-muted)] hover:text-[var(--color-text)]"
                 )}
               >
@@ -837,7 +844,7 @@ export default function ExamList({
       </div>
 
       {/* Saringan: satu baris, tanpa tombol "Buat ujian" kedua (sudah di menu samping). */}
-      <div className="flex flex-wrap items-center gap-2.5 rounded-[var(--radius-xl)] border border-[var(--color-border)] bg-[var(--color-surface)] p-3">
+      <div className="flex flex-wrap items-center gap-2.5 rounded-[var(--radius-xl)] border border-[var(--color-border)] bg-[var(--color-surface)] p-3 shadow-token-sm">
         <div className="relative w-full sm:w-64">
           <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-[var(--color-text-muted)]">
             <Icon name="search" size={16} />
@@ -949,7 +956,7 @@ export default function ExamList({
                 <table className="w-full min-w-[860px] text-left text-[15px]">
                   <thead>
                     <tr className="text-[13px] text-[var(--color-text-muted)]">
-                      <th scope="col" className="w-[40%] border-b-[1.5px] border-[var(--color-text)] py-2.5 pl-5 pr-3.5 font-medium">
+                      <th scope="col" className="w-[40%] border-b border-[var(--color-border-light)] py-2.5 pl-5 pr-3.5 font-semibold">
                         <span className="flex items-center gap-3">
                           <input
                             type="checkbox"
@@ -961,9 +968,9 @@ export default function ExamList({
                           Ujian
                         </span>
                       </th>
-                      <th scope="col" className="w-[18%] border-b-[1.5px] border-[var(--color-text)] px-3.5 py-2.5 font-medium">Jadwal</th>
-                      <th scope="col" className="w-[24%] border-b-[1.5px] border-[var(--color-text)] px-3.5 py-2.5 font-medium">Keterangan</th>
-                      <th scope="col" className="border-b-[1.5px] border-[var(--color-text)] py-2.5 pl-3.5 pr-5 text-right font-medium">Tindakan</th>
+                      <th scope="col" className="w-[18%] border-b border-[var(--color-border-light)] px-3.5 py-2.5 font-semibold">Jadwal</th>
+                      <th scope="col" className="w-[24%] border-b border-[var(--color-border-light)] px-3.5 py-2.5 font-semibold">Keterangan</th>
+                      <th scope="col" className="border-b border-[var(--color-border-light)] py-2.5 pl-3.5 pr-5 text-right font-semibold">Tindakan</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -975,12 +982,12 @@ export default function ExamList({
                               colSpan={4}
                               scope="colgroup"
                               className={clsx(
-                                "border-b border-[var(--color-border)] px-5 pb-2 pt-5 text-left text-[15px] font-semibold",
-                                group.urgent ? "text-[var(--color-danger-fg)]" : "text-[var(--color-text)]"
+                                "border-b border-[var(--color-border)] px-5 py-2 text-left text-[15px] font-bold",
+                                STAGE_HEAD[group.key]
                               )}
                             >
                               {group.title}{" "}
-                              <span className="font-normal text-[var(--color-text-muted)]">{group.items.length}</span>
+                              <span className="font-medium opacity-80">({group.items.length})</span>
                               {group.key === "selesai" && group.items.length > FINISHED_PREVIEW && canTruncateFinished && (
                                 <button
                                   type="button"
@@ -993,7 +1000,7 @@ export default function ExamList({
                             </th>
                           </tr>
                         )}
-                        {rowsOf(group).map((exam) => renderRow(exam, group.key, group.urgent).desktop)}
+                        {rowsOf(group).map((exam) => renderRow(exam, group.key).desktop)}
                       </Fragment>
                     ))}
                   </tbody>
@@ -1007,12 +1014,12 @@ export default function ExamList({
                     {group.key && (
                       <h3
                         className={clsx(
-                          "flex items-baseline justify-between gap-2 border-b border-[var(--color-border)] px-4 pb-2 pt-4 text-[15px] font-semibold",
-                          group.urgent ? "text-[var(--color-danger-fg)]" : "text-[var(--color-text)]"
+                          "flex items-baseline justify-between gap-2 border-b border-[var(--color-border)] px-4 py-2 text-[15px] font-bold",
+                          STAGE_HEAD[group.key]
                         )}
                       >
                         <span>
-                          {group.title} <span className="font-normal text-[var(--color-text-muted)]">{group.items.length}</span>
+                          {group.title} <span className="font-medium opacity-80">({group.items.length})</span>
                         </span>
                         {group.key === "selesai" && group.items.length > FINISHED_PREVIEW && canTruncateFinished && (
                           <button
@@ -1025,7 +1032,7 @@ export default function ExamList({
                         )}
                       </h3>
                     )}
-                    <ul>{rowsOf(group).map((exam) => renderRow(exam, group.key, group.urgent).mobile)}</ul>
+                    <ul>{rowsOf(group).map((exam) => renderRow(exam, group.key).mobile)}</ul>
                   </section>
                 ))}
               </div>

@@ -689,7 +689,7 @@ function QuestionFormatSection({
             value={bobot}
             onChange={(event) => onBobotChange(Number(event.target.value))}
             onWheel={(event) => event.currentTarget.blur()}
-            className="mt-2 h-12 w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-surface-light)] px-3 text-2xl font-bold text-[var(--color-text)] outline-none focus:border-[var(--color-primary-light)] focus:ring-1 focus:ring-[var(--color-primary-light)]"
+            className="mt-2 h-12 w-full rounded-lg border border-[var(--color-border-light)] bg-[var(--color-surface-light)] px-3 text-2xl font-bold text-[var(--color-text)] outline-none focus:border-[var(--color-primary-light)] focus:ring-1 focus:ring-[var(--color-primary-light)]"
           />
           <span className="mt-2 block text-xs leading-5 text-[var(--color-text-muted)]">
             Poin maksimal soal ini. Boleh 1 angka desimal (mis. 1.5 atau 2.5). Bobot yang Anda ubah di sini tidak diubah oleh tombol Jadikan 100.
@@ -847,7 +847,7 @@ function AnswerOptionsSection({
                 onClick={() => handleScript(kind)}
                 title={`${label} (${shortcut})`}
                 aria-label={`${label}: ubah teks yang diblok di kolom opsi`}
-                className="flex h-8 items-center gap-1.5 rounded-md border border-[var(--color-border)] px-2.5 text-xs font-semibold text-[var(--color-text)] hover:bg-[var(--color-surface-light)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary-light)]/50"
+                className="flex h-8 items-center gap-1.5 rounded-md border border-[var(--color-border-light)] px-2.5 text-xs font-semibold text-[var(--color-text)] hover:bg-[var(--color-surface-light)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary-light)]/50"
               >
                 <span className="font-serif text-sm">{glyph}</span>
                 {label}
@@ -1004,7 +1004,7 @@ function QuestionAdvancedSection({
                             else next.delete(extension.id);
                             onSelectedExtensionsChange(next);
                           }}
-                          className="h-4 w-4 rounded border-[var(--color-border)] text-[var(--color-primary)] focus:ring-[var(--color-primary-light)]"
+                          className="h-4 w-4 rounded border-[var(--color-border-light)] text-[var(--color-primary)] focus:ring-[var(--color-primary-light)]"
                         />
                         <span className="min-w-0 truncate">{extension.label}</span>
                       </label>
@@ -1278,7 +1278,7 @@ function QuestionOptionRow({
           {...scriptInputProps}
           onChange={(event) => onTextChange(index, `${event.target.value}|||${right}`)}
           placeholder={`Item kiri ${index + 1}`}
-          className="h-10 min-w-0 rounded-md border border-[var(--color-border)] bg-[var(--color-surface-light)] px-3 text-sm text-[var(--color-text)] outline-none focus:border-[var(--color-primary-light)] focus:ring-1 focus:ring-[var(--color-primary-light)]"
+          className="h-10 min-w-0 rounded-md border border-[var(--color-border-light)] bg-[var(--color-surface-light)] px-3 text-sm text-[var(--color-text)] outline-none focus:border-[var(--color-primary-light)] focus:ring-1 focus:ring-[var(--color-primary-light)]"
         />
         <input
           type="text"
@@ -1316,7 +1316,7 @@ function QuestionOptionRow({
           {...scriptInputProps}
           onChange={(event) => onTextChange(index, event.target.value)}
           placeholder={`Pernyataan ${index + 1}`}
-          className="h-10 min-w-0 rounded-md border border-[var(--color-border)] bg-[var(--color-surface-light)] px-3 text-sm text-[var(--color-text)] outline-none focus:border-[var(--color-primary-light)] focus:ring-1 focus:ring-[var(--color-primary-light)]"
+          className="h-10 min-w-0 rounded-md border border-[var(--color-border-light)] bg-[var(--color-surface-light)] px-3 text-sm text-[var(--color-text)] outline-none focus:border-[var(--color-primary-light)] focus:ring-1 focus:ring-[var(--color-primary-light)]"
         />
         <div className="flex h-10 items-center gap-0.5 rounded-md border border-[var(--color-border)] p-0.5">
           <button
@@ -1378,7 +1378,7 @@ function QuestionOptionRow({
           className={`h-10 min-w-0 rounded-md border px-3 text-sm outline-none transition focus:ring-1 ${
             option.is_correct
               ? "border-[var(--color-primary)] bg-[var(--color-primary)]/10 text-[var(--color-text)] focus:border-[var(--color-primary)] focus:ring-[var(--color-primary)]"
-              : "border-[var(--color-border)] bg-[var(--color-surface-light)] text-[var(--color-text)] focus:border-[var(--color-primary-light)] focus:ring-[var(--color-primary-light)]"
+              : "border-[var(--color-border-light)] bg-[var(--color-surface-light)] text-[var(--color-text)] focus:border-[var(--color-primary-light)] focus:ring-[var(--color-primary-light)]"
           }`}
         />
 

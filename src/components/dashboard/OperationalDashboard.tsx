@@ -1,5 +1,7 @@
 import Link from "next/link";
+import clsx from "clsx";
 import { Card } from "@/components/ui/card";
+import Badge from "@/components/ui/badge";
 import Button from "@/components/ui/button";
 import EmptyState from "@/components/ui/empty-state";
 import Icon, { type IconName } from "@/components/ui/icon";
@@ -78,11 +80,11 @@ function PlanLine({ plan, role, activeNow }: { plan: EffectivePlan; role: "admin
 /** Butir "perlu tindakan": titik merah, judul, keterangan, lalu tombolnya di tempat. */
 function TodoItem({ title, description, action, children }: { title: string; description?: string; action?: React.ReactNode; children?: React.ReactNode }) {
   return (
-    <li className="border-t border-[var(--color-border)] py-3.5 first:border-t-0">
+    <li className="border-t border-[var(--color-border)] px-5 py-3.5 first:border-t-0">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <span aria-hidden="true" className="h-[9px] w-[9px] shrink-0 rounded-full bg-[var(--color-danger)]" />
         <div className="min-w-0 flex-1">
-          <p className="font-medium">{title}</p>
+          <p className="font-semibold">{title}</p>
           {description && <p className="text-sm text-[var(--color-text-muted)]">{description}</p>}
         </div>
         {action}
@@ -92,12 +94,22 @@ function TodoItem({ title, description, action, children }: { title: string; des
   );
 }
 
-function Stat({ label, value, sub }: { label: string; value: number; sub?: string }) {
+/** Petak angka. `live` = ada ujian berjalan sekarang: petaknya biru penuh. */
+function Stat({ label, value, sub, icon, iconClass, live = false }: { label: string; value: number; sub?: string; icon: IconName; iconClass?: string; live?: boolean }) {
+  const soft = live ? "text-white/85" : "text-[var(--color-text-muted)]";
   return (
-    <div className="min-w-[8rem] flex-1 border-l border-[var(--color-border-light)] py-0.5 pl-[18px] pr-4">
-      <p className="text-sm text-[var(--color-text-muted)]">{label}</p>
-      <p className="mt-0.5 text-[32px] font-semibold leading-tight tabular-nums">{value.toLocaleString("id-ID")}</p>
-      {sub && <p className="mt-0.5 text-[13px] text-[var(--color-text-muted)]">{sub}</p>}
+    <div
+      className={clsx(
+        "rounded-[var(--radius-xl)] border px-4 py-3.5 shadow-token-sm",
+        live ? "border-[#1838bd] bg-[#1e46e0] text-white" : "border-[var(--color-border)] bg-[var(--color-surface)]"
+      )}
+    >
+      <p className={clsx("flex items-center justify-between gap-2 text-sm font-medium", soft)}>
+        {label}
+        <Icon name={icon} size={20} className={live ? undefined : iconClass} />
+      </p>
+      <p className="mt-1 text-[34px] font-bold leading-tight tabular-nums">{value.toLocaleString("id-ID")}</p>
+      {sub && <p className={clsx("text-[13px]", soft)}>{sub}</p>}
     </div>
   );
 }
@@ -141,15 +153,20 @@ export default function OperationalDashboard({
     <div className="space-y-8">
       <div className="space-y-3">
         <div>
-          <h1 className="text-[28px] font-semibold leading-tight sm:text-[32px]">{capitalize(headingDateFmt.format(new Date()))}</h1>
+          <h1 className="text-[28px] font-bold leading-tight sm:text-[32px]">{capitalize(headingDateFmt.format(new Date()))}</h1>
           <p className="mt-1.5 text-base text-[var(--color-text-muted)]">{summaryLine}</p>
         </div>
         {plan && <PlanLine plan={plan} role={role} activeNow={stats.activeNow} />}
       </div>
 
       {hasTodo && (
-        <section aria-labelledby="todo-title">
-          <h2 id="todo-title" className="mb-1 text-lg font-semibold">Perlu tindakan</h2>
+        <section
+          aria-labelledby="todo-title"
+          className="overflow-hidden rounded-[var(--radius-xl)] border border-[var(--color-danger-fg)]/40 bg-[var(--color-surface)] shadow-token-sm"
+        >
+          <h2 id="todo-title" className="border-b border-[var(--color-danger-fg)]/25 bg-[var(--color-danger-bg)] px-5 py-3 text-lg text-[var(--color-danger-fg)]">
+            Perlu tindakan
+          </h2>
           <ul>
             {stats.pendingGrading > 0 && (
               <TodoItem
@@ -161,7 +178,7 @@ export default function OperationalDashboard({
                 }
                 action={
                   <Link href={pendingGradingHref(`${basePath}/exams`, grading)}>
-                    <Button size="sm" variant="secondary" tabIndex={-1}>
+                    <Button size="sm" variant="danger" tabIndex={-1}>
                       {grading.single ? "Buka koreksi" : "Lihat ujiannya"}
                     </Button>
                   </Link>
@@ -192,10 +209,10 @@ export default function OperationalDashboard({
                         )}
                       </span>
                       <span className="inline-flex gap-2">
-                        <TeacherStatusButton teacherId={teacher.id} action="approve" icon={<Icon name="check" size={15} />}>
+                        <TeacherStatusButton teacherId={teacher.id} action="approve" variant="success" icon={<Icon name="check" size={15} />}>
                           Setujui
                         </TeacherStatusButton>
-                        <TeacherStatusButton teacherId={teacher.id} action="reject" variant="ghost">
+                        <TeacherStatusButton teacherId={teacher.id} action="reject" variant="dangerSoft">
                           Tolak
                         </TeacherStatusButton>
                       </span>
@@ -208,32 +225,32 @@ export default function OperationalDashboard({
         </section>
       )}
 
-      <div className="flex flex-wrap gap-y-4">
-        <Stat label="Ujian berjalan" value={stats.activeExams} sub={stats.upcomingExams > 0 ? `${stats.upcomingExams} terjadwal` : undefined} />
-        <Stat label="Siswa login hari ini" value={stats.studentsToday} sub={stats.activeNow > 0 ? `${stats.activeNow} sedang online` : undefined} />
-        <Stat label="Ujian selesai" value={stats.finishedExams} />
-        <Stat label="Bank soal" value={stats.bankExams} />
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
+        <Stat icon="play" live={stats.activeExams > 0} iconClass="text-[var(--color-info-fg)]" label="Ujian berjalan" value={stats.activeExams} sub={stats.upcomingExams > 0 ? `${stats.upcomingExams} terjadwal` : undefined} />
+        <Stat icon="users" iconClass="text-[var(--color-info-fg)]" label="Siswa login hari ini" value={stats.studentsToday} sub={stats.activeNow > 0 ? `${stats.activeNow} sedang online` : undefined} />
+        <Stat icon="check" iconClass="text-[var(--color-success-fg)]" label="Ujian selesai" value={stats.finishedExams} />
+        <Stat icon="book" iconClass="text-[var(--color-warning-fg)]" label="Bank soal" value={stats.bankExams} />
       </div>
 
       <nav aria-label="Pintasan" className="flex flex-wrap items-center gap-2.5">
-        <span className="mr-1 text-sm text-[var(--color-text-muted)]">Pintasan</span>
+        <span className="mr-1 text-sm font-semibold text-[var(--color-text-muted)]">Pintasan</span>
         {shortcuts.map((item) => (
           <Link
             key={item.href}
             href={item.href}
-            className="focus-ring inline-flex h-10 items-center gap-2 rounded-[var(--radius-md)] border border-[var(--color-border-light)] bg-[var(--color-surface)] px-3.5 text-[15px] font-medium hover:bg-[var(--color-surface-hover)]"
+            className="focus-ring inline-flex h-10 items-center gap-2 rounded-[var(--radius-md)] border border-[var(--color-border-light)] bg-[var(--color-surface)] px-3.5 text-[15px] font-semibold shadow-token-sm hover:border-[var(--color-primary)] hover:bg-[var(--color-info-bg)] hover:text-[var(--color-info-fg)]"
           >
-            <Icon name={item.icon} size={17} />
+            <Icon name={item.icon} size={17} className="text-[var(--color-primary-light)]" />
             {item.label}
           </Link>
         ))}
       </nav>
 
-      <div className="grid gap-6 xl:grid-cols-[1.6fr_1fr]">
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-[1.6fr_1fr]">
         <Card padding="none" className="overflow-hidden">
           <div className="flex items-center justify-between gap-3 border-b border-[var(--color-border)] px-5 py-4">
             <h2 className="text-lg font-semibold">Ujian berjalan & terjadwal</h2>
-            <Link href={`${basePath}/exams`} className="text-[15px] text-[var(--color-primary-light)] hover:underline">
+            <Link href={`${basePath}/exams`} className="text-[15px] font-semibold text-[var(--color-primary-light)] hover:underline">
               Semua ujian
             </Link>
           </div>
@@ -247,10 +264,10 @@ export default function OperationalDashboard({
               <table className="w-full min-w-[520px] text-left text-[15px]">
                 <thead>
                   <tr className="text-[13px] text-[var(--color-text-muted)]">
-                    <th scope="col" className="border-b border-[var(--color-border)] py-2.5 pl-5 pr-3 font-medium">Ujian</th>
-                    <th scope="col" className="border-b border-[var(--color-border)] px-3 py-2.5 font-medium">Waktu</th>
-                    <th scope="col" className="border-b border-[var(--color-border)] px-3 py-2.5 font-medium">Siswa</th>
-                    <th scope="col" className="border-b border-[var(--color-border)] py-2.5 pl-3 pr-5 text-right font-medium">
+                    <th scope="col" className="border-b border-[var(--color-border)] py-2.5 pl-5 pr-3 font-semibold">Ujian</th>
+                    <th scope="col" className="border-b border-[var(--color-border)] px-3 py-2.5 font-semibold">Waktu</th>
+                    <th scope="col" className="border-b border-[var(--color-border)] px-3 py-2.5 font-semibold">Siswa</th>
+                    <th scope="col" className="border-b border-[var(--color-border)] py-2.5 pl-3 pr-5 text-right font-semibold">
                       <span className="sr-only">Tindakan</span>
                     </th>
                   </tr>
@@ -272,18 +289,18 @@ export default function OperationalDashboard({
                             <span className="block text-[13px] text-[var(--color-text-muted)]">{exam.submitted} sudah kumpul</span>
                           </span>
                         ) : (
-                          <span className="text-[var(--color-text-muted)]">Belum mulai</span>
+                          <Badge>Belum mulai</Badge>
                         )}
                       </td>
                       <td className="py-3 pl-3 pr-5 text-right">
                         <span className="inline-flex gap-1.5">
                           <Link href={`${basePath}/exams/${exam.id}/monitor`}>
-                            <Button size="sm" variant="secondary" tabIndex={-1}>
+                            <Button size="sm" variant={exam.status === "Aktif" ? "primary" : "secondary"} tabIndex={-1}>
                               Pantau
                             </Button>
                           </Link>
                           <Link href={`${basePath}/exams/${exam.id}/results`}>
-                            <Button size="sm" variant="ghost" tabIndex={-1}>
+                            <Button size="sm" variant="soft" tabIndex={-1}>
                               Hasil
                             </Button>
                           </Link>
@@ -297,18 +314,20 @@ export default function OperationalDashboard({
           )}
         </Card>
 
-        <Card>
-          <h2 className="text-lg font-semibold">Hasil terbaru</h2>
-          <p className="mt-0.5 text-sm text-[var(--color-text-muted)]">Siswa yang terakhir mengumpulkan.</p>
+        <Card padding="none" className="overflow-hidden">
+          <div className="border-b border-[var(--color-border)] px-5 py-4">
+            <h2 className="text-lg font-semibold">Hasil terbaru</h2>
+            <p className="mt-0.5 text-sm text-[var(--color-text-muted)]">Siswa yang terakhir mengumpulkan.</p>
+          </div>
           {summary.latestResults.length === 0 ? (
-            <p className="mt-4 text-sm text-[var(--color-text-muted)]">Hasil akan muncul setelah siswa mengumpulkan ujian.</p>
+            <p className="px-5 py-4 text-sm text-[var(--color-text-muted)]">Hasil akan muncul setelah siswa mengumpulkan ujian.</p>
           ) : (
-            <ul className="mt-3">
+            <ul>
               {summary.latestResults.map((result) => (
                 <li key={result.sessionId} className="border-t border-[var(--color-border)] first:border-t-0">
                   <Link
                     href={`${basePath}/exams/${result.examId}/results`}
-                    className="flex items-center justify-between gap-3 py-3 hover:text-[var(--color-primary-light)]"
+                    className="flex items-center justify-between gap-3 px-5 py-3 hover:bg-[var(--color-surface-light)] hover:text-[var(--color-primary-light)]"
                   >
                     <span className="min-w-0">
                       <span className="block truncate font-medium">{result.nama}</span>
@@ -316,7 +335,7 @@ export default function OperationalDashboard({
                         {[result.kelas, result.mapel, RESULT_STATUS[result.status]].filter(Boolean).join(" · ")}
                       </span>
                     </span>
-                    <span className="shrink-0 text-xl font-semibold tabular-nums">{result.score ?? "–"}</span>
+                    <span className="shrink-0 text-xl font-bold tabular-nums">{result.score ?? "–"}</span>
                   </Link>
                 </li>
               ))}

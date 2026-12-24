@@ -9,7 +9,16 @@ export interface FilterTile<K extends string> {
   sub?: string;
   /** Angka & keterangan merah: butuh perhatian. */
   alert?: boolean;
+  /** Warna penanda di samping label, sama artinya dengan warna label status. */
+  tone?: "info" | "success" | "warning" | "danger";
 }
+
+const TONE_DOT = {
+  info: "bg-[var(--color-info-fg)]",
+  success: "bg-[var(--color-success-fg)]",
+  warning: "bg-[var(--color-warning-fg)]",
+  danger: "bg-[var(--color-danger-fg)]",
+} as const;
 
 /** Angka ringkasan yang sekaligus jadi saringan: satu kontrol, bukan angka + tab terpisah. */
 export default function FilterTiles<K extends string>({
@@ -36,17 +45,20 @@ export default function FilterTiles<K extends string>({
             aria-pressed={on}
             onClick={() => onChange(tile.key)}
             className={clsx(
-              "focus-ring min-w-0 flex-[1_1_110px] border-b-[3px] px-4 pb-2 pt-2.5 text-left transition-colors",
+              "focus-ring flex min-w-0 flex-[1_1_110px] flex-col justify-start border-b-[3px] px-4 pb-2 pt-2.5 text-left transition-colors",
               i > 0 && "border-l border-l-[var(--color-border)]",
               on
-                ? "border-b-[var(--color-text)] bg-[var(--color-surface-hover)]"
+                ? "border-b-[var(--color-primary)] bg-[var(--color-info-bg)]"
                 : "border-b-transparent hover:bg-[var(--color-surface-hover)]"
             )}
           >
-            <span className="block text-sm text-[var(--color-text-muted)]">{tile.label}</span>
+            <span className={clsx("flex items-center gap-1.5 text-sm", on ? "font-semibold text-[var(--color-info-fg)]" : "text-[var(--color-text-muted)]")}>
+              {tile.tone && <span aria-hidden="true" className={clsx("h-2 w-2 shrink-0 rounded-full", TONE_DOT[tile.tone])} />}
+              {tile.label}
+            </span>
             <span
               className={clsx(
-                "block text-[28px] font-semibold leading-tight tabular-nums",
+                "block text-[28px] font-bold leading-tight tabular-nums",
                 tile.alert && "text-[var(--color-danger-fg)]"
               )}
             >

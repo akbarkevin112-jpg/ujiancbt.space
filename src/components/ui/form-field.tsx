@@ -15,7 +15,7 @@ interface FormFieldProps {
 export function FormField({ label, id, error, hint, required, children, className }: FormFieldProps) {
   return (
     <div className={clsx("space-y-1.5", className)}>
-      <label htmlFor={id} className="block text-sm font-medium text-[var(--color-text)]">
+      <label htmlFor={id} className="block text-sm font-semibold text-[var(--color-text)]">
         {label}
         {required && <span className="ml-0.5 text-[var(--color-danger-fg)]">*</span>}
       </label>
@@ -36,7 +36,7 @@ const baseControl =
 const controlState = (error?: boolean) =>
   error
     ? "border-[var(--color-danger)]/60 focus:border-[var(--color-danger)] focus:ring-1 focus:ring-[var(--color-danger)]/40"
-    : "border-[var(--color-border)] focus:border-[var(--color-accent-light)] focus:ring-1 focus:ring-[var(--color-accent-light)]/40";
+    : "border-[var(--color-border-light)] focus:border-[var(--color-accent-light)] focus:ring-1 focus:ring-[var(--color-accent-light)]/40";
 
 /* ─── Input ─── */
 interface InputProps extends React.InputHTMLAttributes<HTMLInputElement> {

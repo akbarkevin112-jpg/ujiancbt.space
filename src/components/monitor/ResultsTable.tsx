@@ -165,12 +165,13 @@ export default function ResultsTable({ results, kkm = 75 }: ResultsTableProps) {
           { key: "ALL", label: "Semua peserta", value: base.length, sub: `${counts.dikumpulkan} dikumpulkan, ${counts.waktuHabis} waktu habis` },
           {
             key: "tuntas",
+            tone: "success",
             label: "Tuntas",
             value: counts.tuntas,
             sub: scoredTotal > 0 ? `${Math.round((counts.tuntas * 100) / scoredTotal)}%` : undefined,
           },
-          { key: "belum", label: "Remedial", value: counts.belum, sub: "di bawah KKM", alert: counts.belum > 0 },
-          { key: "tinjau", label: "Perlu ditinjau", value: counts.tinjau, sub: "essay atau pelanggaran", alert: counts.tinjau > 0 },
+          { key: "belum", tone: "danger", label: "Remedial", value: counts.belum, sub: "di bawah KKM", alert: counts.belum > 0 },
+          { key: "tinjau", tone: "warning", label: "Perlu ditinjau", value: counts.tinjau, sub: "essay atau pelanggaran", alert: counts.tinjau > 0 },
           ...(counts.sementara > 0 || filterNilai === "sementara"
             ? [
                 {
@@ -241,16 +242,16 @@ export default function ResultsTable({ results, kkm = 75 }: ResultsTableProps) {
         <table className="w-full min-w-[940px] text-left text-[15px]">
           <thead>
             <tr className="text-[13px] text-[var(--color-text-muted)]">
-              <th scope="col" aria-sort={ariaSort("nama")} className="border-b border-[var(--color-border)] py-2.5 pl-5 pr-3 font-medium">{sortHead("nama", "Nama")}</th>
-              <th scope="col" aria-sort={ariaSort("kelas")} className="border-b border-[var(--color-border)] px-3 py-2.5 font-medium">{sortHead("kelas", "Kelas")}</th>
-              <th scope="col" className="border-b border-[var(--color-border)] px-3 py-2.5 font-medium">Status</th>
-              <th scope="col" className="border-b border-[var(--color-border)] px-3 py-2.5 text-center font-medium">Benar</th>
-              <th scope="col" className="border-b border-[var(--color-border)] px-3 py-2.5 text-center font-medium">Salah</th>
-              <th scope="col" className="border-b border-[var(--color-border)] px-3 py-2.5 text-center font-medium">Kosong</th>
-              <th scope="col" className="border-b border-[var(--color-border)] px-3 py-2.5 font-medium">Durasi</th>
-              <th scope="col" className="border-b border-[var(--color-border)] px-3 py-2.5 font-medium">Peringatan</th>
-              <th scope="col" aria-sort={ariaSort("score")} className="border-b border-[var(--color-border)] px-3 py-2.5 text-right font-medium">{sortHead("score", "Nilai")}</th>
-              <th scope="col" className="border-b border-[var(--color-border)] px-3 py-2.5 font-medium">Ketuntasan</th>
+              <th scope="col" aria-sort={ariaSort("nama")} className="border-b border-[var(--color-border)] py-2.5 pl-5 pr-3 font-semibold">{sortHead("nama", "Nama")}</th>
+              <th scope="col" aria-sort={ariaSort("kelas")} className="border-b border-[var(--color-border)] px-3 py-2.5 font-semibold">{sortHead("kelas", "Kelas")}</th>
+              <th scope="col" className="border-b border-[var(--color-border)] px-3 py-2.5 font-semibold">Status</th>
+              <th scope="col" className="border-b border-[var(--color-border)] px-3 py-2.5 text-center font-semibold">Benar</th>
+              <th scope="col" className="border-b border-[var(--color-border)] px-3 py-2.5 text-center font-semibold">Salah</th>
+              <th scope="col" className="border-b border-[var(--color-border)] px-3 py-2.5 text-center font-semibold">Kosong</th>
+              <th scope="col" className="border-b border-[var(--color-border)] px-3 py-2.5 font-semibold">Durasi</th>
+              <th scope="col" className="border-b border-[var(--color-border)] px-3 py-2.5 font-semibold">Peringatan</th>
+              <th scope="col" aria-sort={ariaSort("score")} className="border-b border-[var(--color-border)] px-3 py-2.5 text-right font-semibold">{sortHead("score", "Nilai")}</th>
+              <th scope="col" className="border-b border-[var(--color-border)] px-3 py-2.5 font-semibold">Ketuntasan</th>
               <th scope="col" className="border-b border-[var(--color-border)] py-2.5 pl-3 pr-5">
                 <span className="sr-only">Rincian jawaban</span>
               </th>
@@ -293,7 +294,7 @@ export default function ResultsTable({ results, kkm = 75 }: ResultsTableProps) {
                             Melanggar {row.infraction_count}×
                           </span>
                         ) : (
-                          <span className="inline-flex items-center gap-1 text-sm text-[var(--color-text-muted)]">
+                          <span className="inline-flex items-center gap-1 text-sm font-medium text-[var(--color-success-fg)]">
                             <Icon name="check" size={14} strokeWidth={2.4} />
                             Aman
                           </span>

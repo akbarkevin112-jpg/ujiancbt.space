@@ -227,9 +227,9 @@ export default function QuestionRecapPanel({
         <table className="w-full min-w-[620px] text-left text-[15px]">
           <thead>
             <tr className="text-[13px] text-[var(--color-text-muted)]">
-              <th scope="col" className="border-y border-[var(--color-border)] py-2.5 pl-5 pr-3 font-medium">Soal</th>
-              <th scope="col" className="border-y border-[var(--color-border)] px-3 py-2.5 font-medium">Tingkat</th>
-              <th scope="col" className="w-[38%] border-y border-[var(--color-border)] px-3 py-2.5 font-medium">Dijawab benar</th>
+              <th scope="col" className="border-y border-[var(--color-border)] py-2.5 pl-5 pr-3 font-semibold">Soal</th>
+              <th scope="col" className="border-y border-[var(--color-border)] px-3 py-2.5 font-semibold">Tingkat</th>
+              <th scope="col" className="w-[38%] border-y border-[var(--color-border)] px-3 py-2.5 font-semibold">Dijawab benar</th>
               <th scope="col" className="border-y border-[var(--color-border)] py-2.5 pl-3 pr-5">
                 <span className="sr-only">Tindakan</span>
               </th>

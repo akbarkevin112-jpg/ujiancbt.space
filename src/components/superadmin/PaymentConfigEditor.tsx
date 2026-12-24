@@ -102,7 +102,7 @@ export default function PaymentConfigEditor({ initial }: { initial: PaymentConfi
           value={cfg.instructions}
           onChange={(e) => patch({ instructions: e.target.value })}
           rows={3}
-          className="w-full rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2 text-sm focus:border-[var(--color-primary)] focus:outline-none"
+          className="w-full rounded-[var(--radius-md)] border border-[var(--color-border-light)] bg-[var(--color-surface)] px-3 py-2 text-sm focus:border-[var(--color-primary)] focus:outline-none"
         />
       </label>
 

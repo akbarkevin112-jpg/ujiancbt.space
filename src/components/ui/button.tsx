@@ -1,7 +1,7 @@
 import React from "react";
 import clsx from "clsx";
 
-type ButtonVariant = "primary" | "accent" | "secondary" | "danger" | "ghost";
+type ButtonVariant = "primary" | "accent" | "secondary" | "soft" | "success" | "danger" | "dangerSoft" | "ghost";
 type ButtonSize = "sm" | "md" | "lg";
 
 interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
@@ -11,19 +11,26 @@ interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
   icon?: React.ReactNode;
 }
 
-// Datar, tanpa gradasi dan tanpa efek terangkat. Satu tombol biru per layar;
-// sisanya putih bergaris.
+// Warna menandai jenis aksi, tanpa gradasi:
+// primary = aksi utama, soft = aksi lanjutan, success = setujui/aktifkan,
+// danger = hapus/mendesak, dangerSoft = tolak, secondary = netral, ghost = pelengkap.
 const variantStyles: Record<ButtonVariant, string> = {
   primary:
     "border border-[var(--color-primary)] bg-[var(--color-primary)] text-white hover:border-[var(--color-primary-hover)] hover:bg-[var(--color-primary-hover)]",
   accent:
     "border border-[var(--color-accent)] bg-[var(--color-accent)] text-white hover:bg-[var(--color-accent-hover)]",
   secondary:
-    "border border-[var(--color-border-light)] bg-[var(--color-surface)] text-[var(--color-text)] hover:bg-[var(--color-surface-hover)]",
+    "border border-[var(--color-border-light)] bg-[var(--color-surface)] text-[var(--color-text)] shadow-token-sm hover:border-[var(--color-text-muted)] hover:bg-[var(--color-surface-hover)]",
+  soft:
+    "border border-[var(--color-info-fg)]/45 bg-[var(--color-info-bg)] text-[var(--color-info-fg)] hover:border-[var(--color-primary)] hover:bg-[var(--color-primary)] hover:text-white",
+  success:
+    "border border-[#1f7a4f] bg-[#1f7a4f] text-white hover:border-[#17603d] hover:bg-[#17603d]",
   danger:
     "border border-[var(--color-danger)] bg-[var(--color-danger)] text-white hover:opacity-90",
+  dangerSoft:
+    "border border-[var(--color-danger-fg)]/45 bg-[var(--color-danger-bg)] text-[var(--color-danger-fg)] hover:border-[var(--color-danger)] hover:bg-[var(--color-danger)] hover:text-white",
   ghost:
-    "border border-transparent text-[var(--color-primary-light)] hover:bg-[var(--color-surface-hover)]",
+    "border border-transparent bg-[var(--color-neutral-bg)] text-[var(--color-primary-light)] hover:bg-[var(--color-surface-hover)]",
 };
 
 const sizeStyles: Record<ButtonSize, string> = {
@@ -45,7 +52,7 @@ export default function Button({
   return (
     <button
       className={clsx(
-        "inline-flex items-center justify-center font-medium transition-colors duration-150 focus-ring",
+        "inline-flex items-center justify-center font-semibold transition-colors duration-150 focus-ring",
         "disabled:pointer-events-none disabled:opacity-50",
         variantStyles[variant],
         sizeStyles[size],

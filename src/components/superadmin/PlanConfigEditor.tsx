@@ -169,7 +169,7 @@ export default function PlanConfigEditor({ initial }: { initial: PricingConfig }
                   value={p.features.join("\n")}
                   onChange={(e) => patchPlan(i, { features: e.target.value.split("\n") })}
                   rows={Math.max(4, p.features.length + 1)}
-                  className="w-full rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2 text-sm focus:border-[var(--color-primary)] focus:outline-none"
+                  className="w-full rounded-[var(--radius-md)] border border-[var(--color-border-light)] bg-[var(--color-surface)] px-3 py-2 text-sm focus:border-[var(--color-primary)] focus:outline-none"
                 />
               </label>
             </div>
