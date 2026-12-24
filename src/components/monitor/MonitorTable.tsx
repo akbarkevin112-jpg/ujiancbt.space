@@ -438,11 +438,11 @@ export default function MonitorTable({
 
   const tiles: FilterTile<MonitorFilter>[] = [
     { key: "ALL", label: "Semua", value: stats.total },
-    { key: "melanggar", label: "Melanggar", value: stats.melanggar, sub: stats.melanggar > 0 ? "perlu didatangi" : undefined, alert: stats.melanggar > 0 },
+    { key: "melanggar", tone: "danger", label: "Melanggar", value: stats.melanggar, sub: stats.melanggar > 0 ? "perlu didatangi" : undefined, alert: stats.melanggar > 0 },
     { key: "login", label: "Belum mulai", value: stats.login, sub: stats.login > 0 ? "sudah login" : undefined },
-    { key: "in_progress", label: "Mengerjakan", value: stats.in_progress },
-    { key: "submitted", label: "Dikumpulkan", value: stats.submitted },
-    { key: "time_expired", label: "Waktu habis", value: stats.time_expired },
+    { key: "in_progress", tone: "info", label: "Mengerjakan", value: stats.in_progress },
+    { key: "submitted", tone: "success", label: "Dikumpulkan", value: stats.submitted },
+    { key: "time_expired", tone: "warning", label: "Waktu habis", value: stats.time_expired },
     { key: "exit_verified", label: "Keluar SEB", value: stats.exit_verified },
   ];
 
@@ -541,7 +541,7 @@ export default function MonitorTable({
           </span>
           <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-[var(--color-surface-hover)]">
             <span
-              className="block h-full bg-[var(--color-nav)] transition-all duration-500"
+              className="block h-full bg-[var(--color-success)] transition-all duration-500"
               style={{ width: stats.total > 0 ? `${(doneCount / stats.total) * 100}%` : "0%" }}
             />
           </span>
@@ -616,12 +616,12 @@ export default function MonitorTable({
                     className={CHECKBOX_CLASS}
                   />
                 </th>
-                <th scope="col" className="border-b border-[var(--color-border)] px-3 py-2.5 font-medium">Siswa</th>
-                <th scope="col" className="border-b border-[var(--color-border)] px-3 py-2.5 font-medium">Status</th>
-                <th scope="col" className="border-b border-[var(--color-border)] px-3 py-2.5 font-medium">Login</th>
-                <th scope="col" className="w-[24%] border-b border-[var(--color-border)] px-3 py-2.5 font-medium">Progres jawaban</th>
-                <th scope="col" className="border-b border-[var(--color-border)] px-3 py-2.5 font-medium">Peringatan</th>
-                <th scope="col" className="border-b border-[var(--color-border)] px-3 py-2.5 text-right font-medium">Skor</th>
+                <th scope="col" className="border-b border-[var(--color-border)] px-3 py-2.5 font-semibold">Siswa</th>
+                <th scope="col" className="border-b border-[var(--color-border)] px-3 py-2.5 font-semibold">Status</th>
+                <th scope="col" className="border-b border-[var(--color-border)] px-3 py-2.5 font-semibold">Login</th>
+                <th scope="col" className="w-[24%] border-b border-[var(--color-border)] px-3 py-2.5 font-semibold">Progres jawaban</th>
+                <th scope="col" className="border-b border-[var(--color-border)] px-3 py-2.5 font-semibold">Peringatan</th>
+                <th scope="col" className="border-b border-[var(--color-border)] px-3 py-2.5 text-right font-semibold">Skor</th>
                 <th scope="col" className="border-b border-[var(--color-border)] py-2.5 pl-3 pr-5">
                   <span className="sr-only">Aksi</span>
                 </th>
@@ -695,7 +695,7 @@ export default function MonitorTable({
                         <ProgressBar
                           answered={s.answered_count}
                           total={totalQuestions}
-                          tone={flagged || unfinished ? "danger" : "default"}
+                          tone={flagged ? "danger" : unfinished ? "warning" : "default"}
                         />
                       </td>
                       <td className="px-3 py-3">
@@ -705,7 +705,7 @@ export default function MonitorTable({
                             Melanggar {s.infraction_count}×
                           </span>
                         ) : (
-                          <span className="inline-flex items-center gap-1 text-sm text-[var(--color-text-muted)]">
+                          <span className="inline-flex items-center gap-1 text-sm font-medium text-[var(--color-success-fg)]">
                             <Icon name="check" size={14} strokeWidth={2.4} />
                             Aman
                           </span>
@@ -772,7 +772,7 @@ export default function MonitorTable({
 function StatusLabel({ status }: { status: MonitorSession["status"] }) {
   if (status === "in_progress") return <Badge variant="info">Mengerjakan</Badge>;
   if (status === "submitted") return <Badge variant="success">Dikumpulkan</Badge>;
-  if (status === "time_expired") return <Badge variant="danger">Waktu habis</Badge>;
+  if (status === "time_expired") return <Badge variant="warning">Waktu habis</Badge>;
   if (status === "exit_verified") return <Badge variant="success">Keluar SEB</Badge>;
   return <Badge variant="neutral">Login</Badge>;
 }
@@ -834,7 +834,8 @@ function ProgressBar({
 }: {
   answered: number;
   total: number;
-  tone?: "default" | "danger";
+  /** Merah: melanggar. Kuning: dikumpulkan sebelum semua soal terjawab. */
+  tone?: "default" | "warning" | "danger";
 }) {
   if (total === 0) return <span className="text-sm text-[var(--color-text-muted)]">—</span>;
 
@@ -848,7 +849,13 @@ function ProgressBar({
         <div
           className={clsx(
             "h-full rounded-full transition-all duration-300",
-            tone === "danger" ? "bg-[var(--color-danger)]" : "bg-[var(--color-nav)]"
+            tone === "danger"
+              ? "bg-[var(--color-danger)]"
+              : tone === "warning"
+                ? "bg-[var(--color-warning)]"
+                : safeAnswered === total
+                  ? "bg-[var(--color-success)]"
+                  : "bg-[var(--color-primary)]"
           )}
           style={{ width: `${pct}%` }}
         />

@@ -82,7 +82,7 @@ function PendingCard({ req }: { req: SubscriptionRequestItem }) {
             onChange={(e) => setReason(e.target.value)}
             rows={2}
             placeholder="Alasan penolakan (opsional, dikirim ke sekolah)"
-            className="w-full rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2 text-sm focus:border-[var(--color-primary)] focus:outline-none"
+            className="w-full rounded-[var(--radius-md)] border border-[var(--color-border-light)] bg-[var(--color-surface)] px-3 py-2 text-sm focus:border-[var(--color-primary)] focus:outline-none"
           />
           <div className="flex gap-2">
             <Button type="button" size="sm" variant="ghost" className="!text-[var(--color-danger-fg)]" loading={pending} onClick={reject}>Kirim penolakan</Button>

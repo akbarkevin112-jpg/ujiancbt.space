@@ -17,7 +17,7 @@ export default function TeacherStatusButton({
   teacherId: string;
   action: TeacherStatusAction;
   children: ReactNode;
-  variant?: "primary" | "secondary" | "ghost";
+  variant?: "primary" | "secondary" | "success" | "dangerSoft" | "ghost";
   icon?: ReactNode;
 }) {
   const toast = useToast();

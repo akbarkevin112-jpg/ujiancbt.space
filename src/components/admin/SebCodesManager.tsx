@@ -310,9 +310,9 @@ export default function SebCodesManager({ initialOverview }: { initialOverview?:
           className="border-t"
           tiles={[
             { key: "all", label: "Ujian", value: exams.length },
-            { key: "active", label: "Kode aktif", value: summary.active },
+            { key: "active", tone: "success", label: "Kode aktif", value: summary.active },
             { key: "empty", label: "Belum ada kode", value: summary.empty, alert: summary.empty > 0 },
-            { key: "expired", label: "Kedaluwarsa", value: summary.expired },
+            { key: "expired", tone: "warning", label: "Kedaluwarsa", value: summary.expired },
           ]}
         />
 
@@ -320,12 +320,12 @@ export default function SebCodesManager({ initialOverview }: { initialOverview?:
           <table className="w-full min-w-[860px] text-left text-[15px]">
             <thead>
               <tr className="whitespace-nowrap border-b border-[var(--color-border)] text-[13px] text-[var(--color-text-muted)]">
-                <th scope="col" className="px-5 py-2.5 font-medium">Ujian</th>
-                <th scope="col" className="px-3 py-2.5 font-medium">Jadwal</th>
-                <th scope="col" className="px-3 py-2.5 font-medium">Token masuk</th>
-                <th scope="col" className="px-3 py-2.5 font-medium">Kode keluar</th>
-                <th scope="col" className="px-3 py-2.5 font-medium">Status</th>
-                <th scope="col" className="px-5 py-2.5 text-right font-medium">
+                <th scope="col" className="px-5 py-2.5 font-semibold">Ujian</th>
+                <th scope="col" className="px-3 py-2.5 font-semibold">Jadwal</th>
+                <th scope="col" className="px-3 py-2.5 font-semibold">Token masuk</th>
+                <th scope="col" className="px-3 py-2.5 font-semibold">Kode keluar</th>
+                <th scope="col" className="px-3 py-2.5 font-semibold">Status</th>
+                <th scope="col" className="px-5 py-2.5 text-right font-semibold">
                   <span className="sr-only">Aksi</span>
                 </th>
               </tr>

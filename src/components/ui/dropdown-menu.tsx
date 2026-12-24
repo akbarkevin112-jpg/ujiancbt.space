@@ -102,7 +102,7 @@ export function DropdownMenu({
         onClick={() => setOpen((v) => !v)}
         className={clsx(
           "focus-ring inline-flex items-center justify-center rounded-[var(--radius-md)] text-[var(--color-text-muted)] transition-colors hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-text)]",
-          !trigger && "h-[34px] w-[34px] border border-[var(--color-border-light)] bg-[var(--color-surface)]"
+          !trigger && "h-[34px] w-[34px] border border-[var(--color-border-light)] bg-[var(--color-surface)] shadow-token-sm"
         )}
       >
         {trigger ?? (

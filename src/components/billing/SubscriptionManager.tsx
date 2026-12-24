@@ -446,11 +446,11 @@ function PaymentHistory({ recent, plans }: { recent: SubscriptionRequest[]; plan
         <table className="w-full min-w-[560px] text-left text-[15px]">
           <thead>
             <tr className="border-y border-[var(--color-border)] text-[13px] text-[var(--color-text-muted)]">
-              <th scope="col" className="px-5 py-2.5 font-medium">Tanggal</th>
-              <th scope="col" className="px-3 py-2.5 font-medium">Paket</th>
-              <th scope="col" className="px-3 py-2.5 font-medium">Durasi</th>
-              <th scope="col" className="px-3 py-2.5 text-right font-medium">Jumlah</th>
-              <th scope="col" className="px-5 py-2.5 text-right font-medium">Status</th>
+              <th scope="col" className="px-5 py-2.5 font-semibold">Tanggal</th>
+              <th scope="col" className="px-3 py-2.5 font-semibold">Paket</th>
+              <th scope="col" className="px-3 py-2.5 font-semibold">Durasi</th>
+              <th scope="col" className="px-3 py-2.5 text-right font-semibold">Jumlah</th>
+              <th scope="col" className="px-5 py-2.5 text-right font-semibold">Status</th>
             </tr>
           </thead>
           <tbody>

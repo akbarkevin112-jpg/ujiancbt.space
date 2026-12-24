@@ -10,15 +10,15 @@ interface BadgeProps {
   className?: string;
 }
 
-// Status ditulis seperti coretan guru: teks berwarna dengan tanda kecil, bukan pil.
-// Hijau tidak dipakai; "beres" cukup tinta biasa dengan centang.
+// Label status berlatar warna: hijau = beres, kuning = perlu diperhatikan,
+// merah = bermasalah, biru = sedang berjalan, abu = netral.
 const variantStyles: Record<BadgeVariant, { text: string; mark: "check" | "dot" | null }> = {
-  success: { text: "text-[var(--color-text)]", mark: "check" },
-  warning: { text: "text-[var(--color-danger-fg)]", mark: "dot" },
-  danger: { text: "text-[var(--color-danger-fg)]", mark: "dot" },
-  info: { text: "text-[var(--color-info-fg)]", mark: "dot" },
-  neutral: { text: "text-[var(--color-text-muted)]", mark: null },
-  purple: { text: "text-[var(--color-accent-fg)]", mark: "dot" },
+  success: { text: "border-[var(--color-success-fg)]/35 bg-[var(--color-success-bg)] text-[var(--color-success-fg)]", mark: "check" },
+  warning: { text: "border-[var(--color-warning-fg)]/35 bg-[var(--color-warning-bg)] text-[var(--color-warning-fg)]", mark: "dot" },
+  danger: { text: "border-[var(--color-danger-fg)]/35 bg-[var(--color-danger-bg)] text-[var(--color-danger-fg)]", mark: "dot" },
+  info: { text: "border-[var(--color-info-fg)]/35 bg-[var(--color-info-bg)] text-[var(--color-info-fg)]", mark: "dot" },
+  neutral: { text: "border-[var(--color-neutral-fg)]/30 bg-[var(--color-neutral-bg)] text-[var(--color-neutral-fg)]", mark: null },
+  purple: { text: "border-[var(--color-accent-fg)]/35 bg-[var(--color-accent-bg)] text-[var(--color-accent-fg)]", mark: "dot" },
 };
 
 export default function Badge({ children, variant = "neutral", dot = false, className }: BadgeProps) {
@@ -28,13 +28,13 @@ export default function Badge({ children, variant = "neutral", dot = false, clas
   return (
     <span
       className={clsx(
-        "inline-flex items-center gap-1.5 whitespace-nowrap text-sm font-medium",
+        "inline-flex items-center gap-1.5 whitespace-nowrap rounded-[5px] border px-2 py-0.5 text-[13px] font-semibold leading-5",
         style.text,
         className
       )}
     >
       {style.mark === "check" && (
-        <svg aria-hidden="true" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round">
+        <svg aria-hidden="true" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round">
           <path d="M5 12l4 4 10-10" />
         </svg>
       )}

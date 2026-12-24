@@ -21,7 +21,7 @@ export function Card({ children, className, padding = "md", hover = false }: Car
   return (
     <div
       className={clsx(
-        "rounded-[var(--radius-xl)] border border-[var(--color-border)] bg-[var(--color-surface)]",
+        "rounded-[var(--radius-xl)] border border-[var(--color-border)] bg-[var(--color-surface)] shadow-token-sm",
         hover && "transition-colors duration-150 hover:border-[var(--color-border-light)]",
         paddings[padding],
         className
@@ -54,14 +54,14 @@ export function StatCard({ label, value, icon, trend, sub, className }: StatCard
   return (
     <div
       className={clsx(
-        "rounded-[var(--radius-xl)] border border-[var(--color-border)] bg-[var(--color-surface)] p-4",
+        "rounded-[var(--radius-xl)] border border-[var(--color-border)] bg-[var(--color-surface)] p-4 shadow-token-sm",
         className
       )}
     >
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="text-sm text-[var(--color-text-muted)]">{label}</p>
-          <p className={clsx("mt-0.5 text-[28px] font-semibold leading-tight tabular-nums", trendColor)}>{value}</p>
+          <p className={clsx("mt-0.5 text-[28px] font-bold leading-tight tabular-nums", trendColor)}>{value}</p>
           {sub && <p className="mt-0.5 text-[13px] text-[var(--color-text-muted)]">{sub}</p>}
         </div>
         {icon && (

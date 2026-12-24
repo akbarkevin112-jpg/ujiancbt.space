@@ -442,7 +442,7 @@ export default function QuestionList({ questions, exam, basePath }: QuestionList
     return (
       <article
         key={question.id}
-        className="rounded-[var(--radius-xl)] border border-[var(--color-border)] bg-[var(--color-surface)] px-5 py-4"
+        className="rounded-[var(--radius-xl)] border border-[var(--color-border)] bg-[var(--color-surface)] px-5 py-4 shadow-token-sm"
       >
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
@@ -454,7 +454,15 @@ export default function QuestionList({ questions, exam, basePath }: QuestionList
               className="h-[17px] w-[17px] shrink-0 accent-[var(--color-primary)]"
             />
             <span className="min-w-[34px] text-[22px] font-semibold tabular-nums">{nomor}.</span>
-            <span className="whitespace-nowrap rounded-[5px] border border-[var(--color-border-light)] px-2 py-px text-[13px] text-[var(--color-text-muted)]">
+            {/* Essay kuning: satu-satunya jenis yang dikoreksi manual. */}
+            <span
+              className={clsx(
+                "whitespace-nowrap rounded-[5px] border px-2 py-px text-[13px] font-semibold",
+                question.jenis_soal === "essay"
+                  ? "border-[var(--color-warning-fg)]/35 bg-[var(--color-warning-bg)] text-[var(--color-warning-fg)]"
+                  : "border-[var(--color-info-fg)]/35 bg-[var(--color-info-bg)] text-[var(--color-info-fg)]"
+              )}
+            >
               {meta.label}
             </span>
             <BobotEditor

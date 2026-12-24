@@ -50,17 +50,17 @@ function StatusForm({
   teacherId,
   action,
   children,
-  variant = "secondary",
+  variant,
   icon,
 }: {
   teacherId: string;
   action: "approve" | "reject" | "reactivate";
   children: React.ReactNode;
-  variant?: "primary" | "secondary" | "ghost";
+  variant?: "success" | "dangerSoft";
   icon?: React.ReactNode;
 }) {
   return (
-    <TeacherStatusButton teacherId={teacherId} action={action} variant={variant} icon={icon}>
+    <TeacherStatusButton teacherId={teacherId} action={action} variant={variant ?? (action === "reject" ? "dangerSoft" : "success")} icon={icon}>
       {children}
     </TeacherStatusButton>
   );
@@ -120,7 +120,7 @@ export function PendingQueue({ teachers, quotaNote }: { teachers: TeacherListIte
               </span>
             </div>
             <div className="inline-flex gap-2">
-              <StatusForm teacherId={teacher.id} action="approve" variant="primary" icon={<Icon name="check" size={15} />}>
+              <StatusForm teacherId={teacher.id} action="approve" icon={<Icon name="check" size={15} />}>
                 Setujui
               </StatusForm>
               <StatusForm teacherId={teacher.id} action="reject">
@@ -206,11 +206,11 @@ export default function TeacherApprovalTable({ directory, activeStatus, query }:
             <table className="w-full min-w-[760px] text-left text-[15px]">
               <thead>
                 <tr className="text-[13px] text-[var(--color-text-muted)]">
-                  <th scope="col" className="border-b border-[var(--color-border)] py-2.5 pl-5 pr-3 font-medium">Guru</th>
-                  <th scope="col" className="border-b border-[var(--color-border)] px-3 py-2.5 font-medium">Instansi & mapel</th>
-                  <th scope="col" className="border-b border-[var(--color-border)] px-3 py-2.5 font-medium">Status</th>
-                  <th scope="col" className="border-b border-[var(--color-border)] px-3 py-2.5 font-medium">Bergabung</th>
-                  <th scope="col" className="border-b border-[var(--color-border)] py-2.5 pl-3 pr-5 text-right font-medium">
+                  <th scope="col" className="border-b border-[var(--color-border)] py-2.5 pl-5 pr-3 font-semibold">Guru</th>
+                  <th scope="col" className="border-b border-[var(--color-border)] px-3 py-2.5 font-semibold">Instansi & mapel</th>
+                  <th scope="col" className="border-b border-[var(--color-border)] px-3 py-2.5 font-semibold">Status</th>
+                  <th scope="col" className="border-b border-[var(--color-border)] px-3 py-2.5 font-semibold">Bergabung</th>
+                  <th scope="col" className="border-b border-[var(--color-border)] py-2.5 pl-3 pr-5 text-right font-semibold">
                     <span className="sr-only">Tindakan</span>
                   </th>
                 </tr>

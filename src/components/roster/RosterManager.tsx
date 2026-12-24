@@ -280,9 +280,9 @@ export default function RosterManager({ initial, locked = false }: { initial: Ro
                 <table className="w-full min-w-[420px] text-left text-[15px]">
                   <thead>
                     <tr className="border-b border-[var(--color-border)] text-[13px] text-[var(--color-text-muted)]">
-                      <th scope="col" className="w-[110px] whitespace-nowrap px-5 py-2.5 font-medium">No. absen</th>
-                      <th scope="col" className="px-3 py-2.5 font-medium">Nama siswa</th>
-                      <th scope="col" className="w-[80px] px-5 py-2.5 text-right font-medium">
+                      <th scope="col" className="w-[110px] whitespace-nowrap px-5 py-2.5 font-semibold">No. absen</th>
+                      <th scope="col" className="px-3 py-2.5 font-semibold">Nama siswa</th>
+                      <th scope="col" className="w-[80px] px-5 py-2.5 text-right font-semibold">
                         <span className="sr-only">Aksi</span>
                       </th>
                     </tr>

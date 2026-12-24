@@ -14,7 +14,7 @@ export default async function SuperAdminAuditPage() {
   if (!isSuperAdmin(session)) redirect("/unauthorized");
 
   return (
-    <div className="min-h-screen surface-mesh">
+    <div className="app-shell min-h-screen">
       <main className="mx-auto max-w-5xl px-4 py-8 lg:px-8">
         <div className="mb-6">
           <Link href="/super-admin" className="text-sm font-semibold text-[var(--color-accent-fg)] hover:underline">

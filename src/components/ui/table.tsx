@@ -4,7 +4,7 @@ import clsx from "clsx";
 /* ─── Table Wrapper ─── */
 export function Table({ children, className }: { children: React.ReactNode; className?: string }) {
   return (
-    <div className={clsx("overflow-x-auto rounded-[var(--radius-xl)] border border-[var(--color-border)] bg-[var(--color-surface-light)]", className)}>
+    <div className={clsx("overflow-x-auto rounded-[var(--radius-xl)] border border-[var(--color-border)] bg-[var(--color-surface)] shadow-token-sm", className)}>
       <table className="w-full text-left text-sm text-[var(--color-text)]">{children}</table>
     </div>
   );
@@ -13,7 +13,7 @@ export function Table({ children, className }: { children: React.ReactNode; clas
 /* ─── Table Head ─── */
 export function TableHead({ children }: { children: React.ReactNode }) {
   return (
-    <thead className="border-b border-[var(--color-border)] bg-[var(--color-surface)]">
+    <thead className="border-b border-[var(--color-border)]">
       <tr className="text-xs font-semibold uppercase tracking-wider text-[var(--color-text-muted)]">
         {children}
       </tr>

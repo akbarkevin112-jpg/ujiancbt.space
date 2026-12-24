@@ -71,10 +71,10 @@ export default function SharedExamsSection({
         <table className="w-full min-w-[680px] text-left text-[15px]">
           <thead>
             <tr className="whitespace-nowrap border-y border-[var(--color-border)] text-[13px] text-[var(--color-text-muted)]">
-              <th scope="col" className="px-5 py-2.5 font-medium">Ujian</th>
-              <th scope="col" className="px-3 py-2.5 font-medium">Jadwal</th>
-              <th scope="col" className="px-3 py-2.5 font-medium">Akses</th>
-              <th scope="col" className="px-5 py-2.5 text-right font-medium">
+              <th scope="col" className="px-5 py-2.5 font-semibold">Ujian</th>
+              <th scope="col" className="px-3 py-2.5 font-semibold">Jadwal</th>
+              <th scope="col" className="px-3 py-2.5 font-semibold">Akses</th>
+              <th scope="col" className="px-5 py-2.5 text-right font-semibold">
                 <span className="sr-only">Aksi</span>
               </th>
             </tr>

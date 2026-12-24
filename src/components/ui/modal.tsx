@@ -73,7 +73,7 @@ export default function Modal({
         ref={panelRef}
         tabIndex={-1}
         className={clsx(
-          "animate-dialog-in relative w-full overflow-hidden rounded-[var(--radius-xl)] border border-[var(--color-border)] bg-[var(--color-surface-light)] shadow-token-xl outline-none",
+          "animate-dialog-in relative w-full overflow-hidden rounded-[var(--radius-xl)] border border-[var(--color-border)] bg-[var(--color-surface)] shadow-token-xl outline-none",
           sizes[size]
         )}
       >
@@ -89,7 +89,7 @@ export default function Modal({
         {children && <div className="px-6 py-5">{children}</div>}
 
         {footer && (
-          <div className="flex justify-end gap-2 border-t border-[var(--color-border)] bg-[var(--color-surface)] px-6 py-4">
+          <div className="flex justify-end gap-2 border-t border-[var(--color-border)] bg-[var(--color-surface-light)] px-6 py-4">
             {footer}
           </div>
         )}
